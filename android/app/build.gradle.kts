@@ -36,6 +36,11 @@ android {
         versionName = flutter.versionName
     }
 
+    // Standalone APK downloads can compress native libraries and extract them at install.
+    if (System.getenv("SPLIT_APKS") == "true") {
+        packaging.jniLibs.useLegacyPackaging = true
+    }
+
     signingConfigs {
         if (System.getenv("ANDROID_KEYSTORE_PATH") != null) {
             create("upload") {

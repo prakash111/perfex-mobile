@@ -71,6 +71,8 @@ if __name__ == "__main__":
     checked("APP_NAME", r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,49}")
     checked("PACKAGE_ID", r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+")
     checked("BUILD_TYPE", r"apk|aab")
+    if checked("SPLIT_APKS", r"true|false") == "true" and os.environ["BUILD_TYPE"] != "apk":
+        raise SystemExit("Per-architecture builds require APK output")
     checked("ACCENT_COLOR", r"#[a-fA-F0-9]{6}")
     checked("VERSION", r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)\+[1-9]\d{0,9}")
     if int(os.environ["VERSION"].split("+")[1]) > 2100000000:

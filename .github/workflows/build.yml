@@ -15,6 +15,10 @@ on:
         type: choice
         required: true
         options: [apk, aab]
+      split_apks:
+        description: Produce an installable APK for each supported architecture
+        type: boolean
+        default: false
 permissions:
   contents: read
 env:
@@ -26,6 +30,7 @@ env:
   LOGO_URL: ${{ inputs.logo_url }}
   VERSION: ${{ inputs.version }}
   BUILD_TYPE: ${{ inputs.build_type }}
+  SPLIT_APKS: ${{ inputs.split_apks }}
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -67,28 +72,24 @@ jobs:
           done
           printf '%s' "$KEYSTORE_B64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
           printf '%s' "$FIREBASE_B64" | base64 --decode > android/app/google-services.json
+          keytool -exportcert -keystore "$ANDROID_KEYSTORE_PATH" -alias "$ANDROID_KEY_ALIAS" \
+            -storepass:env ANDROID_KEYSTORE_PASSWORD > "$RUNNER_TEMP/upload-cert.der"
           target=apk
+          flags=()
+          if [[ "$SPLIT_APKS" == true ]]; then flags+=(--split-per-abi); fi
           if [[ "$BUILD_TYPE" == aab ]]; then target=appbundle; fi
-          flutter build "$target" --release --build-name="${VERSION%+*}" --build-number="${VERSION##*+}" \
+          flutter build "$target" "${flags[@]}" --release --build-name="${VERSION%+*}" --build-number="${VERSION##*+}" \
             --dart-define="APP_NAME=$APP_NAME" --dart-define="SERVER_URL=$SERVER_URL" \
             --dart-define="ACCENT_COLOR=$ACCENT_COLOR" --dart-define="APP_VERSION=$VERSION"
       - name: Remove private build inputs
         if: always()
         run: rm -f -- android/app/google-services.json "$RUNNER_TEMP/upload.jks"
-      - name: Measure distribution artifact
-        id: measure
-        run: |
-          file=build/app/outputs/flutter-apk/app-release.apk
-          if [[ "$BUILD_TYPE" == aab ]]; then file=build/app/outputs/bundle/release/app-release.aab; fi
-          bytes=$(stat --format=%s -- "$file")
-          printf 'Release %s size: %s bytes (limit 25,000,000 bytes)\n' "$BUILD_TYPE" "$bytes" >> "$GITHUB_STEP_SUMMARY"
-          printf 'Startup, scroll FPS and battery benchmarks: not run.\n' >> "$GITHUB_STEP_SUMMARY"
-          echo "file=$file" >> "$GITHUB_OUTPUT"
-          test "$bytes" -le 25000000
+      - name: Verify distribution signatures and sizes
+        run: bash tool/check_android_release.sh
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: perfex-${{ inputs.build_id }}-${{ inputs.build_type }}
-          path: ${{ steps.measure.outputs.file }}
+          path: build/distribution/
           if-no-files-found: error
           retention-days: 3
   ios:
