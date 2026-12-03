@@ -23,8 +23,9 @@ class _MobileAppState extends ConsumerState<MobileApp> {
   late final router = GoRouter(
     refreshListenable: session,
     redirect: (c, state) {
-      if (session.stage != Stage.ready)
+      if (session.stage != Stage.ready) {
         return state.uri.path == '/auth' ? null : '/auth';
+      }
       if (state.uri.path == '/auth') return '/';
       return null;
     },

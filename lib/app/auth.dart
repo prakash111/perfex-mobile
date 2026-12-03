@@ -27,7 +27,7 @@ class _BackdropState extends State<AuthBackdrop>
 
   void update() {
     if (resumed &&
-        TickerMode.of(context) &&
+        TickerMode.valuesOf(context).enabled &&
         !MediaQuery.disableAnimationsOf(context) &&
         (ModalRoute.of(context)?.isCurrent ?? true)) {
       if (!motion.isAnimating) motion.repeat(reverse: true);
@@ -252,10 +252,11 @@ class _AuthState extends State<AuthScreen> {
                               !await launchUrl(
                                 url,
                                 mode: LaunchMode.externalApplication,
-                              ))
+                              )) {
                             throw const FormatException(
                               'Cannot open password reset.',
                             );
+                          }
                         }),
                         child: const Text('Forgot password?'),
                       ),

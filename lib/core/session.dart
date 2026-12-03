@@ -47,10 +47,12 @@ bool isOffline(Object? error) =>
 String errorText(Object error) {
   if (error is DioException) {
     final body = error.response?.data;
-    if (isOffline(error))
+    if (isOffline(error)) {
       return 'Cannot reach the server. Check your connection.';
-    if (body is Map && body['message'] is String)
+    }
+    if (body is Map && body['message'] is String) {
       return body['message'] as String;
+    }
     return 'Request failed (${error.response?.statusCode ?? 'network'}).';
   }
   if (error is FormatException) return error.message;
@@ -151,10 +153,11 @@ class Session extends ChangeNotifier {
     final response = await dio.get<Json>(
       '$base/api/flutter/v1/bootstrap/public',
     );
-    if (response.data?['api_version'] != 1)
+    if (response.data?['api_version'] != 1) {
       throw const FormatException(
         'This server does not provide the mobile connector.',
       );
+    }
     if (base != server || _tokens.isNotEmpty) await clear();
     server = base;
     brand = response.data!;
@@ -175,8 +178,9 @@ class Session extends ChangeNotifier {
     bool auth = true,
     Options? options,
   }) async {
-    if (path.startsWith('/') || path.contains('..') || path.contains('://'))
+    if (path.startsWith('/') || path.contains('..') || path.contains('://')) {
       throw const FormatException('Invalid API path.');
+    }
     final current = epoch, origin = server, bearer = _tokens['access_token'];
     Future<Response<dynamic>> send() => dio.request<dynamic>(
       '$origin/api/$path',
@@ -295,7 +299,7 @@ class Session extends ChangeNotifier {
   }
 
   Future<void> _persist() async {
-    if (remember)
+    if (remember) {
       await vault.write(
         key: 'session',
         value: jsonEncode({
@@ -305,8 +309,9 @@ class Session extends ChangeNotifier {
           'biometric': biometric,
         }),
       );
-    else
+    } else {
       await vault.delete(key: 'session');
+    }
   }
 
   Future<void> resume() async {
@@ -340,8 +345,9 @@ class Session extends ChangeNotifier {
 
   Future<void> logout() async {
     try {
-      if (_tokens.isNotEmpty)
+      if (_tokens.isNotEmpty) {
         await call('flutter/v1/auth/logout', method: 'POST');
+      }
     } finally {
       await clear();
       move(Stage.login);

@@ -165,13 +165,14 @@ class Workspace extends StatelessWidget {
             onPressed: () async {
               try {
                 final failures = await syncEdits(api);
-                if (context.mounted)
+                if (context.mounted) {
                   toast(
                     context,
                     failures.isEmpty
                         ? 'Edits synced'
                         : 'Rejected edits: ${failures.join(', ')}',
                   );
+                }
               } catch (e) {
                 if (context.mounted) toast(context, errorText(e));
               }

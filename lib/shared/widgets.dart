@@ -93,12 +93,13 @@ class _ReadPanelState extends State<ReadPanel> {
     key: ValueKey(widget.identity),
     stream: stream,
     builder: (c, s) {
-      if (s.hasError)
+      if (s.hasError) {
         return StatePanel(
           'Unable to load',
           message: errorText(s.error!),
           action: retry,
         );
+      }
       if (!s.hasData) return const SkeletonList();
       return widget.render(s.data, retry);
     },
@@ -142,7 +143,7 @@ String pretty(String key) => key
     .replaceFirstMapped(RegExp(r'^.'), (m) => m[0]!.toUpperCase());
 String display(dynamic v) {
   if (v == null) return '—';
-  if (v is Map)
+  if (v is Map) {
     return (v['label'] ??
             v['name'] ??
             v['title'] ??
@@ -152,6 +153,7 @@ String display(dynamic v) {
             v['id'] ??
             '')
         .toString();
+  }
   if (v is List) return v.map(display).join(', ');
   return v.toString();
 }

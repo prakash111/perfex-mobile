@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'package:dio/dio.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../core/session.dart';
 part 'repository.g.dart';
@@ -20,7 +19,7 @@ class CrmRepository implements AppRepository {
   Future<dynamic> overlay(dynamic cache, String path, dynamic value) async {
     if (value is! Map || !path.startsWith('resources/')) return value;
     final jobs = (await cache?.read('outbox') as List?) ?? [];
-    if (value['data'] is List)
+    if (value['data'] is List) {
       return {
         ...value,
         'data': [
@@ -34,6 +33,7 @@ class CrmRepository implements AppRepository {
               },
         ],
       };
+    }
     return {
       ...value,
       for (final job in jobs)
@@ -133,8 +133,9 @@ Future<T> serialized<T>(Session s, Future<T> Function() work) {
 // Keep the receipt through a process restart when the server outcome is unknown.
 Future<void> guardedWrite(Session session, String path, Json body) async {
   final cache = session.cache!, key = 'reconcile/$path';
-  if (await cache.read(key) != null)
+  if (await cache.read(key) != null) {
     throw const FormatException('Check the server record before trying again.');
+  }
   await cache.put(key, true);
   try {
     await session.call(path, method: 'POST', data: body);
@@ -158,8 +159,9 @@ Future<List<String>> syncEdits(CrmRepository api) {
       (await cache.read('outbox') as List? ?? []).cast<Json>(),
     );
     while (jobs.isNotEmpty) {
-      if (epoch != s.epoch || s.stage != Stage.ready)
+      if (epoch != s.epoch || s.stage != Stage.ready) {
         throw StateError('Session changed');
+      }
       final job = jobs.first, path = job['path'] as String;
       try {
         final updated = await s.call(
@@ -170,10 +172,12 @@ Future<List<String>> syncEdits(CrmRepository api) {
         await cache.put(api.key(path, null), updated);
       } on DioException catch (e) {
         if (![403, 404, 409, 422].contains(e.response?.statusCode) ||
-            s.stage != Stage.ready)
+            s.stage != Stage.ready) {
           rethrow;
-        if (job.containsKey('before'))
+        }
+        if (job.containsKey('before')) {
           await cache.put(api.key(path, null), job['before']);
+        }
         failures.add(path);
       }
       jobs.removeAt(0);

@@ -16,12 +16,15 @@ bool visible(Json field, Map values) {
 List<Json> childrenOf(Json f) => (f['properties'] as List? ?? []).cast<Json>();
 dynamic inputValue(Json f, dynamic v) {
   if (v == null) return null;
-  if (f['type'] == 'object' && v is Map && childrenOf(f).isNotEmpty)
+  if (f['type'] == 'object' && v is Map && childrenOf(f).isNotEmpty) {
     return schemaValues(childrenOf(f), v);
-  if (f['type'] == 'list' && v is List)
+  }
+  if (f['type'] == 'list' && v is List) {
     return [for (final item in v) inputValue(f['items'] ?? {}, item)];
-  if (['reference', 'select'].contains(f['type']) && v is Map)
+  }
+  if (['reference', 'select'].contains(f['type']) && v is Map) {
     return v['value'] ?? v['id'];
+  }
   return v;
 }
 
@@ -57,10 +60,12 @@ class _FormState extends State<RecordForm> {
     });
     try {
       final body = schemaValues(widget.fields, values);
-      if (widget.row != null)
+      if (widget.row != null) {
         body.removeWhere((k, v) => jsonEncode(original[k]) == jsonEncode(v));
-      if (body.isNotEmpty || widget.row == null)
+      }
+      if (body.isNotEmpty || widget.row == null) {
         await widget.repo.save(body, id: widget.row?['id']?.toString());
+      }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
@@ -227,12 +232,14 @@ class _FormState extends State<RecordForm> {
             final n = type == 'integer' ? int.tryParse(v) : num.tryParse(v);
             if (n == null || !n.isFinite) return 'Enter a valid $type';
             if (f['min'] != null && n < f['min'] ||
-                f['max'] != null && n > f['max'])
+                f['max'] != null && n > f['max']) {
               return 'Outside allowed range';
+            }
           }
           if (['date', 'datetime'].contains(type) &&
-              DateTime.tryParse(v) == null)
+              DateTime.tryParse(v) == null) {
             return 'Enter an ISO date';
+          }
           if (type == 'object') {
             try {
               if (jsonDecode(v) is Map) return null;
@@ -274,8 +281,9 @@ class _FormState extends State<RecordForm> {
           (v) {
             map[f['attribute']] = v;
             for (final sibling in schema) {
-              if (sibling['depends_on'] == f['attribute'])
+              if (sibling['depends_on'] == f['attribute']) {
                 map.remove(sibling['attribute']);
+              }
             }
             changed();
           },
