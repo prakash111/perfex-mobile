@@ -48,5 +48,5 @@ class _AuthState extends State<AuthScreen>{
       if([Stage.denied,Stage.failure,Stage.inactive].contains(stage))...[Text(stage==Stage.denied?'Ask your administrator for staff API access.':stage==Stage.inactive?'Ask your administrator to activate the mobile connector.':s.issue),PrimaryButton('Retry',()=>run(s.retry),loading:busy)],
       if(![Stage.splash,Stage.connect].contains(stage))TextButton(onPressed:busy?null:()=>run(()async{await s.clear();s.move(Stage.connect);}),child:const Text('Change server')),
     ]);
-  })))))));
+  }))))));
 }
