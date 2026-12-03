@@ -1,0 +1,113 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+import '../core/session.dart';
+part 'repository.g.dart';
+
+@Riverpod(keepAlive:true)
+Session mobileSession(Ref ref) => Session();
+
+abstract interface class AppRepository {
+  Stream<dynamic> watch(String path,{Json? query});
+}
+
+class CrmRepository implements AppRepository {
+  CrmRepository(this.session);
+  final Session session;
+  String key(String path,Json? query) => '$path?${jsonEncode(query??{})}';
+  Future<dynamic> overlay(dynamic cache,String path,dynamic value) async {
+    if(value is! Map || !path.startsWith('resources/'))return value;
+    final jobs=(await cache?.read('outbox') as List?)??[];
+    if(value['data'] is List)return {...value,'data':[for(final row in value['data']) if(row is Map) {...row,for(final job in jobs) if(job['path']=='$path/${row['id']}') ...job['data'] as Map}]};
+    return {...value, for(final job in jobs) if(job['path']==path) ...job['data'] as Map};
+  }
+  @override
+  Stream<dynamic> watch(String path,{Json? query}) async* {
+    final cache=session.cache, epoch=session.epoch, address=key(path,query);
+    final saved=await cache?.read(address);
+    if(session.epoch!=epoch)return;
+    if(saved!=null) yield await overlay(cache, path, saved);
+    try{
+      final fresh=await session.call(path,query:query);
+      if(session.epoch!=epoch)return;
+      await cache?.put(address,fresh);
+      if(session.offline){session.offline=false;session.notifyNetwork();}
+      yield await overlay(cache,path,fresh);
+    } catch(e){
+      if(!isOffline(e)) {await cache?.put(address,null);rethrow;}
+      session.offline=true;session.notifyNetwork();
+      if(saved==null) rethrow;
+    }
+  }
+}
+
+class GenericResourceRepository {
+  GenericResourceRepository(this.api,this.name);
+  final CrmRepository api;
+  final String name;
+  String get path=>'resources/${Uri.encodeComponent(name)}';
+  Stream<dynamic> list(int page,String search)=>api.watch(path,query:{'page':page,'per_page':25,if(search.isNotEmpty)'search':search});
+  Stream<dynamic> detail(String id)=>api.watch('$path/${Uri.encodeComponent(id)}');
+  Future<List<Json>> fields(bool edit) async => (await api.watch('$path/fields',query:{'view':edit?'update':'create'}).last as List).cast<Json>();
+  Future<void> save(Json data,{String? id}) {
+    final s=api.session, cache=s.cache!,epoch=s.epoch;
+    return serialized(s,()async{
+      if(epoch!=s.epoch)throw StateError('Session changed');
+      if(id==null){await guardedWrite(s,path,data);return;}
+      final target='$path/${Uri.encodeComponent(id)}';
+      final jobs=List<Json>.from((await cache.read('outbox') as List? ?? []).cast<Json>());
+      if(jobs.isEmpty){
+        try{final updated=await s.call(target,method:'PATCH',data:data);
+          await cache.put(api.key(target,null),updated);return;
+        } on DioException catch(e){if(!isOffline(e))rethrow;}
+      }
+      jobs.add({'path':target,'data':data});
+      await cache.put('outbox',jobs);
+      s.offline=true;s.notifyNetwork();
+    });
+  }
+}
+
+final _tails=Expando<Future<void>>();
+Future<T> serialized<T>(Session s,Future<T> Function() work){
+  final result=(_tails[s]??Future<void>.value()).then((_)=>work());
+  _tails[s]=result.then<void>((_){},onError:(Object e,StackTrace st){});
+  return result;
+}
+
+// Keep the receipt through a process restart when the server outcome is unknown.
+Future<void> guardedWrite(Session session,String path,Json body) async{
+  final cache=session.cache!,key='reconcile/$path';
+  if(await cache.read(key)!=null)throw const FormatException('Check the server record before trying again.');
+  await cache.put(key,true);
+  try{await session.call(path,method:'POST',data:body);}
+  on DioException catch(e){
+    if(e.response!=null && e.response!.statusCode!<500){await cache.put(key,null);rethrow;}
+    throw const FormatException('The server outcome is unknown. Check the record before trying again.');
+  }
+  await cache.put(key,null);
+}
+
+Future<List<String>> syncEdits(CrmRepository api){
+  final s=api.session,cache=s.cache!,epoch=s.epoch;
+  return serialized(s,()async{
+    final failures=<String>[];
+    final jobs=List<Json>.from((await cache.read('outbox') as List? ?? []).cast<Json>());
+    while(jobs.isNotEmpty){
+      if(epoch!=s.epoch || s.stage!=Stage.ready)throw StateError('Session changed');
+      final job=jobs.first,path=job['path'] as String;
+      try{
+        final updated=await s.call(path,method:'PATCH',data:job['data'] as Json);
+        await cache.put(api.key(path,null),updated);
+      }on DioException catch(e){
+        if(![403,404,409,422].contains(e.response?.statusCode)||s.stage!=Stage.ready)rethrow;
+        if(job.containsKey('before'))await cache.put(api.key(path,null),job['before']);
+        failures.add(path);
+      }
+      jobs.removeAt(0);await cache.put('outbox',jobs);
+    }
+    return failures;
+  });
+}
