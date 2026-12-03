@@ -41,3 +41,8 @@ jobs:
           retention-days: 5
           if-no-files-found: ignore
       - run: flutter build apk --debug
+      - name: Report debug APK size
+        run: |
+          bytes=$(stat --format=%s -- build/app/outputs/flutter-apk/app-debug.apk)
+          printf 'Debug APK size: %s bytes\n' "$bytes" >> "$GITHUB_STEP_SUMMARY"
+          echo "Debug APK bytes=$bytes"
