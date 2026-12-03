@@ -1,0 +1,27 @@
+name: update-goldens
+on: workflow_dispatch
+permissions:
+  contents: write
+  pull-requests: write
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: dart format lib test
+      - run: flutter test --update-goldens test/auth_golden_test.dart
+      - name: Open baseline review
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git switch -c "goldens/$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          git add lib test
+          git diff --cached --quiet && exit 0
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Update Linux golden images and Dart formatting'
+          git push origin HEAD
+          gh pr create --base "$GITHUB_REF_NAME" --head "$(git branch --show-current)" --title 'Update Linux golden images and Dart formatting' --body 'Review the rendered connection screens and formatter output.'

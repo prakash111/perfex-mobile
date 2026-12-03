@@ -1,0 +1,370 @@
+import 'dart:convert';
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:local_auth/local_auth.dart';
+import '../data/cache.dart';
+import '../data/models.dart';
+
+typedef Json = Map<String, dynamic>;
+
+enum Stage {
+  splash,
+  connect,
+  login,
+  challenge,
+  locked,
+  inactive,
+  denied,
+  failure,
+  ready,
+}
+
+Uri serverUri(String input) {
+  var value = input.trim();
+  if (!value.contains('://')) value = 'https://$value';
+  final uri = Uri.tryParse(value);
+  if (uri == null ||
+      uri.scheme != 'https' ||
+      uri.host.isEmpty ||
+      uri.userInfo.isNotEmpty ||
+      uri.hasQuery ||
+      uri.hasFragment) {
+    throw const FormatException('Enter an HTTPS CRM address.');
+  }
+  return Uri.parse(uri.toString().replaceFirst(RegExp(r'/+$'), ''));
+}
+
+bool isOffline(Object? error) =>
+    error is DioException &&
+    [
+      DioExceptionType.connectionError,
+      DioExceptionType.connectionTimeout,
+      DioExceptionType.receiveTimeout,
+      DioExceptionType.sendTimeout,
+    ].contains(error.type);
+
+String errorText(Object error) {
+  if (error is DioException) {
+    final body = error.response?.data;
+    if (isOffline(error)) {
+      return 'Cannot reach the server. Check your connection.';
+    }
+    if (body is Map && body['message'] is String) {
+      return body['message'] as String;
+    }
+    return 'Request failed (${error.response?.statusCode ?? 'network'}).';
+  }
+  if (error is FormatException) return error.message;
+  return 'The request could not be completed.';
+}
+
+class Session extends ChangeNotifier {
+  Session({
+    FlutterSecureStorage? storage,
+    this.authenticate,
+    Future<DeviceCache> Function(String)? openCache,
+  }) : vault = storage ?? const FlutterSecureStorage(),
+       openCache = openCache ?? DeviceCache.open;
+  final FlutterSecureStorage vault;
+  final Future<bool> Function(String)? authenticate;
+  final Future<DeviceCache> Function(String) openCache;
+  Future<bool> biometricCheck(String reason) =>
+      authenticate?.call(reason) ??
+      LocalAuthentication().authenticate(
+        localizedReason: reason,
+        options: const AuthenticationOptions(biometricOnly: true),
+      );
+  final dio = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 12),
+      receiveTimeout: const Duration(seconds: 25),
+      followRedirects: false,
+      headers: {'Accept': 'application/json'},
+    ),
+  );
+  Stage stage = Stage.splash;
+  String server = '', challenge = '', issue = '';
+  Json brand = {}, bootstrap = {}, _tokens = {};
+  bool remember = true, biometric = false, offline = false, askPush = false;
+  String _cacheKey = '';
+  DeviceCache? cache;
+  Future<void>? _refresh;
+  int epoch = 0;
+  List<MenuEntry> get menu => (bootstrap['menu'] as List? ?? [])
+      .map((x) => MenuEntry.fromJson(x as Json))
+      .toList();
+  bool feature(String key) => bootstrap['features']?[key] == true;
+  String get name =>
+      (brand['name'] as String?) ??
+      const String.fromEnvironment('APP_NAME', defaultValue: 'Perfex CRM');
+  void notifyNetwork() => notifyListeners();
+  void move(Stage next) {
+    stage = next;
+    notifyListeners();
+  }
+
+  Future<void> restore() async {
+    try {
+      server =
+          await vault.read(key: 'server') ??
+          const String.fromEnvironment('SERVER_URL');
+      if (server.isEmpty) {
+        move(Stage.connect);
+        return;
+      }
+      server = serverUri(server).toString();
+      final raw = await vault.read(key: 'session');
+      if (raw != null) {
+        final data = jsonDecode(raw) as Json;
+        if (data['server'] == server) {
+          _tokens = data['tokens'] as Json;
+          _cacheKey = data['cache_key'] as String;
+          biometric = data['biometric'] == true;
+          remember = true;
+          if (biometric) {
+            move(Stage.locked);
+            return;
+          }
+          await resume();
+          return;
+        }
+      }
+      await connect(server);
+    } catch (e) {
+      issue = errorText(e);
+      if (stage == Stage.splash) move(Stage.failure);
+    }
+  }
+
+  Future<void> unlock() async {
+    if (await biometricCheck('Unlock your CRM workspace')) await resume();
+  }
+
+  Future<void> enableBiometric(bool value) async {
+    if (value && !await biometricCheck('Enable biometric unlock')) return;
+    biometric = value;
+    await _persist();
+    notifyListeners();
+  }
+
+  Future<void> connect(String address) async {
+    final base = serverUri(address).toString();
+    final response = await dio.get<Json>(
+      '$base/api/flutter/v1/bootstrap/public',
+    );
+    if (response.data?['api_version'] != 1) {
+      throw const FormatException(
+        'This server does not provide the mobile connector.',
+      );
+    }
+    if (base != server || _tokens.isNotEmpty) await clear();
+    server = base;
+    brand = response.data!;
+    await vault.write(key: 'server', value: server);
+    await providers();
+  }
+
+  Future<void> providers() async {
+    await call('flutter/v1/auth/providers', auth: false);
+    move(Stage.login);
+  }
+
+  Future<dynamic> call(
+    String path, {
+    String method = 'GET',
+    Json? data,
+    Json? query,
+    bool auth = true,
+    Options? options,
+  }) async {
+    if (path.startsWith('/') || path.contains('..') || path.contains('://')) {
+      throw const FormatException('Invalid API path.');
+    }
+    final current = epoch, origin = server, bearer = _tokens['access_token'];
+    Future<Response<dynamic>> send() => dio.request<dynamic>(
+      '$origin/api/$path',
+      data: data,
+      queryParameters: query,
+      options: (options ?? Options()).copyWith(
+        method: method,
+        headers: {
+          ...?options?.headers,
+          if (auth) 'Authorization': 'Bearer ${_tokens['access_token']}',
+        },
+      ),
+    );
+    try {
+      final result = await send();
+      if (current != epoch) throw StateError('Session changed');
+      return result.data;
+    } on DioException catch (e) {
+      if (current != epoch) rethrow;
+      final status = e.response?.statusCode, body = e.response?.data;
+      if (status == 403 && body is Map && body['code'] == 'license_inactive') {
+        move(Stage.inactive);
+        rethrow;
+      }
+      if (status == 403 &&
+          (path == 'flutter/v1/bootstrap' ||
+              path.startsWith('flutter/v1/auth/'))) {
+        move(Stage.denied);
+        rethrow;
+      }
+      if (status != 401 || !auth) rethrow;
+      if (bearer == _tokens['access_token']) {
+        _refresh ??= _rotate(current).whenComplete(() => _refresh = null);
+        await _refresh;
+      }
+      if (current != epoch) throw StateError('Session changed');
+      final result = await send();
+      if (current != epoch) throw StateError('Session changed');
+      return result.data;
+    }
+  }
+
+  Future<void> _rotate(int current) async {
+    try {
+      final pair = await call(
+        'flutter/v1/auth/refresh',
+        auth: false,
+        method: 'POST',
+        data: {'refresh_token': _tokens['refresh_token']},
+      );
+      if (epoch != current) return;
+      _tokens = pair as Json;
+      await _persist();
+    } on DioException catch (e) {
+      if (epoch == current && e.response?.statusCode == 401) {
+        await clear();
+        move(Stage.login);
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> login(String email, String password) async {
+    final result =
+        await call(
+              'flutter/v1/auth/login',
+              method: 'POST',
+              auth: false,
+              data: {
+                'email': email.trim(),
+                'password': password,
+                'device': defaultTargetPlatform.name,
+              },
+            )
+            as Json;
+    if (result['two_factor_required'] == true) {
+      challenge = result['challenge'] as String;
+      move(Stage.challenge);
+      return;
+    }
+    await _accept(result);
+  }
+
+  Future<void> verify(String value, bool recovery) async {
+    try {
+      final result = await call(
+        'flutter/v1/auth/two-factor',
+        method: 'POST',
+        auth: false,
+        data: {
+          'challenge': challenge,
+          (recovery ? 'recovery_code' : 'code'): value.trim(),
+        },
+      );
+      await _accept(result as Json);
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 401) {
+        challenge = '';
+        move(Stage.login);
+        throw const FormatException('Verification expired. Sign in again.');
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> _accept(Json pair) async {
+    epoch++;
+    _tokens = pair;
+    challenge = '';
+    _cacheKey = await DeviceCache.newKey();
+    cache = await openCache(_cacheKey);
+    await cache!.clear();
+    await _persist();
+    askPush = true;
+    await resume();
+  }
+
+  Future<void> _persist() async {
+    if (remember) {
+      await vault.write(
+        key: 'session',
+        value: jsonEncode({
+          'server': server,
+          'tokens': _tokens,
+          'cache_key': _cacheKey,
+          'biometric': biometric,
+        }),
+      );
+    } else {
+      await vault.delete(key: 'session');
+    }
+  }
+
+  Future<void> resume() async {
+    cache ??= await openCache(_cacheKey);
+    try {
+      bootstrap = await call('flutter/v1/bootstrap') as Json;
+      offline = false;
+      await cache!.put('bootstrap', bootstrap);
+    } catch (e) {
+      if (!isOffline(e)) rethrow;
+      final previous = await cache!.read('bootstrap');
+      if (previous == null) rethrow;
+      bootstrap = previous as Json;
+      offline = true;
+    }
+    brand = bootstrap;
+    move(Stage.ready);
+  }
+
+  Future<void> retry() async {
+    if (_tokens.isEmpty) {
+      await connect(server);
+      return;
+    }
+    if (biometric && stage != Stage.ready) {
+      move(Stage.locked);
+      return;
+    }
+    await resume();
+  }
+
+  Future<void> logout() async {
+    try {
+      if (_tokens.isNotEmpty) {
+        await call('flutter/v1/auth/logout', method: 'POST');
+      }
+    } finally {
+      await clear();
+      move(Stage.login);
+    }
+  }
+
+  Future<void> clear() async {
+    epoch++;
+    _tokens = {};
+    bootstrap = {};
+    challenge = '';
+    askPush = false;
+    biometric = false;
+    offline = false;
+    await vault.delete(key: 'session');
+    await cache?.clear();
+    cache = null;
+    _cacheKey = '';
+  }
+}
