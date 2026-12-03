@@ -59,3 +59,5 @@ Use `apk` for an APK. The logo input accepts a public HTTPS PNG up to 4 MiB and 
 The macOS job compiles with signing disabled. Signed iOS distribution requires an Apple Developer team, a registered bundle ID, an appropriate distribution certificate and provisioning profile, client Firebase configuration and APNs setup for push. On the owner's signing system, configure Runner signing, archive with Xcode, and export/upload using the team's distribution method.
 
 Startup, scroll FPS, battery use, real Firebase delivery, biometric hardware and signed distribution are not run. Measure on a release build and record device/OS details when handset or device-farm access is available. Laravel staging checks belong to the connector's staging copy.
+
+For standalone Android downloads, dispatch with `build_type=apk` and `split_apks=true`. The artifact contains one installable APK per supported ABI. Use the arm64-v8a APK for a 64-bit ARM device. CI checks the signing certificate and the 25,000,000-byte limit for each file and lists its SHA-256 in the summary. The default APK is universal. AAB dispatch measures the complete bundle.
