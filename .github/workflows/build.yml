@@ -1,0 +1,108 @@
+name: Branded mobile build
+run-name: Perfex build ${{ inputs.build_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      build_id: {description: Builder run identifier, type: string, required: true}
+      app_name: {description: Launcher display name, type: string, required: true}
+      package_id: {description: Android application ID, type: string, required: true}
+      server_url: {description: HTTPS CRM base URL, type: string, required: true}
+      accent_color: {description: 'Accent as #RRGGBB', type: string, required: true}
+      logo_url: {description: Public HTTPS PNG URL, type: string, required: true}
+      version: {description: Version MAJOR.MINOR.PATCH+BUILD, type: string, required: true}
+      build_type:
+        description: Android artifact
+        type: choice
+        required: true
+        options: [apk, aab]
+permissions:
+  contents: read
+env:
+  BUILD_ID: ${{ inputs.build_id }}
+  APP_NAME: ${{ inputs.app_name }}
+  PACKAGE_ID: ${{ inputs.package_id }}
+  SERVER_URL: ${{ inputs.server_url }}
+  ACCENT_COLOR: ${{ inputs.accent_color }}
+  LOGO_URL: ${{ inputs.logo_url }}
+  VERSION: ${{ inputs.version }}
+  BUILD_TYPE: ${{ inputs.build_type }}
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    environment: android-release
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: python3 tool/branding.py --artwork
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter test
+      - name: Generate launcher and splash artwork
+        run: |
+          dart run flutter_launcher_icons -f "$RUNNER_TEMP/branding.yaml"
+          dart run flutter_native_splash:create --path="$RUNNER_TEMP/branding.yaml"
+      - name: Sign and build Android
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          FIREBASE_B64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/upload.jks"
+          for value in "$KEYSTORE_B64" "$FIREBASE_B64" "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_ALIAS" "$ANDROID_KEY_PASSWORD"; do
+            test -n "$value" || { echo 'Missing Android release secret'; exit 1; }
+            printf '::add-mask::%s\n' "$value"
+          done
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          printf '%s' "$FIREBASE_B64" | base64 --decode > android/app/google-services.json
+          target=apk
+          if [[ "$BUILD_TYPE" == aab ]]; then target=appbundle; fi
+          flutter build "$target" --release --build-name="${VERSION%+*}" --build-number="${VERSION##*+}" \
+            --dart-define="APP_NAME=$APP_NAME" --dart-define="SERVER_URL=$SERVER_URL" \
+            --dart-define="ACCENT_COLOR=$ACCENT_COLOR" --dart-define="APP_VERSION=$VERSION"
+      - name: Remove private build inputs
+        if: always()
+        run: rm -f -- android/app/google-services.json "$RUNNER_TEMP/upload.jks"
+      - name: Measure distribution artifact
+        id: measure
+        run: |
+          file=build/app/outputs/flutter-apk/app-release.apk
+          if [[ "$BUILD_TYPE" == aab ]]; then file=build/app/outputs/bundle/release/app-release.aab; fi
+          bytes=$(stat --format=%s -- "$file")
+          printf 'Release %s size: %s bytes (limit 25,000,000 bytes)\n' "$BUILD_TYPE" "$bytes" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Startup, scroll FPS and battery benchmarks: not run.\n' >> "$GITHUB_STEP_SUMMARY"
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+          test "$bytes" -le 25000000
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: perfex-${{ inputs.build_id }}-${{ inputs.build_type }}
+          path: ${{ steps.measure.outputs.file }}
+          if-no-files-found: error
+          retention-days: 3
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: python3 tool/branding.py
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: |
+          flutter build ios --release --no-codesign --build-name="${VERSION%+*}" --build-number="${VERSION##*+}" \
+            --dart-define="APP_NAME=$APP_NAME" --dart-define="SERVER_URL=$SERVER_URL" --dart-define="ACCENT_COLOR=$ACCENT_COLOR"
