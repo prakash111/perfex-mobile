@@ -12,7 +12,7 @@ if events.exists():
             event = json.loads(line)
         except ValueError:
             continue
-        if event.get("type") == "testDone":
+        if isinstance(event, dict) and event.get("type") == "testDone":
             if event.get("hidden"):
                 hidden.add(event["testID"])
             rows[event["testID"]] = "skipped" if event.get("skipped") else event["result"]
