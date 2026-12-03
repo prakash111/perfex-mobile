@@ -28,10 +28,8 @@ dependencies:
   fl_chart: 0.69.2
   cached_network_image: 4.1.1
   table_calendar: 3.3.0
-  file_picker: 11.0.3
   image_picker: 1.2.4
   url_launcher: 6.3.3
-  share_plus: 12.0.2
   google_fonts: 9.0.0
   http: 1.6.0
 dev_dependencies:
