@@ -147,7 +147,7 @@ void main() {
         'tagline': 'Your business, in your pocket',
       };
     await render(tester, AuthScreen(session));
-    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text(session.name), findsOneWidget);
     expect(find.text('Sign in'), findsOneWidget);
     await expectLater(
       find.byType(Scaffold),
@@ -215,13 +215,15 @@ void main() {
   testWidgets('Flutter intro keeps the monogram when the workspace is ready', (
     tester,
   ) async {
-    final session = Session()..server = 'https://crm.example.com';
+    final session = Session()
+      ..server = 'https://crm.example.com'
+      ..brand = {'name': 'ZooM CRM', 'tagline': 'Work from anywhere'};
     await render(tester, AuthScreen(session));
-    expect(find.text('Your business, in your pocket'), findsOneWidget);
+    expect(find.text('Work from anywhere'), findsOneWidget);
     session.move(Stage.login);
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 250));
-    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text(session.name), findsOneWidget);
     expect(find.text('Z'), findsOneWidget);
   });
 

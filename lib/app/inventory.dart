@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../core/session.dart';
+import '../shared/record_inputs.dart';
 import '../shared/widgets.dart';
 
 class InventoryView extends StatefulWidget {
@@ -95,6 +96,28 @@ class _InventoryViewState extends State<InventoryView> {
     super.dispose();
   }
 
+  Future<void> selectWarehouse() async {
+    final selected = await pickRecord(
+      context,
+      title: 'Select warehouse',
+      selected: warehouse,
+      load: (query) async => warehouses
+          .whereType<Json>()
+          .where((row) => matchesOption(row, query))
+          .toList(),
+    );
+    if (!mounted || selected == null) return;
+    setState(() => warehouse = selected['id'] as int?);
+    unawaited(load());
+  }
+
+  String get warehouseLabel {
+    for (final row in warehouses) {
+      if (row['id'] == warehouse) return row['name'].toString();
+    }
+    return 'All warehouses';
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!widget.session.inventoryAvailable) return const SizedBox.shrink();
@@ -131,22 +154,10 @@ class _InventoryViewState extends State<InventoryView> {
             ),
           ),
           if (warehouses.isNotEmpty)
-            DropdownButton<int>(
-              isExpanded: true,
-              value: warehouse,
-              hint: const Text('All warehouses'),
-              items: [
-                const DropdownMenuItem<int>(child: Text('All warehouses')),
-                for (final row in warehouses)
-                  DropdownMenuItem<int>(
-                    value: row['id'] as int,
-                    child: Text(row['name'].toString()),
-                  ),
-              ],
-              onChanged: (value) {
-                setState(() => warehouse = value);
-                unawaited(load());
-              },
+            ListTile(
+              title: Text(warehouseLabel),
+              trailing: const Icon(Icons.expand_more),
+              onTap: selectWarehouse,
             ),
           if (busy) const LinearProgressIndicator(),
           if (error case final failure?)

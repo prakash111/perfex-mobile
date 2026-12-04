@@ -60,6 +60,31 @@ class MobilePush {
     session.dismissPushPrompt();
   }
 
+  Future<Json> choices() async {
+    final response = await session.call('flutter/v1/notification-preferences');
+    return Map<String, dynamic>.from(response['events'] as Map);
+  }
+
+  Future<void> saveChoices(Map<String, bool> categories) async {
+    final current = await choices();
+    final events = <String, Json>{};
+    for (final entry in current.entries) {
+      final category = pushCategory(entry.key);
+      if (category != null &&
+          categories.containsKey(category) &&
+          entry.value['push'] is bool) {
+        events[entry.key] = {'push': categories[category]};
+      }
+    }
+    if (events.isNotEmpty) {
+      await session.call(
+        'flutter/v1/notification-preferences',
+        method: 'PUT',
+        data: {'events': events},
+      );
+    }
+  }
+
   Future<void> restore() =>
       _restoring ??= _restore().whenComplete(() => _restoring = null);
 
@@ -207,14 +232,28 @@ class MobilePush {
   }
 }
 
+String? pushCategory(String event) {
+  if (event.contains('mention')) return 'Mentions';
+  if (event.startsWith('ticket-')) return 'Tickets';
+  if (event.contains('payment')) return 'Payments';
+  if (event.startsWith('task-') || event.startsWith('portal-task-')) {
+    return 'Tasks';
+  }
+  return null;
+}
+
 class PushPermissionScreen extends StatefulWidget {
   const PushPermissionScreen({
     required this.enable,
     required this.skip,
+    this.loadChoices,
+    this.saveChoices,
     super.key,
   });
   final Future<bool> Function() enable;
   final VoidCallback skip;
+  final Future<Json> Function()? loadChoices;
+  final Future<void> Function(Map<String, bool>)? saveChoices;
 
   @override
   State<PushPermissionScreen> createState() => _PushPermissionState();
@@ -223,10 +262,49 @@ class PushPermissionScreen extends StatefulWidget {
 class _PushPermissionState extends State<PushPermissionScreen> {
   bool busy = false;
 
-  Future<void> allow() async {
+  final categories = <String, bool>{
+    'Payments': true,
+    'Tasks': true,
+    'Tickets': true,
+    'Mentions': true,
+  };
+  final edited = <String, bool>{};
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(restoreChoices());
+  }
+
+  Future<void> restoreChoices() async {
+    try {
+      final events = await widget.loadChoices?.call();
+      if (!mounted || events == null) return;
+      final settings = <String, List<bool>>{};
+      for (final entry in events.entries) {
+        final category = pushCategory(entry.key);
+        final value = entry.value['push'];
+        if (category != null && value is bool) {
+          settings.putIfAbsent(category, () => []).add(value);
+        }
+      }
+      setState(() {
+        for (final entry in settings.entries) {
+          if (!edited.containsKey(entry.key)) {
+            categories[entry.key] = entry.value.any((enabled) => enabled);
+          }
+        }
+      });
+    } catch (_) {
+      // The permission prompt can still display while offline.
+    }
+  }
+
+  Future<void> finish({required bool enable}) async {
     setState(() => busy = true);
     try {
-      final allowed = await widget.enable();
+      if (edited.isNotEmpty) await widget.saveChoices?.call(edited);
+      final allowed = !enable || await widget.enable();
       if (!mounted) return;
       if (allowed) {
         widget.skip();
@@ -234,7 +312,9 @@ class _PushPermissionState extends State<PushPermissionScreen> {
         toast(context, 'Notifications are off for this device.');
       }
     } catch (_) {
-      if (mounted) toast(context, 'Couldn’t enable push notifications.');
+      if (mounted) {
+        toast(context, 'Couldn’t save notification settings. Try again.');
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -258,40 +338,28 @@ class _PushPermissionState extends State<PushPermissionScreen> {
               Surface(
                 child: Column(
                   children: [
-                    for (final (index, item) in [
-                      (
-                        'Payment received',
-                        'An invoice payment was recorded',
-                        Icons.payments_outlined,
-                        const Color(0xff168245),
-                      ),
-                      (
-                        'Task assigned to you',
-                        'A teammate assigned you a task',
-                        Icons.assignment_outlined,
-                        violet,
-                      ),
-                      (
-                        'New support ticket',
-                        'A customer opened a ticket',
-                        Icons.confirmation_number_outlined,
-                        amber,
-                      ),
-                    ].indexed)
-                      RecordTile(
-                        title: item.$1,
-                        subtitle: item.$2,
-                        icon: item.$3,
-                        color: item.$4,
-                        animationOrder: index,
+                    for (final entry in categories.entries)
+                      SwitchListTile(
+                        title: Text(entry.key),
+                        value: entry.value,
+                        onChanged: busy
+                            ? null
+                            : (value) => setState(() {
+                                categories[entry.key] = value;
+                                edited[entry.key] = value;
+                              }),
                       ),
                   ],
                 ),
               ),
               const SizedBox(height: 14),
-              GradientButton('Allow notifications', allow, busy: busy),
+              GradientButton(
+                'Allow notifications',
+                () => finish(enable: true),
+                busy: busy,
+              ),
               TextButton(
-                onPressed: busy ? null : widget.skip,
+                onPressed: busy ? null : () => finish(enable: false),
                 child: const Text('Not now'),
               ),
             ],
