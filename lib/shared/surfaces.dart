@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'motion.dart';
 
 const violet = Color(0xff7c3aed);
 const cyan = Color(0xff0891b2);
@@ -133,8 +134,10 @@ class RecordTile extends StatelessWidget {
     this.onTap,
     this.icon,
     this.color,
+    this.animationOrder = 0,
     super.key,
   });
+  final int animationOrder;
   final String title;
   final String? subtitle;
   final Widget? trailing;
@@ -154,7 +157,7 @@ class RecordTile extends StatelessWidget {
         .map((part) => String.fromCharCode(part.runes.first))
         .join()
         .toUpperCase();
-    return Padding(
+    return Reveal(order: animationOrder, child: Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Surface(
         padding: EdgeInsets.zero,
@@ -222,6 +225,43 @@ class RecordTile extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    ));
+  }
+}
+
+class ProfileHero extends StatelessWidget {
+  const ProfileHero({required this.name, this.subtitle, super.key});
+  final String name;
+  final String? subtitle;
+
+  @override
+  Widget build(BuildContext context) {
+    final initials = name.trim().split(RegExp(r'\s+')).where((text) => text.isNotEmpty).take(2)
+        .map((text) => String.fromCharCode(text.runes.first)).join().toUpperCase();
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Theme.of(context).colorScheme.primary, violet, cyan],
+        ),
+      ),
+      child: Column(
+        spacing: 8,
+        children: [
+          Container(
+            width: 54,
+            height: 54,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(19)),
+            child: Text(initials, style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w800)),
+          ),
+          Text(name, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800)),
+          if (subtitle != null) Text(subtitle!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+        ],
       ),
     );
   }

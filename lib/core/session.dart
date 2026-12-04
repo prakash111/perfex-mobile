@@ -102,6 +102,26 @@ class Session extends ChangeNotifier {
   List<MenuEntry> get menu => (bootstrap['menu'] as List? ?? [])
       .map((x) => MenuEntry.fromJson(x as Json))
       .toList();
+  Json? taskTimer;
+  void trackTask(Json? timer) {
+    taskTimer = timer;
+    notifyListeners();
+  }
+
+  Brightness? brightness;
+  String? accentOverride;
+
+  void appearance({Brightness? mode, String? accent}) {
+    if (mode != null) brightness = mode;
+    if (accent != null) accentOverride = accent.isEmpty ? null : accent;
+    notifyListeners();
+  }
+
+  void dismissPushPrompt() {
+    askPush = false;
+    notifyListeners();
+  }
+
   bool feature(String key) => bootstrap['features']?[key] == true;
   String get name =>
       (brand['name'] as String?) ??
@@ -156,7 +176,7 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> connect(String address) async {
+  Future<Json> discover(String address) async {
     final base = serverUri(address).toString();
     final Response<Json> response;
     try {
@@ -177,9 +197,15 @@ class Session extends ChangeNotifier {
         'This server does not provide the mobile connector.',
       );
     }
+    return response.data!;
+  }
+
+  Future<void> connect(String address) async {
+    final base = serverUri(address).toString();
+    final branding = await discover(base);
     if (base != server || _tokens.isNotEmpty) await clear();
     server = base;
-    brand = response.data!;
+    brand = branding;
     await vault.write(key: 'server', value: server);
     await providers();
   }
@@ -377,6 +403,7 @@ class Session extends ChangeNotifier {
     epoch++;
     _tokens = {};
     bootstrap = {};
+    taskTimer = null;
     challenge = '';
     askPush = false;
     biometric = false;
