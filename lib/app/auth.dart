@@ -7,7 +7,13 @@ import '../shared/surfaces.dart';
 import '../shared/widgets.dart';
 
 class AuthBackdrop extends StatefulWidget {
-  const AuthBackdrop(this.title, this.subtitle, {this.logo, this.splash = false, super.key});
+  const AuthBackdrop(
+    this.title,
+    this.subtitle, {
+    this.logo,
+    this.splash = false,
+    super.key,
+  });
   final String title, subtitle;
   final String? logo;
   final bool splash;
@@ -18,7 +24,10 @@ class AuthBackdrop extends StatefulWidget {
 
 class _BackdropState extends State<AuthBackdrop>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  late final motion = AnimationController(vsync: this, duration: const Duration(seconds: 12));
+  late final motion = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 12),
+  );
   bool resumed = true;
 
   @override
@@ -28,8 +37,11 @@ class _BackdropState extends State<AuthBackdrop>
   }
 
   void updateMotion() {
-    final animate = resumed && TickerMode.valuesOf(context).enabled &&
-        !MediaQuery.disableAnimationsOf(context) && (ModalRoute.of(context)?.isCurrent ?? true);
+    final animate =
+        resumed &&
+        TickerMode.valuesOf(context).enabled &&
+        !MediaQuery.disableAnimationsOf(context) &&
+        (ModalRoute.of(context)?.isCurrent ?? true);
     if (animate && !motion.isAnimating) {
       motion.repeat();
     } else if (!animate) {
@@ -60,8 +72,17 @@ class _BackdropState extends State<AuthBackdrop>
   Widget build(BuildContext context) {
     final primary = Theme.of(context).colorScheme.primary;
     final logo = Uri.tryParse(widget.logo ?? '');
-    final letter = widget.title.isEmpty ? 'P' : String.fromCharCode(widget.title.runes.first).toUpperCase();
-    final mark = Text(letter, style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w800));
+    final letter = widget.title.isEmpty
+        ? 'P'
+        : String.fromCharCode(widget.title.runes.first).toUpperCase();
+    final mark = Text(
+      letter,
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 34,
+        fontWeight: FontWeight.w800,
+      ),
+    );
     return ClipRect(
       child: Stack(
         fit: StackFit.expand,
@@ -71,7 +92,11 @@ class _BackdropState extends State<AuthBackdrop>
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [Color.lerp(primary, const Color(0xff0a0d1f), .32)!, const Color(0xff312e81), const Color(0xff0f172a)],
+                colors: [
+                  Color.lerp(primary, const Color(0xff0a0d1f), .32)!,
+                  const Color(0xff312e81),
+                  const Color(0xff0f172a),
+                ],
               ),
             ),
           ),
@@ -92,28 +117,70 @@ class _BackdropState extends State<AuthBackdrop>
                       color: Colors.white.withValues(alpha: .16),
                       borderRadius: BorderRadius.circular(26),
                       border: Border.all(color: Colors.white38),
-                      boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 24, offset: Offset(0, 9))],
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Colors.black26,
+                          blurRadius: 24,
+                          offset: Offset(0, 9),
+                        ),
+                      ],
                     ),
                     child: logo?.scheme == 'https'
-                        ? Image.network(logo.toString(), errorBuilder: (_, _, _) => mark)
+                        ? Image.network(
+                            logo.toString(),
+                            errorBuilder: (_, _, _) => mark,
+                          )
                         : mark,
                   ),
-                  Text(widget.title, textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: widget.splash ? 31 : 24, fontWeight: FontWeight.w800)),
+                  Text(
+                    widget.title,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: widget.splash ? 31 : 24,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                   if (widget.subtitle.isNotEmpty)
-                    Text(widget.subtitle, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                    Text(
+                      widget.subtitle,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 13,
+                      ),
+                    ),
                   if (widget.splash)
                     const Padding(
                       padding: EdgeInsets.only(top: 12),
-                      child: SizedBox.square(dimension: 22, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2)),
+                      child: SizedBox.square(
+                        dimension: 22,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
+                      ),
                     ),
                 ],
               ),
             ),
           ),
-          const Align(alignment: Alignment(-.73, -.42), child: _FloatingIcon(Icons.show_chart)),
-          const Align(alignment: Alignment(.74, -.55), child: _FloatingIcon(Icons.chat_bubble_outline)),
-          const Align(alignment: Alignment(-.62, .5), child: _FloatingIcon(Icons.receipt_long_outlined)),
-          const Align(alignment: Alignment(.67, .43), child: _FloatingIcon(Icons.calendar_month_outlined)),
+          const Align(
+            alignment: Alignment(-.73, -.42),
+            child: _FloatingIcon(Icons.show_chart),
+          ),
+          const Align(
+            alignment: Alignment(.74, -.55),
+            child: _FloatingIcon(Icons.chat_bubble_outline),
+          ),
+          const Align(
+            alignment: Alignment(-.62, .5),
+            child: _FloatingIcon(Icons.receipt_long_outlined),
+          ),
+          const Align(
+            alignment: Alignment(.67, .43),
+            child: _FloatingIcon(Icons.calendar_month_outlined),
+          ),
         ],
       ),
     );
@@ -127,7 +194,10 @@ class _FloatingIcon extends StatelessWidget {
   Widget build(BuildContext context) => ExcludeSemantics(
     child: Container(
       padding: const EdgeInsets.all(7),
-      decoration: BoxDecoration(color: Colors.white12, borderRadius: BorderRadius.circular(11)),
+      decoration: BoxDecoration(
+        color: Colors.white12,
+        borderRadius: BorderRadius.circular(11),
+      ),
       child: Icon(icon, color: Colors.white70, size: 18),
     ),
   );
@@ -147,29 +217,46 @@ class _AuthPattern extends CustomPainter {
     ]) {
       final point = item.$1 + Offset(16 * math.sin(time), 10 * math.cos(time));
       final radius = size.width * .48;
-      canvas.drawCircle(point, radius, Paint()..shader = RadialGradient(
-        colors: [item.$2.withValues(alpha: .42), Colors.transparent],
-      ).createShader(Rect.fromCircle(center: point, radius: radius)));
+      canvas.drawCircle(
+        point,
+        radius,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [item.$2.withValues(alpha: .42), Colors.transparent],
+          ).createShader(Rect.fromCircle(center: point, radius: radius)),
+      );
     }
 
     final drift = 10 * math.sin(time);
     for (var x = 12.0; x < size.width; x += 22) {
       for (var y = 0.0; y < size.height; y += 22) {
         final point = Offset(x + drift, y + drift);
-        final fade = (1 - (point - center).distance / (size.width * .58)).clamp(0.0, 1.0);
-        canvas.drawCircle(point, 1.15, Paint()..color = Colors.white.withValues(alpha: .32 * fade));
+        final fade = (1 - (point - center).distance / (size.width * .58)).clamp(
+          0.0,
+          1.0,
+        );
+        canvas.drawCircle(
+          point,
+          1.15,
+          Paint()..color = Colors.white.withValues(alpha: .32 * fade),
+        );
       }
     }
     for (final ring in [60.0, 95.0, 130.0]) {
-      canvas.drawCircle(center, ring + 5 * math.sin(time + ring), Paint()
-        ..color = Colors.white24
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.2);
+      canvas.drawCircle(
+        center,
+        ring + 5 * math.sin(time + ring),
+        Paint()
+          ..color = Colors.white24
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2,
+      );
     }
   }
 
   @override
-  bool shouldRepaint(_AuthPattern oldDelegate) => oldDelegate.animation != animation;
+  bool shouldRepaint(_AuthPattern oldDelegate) =>
+      oldDelegate.animation != animation;
 }
 
 class AuthScreen extends StatefulWidget {
@@ -230,7 +317,10 @@ class _AuthState extends State<AuthScreen> {
   });
 
   void resetPassword() => run(() async {
-    final url = Uri.parse(session.brand['forgot_password_url'] ?? '${session.server}/admin/forgot-password');
+    final url = Uri.parse(
+      session.brand['forgot_password_url'] ??
+          '${session.server}/admin/forgot-password',
+    );
     if (url.origin != Uri.parse(session.server).origin ||
         !await launchUrl(url, mode: LaunchMode.externalApplication)) {
       throw const FormatException('Cannot open password reset.');
@@ -245,7 +335,11 @@ class _AuthState extends State<AuthScreen> {
       if (stage == Stage.splash) {
         return Scaffold(
           backgroundColor: const Color(0xff0f172a),
-          body: AuthBackdrop(session.name, 'Connecting to your workspace', splash: true),
+          body: AuthBackdrop(
+            session.name,
+            'Connecting to your workspace',
+            splash: true,
+          ),
         );
       }
 
@@ -268,11 +362,15 @@ class _AuthState extends State<AuthScreen> {
                           height: login ? 270 : 210,
                           child: AuthBackdrop(
                             login ? session.name : 'Connect your CRM',
-                            login ? (session.brand['tagline'] as String? ?? '').isEmpty
-                                ? 'Your business, in your pocket'
-                                : session.brand['tagline'] as String
+                            login
+                                ? (session.brand['tagline'] as String? ?? '')
+                                          .isEmpty
+                                      ? 'Your business, in your pocket'
+                                      : session.brand['tagline'] as String
                                 : 'Enter your Perfex CRM Next address',
-                            logo: login ? session.brand['logo_url'] as String? : null,
+                            logo: login
+                                ? session.brand['logo_url'] as String?
+                                : null,
                           ),
                         ),
                       Transform.translate(
@@ -280,10 +378,17 @@ class _AuthState extends State<AuthScreen> {
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             color: Theme.of(context).scaffoldBackgroundColor,
-                            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(28),
+                            ),
                           ),
                           child: Padding(
-                            padding: EdgeInsets.fromLTRB(20, hero ? 23 : 42, 20, 16),
+                            padding: EdgeInsets.fromLTRB(
+                              20,
+                              hero ? 23 : 42,
+                              20,
+                              16,
+                            ),
                             child: AutofillGroup(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -295,15 +400,36 @@ class _AuthState extends State<AuthScreen> {
                                       controller: address,
                                       keyboardType: TextInputType.url,
                                       textInputAction: TextInputAction.go,
-                                      decoration: const InputDecoration(labelText: 'CRM server URL', hintText: 'crm.yourcompany.com', prefixIcon: Icon(Icons.language)),
-                                      onSubmitted: (_) => run(() => session.connect(address.text)),
+                                      decoration: const InputDecoration(
+                                        labelText: 'CRM server URL',
+                                        hintText: 'crm.yourcompany.com',
+                                        prefixIcon: Icon(Icons.language),
+                                      ),
+                                      onSubmitted: (_) => run(
+                                        () => session.connect(address.text),
+                                      ),
                                     ),
-                                    GradientButton('Connect', () => run(() => session.connect(address.text)), busy: busy),
+                                    GradientButton(
+                                      'Connect',
+                                      () => run(
+                                        () => session.connect(address.text),
+                                      ),
+                                      busy: busy,
+                                    ),
                                   ],
-                                  if (stage == Stage.challenge) ...challengeFields(context),
-                                  if (!hero && stage != Stage.challenge) ...statusFields(context, stage),
+                                  if (stage == Stage.challenge)
+                                    ...challengeFields(context),
+                                  if (!hero && stage != Stage.challenge)
+                                    ...statusFields(context, stage),
                                   if (!connect)
-                                    TextButton(onPressed: busy ? null : changeServer, child: Text(login ? '${Uri.tryParse(session.server)?.host ?? session.server} · Change server' : 'Change server')),
+                                    TextButton(
+                                      onPressed: busy ? null : changeServer,
+                                      child: Text(
+                                        login
+                                            ? '${Uri.tryParse(session.server)?.host ?? session.server} · Change server'
+                                            : 'Change server',
+                                      ),
+                                    ),
                                 ],
                               ),
                             ),
@@ -322,7 +448,12 @@ class _AuthState extends State<AuthScreen> {
   );
 
   List<Widget> loginFields(BuildContext context) => [
-    Text('Welcome back', style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+    Text(
+      'Welcome back',
+      style: Theme.of(
+        context,
+      ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+    ),
     const Text('Sign in to continue'),
     TextField(
       controller: email,
@@ -340,7 +471,11 @@ class _AuthState extends State<AuthScreen> {
       decoration: InputDecoration(
         labelText: 'Password',
         suffixIcon: IconButton(
-          icon: Icon(showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+          icon: Icon(
+            showPassword
+                ? Icons.visibility_off_outlined
+                : Icons.visibility_outlined,
+          ),
           tooltip: showPassword ? 'Hide password' : 'Show password',
           onPressed: () => setState(() => showPassword = !showPassword),
         ),
@@ -356,56 +491,118 @@ class _AuthState extends State<AuthScreen> {
             mainAxisSize: MainAxisSize.min,
             spacing: 8,
             children: [
-              Switch(value: session.remember, onChanged: (value) => setState(() => session.remember = value)),
+              Switch(
+                value: session.remember,
+                onChanged: (value) => setState(() => session.remember = value),
+              ),
               const Text('Remember me', style: TextStyle(fontSize: 12)),
             ],
           ),
         ),
-        TextButton(onPressed: busy ? null : resetPassword, child: const Text('Forgot password?')),
+        TextButton(
+          onPressed: busy ? null : resetPassword,
+          child: const Text('Forgot password?'),
+        ),
       ],
     ),
     GradientButton('Sign in', signIn, busy: busy),
   ];
 
   List<Widget> challengeFields(BuildContext context) => [
-    _intro(context, Icons.phonelink_lock_outlined, 'Enter your 2-step code', recovery ? 'Use a recovery code from your CRM account.' : 'Enter the six-digit code from your authenticator app.'),
+    _intro(
+      context,
+      Icons.phonelink_lock_outlined,
+      'Enter your 2-step code',
+      recovery
+          ? 'Use a recovery code from your CRM account.'
+          : 'Enter the six-digit code from your authenticator app.',
+    ),
     TextField(
       controller: code,
       keyboardType: recovery ? TextInputType.text : TextInputType.number,
-      inputFormatters: recovery ? null : [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+      inputFormatters: recovery
+          ? null
+          : [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(6),
+            ],
       autofillHints: recovery ? null : const [AutofillHints.oneTimeCode],
       textAlign: TextAlign.center,
-      style: recovery ? null : const TextStyle(fontSize: 24, letterSpacing: 10, fontWeight: FontWeight.w700),
-      decoration: InputDecoration(labelText: recovery ? 'Recovery code' : 'Authenticator code', hintText: recovery ? null : '000000', floatingLabelAlignment: FloatingLabelAlignment.center),
+      style: recovery
+          ? null
+          : const TextStyle(
+              fontSize: 24,
+              letterSpacing: 10,
+              fontWeight: FontWeight.w700,
+            ),
+      decoration: InputDecoration(
+        labelText: recovery ? 'Recovery code' : 'Authenticator code',
+        hintText: recovery ? null : '000000',
+        floatingLabelAlignment: FloatingLabelAlignment.center,
+      ),
       onSubmitted: (_) => run(() => session.verify(code.text, recovery)),
     ),
-    GradientButton('Verify & continue', () => run(() => session.verify(code.text, recovery)), busy: busy),
+    GradientButton(
+      'Verify & continue',
+      () => run(() => session.verify(code.text, recovery)),
+      busy: busy,
+    ),
     TextButton(
-      onPressed: () => setState(() { recovery = !recovery; code.clear(); }),
+      onPressed: () => setState(() {
+        recovery = !recovery;
+        code.clear();
+      }),
       child: Text(recovery ? 'Use authenticator' : 'Use recovery code'),
     ),
   ];
 
   List<Widget> statusFields(BuildContext context, Stage stage) {
     final (icon, title, message) = switch (stage) {
-      Stage.inactive => (Icons.vpn_key_outlined, 'Mobile access is inactive', 'Ask your CRM administrator to activate the mobile connector.'),
-      Stage.denied => (Icons.lock_outline, 'API access denied', 'Ask your administrator for staff API access.'),
-      Stage.locked => (Icons.fingerprint, 'Unlock workspace', 'Use biometrics to continue to your CRM.'),
+      Stage.inactive => (
+        Icons.vpn_key_outlined,
+        'Mobile access is inactive',
+        'Ask your CRM administrator to activate the mobile connector.',
+      ),
+      Stage.denied => (
+        Icons.lock_outline,
+        'API access denied',
+        'Ask your administrator for staff API access.',
+      ),
+      Stage.locked => (
+        Icons.fingerprint,
+        'Unlock workspace',
+        'Use biometrics to continue to your CRM.',
+      ),
       _ => (Icons.cloud_off_outlined, 'Connection failed', session.issue),
     };
     return [
       _intro(context, icon, title, message),
-      GradientButton(stage == Stage.locked ? 'Unlock' : 'Retry', () => run(stage == Stage.locked ? session.unlock : session.retry), busy: busy),
+      GradientButton(
+        stage == Stage.locked ? 'Unlock' : 'Retry',
+        () => run(stage == Stage.locked ? session.unlock : session.retry),
+        busy: busy,
+      ),
     ];
   }
 
-  Widget _intro(BuildContext context, IconData icon, String title, String message) => Padding(
+  Widget _intro(
+    BuildContext context,
+    IconData icon,
+    String title,
+    String message,
+  ) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 12),
     child: Column(
       spacing: 10,
       children: [
         Icon(icon, size: 54, color: Theme.of(context).colorScheme.primary),
-        Text(title, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: Theme.of(
+            context,
+          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+        ),
         Text(message, textAlign: TextAlign.center),
       ],
     ),

@@ -38,7 +38,13 @@ Json schemaValues(List<Json> fields, Map values) => {
 };
 
 class RecordForm extends StatefulWidget {
-  const RecordForm(this.repo, this.fields, this.row, {this.resourceLabel, super.key});
+  const RecordForm(
+    this.repo,
+    this.fields,
+    this.row, {
+    this.resourceLabel,
+    super.key,
+  });
   final String? resourceLabel;
   final GenericResourceRepository repo;
   final List<Json> fields;
@@ -297,9 +303,11 @@ class _FormState extends State<RecordForm> {
   @override
   Widget build(BuildContext c) => Scaffold(
     appBar: AppBar(
-      title: Text(widget.row == null
-          ? 'New ${widget.resourceLabel ?? 'record'}'
-          : 'Edit ${widget.resourceLabel ?? 'record'}'),
+      title: Text(
+        widget.row == null
+            ? 'New ${widget.resourceLabel ?? 'record'}'
+            : 'Edit ${widget.resourceLabel ?? 'record'}',
+      ),
     ),
     body: Form(
       key: form,

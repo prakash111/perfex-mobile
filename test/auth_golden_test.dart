@@ -10,55 +10,95 @@ import 'package:perfex_mobile/core/session.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
-    final font = FontLoader('Inter')..addFont(rootBundle.load('assets/fonts/Inter.ttf'));
+    final font = FontLoader('Inter')
+      ..addFont(rootBundle.load('assets/fonts/Inter.ttf'));
     await font.load();
   });
 
   for (final variant in ['phone', 'tablet', 'dark', 'reduced-motion']) {
     testWidgets('Connect server on $variant', (tester) async {
-      await render(tester, AuthScreen(Session()..stage = Stage.connect), variant: variant);
-      await expectLater(find.byType(Scaffold), matchesGoldenFile('goldens/connect-$variant.png'));
+      await render(
+        tester,
+        AuthScreen(Session()..stage = Stage.connect),
+        variant: variant,
+      );
+      await expectLater(
+        find.byType(Scaffold),
+        matchesGoldenFile('goldens/connect-$variant.png'),
+      );
     });
   }
 
-  testWidgets('Staff sign-in uses the prototype hero and form sheet', (tester) async {
+  testWidgets('Staff sign-in uses the prototype hero and form sheet', (
+    tester,
+  ) async {
     final session = Session()
       ..stage = Stage.login
       ..server = 'https://crm.example.com'
-      ..brand = {'name': 'Acme CRM', 'tagline': 'Your business, in your pocket'};
+      ..brand = {
+        'name': 'Acme CRM',
+        'tagline': 'Your business, in your pocket',
+      };
     await render(tester, AuthScreen(session));
     expect(find.text('Welcome back'), findsOneWidget);
     expect(find.text('Sign in'), findsOneWidget);
-    await expectLater(find.byType(Scaffold), matchesGoldenFile('goldens/login-phone.png'));
+    await expectLater(
+      find.byType(Scaffold),
+      matchesGoldenFile('goldens/login-phone.png'),
+    );
   });
 
-  testWidgets('Dashboard displays live metric cards and navigation', (tester) async {
+  testWidgets('Dashboard displays live metric cards and navigation', (
+    tester,
+  ) async {
     await render(tester, Workspace(session: _PreviewSession()));
     expect(find.text('Due today'), findsOneWidget);
     expect(find.text('Review invoice'), findsOneWidget);
     expect(find.text('More'), findsOneWidget);
-    await expectLater(find.byType(Scaffold), matchesGoldenFile('goldens/dashboard-phone.png'));
+    await expectLater(
+      find.byType(Scaffold),
+      matchesGoldenFile('goldens/dashboard-phone.png'),
+    );
   });
 
-  testWidgets('Leads list displays search, status pills and records', (tester) async {
-    await render(tester, Workspace(session: _PreviewSession(), section: 'leads'));
+  testWidgets('Leads list displays search, status pills and records', (
+    tester,
+  ) async {
+    await render(
+      tester,
+      Workspace(session: _PreviewSession(), section: 'leads'),
+    );
     expect(find.text('Acme Industries'), findsOneWidget);
     expect(find.text('Search leads…'), findsOneWidget);
-    await expectLater(find.byType(Scaffold), matchesGoldenFile('goldens/leads-phone.png'));
+    await expectLater(
+      find.byType(Scaffold),
+      matchesGoldenFile('goldens/leads-phone.png'),
+    );
   });
 }
 
-Future<void> render(WidgetTester tester, Widget child, {String variant = 'phone'}) async {
+Future<void> render(
+  WidgetTester tester,
+  Widget child, {
+  String variant = 'phone',
+}) async {
   tester.view.devicePixelRatio = 1;
-  tester.view.physicalSize = variant == 'tablet' ? const Size(820, 1180) : const Size(390, 844);
+  tester.view.physicalSize = variant == 'tablet'
+      ? const Size(820, 1180)
+      : const Size(390, 844);
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(
     MaterialApp(
-      theme: appTheme(const Color(0xff4f46e5), variant == 'dark' ? Brightness.dark : Brightness.light),
+      theme: appTheme(
+        const Color(0xff4f46e5),
+        variant == 'dark' ? Brightness.dark : Brightness.light,
+      ),
       home: Builder(
         builder: (context) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(disableAnimations: variant == 'reduced-motion'),
+          data: MediaQuery.of(
+            context,
+          ).copyWith(disableAnimations: variant == 'reduced-motion'),
           child: child,
         ),
       ),
@@ -75,15 +115,25 @@ class _PreviewSession extends Session {
     bootstrap = {
       'menu': [
         for (final name in ['leads', 'tasks', 'invoices'])
-          {'name': name, 'label': '${name[0].toUpperCase()}${name.substring(1)}'},
+          {
+            'name': name,
+            'label': '${name[0].toUpperCase()}${name.substring(1)}',
+          },
       ],
-      'permissions': {'leads': {'create': true}},
+      'permissions': {
+        'leads': {'create': true},
+      },
     };
   }
 
   @override
-  Future<dynamic> call(String path, {
-    String method = 'GET', Json? data, Json? query, bool auth = true, Options? options,
+  Future<dynamic> call(
+    String path, {
+    String method = 'GET',
+    Json? data,
+    Json? query,
+    bool auth = true,
+    Options? options,
   }) async => switch (path) {
     'flutter/v1/dashboard' => {
       'widgets': [
@@ -93,7 +143,9 @@ class _PreviewSession extends Session {
           'visualization': 'line',
           'totals': {'revenue': 'USD 28,540', 'outstanding': 'USD 4,280'},
           'chart': {
-            'series': [{'field': 'v0', 'key': 'revenue', 'label': 'Revenue'}],
+            'series': [
+              {'field': 'v0', 'key': 'revenue', 'label': 'Revenue'},
+            ],
             'data': [
               {'label': 'Oct', 'v0': 8200},
               {'label': 'Nov', 'v0': 7800},
@@ -102,11 +154,18 @@ class _PreviewSession extends Session {
           },
         },
       ],
-      'due_today': [{'id': 1, 'title': 'Review invoice'}],
+      'due_today': [
+        {'id': 1, 'title': 'Review invoice'},
+      ],
     },
     'resources/leads' => {
       'data': [
-        {'id': 1, 'name': 'Acme Industries', 'email': 'hello@example.com', 'status': 'Qualified'},
+        {
+          'id': 1,
+          'name': 'Acme Industries',
+          'email': 'hello@example.com',
+          'status': 'Qualified',
+        },
         {'id': 2, 'name': 'Nova Retail', 'status': 'New'},
       ],
       'last_page': 1,

@@ -28,7 +28,12 @@ IconData sectionIcon(String key) => switch (key) {
 };
 
 class Workspace extends StatefulWidget {
-  const Workspace({required this.session, this.section, this.record, super.key});
+  const Workspace({
+    required this.session,
+    this.section,
+    this.record,
+    super.key,
+  });
   final Session session;
   final String? section, record;
 
@@ -60,11 +65,13 @@ class _WorkspaceState extends State<Workspace> {
     }
   }
 
-  void go(String name) => context.go(name == 'dashboard' ? '/' : '/${Uri.encodeComponent(name)}');
+  void go(String name) =>
+      context.go(name == 'dashboard' ? '/' : '/${Uri.encodeComponent(name)}');
 
   void open(String resource, Object? id) {
     if (id == null || !session.menu.any((row) => row.name == resource)) return;
-    final path = '/resources/${Uri.encodeComponent(resource)}/${Uri.encodeComponent(id.toString())}';
+    final path =
+        '/resources/${Uri.encodeComponent(resource)}/${Uri.encodeComponent(id.toString())}';
     if (MediaQuery.sizeOf(context).width >= 1000 && current == resource) {
       context.go(path);
     } else {
@@ -72,16 +79,26 @@ class _WorkspaceState extends State<Workspace> {
     }
   }
 
-  void openReport(String key) => context.push('/report/${Uri.encodeComponent(key)}');
+  void openReport(String key) =>
+      context.push('/report/${Uri.encodeComponent(key)}');
 
   Future<void> edit(String resource, Json? row, VoidCallback reload) async {
     final repository = GenericResourceRepository(api, resource);
     try {
       final fields = await repository.fields(row != null);
       if (!mounted) return;
-      final label = session.menu.where((entry) => entry.name == resource).firstOrNull?.label ?? pretty(resource);
+      final label =
+          session.menu
+              .where((entry) => entry.name == resource)
+              .firstOrNull
+              ?.label ??
+          pretty(resource);
       final saved = await Navigator.push<bool>(
-        context, MaterialPageRoute(builder: (_) => RecordForm(repository, fields, row, resourceLabel: label)),
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              RecordForm(repository, fields, row, resourceLabel: label),
+        ),
       );
       if (saved == true && mounted) reload();
     } catch (error) {
@@ -94,13 +111,19 @@ class _WorkspaceState extends State<Workspace> {
       final failures = await syncEdits(api);
       if (!mounted) return;
       setState(() => refresh++);
-      toast(context, failures.isEmpty ? 'Edits synced' : 'Rejected edits: ${failures.join(', ')}');
+      toast(
+        context,
+        failures.isEmpty
+            ? 'Edits synced'
+            : 'Rejected edits: ${failures.join(', ')}',
+      );
     } catch (error) {
       if (mounted) toast(context, errorText(error));
     }
   }
 
-  bool canCreate(String resource) => session.bootstrap['permissions']?[resource]?['create'] == true;
+  bool canCreate(String resource) =>
+      session.bootstrap['permissions']?[resource]?['create'] == true;
 
   @override
   Widget build(BuildContext context) {
@@ -114,14 +137,25 @@ class _WorkspaceState extends State<Workspace> {
         if (menu.any((row) => row.name == key)) key,
       'more',
     ];
-    String label(String key) => key == 'dashboard' ? 'Home' : menu.where((row) => row.name == key).firstOrNull?.label ?? pretty(key);
-    final navIndex = navigation.contains(current) ? navigation.indexOf(current) : navigation.indexOf('more');
+    String label(String key) => key == 'dashboard'
+        ? 'Home'
+        : menu.where((row) => row.name == key).firstOrNull?.label ??
+              pretty(key);
+    final navIndex = navigation.contains(current)
+        ? navigation.indexOf(current)
+        : navigation.indexOf('more');
     final body = available
         ? record == null
-            ? listing()
-            : hasMaster
-                ? Row(children: [Expanded(child: listing()), const VerticalDivider(width: 1), Expanded(child: detail())])
-                : detail()
+              ? listing()
+              : hasMaster
+              ? Row(
+                  children: [
+                    Expanded(child: listing()),
+                    const VerticalDivider(width: 1),
+                    Expanded(child: detail()),
+                  ],
+                )
+              : detail()
         : switch (current) {
             'dashboard' => ReadPanel(
               identity: (session.epoch, refresh),
@@ -129,9 +163,16 @@ class _WorkspaceState extends State<Workspace> {
               render: (data, reload) => DashboardContent(
                 data: data as Json,
                 onReport: openReport,
-                onTask: menu.any((row) => row.name == 'tasks') ? (id) => open('tasks', id) : null,
+                onTask: menu.any((row) => row.name == 'tasks')
+                    ? (id) => open('tasks', id)
+                    : null,
                 actions: {
-                  for (final (key, title) in [('leads', 'Lead'), ('invoices', 'Invoice'), ('tasks', 'Task'), ('expenses', 'Expense')])
+                  for (final (key, title) in [
+                    ('leads', 'Lead'),
+                    ('invoices', 'Invoice'),
+                    ('tasks', 'Task'),
+                    ('expenses', 'Expense'),
+                  ])
                     if (canCreate(key)) title: () => edit(key, null, reload),
                 },
               ),
@@ -156,15 +197,29 @@ class _WorkspaceState extends State<Workspace> {
                     alignment: Alignment.center,
                     width: 39,
                     height: 39,
-                    decoration: BoxDecoration(gradient: brandGradient(context), borderRadius: BorderRadius.circular(13)),
-                    child: const Icon(Icons.space_dashboard_outlined, size: 20, color: Colors.white),
+                    decoration: BoxDecoration(
+                      gradient: brandGradient(context),
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: const Icon(
+                      Icons.space_dashboard_outlined,
+                      size: 20,
+                      color: Colors.white,
+                    ),
                   ),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Workspace', style: Theme.of(context).textTheme.labelSmall),
-                        Text(session.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                        Text(
+                          'Workspace',
+                          style: Theme.of(context).textTheme.labelSmall,
+                        ),
+                        Text(
+                          session.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                       ],
                     ),
                   ),
@@ -172,10 +227,20 @@ class _WorkspaceState extends State<Workspace> {
               )
             : Text(label(current)),
         actions: [
-          if (current != 'search') SquareIcon(Icons.search, 'Search', () => context.push('/search')),
-          if (current != 'notifications') SquareIcon(Icons.notifications_outlined, 'Notifications', () => context.push('/notifications')),
+          if (current != 'search')
+            SquareIcon(Icons.search, 'Search', () => context.push('/search')),
+          if (current != 'notifications')
+            SquareIcon(
+              Icons.notifications_outlined,
+              'Notifications',
+              () => context.push('/notifications'),
+            ),
           if (current == 'deals' && record == null)
-            SquareIcon(board ? Icons.view_list_outlined : Icons.view_kanban_outlined, board ? 'List view' : 'Pipeline board', () => setState(() => board = !board)),
+            SquareIcon(
+              board ? Icons.view_list_outlined : Icons.view_kanban_outlined,
+              board ? 'List view' : 'Pipeline board',
+              () => setState(() => board = !board),
+            ),
           const SizedBox(width: 10),
         ],
       ),
@@ -187,9 +252,15 @@ class _WorkspaceState extends State<Workspace> {
               child: Surface(
                 child: Row(
                   children: [
-                    const Icon(Icons.cloud_off_outlined, size: 20, color: amber),
+                    const Icon(
+                      Icons.cloud_off_outlined,
+                      size: 20,
+                      color: amber,
+                    ),
                     const SizedBox(width: 8),
-                    const Expanded(child: Text('Offline · showing cached data')),
+                    const Expanded(
+                      child: Text('Offline · showing cached data'),
+                    ),
                     TextButton(onPressed: sync, child: const Text('Sync now')),
                   ],
                 ),
@@ -205,7 +276,10 @@ class _WorkspaceState extends State<Workspace> {
                         onDestinationSelected: (i) => go(navigation[i]),
                         destinations: [
                           for (final key in navigation)
-                            NavigationRailDestination(icon: Icon(sectionIcon(key)), label: Text(label(key))),
+                            NavigationRailDestination(
+                              icon: Icon(sectionIcon(key)),
+                              label: Text(label(key)),
+                            ),
                         ],
                       ),
                       const VerticalDivider(width: 1),
@@ -221,7 +295,10 @@ class _WorkspaceState extends State<Workspace> {
               child: Material(
                 color: Theme.of(context).colorScheme.surface,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 7),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 7,
+                  ),
                   child: Row(
                     children: [
                       for (var i = 0; i < navigation.length; i++)
@@ -236,16 +313,37 @@ class _WorkspaceState extends State<Workspace> {
                                 borderRadius: BorderRadius.circular(14),
                                 child: Ink(
                                   decoration: BoxDecoration(
-                                    color: i == navIndex ? Theme.of(context).colorScheme.primary.withValues(alpha: .13) : null,
+                                    color: i == navIndex
+                                        ? Theme.of(context).colorScheme.primary
+                                              .withValues(alpha: .13)
+                                        : null,
                                     borderRadius: BorderRadius.circular(14),
                                   ),
-                                  padding: const EdgeInsets.symmetric(vertical: 7),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 7,
+                                  ),
                                   child: Column(
                                     mainAxisSize: MainAxisSize.min,
                                     spacing: 3,
                                     children: [
-                                      Icon(sectionIcon(navigation[i]), size: 21, color: i == navIndex ? Theme.of(context).colorScheme.primary : null),
-                                      Text(label(navigation[i]), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                                      Icon(
+                                        sectionIcon(navigation[i]),
+                                        size: 21,
+                                        color: i == navIndex
+                                            ? Theme.of(
+                                                context,
+                                              ).colorScheme.primary
+                                            : null,
+                                      ),
+                                      Text(
+                                        label(navigation[i]),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ),
@@ -259,12 +357,14 @@ class _WorkspaceState extends State<Workspace> {
               ),
             )
           : null,
-      floatingActionButton: available && (record == null || hasMaster) && canCreate(current)
+      floatingActionButton:
+          available && (record == null || hasMaster) && canCreate(current)
           ? FloatingActionButton(
               tooltip: 'New record',
               backgroundColor: Theme.of(context).colorScheme.primary,
               foregroundColor: Theme.of(context).colorScheme.onPrimary,
-              onPressed: () => edit(current, null, () => setState(() => refresh++)),
+              onPressed: () =>
+                  edit(current, null, () => setState(() => refresh++)),
               child: const Icon(Icons.add),
             )
           : null,
@@ -281,14 +381,25 @@ class _WorkspaceState extends State<Workspace> {
           decoration: InputDecoration(
             hintText: 'Search ${pretty(current).toLowerCase()}…',
             prefixIcon: const Icon(Icons.search),
-            suffixIcon: search.isEmpty ? null : IconButton(
-              tooltip: 'Clear search',
-              onPressed: () => setState(() { search = ''; page = 1; filter = null; searchReset++; }),
-              icon: const Icon(Icons.close),
-            ),
+            suffixIcon: search.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Clear search',
+                    onPressed: () => setState(() {
+                      search = '';
+                      page = 1;
+                      filter = null;
+                      searchReset++;
+                    }),
+                    icon: const Icon(Icons.close),
+                  ),
           ),
           textInputAction: TextInputAction.search,
-          onFieldSubmitted: (value) => setState(() { search = value.trim(); page = 1; filter = null; }),
+          onFieldSubmitted: (value) => setState(() {
+            search = value.trim();
+            page = 1;
+            filter = null;
+          }),
         ),
       ),
       Expanded(
@@ -303,7 +414,8 @@ class _WorkspaceState extends State<Workspace> {
               groups.putIfAbsent(label, () => []).add(row);
             }
 
-            if (board && current == 'deals' && groups.isNotEmpty) return pipeline(groups);
+            if (board && current == 'deals' && groups.isNotEmpty)
+              return pipeline(groups);
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 2, 16, 80),
               children: [
@@ -314,9 +426,17 @@ class _WorkspaceState extends State<Workspace> {
                     child: Row(
                       spacing: 8,
                       children: [
-                        ChoiceChip(label: const Text('All'), selected: filter == null, onSelected: (_) => setState(() => filter = null)),
+                        ChoiceChip(
+                          label: const Text('All'),
+                          selected: filter == null,
+                          onSelected: (_) => setState(() => filter = null),
+                        ),
                         for (final status in groups.keys)
-                          ChoiceChip(label: Text(status), selected: filter == status, onSelected: (_) => setState(() => filter = status)),
+                          ChoiceChip(
+                            label: Text(status),
+                            selected: filter == status,
+                            onSelected: (_) => setState(() => filter = status),
+                          ),
                       ],
                     ),
                   ),
@@ -326,16 +446,39 @@ class _WorkspaceState extends State<Workspace> {
                     message: search.isEmpty ? null : 'Try a different search.',
                     icon: Icons.folder_open,
                   ),
-                for (final row in filter == null ? records : groups[filter] ?? records)
+                for (final row
+                    in filter == null ? records : groups[filter] ?? records)
                   tile(row),
                 if (records.isNotEmpty)
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      IconButton(tooltip: 'Previous page', onPressed: page > 1 ? () => setState(() { page--; filter = null; }) : null, icon: const Icon(Icons.chevron_left)),
+                      IconButton(
+                        tooltip: 'Previous page',
+                        onPressed: page > 1
+                            ? () => setState(() {
+                                page--;
+                                filter = null;
+                              })
+                            : null,
+                        icon: const Icon(Icons.chevron_left),
+                      ),
                       Text('Page $page'),
-                      IconButton(tooltip: 'Next page', onPressed: page < (data['last_page'] as int? ?? 1) ? () => setState(() { page++; filter = null; }) : null, icon: const Icon(Icons.chevron_right)),
-                      IconButton(tooltip: 'Reload', onPressed: reload, icon: const Icon(Icons.refresh)),
+                      IconButton(
+                        tooltip: 'Next page',
+                        onPressed: page < (data['last_page'] as int? ?? 1)
+                            ? () => setState(() {
+                                page++;
+                                filter = null;
+                              })
+                            : null,
+                        icon: const Icon(Icons.chevron_right),
+                      ),
+                      IconButton(
+                        tooltip: 'Reload',
+                        onPressed: reload,
+                        icon: const Icon(Icons.refresh),
+                      ),
                     ],
                   ),
               ],
@@ -348,7 +491,8 @@ class _WorkspaceState extends State<Workspace> {
 
   String? statusOf(Json row) {
     final status = row['status'] ?? row['stage'] ?? row['priority'];
-    if (status is Map) return labelOf(status['label'] ?? status['name'] ?? status['value']);
+    if (status is Map)
+      return labelOf(status['label'] ?? status['name'] ?? status['value']);
     final label = labelOf(status);
     return label == null ? null : pretty(label);
   }
@@ -357,28 +501,49 @@ class _WorkspaceState extends State<Workspace> {
     final status = statusOf(row);
     final lower = status?.toLowerCase() ?? '';
     final color = switch (lower) {
-      'paid' || 'won' || 'qualified' || 'done' || 'completed' => const Color(0xff168245),
+      'paid' ||
+      'won' ||
+      'qualified' ||
+      'done' ||
+      'completed' => const Color(0xff168245),
       'overdue' || 'lost' || 'cancelled' => const Color(0xffdc2626),
       'unpaid' || 'high' || 'part paid' => const Color(0xffa65b08),
       _ => null,
     };
     final title = recordTitle(row);
-    final subtitle = labelOf(row['subtitle'] ?? row['company'] ?? row['customer'] ?? row['bill_to'] ?? row['due_date'] ?? row['email']);
-    final total = current == 'invoices' ? labelOf(row['formatted_total'] ?? row['total']) : null;
+    final subtitle = labelOf(
+      row['subtitle'] ??
+          row['company'] ??
+          row['customer'] ??
+          row['bill_to'] ??
+          row['due_date'] ??
+          row['email'],
+    );
+    final total = current == 'invoices'
+        ? labelOf(row['formatted_total'] ?? row['total'])
+        : null;
     return RecordTile(
       title: title,
       subtitle: subtitle,
-      icon: ['invoices', 'tasks', 'credit_notes'].contains(current) ? sectionIcon(current) : null,
+      icon: ['invoices', 'tasks', 'credit_notes'].contains(current)
+          ? sectionIcon(current)
+          : null,
       color: color,
-      trailing: status == null && total == null ? null : Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.end,
-        spacing: 3,
-        children: [
-          if (total != null) Text(total, style: const TextStyle(fontWeight: FontWeight.w700)),
-          if (status != null) Pill(status, color: color),
-        ],
-      ),
+      trailing: status == null && total == null
+          ? null
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              spacing: 3,
+              children: [
+                if (total != null)
+                  Text(
+                    total,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                if (status != null) Pill(status, color: color),
+              ],
+            ),
       onTap: () => open(current, row['id']),
     );
   }
@@ -392,15 +557,26 @@ class _WorkspaceState extends State<Workspace> {
           width: 232,
           margin: const EdgeInsets.only(right: 10),
           padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary.withValues(alpha: .09), borderRadius: BorderRadius.circular(18)),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: .09),
+            borderRadius: BorderRadius.circular(18),
+          ),
           child: ListView(
             children: [
               Padding(
                 padding: const EdgeInsets.only(bottom: 10),
-                child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                  Flexible(child: Text(group.key, style: const TextStyle(fontWeight: FontWeight.w800))),
-                  Pill(group.value.length.toString()),
-                ]),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        group.key,
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    Pill(group.value.length.toString()),
+                  ],
+                ),
               ),
               for (final row in group.value) tile(row),
             ],
@@ -448,8 +624,20 @@ class _WorkspaceState extends State<Workspace> {
                   mainAxisAlignment: MainAxisAlignment.center,
                   spacing: 6,
                   children: [
-                    Icon(sectionIcon(entry.key), color: Theme.of(context).colorScheme.primary),
-                    Text(entry.value, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12)),
+                    Icon(
+                      sectionIcon(entry.key),
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    Text(
+                      entry.value,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -461,7 +649,14 @@ class _WorkspaceState extends State<Workspace> {
 }
 
 class RecordDetail extends StatelessWidget {
-  const RecordDetail({required this.resource, required this.row, required this.onEdit, required this.onReload, required this.session, super.key});
+  const RecordDetail({
+    required this.resource,
+    required this.row,
+    required this.onEdit,
+    required this.onReload,
+    required this.session,
+    super.key,
+  });
   final String resource;
   final Json row;
   final VoidCallback onEdit, onReload;
@@ -470,10 +665,21 @@ class RecordDetail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sections = {
-      'Overview': row.entries.where((entry) => entry.value != null && entry.value is! List && !['id', 'display_name', 'name', 'title'].contains(entry.key)).toList(),
+      'Overview': row.entries
+          .where(
+            (entry) =>
+                entry.value != null &&
+                entry.value is! List &&
+                !['id', 'display_name', 'name', 'title'].contains(entry.key),
+          )
+          .toList(),
       for (final entry in row.entries)
         if (entry.value is List && (entry.value as List).isNotEmpty)
-          pretty(entry.key): (entry.value as List).asMap().entries.map((item) => MapEntry((item.key + 1).toString(), item.value)).toList(),
+          pretty(entry.key): (entry.value as List)
+              .asMap()
+              .entries
+              .map((item) => MapEntry((item.key + 1).toString(), item.value))
+              .toList(),
     };
     final bill = resource == 'invoices' || resource == 'credit_notes';
     final amount = bill ? labelOf(row['total']) : null;
@@ -501,7 +707,9 @@ class RecordDetail extends StatelessWidget {
               ),
             Expanded(
               child: TabBarView(
-                physics: sections.length > 1 ? null : const NeverScrollableScrollPhysics(),
+                physics: sections.length > 1
+                    ? null
+                    : const NeverScrollableScrollPhysics(),
                 children: [
                   for (final entries in sections.values)
                     ListView(
@@ -510,14 +718,32 @@ class RecordDetail extends StatelessWidget {
                           child: Column(
                             spacing: 12,
                             children: [
-                              if (entries.isEmpty) const Text('No additional details.'),
+                              if (entries.isEmpty)
+                                const Text('No additional details.'),
                               for (final entry in entries)
                                 Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   spacing: 8,
                                   children: [
-                                    Expanded(child: Text(pretty(entry.key), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
-                                    Expanded(child: Text(display(entry.value), textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w600))),
+                                    Expanded(
+                                      child: Text(
+                                        pretty(entry.key),
+                                        style: TextStyle(
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: Text(
+                                        display(entry.value),
+                                        textAlign: TextAlign.end,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
                                   ],
                                 ),
                             ],

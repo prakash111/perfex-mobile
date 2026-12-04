@@ -11,7 +11,11 @@ LinearGradient brandGradient(BuildContext context) => LinearGradient(
 );
 
 class Surface extends StatelessWidget {
-  const Surface({required this.child, this.padding = const EdgeInsets.all(14), super.key});
+  const Surface({
+    required this.child,
+    this.padding = const EdgeInsets.all(14),
+    super.key,
+  });
   final Widget child;
   final EdgeInsetsGeometry padding;
 
@@ -22,8 +26,16 @@ class Surface extends StatelessWidget {
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: theme.colorScheme.outlineVariant.withValues(alpha: .45)),
-        boxShadow: const [BoxShadow(color: Color(0x0d17234e), blurRadius: 12, offset: Offset(0, 4))],
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: .45),
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0d17234e),
+            blurRadius: 12,
+            offset: Offset(0, 4),
+          ),
+        ],
       ),
       child: Padding(padding: padding, child: child),
     );
@@ -31,7 +43,12 @@ class Surface extends StatelessWidget {
 }
 
 class GradientButton extends StatelessWidget {
-  const GradientButton(this.label, this.onPressed, {this.busy = false, super.key});
+  const GradientButton(
+    this.label,
+    this.onPressed, {
+    this.busy = false,
+    super.key,
+  });
   final String label;
   final VoidCallback? onPressed;
   final bool busy;
@@ -55,7 +72,10 @@ class GradientButton extends StatelessWidget {
       child: busy
           ? const SizedBox.square(
               dimension: 20,
-              child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+              child: CircularProgressIndicator(
+                color: Colors.white,
+                strokeWidth: 2,
+              ),
             )
           : Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
     ),
@@ -74,7 +94,11 @@ class SquareIcon extends StatelessWidget {
     child: Material(
       color: Theme.of(context).colorScheme.surface,
       borderRadius: BorderRadius.circular(12),
-      child: IconButton(tooltip: label, onPressed: onPressed, icon: Icon(icon, size: 20)),
+      child: IconButton(
+        tooltip: label,
+        onPressed: onPressed,
+        icon: Icon(icon, size: 20),
+      ),
     ),
   );
 }
@@ -93,7 +117,10 @@ class Pill extends StatelessWidget {
         color: ink.withValues(alpha: .14),
         borderRadius: BorderRadius.circular(30),
       ),
-      child: Text(text, style: TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w700)),
+      child: Text(
+        text,
+        style: TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w700),
+      ),
     );
   }
 }
@@ -119,7 +146,14 @@ class RecordTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final ink = color ?? theme.colorScheme.primary;
-    final initials = title.trim().split(RegExp(r'\s+')).where((part) => part.isNotEmpty).take(2).map((part) => String.fromCharCode(part.runes.first)).join().toUpperCase();
+    final initials = title
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .take(2)
+        .map((part) => String.fromCharCode(part.runes.first))
+        .join()
+        .toUpperCase();
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Surface(
@@ -140,10 +174,19 @@ class RecordTile extends StatelessWidget {
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(13),
-                      gradient: LinearGradient(colors: [ink, Color.lerp(ink, cyan, .4)!]),
+                      gradient: LinearGradient(
+                        colors: [ink, Color.lerp(ink, cyan, .4)!],
+                      ),
                     ),
                     child: icon == null
-                        ? Text(initials, style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800))
+                        ? Text(
+                            initials,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          )
                         : Icon(icon, size: 20, color: Colors.white),
                   ),
                   Expanded(
@@ -151,9 +194,25 @@ class RecordTile extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: 3,
                       children: [
-                        Text(title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                        Text(
+                          title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                         if (subtitle != null && subtitle!.isNotEmpty)
-                          Text(subtitle!, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: theme.colorScheme.onSurfaceVariant)),
+                          Text(
+                            subtitle!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
                       ],
                     ),
                   ),

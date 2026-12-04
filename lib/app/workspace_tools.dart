@@ -41,9 +41,13 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
     'settings' => settings(),
     'notification-preferences' => preferences(),
     'inbox' || 'ai' => StatePanel(
-      widget.section == 'inbox' ? 'Inbox unavailable' : 'AI Assistant unavailable',
+      widget.section == 'inbox'
+          ? 'Inbox unavailable'
+          : 'AI Assistant unavailable',
       message: 'This feature is unavailable on your CRM server.',
-      icon: widget.section == 'inbox' ? Icons.mail_outline : Icons.auto_awesome_outlined,
+      icon: widget.section == 'inbox'
+          ? Icons.mail_outline
+          : Icons.auto_awesome_outlined,
     ),
     _ => const StatePanel('Page unavailable'),
   };
@@ -54,7 +58,10 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
         child: TextField(
           autofocus: true,
-          decoration: const InputDecoration(hintText: 'Search CRM records…', prefixIcon: Icon(Icons.search)),
+          decoration: const InputDecoration(
+            hintText: 'Search CRM records…',
+            prefixIcon: Icon(Icons.search),
+          ),
           textInputAction: TextInputAction.search,
           onSubmitted: (value) => setState(() => query = value.trim()),
         ),
@@ -63,10 +70,12 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
         Expanded(
           child: ReadPanel(
             identity: query,
-            load: () => api.watch('flutter/v1/search', query: {'search': query}),
+            load: () =>
+                api.watch('flutter/v1/search', query: {'search': query}),
             render: (data, _) {
               final groups = rowsOf(data['groups']);
-              if (groups.isEmpty) return const StatePanel('No results', icon: Icons.search_off);
+              if (groups.isEmpty)
+                return const StatePanel('No results', icon: Icons.search_off);
               return ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
@@ -76,7 +85,10 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
                       RecordTile(
                         title: recordTitle(row),
                         subtitle: labelOf(row['subtitle']),
-                        onTap: () => widget.openRecord(group['resource'].toString(), row['id']),
+                        onTap: () => widget.openRecord(
+                          group['resource'].toString(),
+                          row['id'],
+                        ),
                       ),
                   ],
                 ],
@@ -89,11 +101,17 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
 
   Widget notifications() => ReadPanel(
     identity: unreadOnly,
-    load: () => api.watch('flutter/v1/notifications', query: unreadOnly ? {'unread': 1} : null),
+    load: () => api.watch(
+      'flutter/v1/notifications',
+      query: unreadOnly ? {'unread': 1} : null,
+    ),
     render: (data, reload) {
       final items = rowsOf(data['data']);
       final now = DateTime.now();
-      bool today(Json row) => isSameDay(DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal(), now);
+      bool today(Json row) => isSameDay(
+        DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal(),
+        now,
+      );
       return ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -106,11 +124,22 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
                 onSelected: (value) => setState(() => unreadOnly = value),
               ),
               if ((data['unread_count'] as int? ?? 0) > 0)
-                TextButton(onPressed: () => write('flutter/v1/notifications/read-all', reload), child: const Text('Mark all read')),
+                TextButton(
+                  onPressed: () =>
+                      write('flutter/v1/notifications/read-all', reload),
+                  child: const Text('Mark all read'),
+                ),
             ],
           ),
-          if (items.isEmpty) const StatePanel('No notifications', icon: Icons.notifications_none),
-          for (final (label, group) in [('Today', items.where(today)), ('Earlier', items.where((row) => !today(row)))])
+          if (items.isEmpty)
+            const StatePanel(
+              'No notifications',
+              icon: Icons.notifications_none,
+            ),
+          for (final (label, group) in [
+            ('Today', items.where(today)),
+            ('Earlier', items.where((row) => !today(row))),
+          ])
             if (group.isNotEmpty) ...[
               _caption(label),
               for (final row in group)
@@ -118,15 +147,24 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
                   title: labelOf(row['message']) ?? display(row['type']),
                   subtitle: labelOf(row['created_at']),
                   icon: Icons.notifications_none,
-                  trailing: row['read_at'] == null ? const Pill('Unread') : null,
+                  trailing: row['read_at'] == null
+                      ? const Pill('Unread')
+                      : null,
                   onTap: () async {
                     if (row['read_at'] == null) {
-                      await write('flutter/v1/notifications/${Uri.encodeComponent(row['id'].toString())}/read', reload);
+                      await write(
+                        'flutter/v1/notifications/${Uri.encodeComponent(row['id'].toString())}/read',
+                        reload,
+                      );
                     }
                     if (!mounted) return;
                     final path = Uri.tryParse(row['path']?.toString() ?? '');
                     final parts = path?.pathSegments ?? [];
-                    if (path != null && !path.hasScheme && !path.hasAuthority && parts.length == 3 && parts[0] == 'resources') {
+                    if (path != null &&
+                        !path.hasScheme &&
+                        !path.hasAuthority &&
+                        parts.length == 3 &&
+                        parts[0] == 'resources') {
                       widget.openRecord(parts[1], parts[2]);
                     }
                   },
@@ -143,10 +181,20 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
     String date(DateTime value) => value.toIso8601String().split('T').first;
     return ReadPanel(
       identity: date(start),
-      load: () => api.watch('flutter/v1/calendar', query: {'start': date(start), 'end': date(end)}),
+      load: () => api.watch(
+        'flutter/v1/calendar',
+        query: {'start': date(start), 'end': date(end)},
+      ),
       render: (data, _) {
         final events = rowsOf(data);
-        List<Json> forDay(DateTime day) => events.where((event) => isSameDay(DateTime.tryParse(event['start']?.toString() ?? '')?.toLocal(), day)).toList();
+        List<Json> forDay(DateTime day) => events
+            .where(
+              (event) => isSameDay(
+                DateTime.tryParse(event['start']?.toString() ?? '')?.toLocal(),
+                day,
+              ),
+            )
+            .toList();
         return ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -158,13 +206,25 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
                 selectedDayPredicate: (day) => isSameDay(day, selected),
                 eventLoader: forDay,
                 availableCalendarFormats: const {CalendarFormat.month: 'Month'},
-                headerStyle: const HeaderStyle(formatButtonVisible: false, titleCentered: true),
-                onDaySelected: (day, focus) => setState(() { selected = day; month = focus; }),
-                onPageChanged: (focus) => setState(() { month = focus; selected = focus; }),
+                headerStyle: const HeaderStyle(
+                  formatButtonVisible: false,
+                  titleCentered: true,
+                ),
+                onDaySelected: (day, focus) => setState(() {
+                  selected = day;
+                  month = focus;
+                }),
+                onPageChanged: (focus) => setState(() {
+                  month = focus;
+                  selected = focus;
+                }),
               ),
             ),
-            _caption(MaterialLocalizations.of(context).formatMediumDate(selected)),
-            if (forDay(selected).isEmpty) const Surface(child: Text('No events on this date.')),
+            _caption(
+              MaterialLocalizations.of(context).formatMediumDate(selected),
+            ),
+            if (forDay(selected).isEmpty)
+              const Surface(child: Text('No events on this date.')),
             for (final event in forDay(selected))
               RecordTile(
                 title: display(event['title']),
@@ -182,7 +242,11 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
     load: () => api.watch('flutter/v1/reports'),
     render: (data, _) {
       final reports = rowsOf(data['reports']);
-      if (reports.isEmpty) return const StatePanel('No reports available', icon: Icons.bar_chart_outlined);
+      if (reports.isEmpty)
+        return const StatePanel(
+          'No reports available',
+          icon: Icons.bar_chart_outlined,
+        );
       return ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -202,7 +266,11 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
   Widget settings() => ListView(
     padding: const EdgeInsets.all(16),
     children: [
-      MetricCard('Workspace', session.name, subtitle: Uri.tryParse(session.server)?.host),
+      MetricCard(
+        'Workspace',
+        session.name,
+        subtitle: Uri.tryParse(session.server)?.host,
+      ),
       const SizedBox(height: 12),
       Surface(
         padding: const EdgeInsets.symmetric(vertical: 4),
@@ -264,7 +332,11 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
             padding: EdgeInsets.zero,
             child: ListTile(
               title: const Text('Quiet hours'),
-              subtitle: Text(hours == null ? 'Off' : '${hours['start']}–${hours['end']} · ${hours['timezone']}'),
+              subtitle: Text(
+                hours == null
+                    ? 'Off'
+                    : '${hours['start']}–${hours['end']} · ${hours['timezone']}',
+              ),
               leading: const Icon(Icons.bedtime_outlined),
               trailing: const Icon(Icons.edit_outlined),
               onTap: () async {
@@ -273,7 +345,12 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
                   builder: (_) => _QuietHours(hours),
                 );
                 if (update != null && mounted) {
-                  await write('flutter/v1/notification-preferences', reload, method: 'PUT', data: update);
+                  await write(
+                    'flutter/v1/notification-preferences',
+                    reload,
+                    method: 'PUT',
+                    data: update,
+                  );
                 }
               },
             ),
@@ -286,7 +363,10 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(display(event.value['name']), style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text(
+                      display(event.value['name']),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
                     for (final channel in ['push', 'email'])
                       if (event.value[channel] is bool)
                         SwitchListTile(
@@ -295,8 +375,14 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
                           title: Text(pretty(channel)),
                           value: event.value[channel] == true,
                           onChanged: (value) => write(
-                            'flutter/v1/notification-preferences', reload,
-                            method: 'PUT', data: {'events': {event.key: {channel: value}}},
+                            'flutter/v1/notification-preferences',
+                            reload,
+                            method: 'PUT',
+                            data: {
+                              'events': {
+                                event.key: {channel: value},
+                              },
+                            },
                           ),
                         ),
                   ],
@@ -308,7 +394,12 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
     },
   );
 
-  Future<void> write(String path, VoidCallback reload, {String method = 'POST', Json? data}) async {
+  Future<void> write(
+    String path,
+    VoidCallback reload, {
+    String method = 'POST',
+    Json? data,
+  }) async {
     try {
       await session.call(path, method: method, data: data);
       if (mounted) reload();
@@ -332,7 +423,10 @@ Widget reportPage(CrmRepository api, String? key) {
 
 Widget _caption(String label) => Padding(
   padding: const EdgeInsets.symmetric(vertical: 10),
-  child: Text(label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+  child: Text(
+    label,
+    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+  ),
 );
 
 class _QuietHours extends StatefulWidget {
@@ -344,9 +438,15 @@ class _QuietHours extends StatefulWidget {
 
 class _QuietHoursState extends State<_QuietHours> {
   final form = GlobalKey<FormState>();
-  late final start = TextEditingController(text: widget.current?['start']?.toString() ?? '22:00');
-  late final end = TextEditingController(text: widget.current?['end']?.toString() ?? '07:00');
-  late final zone = TextEditingController(text: widget.current?['timezone']?.toString() ?? 'UTC');
+  late final start = TextEditingController(
+    text: widget.current?['start']?.toString() ?? '22:00',
+  );
+  late final end = TextEditingController(
+    text: widget.current?['end']?.toString() ?? '07:00',
+  );
+  late final zone = TextEditingController(
+    text: widget.current?['timezone']?.toString() ?? 'UTC',
+  );
 
   @override
   void dispose() {
@@ -358,7 +458,10 @@ class _QuietHoursState extends State<_QuietHours> {
 
   @override
   Widget build(BuildContext context) {
-    String? time(String? value) => RegExp(r'^(?:[01][0-9]|2[0-3]):[0-5][0-9]$').hasMatch(value ?? '') ? null : 'Use HH:mm';
+    String? time(String? value) =>
+        RegExp(r'^(?:[01][0-9]|2[0-3]):[0-5][0-9]$').hasMatch(value ?? '')
+        ? null
+        : 'Use HH:mm';
     return AlertDialog(
       title: const Text('Quiet hours'),
       content: Form(
@@ -367,19 +470,50 @@ class _QuietHoursState extends State<_QuietHours> {
           mainAxisSize: MainAxisSize.min,
           spacing: 10,
           children: [
-            TextFormField(controller: start, decoration: const InputDecoration(labelText: 'Start'), validator: time),
-            TextFormField(controller: end, decoration: const InputDecoration(labelText: 'End'), validator: (value) => value == start.text ? 'Choose a different time' : time(value)),
-            TextFormField(controller: zone, decoration: const InputDecoration(labelText: 'Time zone', hintText: 'Asia/Kolkata'), validator: (value) => value == null || value.trim().isEmpty ? 'Enter an IANA time zone' : null),
+            TextFormField(
+              controller: start,
+              decoration: const InputDecoration(labelText: 'Start'),
+              validator: time,
+            ),
+            TextFormField(
+              controller: end,
+              decoration: const InputDecoration(labelText: 'End'),
+              validator: (value) =>
+                  value == start.text ? 'Choose a different time' : time(value),
+            ),
+            TextFormField(
+              controller: zone,
+              decoration: const InputDecoration(
+                labelText: 'Time zone',
+                hintText: 'Asia/Kolkata',
+              ),
+              validator: (value) => value == null || value.trim().isEmpty
+                  ? 'Enter an IANA time zone'
+                  : null,
+            ),
           ],
         ),
       ),
       actions: [
-        if (widget.current != null) TextButton(onPressed: () => Navigator.pop(context, {'quiet_hours': null}), child: const Text('Turn off')),
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        if (widget.current != null)
+          TextButton(
+            onPressed: () => Navigator.pop(context, {'quiet_hours': null}),
+            child: const Text('Turn off'),
+          ),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
         FilledButton(
           onPressed: () {
             if (form.currentState!.validate()) {
-              Navigator.pop(context, {'quiet_hours': {'start': start.text, 'end': end.text, 'timezone': zone.text.trim()}});
+              Navigator.pop(context, {
+                'quiet_hours': {
+                  'start': start.text,
+                  'end': end.text,
+                  'timezone': zone.text.trim(),
+                },
+              });
             }
           },
           child: const Text('Save'),
@@ -405,11 +539,14 @@ class _TaskTimerState extends State<TaskTimer> {
   Future<void> updateTimer(bool start) async {
     setState(() => busy = true);
     try {
-      final path = 'flutter/v1/tasks/${Uri.encodeComponent(widget.id)}/timer/${start ? 'start' : 'stop'}';
+      final path =
+          'flutter/v1/tasks/${Uri.encodeComponent(widget.id)}/timer/${start ? 'start' : 'stop'}';
       final response = await widget.session.call(path, method: 'POST') as Json;
       if (!mounted) return;
       setState(() {
-        startedAt = start ? DateTime.tryParse(response['started_at']?.toString() ?? '') : null;
+        startedAt = start
+            ? DateTime.tryParse(response['started_at']?.toString() ?? '')
+            : null;
       });
       toast(context, start ? 'Timer started' : 'Timer stopped');
     } catch (error) {
@@ -425,7 +562,9 @@ class _TaskTimerState extends State<TaskTimer> {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [Color(0xff0f172a), Color(0xff312e81)]),
+        gradient: const LinearGradient(
+          colors: [Color(0xff0f172a), Color(0xff312e81)],
+        ),
         borderRadius: BorderRadius.circular(18),
       ),
       child: Row(
@@ -433,8 +572,15 @@ class _TaskTimerState extends State<TaskTimer> {
         children: [
           const Icon(Icons.timer_outlined, color: Colors.white),
           Expanded(
-            child: Text(started == null ? 'Task timer' : 'Tracking since ${TimeOfDay.fromDateTime(started.toLocal()).format(context)}',
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+            child: Text(
+              started == null
+                  ? 'Task timer'
+                  : 'Tracking since ${TimeOfDay.fromDateTime(started.toLocal()).format(context)}',
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
           ),
           IconButton(
             tooltip: 'Start timer',

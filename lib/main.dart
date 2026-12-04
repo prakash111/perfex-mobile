@@ -45,7 +45,11 @@ class _MobileAppState extends ConsumerState<MobileApp> {
       ),
       GoRoute(
         path: '/report/:id',
-        builder: (c, s) => Workspace(session: session, section: 'report', record: s.pathParameters['id']),
+        builder: (c, s) => Workspace(
+          session: session,
+          section: 'report',
+          record: s.pathParameters['id'],
+        ),
       ),
       GoRoute(
         path: '/:section',
