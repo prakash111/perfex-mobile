@@ -560,6 +560,25 @@ class _ContactDetailState extends State<ContactDetail> {
     ],
   );
 
+  bool sendingVerification = false;
+
+  Future<void> sendVerification() async {
+    if (sendingVerification) return;
+    setState(() => sendingVerification = true);
+    try {
+      await widget.api.session.call(
+        '$path/portal',
+        method: 'POST',
+        data: {'action': 'verify_email'},
+      );
+      if (mounted) toast(context, 'Verification email sent');
+    } catch (error) {
+      if (mounted) toast(context, errorText(error));
+    } finally {
+      if (mounted) setState(() => sendingVerification = false);
+    }
+  }
+
   Widget cell(String key, Object? value, {bool copy = false}) => ListTile(
     dense: true,
     contentPadding: EdgeInsets.zero,
@@ -725,10 +744,40 @@ class _ContactDetailState extends State<ContactDetail> {
             children: [
               cell('Name', model['name']),
               cell('Email', row['email'], copy: true),
-              cell('Owner', model['owner'] ?? row['user']),
+              if (labelOf(model['owner'] ?? row['user']) == null && update)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Owner'),
+                  subtitle: const Text('Assign owner'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () async {
+                    await editContact(model, row);
+                    if (mounted) setState(() => revision++);
+                  },
+                )
+              else
+                cell('Owner', model['owner'] ?? row['user']),
               cell('Phone', row['phone'], copy: true),
               cell('Job title', row['job_title']),
-              cell('Tags', row['tags']),
+              if (row['tags'] is List && (row['tags'] as List).isNotEmpty)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Tags'),
+                      Wrap(
+                        spacing: 6,
+                        children: [
+                          for (final tag in row['tags'] as List)
+                            Chip(label: Text(optionLabel(tag))),
+                        ],
+                      ),
+                    ],
+                  ),
+                )
+              else
+                cell('Tags', row['tags']),
               cell('Address', address.isEmpty ? null : address),
               if (address.isNotEmpty)
                 Align(
@@ -753,7 +802,20 @@ class _ContactDetailState extends State<ContactDetail> {
       ],
       if (model['portal'] != null)
         'frontend::portal-access': [
-          Surface(child: cell('Customer portal', model['portal'])),
+          Surface(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                cell('Customer portal', model['portal']),
+                if (model['portal_email_verified'] == false) const Text('Email not verified'),
+                if (model['can_send_portal_verification'] == true)
+                  TextButton(
+                    onPressed: sendingVerification ? null : sendVerification,
+                    child: const Text('Send verification email'),
+                  ),
+              ],
+            ),
+          ),
         ],
     };
     final order = <String>{

@@ -366,40 +366,6 @@ class _FormState extends State<RecordForm> {
         value: value == true,
         onChanged: change,
       );
-    } else if ([
-          'status',
-          'status_id',
-          'source',
-          'source_id',
-        ].contains(f['attribute']) &&
-        choices.isNotEmpty) {
-      result = FormField<dynamic>(
-        initialValue: value,
-        validator: requiredValue,
-        builder: (state) => Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 5,
-          children: [
-            Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final option in choices)
-                  ChoiceChip(
-                    label: Text(option['label'].toString()),
-                    selected: value?.toString() == option['value']?.toString(),
-                    onSelected: (_) {
-                      state.didChange(option['value']);
-                      change(option['value']);
-                    },
-                  ),
-              ],
-            ),
-            if (error != null || state.hasError)
-              Text(error ?? state.errorText!),
-          ],
-        ),
-      );
     } else if (f['type'] == 'reference') {
       final resource = relationResource(f, schema, parent);
       final options = choices.whereType<Json>().toList();
@@ -417,21 +383,19 @@ class _FormState extends State<RecordForm> {
             : searchRecords(widget.repo.api, resource, term),
       );
     } else if (f['options'] is List) {
-      result = DropdownButtonFormField<dynamic>(
-        isExpanded: true,
-        decoration: decoration,
-        initialValue: choices.any((o) => o['value'] == optionValue(value))
-            ? optionValue(value)
+      final options = choices.whereType<Json>().toList();
+      result = pickerField(
+        title,
+        value,
+        options,
+        decoration,
+        requiredValue,
+        change,
+        (query) async => options.where((option) => matchesOption(option, query)).toList(),
+        storeLabel: false,
+        accountCurrency: format == 'currency' || f['attribute'] == 'currency'
+            ? (session.bootstrap['currency'] ?? '').toString()
             : null,
-        items: [
-          for (final o in choices)
-            DropdownMenuItem(
-              value: o['value'],
-              child: Text(o['label'].toString()),
-            ),
-        ],
-        validator: requiredValue,
-        onChanged: change,
       );
     } else if (f['type'] == 'object' && childrenOf(f).isNotEmpty) {
       final map = Map<String, dynamic>.from(value as Map? ?? {});
@@ -625,8 +589,10 @@ class _FormState extends State<RecordForm> {
     InputDecoration decoration,
     String? Function(dynamic) validator,
     ValueChanged<dynamic> change,
-    Future<List<Json>> Function(String) load,
-  ) => FormField<dynamic>(
+    Future<List<Json>> Function(String) load, {
+    bool storeLabel = true,
+    String? accountCurrency,
+  }) => FormField<dynamic>(
     initialValue: value,
     validator: validator,
     builder: (state) => InkWell(
@@ -636,10 +602,14 @@ class _FormState extends State<RecordForm> {
           title: 'Select ${title.toLowerCase()}',
           selected: value,
           load: load,
+          accountCurrency: accountCurrency,
+          currencyOptions: accountCurrency == null ? const [] : options,
         );
         if (selected != null && state.mounted) {
           final next = selected.isEmpty
               ? null
+              : !storeLabel
+              ? optionValue(selected)
               : {
                   'value': optionValue(selected),
                   'label': optionLabel(selected),

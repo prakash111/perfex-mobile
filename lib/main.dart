@@ -101,7 +101,7 @@ class _MobileAppState extends ConsumerState<MobileApp> {
         path: '/push',
         pageBuilder: (c, s) => _workspacePage(
           s,
-          PushPermissionScreen(enable: push.enable, skip: push.dismissPrompt),
+          PushPermissionScreen(enable: push.enable, skip: push.dismissPrompt, loadChoices: push.choices, saveChoices: push.saveChoices),
         ),
       ),
       GoRoute(
@@ -165,7 +165,7 @@ class _MobileAppState extends ConsumerState<MobileApp> {
   Widget build(BuildContext c) => ListenableBuilder(
     listenable: session,
     builder: (c, _) {
-      final seed = accentOf(session.accentOverride);
+      final seed = accentOf(session.accentOverride ?? session.brand['accent'] ?? const String.fromEnvironment('ACCENT_COLOR'));
       return MaterialApp.router(
         title: session.name,
         scaffoldMessengerKey: messengerKey,

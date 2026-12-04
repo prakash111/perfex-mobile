@@ -67,7 +67,8 @@ jobs:
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           flutter-version-file: .fvmrc
-          cache: true
+          cache: false
+      - run: flutter clean
       - run: flutter pub get --enforce-lockfile
       - run: flutter test
   ios:
@@ -82,9 +83,11 @@ jobs:
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           flutter-version-file: .fvmrc
-          cache: true
+          cache: false
+      - run: flutter clean
       - run: flutter pub get --enforce-lockfile
       - run: dart run flutter_launcher_icons -f "$RUNNER_TEMP/branding.yaml"
+      - run: dart run flutter_native_splash:create
       - name: Build and package unsigned iOS application
         run: |
           flutter build ios --release --no-codesign --build-name="${VERSION%+*}" --build-number="${VERSION##*+}" \
@@ -113,9 +116,11 @@ jobs:
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           flutter-version-file: .fvmrc
-          cache: true
+          cache: false
+      - run: flutter clean
       - run: flutter pub get --enforce-lockfile
       - run: dart run flutter_launcher_icons -f "$RUNNER_TEMP/branding.yaml"
+      - run: dart run flutter_native_splash:create
       - name: Install iOS signing credentials
         env:
           IOS_SIGNING: ${{ inputs.ios_signing }}
@@ -155,7 +160,7 @@ jobs:
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           flutter-version-file: .fvmrc
-          cache: true
+          cache: false
       - name: Prepare the Windows runner
         shell: pwsh
         run: |
@@ -166,6 +171,7 @@ jobs:
             Copy-Item -Path (Join-Path $scaffold 'windows') -Destination windows -Recurse
           }
           python tool/branding.py --artwork
+      - run: flutter clean
       - run: flutter pub get --enforce-lockfile
       - shell: pwsh
         run: dart run flutter_launcher_icons -f "$env:RUNNER_TEMP/branding.yaml"

@@ -147,7 +147,7 @@ void main() {
         'tagline': 'Your business, in your pocket',
       };
     await render(tester, AuthScreen(session));
-    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text(session.name), findsOneWidget);
     expect(find.text('Sign in'), findsOneWidget);
     await expectLater(
       find.byType(Scaffold),
@@ -221,7 +221,7 @@ void main() {
     session.move(Stage.login);
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 250));
-    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text(session.name), findsOneWidget);
     expect(find.text('Z'), findsOneWidget);
   });
 

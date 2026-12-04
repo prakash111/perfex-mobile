@@ -5,6 +5,7 @@ version: 1.0.0+1
 environment:
   sdk: '>=3.10.0 <4.0.0'
 dependencies:
+  intl: 0.20.3
   flutter:
     sdk: flutter
   flutter_riverpod: 3.5.0
@@ -50,6 +51,8 @@ dev_dependencies:
   flutter_native_splash: 2.4.8
 flutter:
   uses-material-design: true
+  assets:
+    - assets/branding/zoom-splash.png
   fonts:
     - family: Inter
       fonts:

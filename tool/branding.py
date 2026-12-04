@@ -9,6 +9,8 @@ import socket
 import struct
 import subprocess
 import sys
+import unicodedata
+from xml.etree import ElementTree
 from urllib.parse import urlsplit
 
 
@@ -53,7 +55,12 @@ def artwork(url, platform):
         raise SystemExit("Invalid logo dimensions")
     config = Path(os.environ["RUNNER_TEMP"]) / "branding.yaml"
     targets = {
-        "android": "  android: ic_launcher\n  ios: false\n",
+        "android": (
+            "  android: ic_launcher\n  ios: false\n"
+            "  adaptive_icon_background: '#0A0D1C'\n"
+            f"  adaptive_icon_foreground: {json.dumps(path.as_posix())}\n"
+            "  adaptive_icon_foreground_inset: 24\n"
+        ),
         "ios": "  android: false\n  ios: true\n  remove_alpha_ios: true\n",
         "windows": (
             "  android: false\n  ios: false\n  windows:\n"
@@ -67,9 +74,34 @@ def artwork(url, platform):
     )
 
 
+    if platform in ("android", "ios"):
+        splash = Path("assets/branding/zoom-splash.png")
+        if platform == "android":
+            subprocess.run([
+                "convert", str(path), "-resize", "336x336", "-background", "none",
+                "-gravity", "center", "-extent", "1152x1152", f"PNG32:{splash}",
+            ], check=True)
+        else:
+            resized = path.with_name("branding-splash-mark.png")
+            subprocess.run(["sips", "-Z", "336", str(path), "--out", str(resized)],
+                           check=True, stdout=subprocess.DEVNULL)
+            subprocess.run(["sips", "--padToHeightWidth", "1152", "1152", "--padColor", "0A0D1C",
+                            str(resized), "--out", str(splash)],
+                           check=True, stdout=subprocess.DEVNULL)
+
+
 def native_name(platform):
     name = os.environ["APP_NAME"]
-    if platform == "ios":
+    if platform == "android":
+        strings = Path("android/app/src/main/res/values/strings.xml")
+        resources = ElementTree.parse(strings)
+        label = resources.find("./string[@name='app_name']")
+        if label is None:
+            raise SystemExit("Android app_name resource was not found")
+        escaped = "".join("\\" + char if char in "\\\"'" else char for char in name)
+        label.text = f'"{escaped}"'
+        resources.write(strings, encoding="utf-8", xml_declaration=True)
+    elif platform == "ios":
         plist = Path("ios/Runner/Info.plist")
         values = plistlib.loads(plist.read_bytes())
         values["CFBundleDisplayName"] = name
@@ -89,7 +121,7 @@ def native_name(platform):
         source = runner.read_text(encoding="utf-8")
         source, replacements = re.subn(
             r'window\.Create\(L"perfex_mobile",',
-            lambda _: f'window.Create(L"{name}",', source,
+            lambda _: f'window.Create(L{json.dumps(name)},', source,
         )
         if replacements == 0:
             raise SystemExit("Windows runner title was not found")
@@ -101,7 +133,12 @@ if __name__ == "__main__":
     if platform not in {"android", "ios", "windows"}:
         raise SystemExit("Invalid BUILD_PLATFORM")
     checked("BUILD_ID", r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
-    checked("APP_NAME", r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,49}")
+    name = os.environ["APP_NAME"]
+    if (not 1 <= len(name) <= 80 or name != name.strip()
+            or name.casefold() in {"gradle", "app", "flutter"}
+            or any(unicodedata.category(char).startswith("C")
+                   or unicodedata.category(char) in {"Zl", "Zp"} for char in name)):
+        raise SystemExit("Invalid APP_NAME")
     package_id = checked("PACKAGE_ID", r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+")
     if platform == "ios" and "_" in package_id:
         raise SystemExit("An iOS bundle identifier cannot contain underscores")

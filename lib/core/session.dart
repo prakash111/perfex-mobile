@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -35,7 +36,7 @@ Uri serverUri(String input) {
   final base = uri.toString().replaceFirst(RegExp(r'/+$'), '');
   return Uri.parse(
     base.replaceFirst(
-      RegExp(r'/api(?:/flutter/v1(?:/bootstrap(?:/public)?)?)?$'),
+      RegExp(r'/api(?:/flutter/v1(?:/bootstrap(?:/public)?|/mobile/config)?)?$'),
       '',
     ),
   );
@@ -166,8 +167,62 @@ class Session extends ChangeNotifier {
   }
 
   String get name =>
+      (brand['app_name'] as String?) ??
       (brand['name'] as String?) ??
       const String.fromEnvironment('APP_NAME', defaultValue: 'Perfex CRM');
+  String get tagline => (brand['tagline'] as String?)?.trim() ?? 'Connect to your workspace';
+  Uri? get logo {
+    final value = brand['logo_url'];
+    if (value is! String || value.isEmpty || server.isEmpty) return null;
+    final parsed = Uri.parse('$server/').resolve(value);
+    return parsed.scheme == 'https' && parsed.host.isNotEmpty ? parsed : null;
+  }
+
+  String _brandKey(String base) => 'mobile_brand:$base';
+
+  Future<void> _loadCachedBrand(String base) async {
+    try {
+      final raw = await vault.read(key: _brandKey(base));
+      if (raw != null && server == base) {
+        brand = jsonDecode(raw) as Json;
+        notifyListeners();
+      }
+    } catch (_) {
+      // An invalid or inaccessible cache can be replaced by the fresh config.
+    }
+  }
+
+  Future<void> _saveBrand(String base, Json config) async {
+    if (server != base) return;
+    brand = config;
+    notifyListeners();
+    try {
+      await vault.write(key: _brandKey(base), value: jsonEncode(config));
+    } catch (_) {
+      // Keep the current session usable when secure storage is unavailable.
+    }
+  }
+
+  Future<void> _refreshBrand(String base) async {
+    try {
+      final result = await dio.get<Json>(
+        _apiUrl(base, 'flutter/v1/mobile/config'),
+      );
+      final data = result.data;
+      if (data != null && data['app_name'] is String) {
+        await _saveBrand(base, {...brand, ...data, 'accent': data['primary_color']});
+      }
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 404) {
+        try {
+          await _saveBrand(base, await discover(base));
+        } catch (_) {
+          // Older servers use the legacy public discovery endpoint.
+        }
+      }
+    }
+  }
+
   void notifyNetwork() => notifyListeners();
   void move(Stage next) {
     stage = next;
@@ -184,7 +239,12 @@ class Session extends ChangeNotifier {
         return;
       }
       server = serverUri(server).toString();
+      final origin = server;
+      await _loadCachedBrand(origin);
+      if (server != origin || stage != Stage.splash) return;
+      unawaited(_refreshBrand(origin));
       final raw = await vault.read(key: 'session');
+      if (server != origin || stage != Stage.splash) return;
       if (raw != null) {
         final data = jsonDecode(raw) as Json;
         if (data['server'] == server) {
@@ -200,7 +260,7 @@ class Session extends ChangeNotifier {
           return;
         }
       }
-      await connect(server);
+      move(Stage.login);
     } catch (e) {
       issue = errorText(e);
       if (stage == Stage.splash) move(Stage.failure);
@@ -247,9 +307,10 @@ class Session extends ChangeNotifier {
     final branding = await discover(base);
     if (base != server || _tokens.isNotEmpty) await clear();
     server = base;
-    brand = branding;
+    await _saveBrand(base, branding);
     await vault.write(key: 'server', value: server);
     await providers();
+    unawaited(_refreshBrand(base));
   }
 
   Future<void> providers() async {
@@ -428,7 +489,7 @@ class Session extends ChangeNotifier {
       bootstrap = previous as Json;
       offline = true;
     }
-    brand = bootstrap;
+    brand = {...bootstrap, ...brand};
     move(Stage.ready);
   }
 

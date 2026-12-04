@@ -44,16 +44,17 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - run: python3 tool/branding.py --artwork
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with:
           distribution: temurin
           java-version: '17'
-          cache: gradle
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           flutter-version-file: .fvmrc
-          cache: true
+          cache: false
+      - run: flutter clean
+      - run: rm -rf -- build android/.gradle
+      - run: python3 tool/branding.py --artwork
       - run: flutter pub get --enforce-lockfile
       - run: flutter test
       - name: Generate launcher and splash artwork
@@ -110,18 +111,31 @@ jobs:
           path: build/distribution/
           if-no-files-found: error
           retention-days: 3
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: inputs.build_type == 'apk'
+        with:
+          name: perfex-${{ inputs.build_id }}-branding
+          path: ${{ runner.temp }}/verified-branding/
+          if-no-files-found: error
+          retention-days: 3
   ios:
+    env:
+      BUILD_PLATFORM: ios
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - run: python3 tool/branding.py
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
           flutter-version-file: .fvmrc
-          cache: true
+          cache: false
+      - run: flutter clean
+      - run: rm -rf -- build
+      - run: python3 tool/branding.py --artwork
       - run: flutter pub get --enforce-lockfile
+      - run: dart run flutter_launcher_icons -f "$RUNNER_TEMP/branding.yaml"
+      - run: dart run flutter_native_splash:create
       - run: |
           flutter build ios --release --no-codesign --build-name="${VERSION%+*}" --build-number="${VERSION##*+}" \
             --dart-define="APP_NAME=$APP_NAME" --dart-define="SERVER_URL=$SERVER_URL" --dart-define="ACCENT_COLOR=$ACCENT_COLOR"

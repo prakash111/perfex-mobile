@@ -23,7 +23,6 @@ android {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = System.getenv("PACKAGE_ID") ?: "com.zoomnearby.perfex_mobile"
         manifestPlaceholders["appAuthRedirectScheme"] = applicationId + ".auth"
-        resValue("string", "app_name", System.getenv("APP_NAME") ?: "Perfex CRM")
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion

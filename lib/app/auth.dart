@@ -28,6 +28,8 @@ class _AuthState extends State<AuthScreen> {
   String? loginError;
   bool showingIntro = true;
   Timer? introTimer;
+  Timer? connectionTimer;
+  bool slowConnection = false;
   bool get reduceMotion => MediaQuery.disableAnimationsOf(context);
   bool recovery = false;
   bool showPassword = false;
@@ -42,6 +44,7 @@ class _AuthState extends State<AuthScreen> {
     address.text = session.server;
     showingIntro = session.stage == Stage.splash;
     if (showingIntro) {
+      trackConnection();
       introTimer = Timer(const Duration(milliseconds: 1150), () {
         if (mounted) setState(() => showingIntro = false);
       });
@@ -51,10 +54,21 @@ class _AuthState extends State<AuthScreen> {
   @override
   void dispose() {
     introTimer?.cancel();
+    connectionTimer?.cancel();
     for (final controller in [address, email, password, code]) {
       controller.dispose();
     }
     super.dispose();
+  }
+
+  void trackConnection() {
+    connectionTimer?.cancel();
+    slowConnection = false;
+    connectionTimer = Timer(const Duration(seconds: 6), () {
+      if (mounted && session.stage == Stage.splash) {
+        setState(() => slowConnection = true);
+      }
+    });
   }
 
   Future<void> run(Future<void> Function() action) async {
@@ -298,188 +312,176 @@ class _AuthState extends State<AuthScreen> {
   );
 
   Widget loginLayout({bool splash = false}) {
-    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final colors = Theme.of(context).colorScheme;
-    final duration = reduceMotion
-        ? Duration.zero
-        : const Duration(milliseconds: 250);
+    final compact = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final tagline = session.tagline;
+    final text = Theme.of(context).textTheme;
     return Scaffold(
       backgroundColor: splash ? zoomInk : null,
       resizeToAvoidBottomInset: true,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
-            child: LayoutBuilder(
-              builder: (context, size) {
-                final compact = keyboardVisible || size.maxHeight < 540;
-                final loginMarkTop = compact ? 12.0 : 29.0;
-                return Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (splash)
-                      Center(
-                        child: TweenAnimationBuilder<double>(
-                          tween: Tween(begin: 0, end: 1),
-                          duration: reduceMotion
-                              ? Duration.zero
-                              : const Duration(milliseconds: 950),
-                          builder: (context, value, _) => OrbitArtwork(
-                            phase: value,
-                            child: const SizedBox.square(dimension: 264),
+      body: splash
+          ? LayoutBuilder(
+              builder: (context, layout) => Stack(
+                fit: StackFit.expand,
+                children: [
+                  Center(
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: 1),
+                      duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 750),
+                      builder: (context, phase, child) => OrbitArtwork(
+                        phase: phase,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: RadialGradient(colors: [
+                              zoomViolet.withValues(alpha: .17 * phase),
+                              Colors.transparent,
+                            ]),
                           ),
+                          child: child,
                         ),
-                      )
-                    else
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(
-                            child: SingleChildScrollView(
-                              padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  OrbitArtwork(
-                                    alignment: const Alignment(0, -.25),
-                                    child: SizedBox(height: compact ? 81 : 112),
-                                  ),
-                                  Text(
-                                    'Welcome back',
-                                    textAlign: TextAlign.center,
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.headlineMedium,
-                                  ),
-                                  const SizedBox(height: 5),
-                                  Text(
-                                    'Sign in to ${session.name}',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      color: colors.onSurfaceVariant,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 15),
-                                  Surface(
-                                    padding: const EdgeInsets.all(16),
-                                    child: AutofillGroup(
-                                      child: Form(
-                                        key: credentials,
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.stretch,
-                                          spacing: 12,
-                                          children: [
-                                            ...loginFields(context),
-                                            if (!compact) loginActions(),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  if (!compact) serverButton(),
-                                ],
-                              ),
-                            ),
-                          ),
-                          if (compact)
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(18, 4, 18, 2),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [loginActions(), serverButton()],
-                              ),
-                            ),
-                        ],
                       ),
-                    if (splash)
-                      Positioned(
-                        top: size.maxHeight / 2 + 62,
-                        left: 14,
-                        right: 14,
+                      child: const Hero(
+                        tag: 'workspace-mark',
+                        child: Image(
+                          image: AssetImage('assets/branding/zoom-splash.png'),
+                          width: 288,
+                          height: 288,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: layout.maxHeight / 2 + 62,
+                    left: 16,
+                    right: 16,
+                    bottom: 0,
+                    child: SafeArea(
+                      top: false,
+                      child: SingleChildScrollView(
                         child: Column(
-                          spacing: 17,
+                          spacing: 8,
                           children: [
-                            const Text(
-                              'Your business, in your pocket',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: zoomText,
-                                fontFamily: zoomHeading,
-                                fontSize: 20,
-                              ),
-                            ),
-                            SizedBox(
+                            Text(session.name, textAlign: TextAlign.center, style: text.headlineSmall?.copyWith(color: zoomText)),
+                            if (tagline.isNotEmpty)
+                              Text(tagline, textAlign: TextAlign.center, style: const TextStyle(color: zoomMuted)),
+                            const SizedBox(
                               width: 132,
                               child: LinearProgressIndicator(
                                 semanticsLabel: 'Connecting to your workspace',
                                 minHeight: 3,
                                 color: zoomViolet,
                                 backgroundColor: zoomOutline,
-                                borderRadius: BorderRadius.circular(3),
                               ),
                             ),
+                            if (slowConnection) ...[
+                              const Text('Still connecting…', style: TextStyle(color: zoomText)),
+                              Wrap(
+                                alignment: WrapAlignment.center,
+                                children: [
+                                  TextButton(
+                                    onPressed: busy ? null : () => run(() async {
+                                      setState(trackConnection);
+                                      await session.retry();
+                                    }),
+                                    child: const Text('Retry'),
+                                  ),
+                                  TextButton(onPressed: changeServer, child: const Text('Change server')),
+                                ],
+                              ),
+                            ],
                           ],
                         ),
                       ),
-                    AnimatedPositioned(
-                      key: const ValueKey('auth-monogram'),
-                      duration: duration,
-                      curve: Curves.easeOutCubic,
-                      top: splash ? size.maxHeight / 2 - 42 : loginMarkTop,
-                      left: 0,
-                      right: 0,
-                      child: IgnorePointer(
-                        child: Center(
-                          child: TweenAnimationBuilder<double>(
-                            tween: Tween(begin: .9, end: 1),
-                            duration: reduceMotion
-                                ? Duration.zero
-                                : const Duration(milliseconds: 450),
-                            builder: (context, value, _) => Transform.scale(
-                              scale: value,
-                              child: AnimatedScale(
-                                scale: splash ? 1 : .77,
-                                duration: duration,
-                                alignment: Alignment.topCenter,
-                                child: const ZoomMonogram(),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 460),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(18, 12, 18, 10),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 8,
+                            children: [
+                              OrbitArtwork(
+                                child: Center(child: workspaceMark(compact ? 40 : 72)),
                               ),
-                            ),
+                              Text(session.name, textAlign: TextAlign.center, style: compact ? text.titleLarge : text.headlineMedium),
+                              if (tagline.isNotEmpty && !compact)
+                                Text(tagline, textAlign: TextAlign.center),
+                              Surface(
+                                padding: const EdgeInsets.all(16),
+                                child: AutofillGroup(
+                                  child: Form(
+                                    key: credentials,
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      spacing: 10,
+                                      children: [
+                                        ...loginFields(context),
+                                        if (!compact) loginActions(),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              if (!compact) serverButton(),
+                            ],
                           ),
                         ),
                       ),
-                    ),
-                  ],
-                );
-              },
+                      if (compact)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(18, 4, 18, 4),
+                          child: GradientButton('Sign in', signIn, busy: busy, complete: accepted),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
             ),
-          ),
-        ),
-      ),
     );
   }
 
-  Widget loginActions() => Row(
-    spacing: 10,
+  Widget workspaceMark(double size) {
+    final fallback = ZoomMonogram(size: size);
+    final logo = session.logo;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size / 4),
+      child: logo == null
+          ? fallback
+          : Image.network(
+              logo.toString(),
+              width: size,
+              height: size,
+              fit: BoxFit.contain,
+              errorBuilder: (context, error, stackTrace) => fallback,
+            ),
+    );
+  }
+
+  Widget loginActions() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 6,
     children: [
-      Expanded(
-        child: GradientButton(
-          'Sign in',
-          signIn,
-          busy: busy,
-          complete: accepted,
-        ),
-      ),
-      IconButton.outlined(
-        tooltip: 'Biometric unlock',
-        onPressed: busy
-            ? null
-            : () => toast(
-                context,
-                'Sign in, then enable biometric unlock in Settings for this device.',
-              ),
+      GradientButton('Sign in', signIn, busy: busy, complete: accepted),
+      OutlinedButton.icon(
+        onPressed: busy ? null : () => run(() async {
+          if (session.biometric) {
+            await session.unlock();
+          } else {
+            toast(context, 'Sign in, then enable fingerprint unlock in Settings.');
+          }
+        }),
         icon: const Icon(Icons.fingerprint),
-        style: IconButton.styleFrom(minimumSize: const Size(52, 52)),
+        label: const Text('Use fingerprint'),
       ),
     ],
   );

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 import '../core/session.dart';
@@ -78,6 +79,8 @@ Future<Json?> pickRecord(
   required Future<List<Json>> Function(String query) load,
   Object? selected,
   bool allowClear = true,
+  String? accountCurrency,
+  List<Json> currencyOptions = const [],
 }) => showModalBottomSheet<Json>(
   context: context,
   isScrollControlled: true,
@@ -88,6 +91,8 @@ Future<Json?> pickRecord(
     load: load,
     selected: selected,
     allowClear: allowClear,
+    accountCurrency: accountCurrency,
+    currencyOptions: currencyOptions,
   ),
 );
 
@@ -97,12 +102,16 @@ class SearchRecordSheet extends StatefulWidget {
     required this.load,
     this.selected,
     this.allowClear = true,
+    this.accountCurrency,
+    this.currencyOptions = const [],
     super.key,
   });
   final String title;
   final Future<List<Json>> Function(String) load;
   final Object? selected;
   final bool allowClear;
+  final String? accountCurrency;
+  final List<Json> currencyOptions;
 
   @override
   State<SearchRecordSheet> createState() => _SearchRecordState();
@@ -132,9 +141,14 @@ class _SearchRecordState extends State<SearchRecordSheet> {
   Future<void> search(int request) async {
     try {
       final items = await widget.load(query.trim());
+      final currency = widget.accountCurrency;
+      final ordered = currency == null ? items : [
+        ...items.where((row) => optionValue(row) == currency),
+        ...items.where((row) => optionValue(row) != currency),
+      ];
       if (!mounted || request != generation) return;
       setState(() {
-        rows = items;
+        rows = ordered;
         loading = false;
       });
     } catch (exception) {
@@ -184,6 +198,22 @@ class _SearchRecordState extends State<SearchRecordSheet> {
                 prefixIcon: Icon(Icons.search),
               ),
             ),
+            if (widget.accountCurrency != null && query.trim().isEmpty)
+              Wrap(
+                spacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const Text('Popular'),
+                  for (final row in widget.currencyOptions.where(
+                    (row) => const {'USD', 'EUR', 'GBP', 'INR'}.contains(optionValue(row)),
+                  ))
+                    ChoiceChip(
+                      label: Text(optionValue(row).toString()),
+                      selected: optionValue(selection ?? widget.selected) == optionValue(row),
+                      onSelected: (_) => setState(() => selection = row),
+                    ),
+                ],
+              ),
             Expanded(
               child: loading
                   ? const Center(child: CircularProgressIndicator())
@@ -204,14 +234,16 @@ class _SearchRecordState extends State<SearchRecordSheet> {
                               selection ?? widget.selected,
                             )?.toString() ==
                             optionValue(row)?.toString();
-                        final description = row['dial_code'] == null
+                        final code = optionValue(row).toString();
+                        final currency = widget.accountCurrency != null;
+                        final description = currency
+                            ? '${NumberFormat.simpleCurrency(name: code).currencySymbol}${code == widget.accountCurrency ? ' · Account currency' : ''}'
+                            : row['dial_code'] == null
                             ? row['email']?.toString()
-                            : '${optionValue(row)} · ${row['dial_code']}';
+                            : '$code · ${row['dial_code']}';
                         return ListTile(
                           title: Text(optionLabel(row)),
-                          subtitle: description == null
-                              ? null
-                              : Text(description),
+                          subtitle: description == null ? null : Text(description),
                           selected: checked,
                           trailing: checked
                               ? const Icon(
@@ -238,7 +270,7 @@ class _SearchRecordState extends State<SearchRecordSheet> {
                     onPressed: selection == null
                         ? null
                         : () => Navigator.pop(context, selection),
-                    child: const Text('Select'),
+                    child: Text(widget.accountCurrency == null ? 'Select' : 'Done'),
                   ),
                 ),
               ],
