@@ -146,7 +146,8 @@ class Session extends ChangeNotifier {
       );
 
   Future<void> _loadInventoryAvailability() async {
-    if (stage != Stage.ready || (bootstrap['features'] as Map?)?.containsKey('inventory') != true) {
+    if (stage != Stage.ready ||
+        (bootstrap['features'] as Map?)?.containsKey('inventory') != true) {
       return;
     }
     final previous = epoch;
