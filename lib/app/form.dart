@@ -551,10 +551,11 @@ class _FormState extends State<RecordForm> {
     final optional = writable
         .where((field) => address(field) && field['required'] != true)
         .toList();
-    if (main.length <= 6)
+    if (main.length <= 6) {
       return [
         ('Basics', [...main, ...optional]),
       ];
+    }
     return [
       for (var start = 0; start < main.length; start += 6)
         (
@@ -662,8 +663,9 @@ class _FormState extends State<RecordForm> {
         ),
       );
     }
-    if (result.isEmpty)
+    if (result.isEmpty) {
       result.add(const Text('No additional fields for these selections.'));
+    }
     return result;
   }
 
@@ -818,13 +820,14 @@ class _FormState extends State<RecordForm> {
                                 ? null
                                 : () async {
                                     final saved = await writeDraft();
-                                    if (context.mounted)
+                                    if (context.mounted) {
                                       toast(
                                         context,
                                         saved
                                             ? 'Draft saved on this device.'
                                             : 'Draft storage is unavailable.',
                                       );
+                                    }
                                   },
                             child: const Text('Save draft'),
                           ),

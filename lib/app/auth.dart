@@ -131,8 +131,9 @@ class _AuthState extends State<AuthScreen> {
     listenable: session,
     builder: (context, _) {
       final stage = session.stage;
-      if (stage == Stage.splash || showingIntro)
+      if (stage == Stage.splash || showingIntro) {
         return loginLayout(splash: true);
+      }
 
       if (stage == Stage.login && resetPage) {
         return ResetPasswordScreen(
@@ -297,6 +298,7 @@ class _AuthState extends State<AuthScreen> {
   );
 
   Widget loginLayout({bool splash = false}) {
+    final keyboardVisible = MediaQuery.viewInsetsOf(context).bottom > 0;
     final colors = Theme.of(context).colorScheme;
     final duration = reduceMotion
         ? Duration.zero
@@ -310,7 +312,7 @@ class _AuthState extends State<AuthScreen> {
             constraints: const BoxConstraints(maxWidth: 460),
             child: LayoutBuilder(
               builder: (context, size) {
-                final compact = size.maxHeight < 540;
+                final compact = keyboardVisible || size.maxHeight < 540;
                 final loginMarkTop = compact ? 12.0 : 29.0;
                 return Stack(
                   fit: StackFit.expand,

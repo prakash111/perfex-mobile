@@ -293,7 +293,7 @@ String _revenueLabel(BuildContext context, Object? raw, String? currency) {
     context,
   ).formatDecimal(int.tryParse(rounded.first) ?? number.abs().round());
   return [
-    if (currency != null) currency,
+    ?currency,
     '${number < 0 ? '−' : ''}$amount${rounded.length > 1 ? '.${rounded.last}' : ''}',
   ].join(' ');
 }

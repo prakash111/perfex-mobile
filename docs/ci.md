@@ -1,14 +1,14 @@
 # GitHub setup and mobile acceptance
 
-Use a private repository named `perfex-mobile`. Enable GitHub Actions and Dependabot version updates. Use read-only workflow permissions by default. Enable **Allow GitHub Actions to create and approve pull requests** for the manual golden workflow, which creates a review PR. Limit the `android-release` environment to the protected distribution branch and configure its five secrets from the inventory. Encode the Android upload keystore and the matching Firebase **Android client** configuration as single-line base64. The Firebase server credential stays in the connector. Ordinary CI uses no release secrets.
+ZooM CRM uses `prakash111/perfex-mobile` with a protected `main` branch. Require a pull request and the **checks** status before merging. Enable GitHub Actions and Dependabot version updates. Use read-only workflow permissions by default. Enable **Allow GitHub Actions to create and approve pull requests** for the manual golden workflow, which creates a review PR. Limit the `android-release` environment to the protected distribution branch and configure its five secrets from the inventory. Encode the Android upload keystore and the matching Firebase **Android client** configuration as single-line base64. The Firebase server credential stays in the connector. Ordinary CI uses no release secrets.
 
 ## Updating the screen baselines
 
 Dispatch **update-goldens** using your feature branch as the ref. GitHub Actions runs the pinned Flutter SDK on Linux, formats the sources and updates the golden PNGs. Review the generated pull request, including the dark and light theme baselines, then merge it into the feature branch. Push and pull request CI compare against those baselines.
 
-## First push
+## First push for a new repository
 
-The local history starts with an empty base on `main` and implementation commits on `feature/mobile-ci`. On a workstation already authenticated to GitHub and with SSH access to the CRM host, use these commands. Substitute your SSH alias for CRM_HOST.
+These commands describe the original setup with an empty `main` branch and implementation commits on `feature/mobile-ci`. Use them for a fresh installation with the equivalent source history. Substitute your SSH alias for CRM_HOST.
 
 ```sh
 git clone -b feature/mobile-ci CRM_HOST:/home/zoomnearby-crm/perfex-mobile perfex-mobile

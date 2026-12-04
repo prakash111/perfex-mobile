@@ -67,8 +67,9 @@ Color accentOf(Object? value) {
   final parsed = hex.length == 6 ? int.tryParse(hex, radix: 16) : null;
   if (parsed == null || parsed == 0x8c7bff) return zoomViolet;
   final color = HSLColor.fromColor(Color(0xff000000 | parsed));
-  if (color.hue < 238 || color.hue > 281 || color.saturation < .35)
+  if (color.hue < 238 || color.hue > 281 || color.saturation < .35) {
     return zoomViolet;
+  }
   return color.withLightness(.74).withSaturation(.95).toColor();
 }
 

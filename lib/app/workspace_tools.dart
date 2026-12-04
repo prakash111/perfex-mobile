@@ -399,8 +399,9 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
               builder: (context, snapshot) {
                 final report = snapshot.data;
                 final totals = report is Map ? report['totals'] as Map? : null;
-                if (totals == null || totals.isEmpty)
+                if (totals == null || totals.isEmpty) {
                   return const SizedBox.shrink();
+                }
                 final series = rowsOf((report['chart'] as Map?)?['series']);
                 return Padding(
                   padding: const EdgeInsets.only(top: 8),
