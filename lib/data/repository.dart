@@ -21,23 +21,23 @@ class CrmRepository implements AppRepository {
     final jobs = (await cache?.read('outbox') as List?) ?? [];
     if (value['data'] is List) {
       return {
-        ...value,
-        'data': [
+        ...Json.from(value),
+        'data': <Json>[
           for (final row in value['data'])
             if (row is Map)
               {
-                ...row,
+                ...Json.from(row),
                 for (final job in jobs)
                   if (job['path'] == '$path/${row['id']}')
-                    ...job['data'] as Map,
+                    ...Json.from(job['data'] as Map),
               },
         ],
       };
     }
     return {
-      ...value,
+      ...Json.from(value),
       for (final job in jobs)
-        if (job['path'] == path) ...job['data'] as Map,
+        if (job['path'] == path) ...Json.from(job['data'] as Map),
     };
   }
 
