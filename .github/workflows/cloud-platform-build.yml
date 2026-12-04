@@ -104,6 +104,8 @@ jobs:
         shell: pwsh
         run: |
           $name, $number = $env:VERSION -split '\+', 2
+          # Pinned Windows plugins still use <experimental/coroutine> with MSVC.
+          $env:CL = "$env:CL /D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS"
           flutter build windows --release --build-name="$name" --build-number="$number" `
             --dart-define="APP_NAME=$env:APP_NAME" --dart-define="SERVER_URL=$env:SERVER_URL" `
             --dart-define="ACCENT_COLOR=$env:ACCENT_COLOR" --dart-define="APP_VERSION=$env:VERSION"
