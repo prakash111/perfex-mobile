@@ -16,12 +16,14 @@ class WorkspaceTools extends StatefulWidget {
     required this.section,
     required this.openRecord,
     required this.openReport,
+    this.clock = DateTime.now,
     super.key,
   });
   final Session session;
   final String section;
   final void Function(String, Object?) openRecord;
   final ValueChanged<String> openReport;
+  final DateTime Function() clock;
 
   @override
   State<WorkspaceTools> createState() => _WorkspaceToolsState();
@@ -53,8 +55,8 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
     });
   }
   bool unreadOnly = false;
-  DateTime selected = DateTime.now();
-  DateTime month = DateTime.now();
+  late DateTime selected = widget.clock();
+  late DateTime month = widget.clock();
   Session get session => widget.session;
   CrmRepository get api => CrmRepository(session);
 
@@ -150,7 +152,7 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
     ),
     render: (data, reload) {
       final items = rowsOf(data['data']);
-      final now = DateTime.now();
+      final now = widget.clock();
       bool today(Json row) => isSameDay(
         DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal(),
         now,
@@ -632,8 +634,9 @@ class _QuietHoursState extends State<_QuietHours> {
 }
 
 class TaskTimer extends StatefulWidget {
-  const TaskTimer({required this.session, required this.id, this.title, super.key});
+  const TaskTimer({required this.session, required this.id, this.title, this.clock = DateTime.now, super.key});
   final String? title;
+  final DateTime Function() clock;
   final Session session;
   final String id;
 
@@ -671,7 +674,7 @@ class _TaskTimerState extends State<TaskTimer> {
     final current = running;
     final started = DateTime.tryParse(current?['started_at']?.toString() ?? '');
     String elapsed() {
-      final seconds = DateTime.now().difference(started!).inSeconds.clamp(0, 359999);
+      final seconds = widget.clock().difference(started!).inSeconds.clamp(0, 359999);
       return [seconds ~/ 3600, seconds ~/ 60 % 60, seconds % 60]
           .map((part) => part.toString().padLeft(2, '0')).join(':');
     }

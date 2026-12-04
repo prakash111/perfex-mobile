@@ -34,10 +34,12 @@ class Workspace extends StatefulWidget {
     this.section,
     this.record,
     this.clock = DateTime.now,
+    this.startInBoard = false,
     super.key,
   });
   final Session session;
   final DateTime Function() clock;
+  final bool startInBoard;
   final String? section, record;
 
   @override
@@ -48,7 +50,7 @@ class _WorkspaceState extends State<Workspace> {
   String search = '';
   int page = 1;
   String? filter;
-  bool board = false;
+  late bool board = widget.startInBoard;
   late Stream<dynamic> staffProfile = api.watch('me');
   int refresh = 0;
   int searchReset = 0;
@@ -68,7 +70,7 @@ class _WorkspaceState extends State<Workspace> {
       search = '';
       page = 1;
       filter = null;
-      board = false;
+      board = widget.startInBoard;
     }
   }
 
@@ -188,6 +190,7 @@ class _WorkspaceState extends State<Workspace> {
             'report' => reportPage(api, record),
             _ => WorkspaceTools(
               session: session,
+              clock: widget.clock,
               section: current,
               openRecord: open,
               openReport: openReport,
@@ -279,23 +282,11 @@ class _WorkspaceState extends State<Workspace> {
       body: Column(
         children: [
           if (session.offline)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
-              child: Surface(
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.cloud_off_outlined,
-                      size: 20,
-                      color: amber,
-                    ),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text('Offline · showing cached data'),
-                    ),
-                    TextButton(onPressed: sync, child: const Text('Sync now')),
-                  ],
-                ),
+            FutureBuilder<dynamic>(
+              future: session.cache?.read('outbox'),
+              builder: (context, snapshot) => OfflineNotice(
+                pending: snapshot.data is List ? (snapshot.data as List).length : 0,
+                onSync: sync,
               ),
             ),
           Expanded(
@@ -451,7 +442,7 @@ class _WorkspaceState extends State<Workspace> {
             }
 
             if (board && current == 'deals' && groups.isNotEmpty) {
-              return pipeline(groups);
+              return pipeline(groups, reload);
             }
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 2, 16, 80),
@@ -459,7 +450,7 @@ class _WorkspaceState extends State<Workspace> {
                 if (current == 'tasks' && session.taskTimer != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
-                    child: TaskTimer(session: session, id: session.taskTimer!['task_id'].toString()),
+                    child: TaskTimer(session: session, id: session.taskTimer!['task_id'].toString(), clock: widget.clock),
                   ),
                 if (current == 'invoices' && records.isNotEmpty)
                   invoiceBalances(records),
@@ -585,7 +576,7 @@ class _WorkspaceState extends State<Workspace> {
   }
 
   String? statusOf(Json row) {
-    final status = (current == 'deals' ? row['stage'] : null) ?? row['status'] ?? row['priority'];
+    final status = (current == 'deals' ? row['stage'] ?? row['deal_stage'] ?? row['dealStage'] : null) ?? row['status'] ?? row['priority'];
     if (status is Map) {
       return labelOf(status['label'] ?? status['name'] ?? status['value']);
     }
@@ -645,38 +636,75 @@ class _WorkspaceState extends State<Workspace> {
     );
   }
 
-  Widget pipeline(Map<String, List<Json>> groups) => ListView(
+  Object? dealStage(Json row) {
+    final stage = row['stage'] ?? row['deal_stage'] ?? row['dealStage'];
+    return row['deal_stage_id'] ?? (stage is Map ? stage['id'] : null);
+  }
+
+  Object? dealPipeline(Json row) {
+    final pipeline = row['pipeline'];
+    return row['pipeline_id'] ?? (pipeline is Map ? pipeline['id'] : null);
+  }
+
+  bool canMoveDeal(Json row, Json destination) {
+    final from = dealStage(row), to = dealStage(destination), pipeline = dealPipeline(row);
+    return row['id'] != null && from != null && to != null && from.toString() != to.toString() &&
+        pipeline != null && dealPipeline(destination)?.toString() == pipeline.toString();
+  }
+
+  Future<void> moveDeal(Json row, Json destination, VoidCallback reload) async {
+    try {
+      await repo.save({'deal_stage_id': dealStage(destination)}, id: row['id'].toString());
+      if (mounted) reload();
+    } catch (error) {
+      if (mounted) toast(context, errorText(error));
+    }
+  }
+
+  Widget pipeline(Map<String, List<Json>> groups, VoidCallback reload) => ListView(
     padding: const EdgeInsets.all(16),
     scrollDirection: Axis.horizontal,
     children: [
-      for (final group in groups.entries)
-        Container(
-          width: 232,
-          margin: const EdgeInsets.only(right: 10),
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.primary.withValues(alpha: .09),
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: ListView(
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        group.key,
-                        style: const TextStyle(fontWeight: FontWeight.w800),
-                      ),
-                    ),
-                    Pill(group.value.length.toString()),
-                  ],
-                ),
+      for (final (index, group) in groups.entries.indexed)
+        Reveal(
+          order: index,
+          child: DragTarget<Json>(
+            onWillAcceptWithDetails: (detail) => canMoveDeal(detail.data, group.value.first),
+            onAcceptWithDetails: (detail) => moveDeal(detail.data, group.value.first, reload),
+            builder: (context, incoming, _) => AnimatedContainer(
+              duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 150),
+              width: 226,
+              margin: const EdgeInsets.only(right: 10),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.primary.withValues(alpha: incoming.isEmpty ? .09 : .19),
+                borderRadius: BorderRadius.circular(18),
               ),
-              for (final row in group.value) tile(row),
-            ],
+              child: ListView(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Flexible(child: Text(group.key, style: const TextStyle(fontWeight: FontWeight.w800))),
+                        Pill(group.value.length.toString()),
+                      ],
+                    ),
+                  ),
+                  for (final row in group.value)
+                    if (dealStage(row) != null && dealPipeline(row) != null)
+                      LongPressDraggable<Json>(
+                        data: row,
+                        feedback: SizedBox(width: 206, child: Material(type: MaterialType.transparency, child: tile(row))),
+                        childWhenDragging: Opacity(opacity: .4, child: tile(row)),
+                        child: tile(row),
+                      )
+                    else
+                      tile(row),
+                ],
+              ),
+            ),
           ),
         ),
     ],

@@ -217,3 +217,42 @@ String recordTitle(Json row) => display(
 );
 void toast(BuildContext c, String message) =>
     ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(message)));
+
+class OfflineNotice extends StatelessWidget {
+  const OfflineNotice({required this.pending, required this.onSync, super.key});
+  final int pending;
+  final VoidCallback onSync;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(color: const Color(0xfff59e0b), borderRadius: BorderRadius.circular(12)),
+          child: const Padding(
+            padding: EdgeInsets.all(10),
+            child: Row(
+              spacing: 7,
+              children: [
+                Icon(Icons.cloud_off_outlined, size: 19, color: Color(0xff2b1700)),
+                Expanded(child: Text('You’re offline · showing cached data', style: TextStyle(color: Color(0xff2b1700), fontWeight: FontWeight.w700, fontSize: 12))),
+              ],
+            ),
+          ),
+        ),
+        Surface(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: Row(
+            children: [
+              Expanded(child: Text(pending == 0 ? 'Check for a connection' : '$pending ${pending == 1 ? 'change' : 'changes'} waiting to sync', style: const TextStyle(fontWeight: FontWeight.w700))),
+              TextButton(onPressed: onSync, child: const Text('Sync now')),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
