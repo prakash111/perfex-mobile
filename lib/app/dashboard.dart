@@ -84,12 +84,14 @@ class DashboardContent extends StatelessWidget {
         for (final report in reports)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: Reveal(child: ReportCard(
-              report,
-              onOpen: report['report_id'] == null
-                  ? null
-                  : () => onReport(report['report_id'].toString()),
-            )),
+            child: Reveal(
+              child: ReportCard(
+                report,
+                onOpen: report['report_id'] == null
+                    ? null
+                    : () => onReport(report['report_id'].toString()),
+              ),
+            ),
           ),
         const SizedBox(height: 6),
         Text(
@@ -174,8 +176,14 @@ class MetricCard extends StatelessWidget {
           if (subtitle != null)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(20)),
-              child: Text(subtitle!, style: const TextStyle(color: Colors.white, fontSize: 12)),
+              decoration: BoxDecoration(
+                color: Colors.white24,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                subtitle!,
+                style: const TextStyle(color: Colors.white, fontSize: 12),
+              ),
             ),
           if (progress != null)
             LinearProgressIndicator(
@@ -192,7 +200,12 @@ class MetricCard extends StatelessWidget {
 }
 
 class ReportCard extends StatelessWidget {
-  const ReportCard(this.report, {this.onOpen, this.chartLayout = false, super.key});
+  const ReportCard(
+    this.report, {
+    this.onOpen,
+    this.chartLayout = false,
+    super.key,
+  });
   final bool chartLayout;
   final Json report;
   final VoidCallback? onOpen;
@@ -213,10 +226,14 @@ class ReportCard extends StatelessWidget {
       (max, point) => math.max(max, (point[key] as num).abs().toDouble()),
     );
     final visualization = report['visualization'];
-    final line = !chartLayout && (visualization == 'line' || visualization == 'area');
-    final ring = chartLayout && ['pie', 'donut', 'doughnut'].contains(visualization);
+    final line =
+        !chartLayout && (visualization == 'line' || visualization == 'area');
+    final ring =
+        chartLayout && ['pie', 'donut', 'doughnut'].contains(visualization);
     final chartPoints = points.take(8).toList();
-    final range = chartPoints.map((point) => (point[key] as num).abs().toDouble()).toList();
+    final range = chartPoints
+        .map((point) => (point[key] as num).abs().toDouble())
+        .toList();
 
     return Surface(
       child: Column(
@@ -243,68 +260,112 @@ class ReportCard extends StatelessWidget {
                 label: points
                     .map((point) => '${point['label']} ${point[key]}')
                     .join(', '),
-                child: Reveal(child: CustomPaint(
-                  painter: _TrendPainter(
-                    points
-                        .map((point) => (point[key] as num).toDouble())
-                        .toList(),
-                    color,
+                child: Reveal(
+                  child: CustomPaint(
+                    painter: _TrendPainter(
+                      points
+                          .map((point) => (point[key] as num).toDouble())
+                          .toList(),
+                      color,
+                    ),
                   ),
-                )),
+                ),
               ),
             )
           else if (ring && range.any((value) => value != 0))
-            Reveal(child: Row(
-              spacing: 15,
-              children: [
-                SizedBox.square(dimension: 108, child: CustomPaint(painter: _ReportRing(range, [color, cyan, amber, violet]))),
-                Expanded(child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 6,
-                  children: [
-                    for (final (index, point) in chartPoints.indexed)
-                      Text('● ${display(point['label'])} · ${display(point[key])}', style: TextStyle(color: [color, cyan, amber, violet][index % 4], fontSize: 12)),
-                  ],
-                )),
-              ],
-            ))
-          else if (chartLayout && chartPoints.isNotEmpty)
-            SizedBox(height: 135, child: Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              spacing: 6,
-              children: [
-                for (final (index, point) in chartPoints.indexed)
-                  Expanded(child: Semantics(
-                    label: '${display(point['label'])} ${display(point[key])}',
+            Reveal(
+              child: Row(
+                spacing: 15,
+                children: [
+                  SizedBox.square(
+                    dimension: 108,
+                    child: CustomPaint(
+                      painter: _ReportRing(range, [color, cyan, amber, violet]),
+                    ),
+                  ),
+                  Expanded(
                     child: Column(
-                      spacing: 5,
-                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 6,
                       children: [
-                        SizedBox(
-                          height: 98,
-                          child: Align(
-                            alignment: Alignment.bottomCenter,
-                            child: TweenAnimationBuilder<double>(
-                              tween: Tween(begin: 0, end: maximum == 0 ? 0 : range[index] / maximum),
-                              duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : Duration(milliseconds: 390 + index * 40),
-                              curve: Curves.easeOutCubic,
-                              builder: (_, height, _) => FractionallySizedBox(
-                                widthFactor: .9,
-                                heightFactor: height,
-                                child: DecoratedBox(decoration: BoxDecoration(
-                                  gradient: brandGradient(context),
-                                  borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
-                                )),
-                              ),
+                        for (final (index, point) in chartPoints.indexed)
+                          Text(
+                            '● ${display(point['label'])} · ${display(point[key])}',
+                            style: TextStyle(
+                              color: [color, cyan, amber, violet][index % 4],
+                              fontSize: 12,
                             ),
                           ),
-                        ),
-                        Text(display(point['label']), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10)),
                       ],
                     ),
-                  )),
-              ],
-            ))
+                  ),
+                ],
+              ),
+            )
+          else if (chartLayout && chartPoints.isNotEmpty)
+            SizedBox(
+              height: 135,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                spacing: 6,
+                children: [
+                  for (final (index, point) in chartPoints.indexed)
+                    Expanded(
+                      child: Semantics(
+                        label:
+                            '${display(point['label'])} ${display(point[key])}',
+                        child: Column(
+                          spacing: 5,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SizedBox(
+                              height: 98,
+                              child: Align(
+                                alignment: Alignment.bottomCenter,
+                                child: TweenAnimationBuilder<double>(
+                                  tween: Tween(
+                                    begin: 0,
+                                    end: maximum == 0
+                                        ? 0
+                                        : range[index] / maximum,
+                                  ),
+                                  duration:
+                                      MediaQuery.disableAnimationsOf(context)
+                                      ? Duration.zero
+                                      : Duration(
+                                          milliseconds: 390 + index * 40,
+                                        ),
+                                  curve: Curves.easeOutCubic,
+                                  builder: (_, height, _) =>
+                                      FractionallySizedBox(
+                                        widthFactor: .9,
+                                        heightFactor: height,
+                                        child: DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            gradient: brandGradient(context),
+                                            borderRadius:
+                                                const BorderRadius.vertical(
+                                                  top: Radius.circular(8),
+                                                ),
+                                          ),
+                                        ),
+                                      ),
+                                ),
+                              ),
+                            ),
+                            Text(
+                              display(point['label']),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 10),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            )
           else
             for (final point in points.take(8)) ...[
               Row(
@@ -405,10 +466,21 @@ class _ReportRing extends CustomPainter {
     var start = -math.pi / 2;
     for (final (index, value) in values.indexed) {
       final sweep = math.pi * 2 * value / total;
-      canvas.drawArc(arc, start, sweep, false, Paint()..color = colors[index % colors.length]..style = PaintingStyle.stroke..strokeWidth = 18);
+      canvas.drawArc(
+        arc,
+        start,
+        sweep,
+        false,
+        Paint()
+          ..color = colors[index % colors.length]
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 18,
+      );
       start += sweep;
     }
   }
+
   @override
-  bool shouldRepaint(_ReportRing oldDelegate) => oldDelegate.values != values || oldDelegate.colors != colors;
+  bool shouldRepaint(_ReportRing oldDelegate) =>
+      oldDelegate.values != values || oldDelegate.colors != colors;
 }

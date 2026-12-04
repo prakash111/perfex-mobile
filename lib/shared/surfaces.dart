@@ -157,76 +157,79 @@ class RecordTile extends StatelessWidget {
         .map((part) => String.fromCharCode(part.runes.first))
         .join()
         .toUpperCase();
-    return Reveal(order: animationOrder, child: Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Surface(
-        padding: EdgeInsets.zero,
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(10),
-              child: Row(
-                spacing: 10,
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(13),
-                      gradient: LinearGradient(
-                        colors: [ink, Color.lerp(ink, cyan, .4)!],
-                      ),
-                    ),
-                    child: icon == null
-                        ? Text(
-                            initials,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          )
-                        : Icon(icon, size: 20, color: Colors.white),
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 3,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                          ),
+    return Reveal(
+      order: animationOrder,
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Surface(
+          padding: EdgeInsets.zero,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: onTap,
+              child: Padding(
+                padding: const EdgeInsets.all(10),
+                child: Row(
+                  spacing: 10,
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(13),
+                        gradient: LinearGradient(
+                          colors: [ink, Color.lerp(ink, cyan, .4)!],
                         ),
-                        if (subtitle != null && subtitle!.isNotEmpty)
+                      ),
+                      child: icon == null
+                          ? Text(
+                              initials,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            )
+                          : Icon(icon, size: 20, color: Colors.white),
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 3,
+                        children: [
                           Text(
-                            subtitle!,
+                            title,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: theme.colorScheme.onSurfaceVariant,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                      ],
+                          if (subtitle != null && subtitle!.isNotEmpty)
+                            Text(
+                              subtitle!,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
-                  ?trailing,
-                ],
+                    ?trailing,
+                  ],
+                ),
               ),
             ),
           ),
         ),
       ),
-    ));
+    );
   }
 }
 
@@ -237,8 +240,14 @@ class ProfileHero extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final initials = name.trim().split(RegExp(r'\s+')).where((text) => text.isNotEmpty).take(2)
-        .map((text) => String.fromCharCode(text.runes.first)).join().toUpperCase();
+    final initials = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((text) => text.isNotEmpty)
+        .take(2)
+        .map((text) => String.fromCharCode(text.runes.first))
+        .join()
+        .toUpperCase();
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
@@ -256,11 +265,34 @@ class ProfileHero extends StatelessWidget {
             width: 54,
             height: 54,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(19)),
-            child: Text(initials, style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.w800)),
+            decoration: BoxDecoration(
+              color: Colors.white24,
+              borderRadius: BorderRadius.circular(19),
+            ),
+            child: Text(
+              initials,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 23,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
           ),
-          Text(name, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800)),
-          if (subtitle != null) Text(subtitle!, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+          Text(
+            name,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+          if (subtitle != null)
+            Text(
+              subtitle!,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70, fontSize: 12),
+            ),
         ],
       ),
     );

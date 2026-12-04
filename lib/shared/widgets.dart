@@ -29,9 +29,21 @@ class StatePanel extends StatelessWidget {
           spacing: 10,
           children: [
             Center(child: ScreenSymbol(icon)),
-            Text(title, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+            ),
             if (message != null)
-              Text(message!, textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+              Text(
+                message!,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
             if (action != null) GradientButton(label, action),
           ],
         ),
@@ -54,7 +66,11 @@ class SkeletonList extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             children: [
-              const _Placeholder(width: double.infinity, height: 43, radius: 14),
+              const _Placeholder(
+                width: double.infinity,
+                height: 43,
+                radius: 14,
+              ),
               const SizedBox(height: 10),
               for (var i = 0; i < 6; i++)
                 const Padding(
@@ -65,14 +81,28 @@ class SkeletonList extends StatelessWidget {
                       spacing: 10,
                       children: [
                         _Placeholder(width: 38, height: 38, radius: 13),
-                        Expanded(child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 7,
-                          children: [
-                            FractionallySizedBox(widthFactor: .65, child: _Placeholder(width: double.infinity, height: 11)),
-                            FractionallySizedBox(widthFactor: .42, child: _Placeholder(width: double.infinity, height: 9)),
-                          ],
-                        )),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 7,
+                            children: [
+                              FractionallySizedBox(
+                                widthFactor: .65,
+                                child: _Placeholder(
+                                  width: double.infinity,
+                                  height: 11,
+                                ),
+                              ),
+                              FractionallySizedBox(
+                                widthFactor: .42,
+                                child: _Placeholder(
+                                  width: double.infinity,
+                                  height: 9,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                         _Placeholder(width: 52, height: 18, radius: 18),
                       ],
                     ),
@@ -85,7 +115,11 @@ class SkeletonList extends StatelessWidget {
             shaderCallback: (bounds) => LinearGradient(
               begin: Alignment(-3 + 5 * value, -1),
               end: Alignment(-1 + 5 * value, 1),
-              colors: [Colors.transparent, colors.primary.withValues(alpha: .13), Colors.transparent],
+              colors: [
+                Colors.transparent,
+                colors.primary.withValues(alpha: .13),
+                Colors.transparent,
+              ],
             ).createShader(bounds),
             child: child,
           ),
@@ -96,7 +130,11 @@ class SkeletonList extends StatelessWidget {
 }
 
 class _Placeholder extends StatelessWidget {
-  const _Placeholder({required this.width, required this.height, this.radius = 5});
+  const _Placeholder({
+    required this.width,
+    required this.height,
+    this.radius = 5,
+  });
   final double width, height, radius;
 
   @override
@@ -140,10 +178,13 @@ class _ReadPanelState extends State<ReadPanel> {
     builder: (c, s) {
       if (s.hasError) {
         final error = s.error!;
-        final denied = error is DioException && error.response?.statusCode == 403;
+        final denied =
+            error is DioException && error.response?.statusCode == 403;
         return StatePanel(
           denied ? 'Access restricted' : 'Couldn’t load data',
-          message: denied ? 'Ask your administrator for access.' : errorText(error),
+          message: denied
+              ? 'Ask your administrator for access.'
+              : errorText(error),
           icon: denied ? Icons.lock_outline : Icons.warning_amber_outlined,
           action: denied ? null : retry,
         );
