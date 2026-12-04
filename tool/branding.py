@@ -54,15 +54,6 @@ def artwork(url):
   android: ic_launcher
   ios: false
   image_path: '{path}'
-flutter_native_splash:
-  android: true
-  ios: false
-  web: false
-  color: '{os.environ["ACCENT_COLOR"]}'
-  image: '{path}'
-  android_12:
-    color: '{os.environ["ACCENT_COLOR"]}'
-    image: '{path}'
 """)
 
 

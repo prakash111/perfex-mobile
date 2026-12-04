@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../app/theme.dart';
 import 'motion.dart';
 
-const violet = Color(0xff7c3aed);
-const cyan = Color(0xff0891b2);
-const amber = Color(0xffd97706);
+const violet = zoomViolet;
+const cyan = zoomTeal;
+const amber = zoomAmber;
 
 LinearGradient brandGradient(BuildContext context) => LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: [Theme.of(context).colorScheme.primary, violet],
+  colors: [const Color(0xff27204f), const Color(0xff141a33)],
 );
 
 class Surface extends StatelessWidget {
@@ -26,7 +28,7 @@ class Surface extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: theme.colorScheme.outlineVariant.withValues(alpha: .45),
         ),
@@ -40,7 +42,7 @@ class Surface extends StatelessWidget {
       ),
       child: Material(
         type: MaterialType.transparency,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(22),
         child: Padding(padding: padding, child: child),
       ),
     );
@@ -52,36 +54,25 @@ class GradientButton extends StatelessWidget {
     this.label,
     this.onPressed, {
     this.busy = false,
+    this.complete = false,
     super.key,
   });
   final String label;
   final VoidCallback? onPressed;
-  final bool busy;
+  final bool busy, complete;
 
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      gradient: brandGradient(context),
-      borderRadius: BorderRadius.circular(16),
-    ),
-    child: FilledButton(
-      style: FilledButton.styleFrom(
-        minimumSize: const Size(0, 50),
-        backgroundColor: Colors.transparent,
-        disabledBackgroundColor: const Color(0x33808080),
-        foregroundColor: Colors.white,
-        disabledForegroundColor: Colors.white70,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      ),
-      onPressed: busy ? null : onPressed,
-      child: busy
-          ? const SizedBox.square(
-              dimension: 20,
-              child: CircularProgressIndicator(
-                color: Colors.white,
-                strokeWidth: 2,
-              ),
-            )
+  Widget build(BuildContext context) => FilledButton(
+    onPressed: busy || onPressed == null ? null : () {
+      HapticFeedback.selectionClick();
+      onPressed!();
+    },
+    child: AnimatedSwitcher(
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 170),
+      child: complete
+          ? const Icon(Icons.check_rounded, semanticLabel: 'Signed in')
+          : busy
+          ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
           : Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
     ),
   );
@@ -115,7 +106,13 @@ class Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ink = color ?? Theme.of(context).colorScheme.primary;
+    final theme = Theme.of(context);
+    final raw = color ?? theme.colorScheme.primary;
+    final ink = theme.brightness == Brightness.dark && raw.computeLuminance() < .3
+        ? Color.lerp(raw, Colors.white, .55)!
+        : theme.brightness == Brightness.light && raw.computeLuminance() > .3
+        ? Color.lerp(raw, zoomInk, .62)!
+        : raw;
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 9),
       decoration: BoxDecoration(
@@ -184,7 +181,7 @@ class RecordTile extends StatelessWidget {
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(13),
                         gradient: LinearGradient(
-                          colors: [ink, Color.lerp(ink, cyan, .4)!],
+                          colors: [ink, Color.lerp(ink, zoomInk, .42)!],
                         ),
                       ),
                       child: icon == null

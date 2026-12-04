@@ -18,14 +18,16 @@ void main() {
   setUpAll(() async {
     final font = FontLoader('Inter')
       ..addFont(rootBundle.load('assets/fonts/Inter.ttf'));
+    final headings = FontLoader('Space Grotesk')
+      ..addFont(rootBundle.load('assets/fonts/SpaceGrotesk.ttf'));
     final icons = FontLoader('MaterialIcons')
       ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
-    await Future.wait([font.load(), icons.load()]);
+    await Future.wait([font.load(), headings.load(), icons.load()]);
   });
 
   prototypeScreens();
 
-  for (final variant in ['phone', 'tablet', 'dark', 'reduced-motion']) {
+  for (final variant in ['phone', 'tablet', 'dark', 'light', 'reduced-motion']) {
     testWidgets('Connect server on $variant', (tester) async {
       await render(
         tester,
@@ -56,6 +58,38 @@ void main() {
       find.byType(Scaffold),
       matchesGoldenFile('goldens/login-phone.png'),
     );
+  });
+
+  testWidgets('Lead wizard validates a step and keeps entries when navigating back', (tester) async {
+    await render(tester, RecordForm(
+      GenericResourceRepository(CrmRepository(_PrototypeSession()), 'leads'),
+      _leadFields,
+      null,
+      resourceLabel: 'Lead',
+    ));
+    await tester.tap(find.text('Next'));
+    await tester.pump();
+    expect(find.text('Required'), findsOneWidget);
+    await tester.enterText(find.widgetWithText(TextFormField, 'Lead name'), 'Anita');
+    await tester.tap(find.text('Referral'));
+    await tester.tap(find.text('Next'));
+    await tester.pump();
+    expect(find.text('Step 2 of 3 · Contact details'), findsOneWidget);
+    await tester.tap(find.byType(BackButton));
+    await tester.pump();
+    expect(find.text('Anita'), findsOneWidget);
+    expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Referral')).selected, isTrue);
+  });
+
+  testWidgets('Flutter intro keeps the monogram when the workspace is ready', (tester) async {
+    final session = Session()..server = 'https://crm.example.com';
+    await render(tester, AuthScreen(session));
+    expect(find.text('Your business, in your pocket'), findsOneWidget);
+    session.move(Stage.login);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text('Z'), findsOneWidget);
   });
 
   testWidgets('Dashboard displays live metric cards and navigation', (
@@ -107,8 +141,8 @@ Future<void> render(
   await tester.pumpWidget(
     MaterialApp(
       theme: appTheme(
-        const Color(0xff4f46e5),
-        variant == 'dark' ? Brightness.dark : Brightness.light,
+        zoomViolet,
+        variant == 'light' ? Brightness.light : Brightness.dark,
       ),
       home: Builder(
         builder: (context) => MediaQuery(
@@ -158,12 +192,17 @@ class _PreviewSession extends Session {
           'report_id': 1,
           'title': 'Revenue trend',
           'visualization': 'line',
-          'totals': {'revenue': 'USD 28,540', 'outstanding': 'USD 4,280'},
+          'totals': {'sum:total': 'USD 28,540', 'sum:amount_paid': 'USD 24,260'},
           'chart': {
             'series': [
-              {'field': 'v0', 'key': 'revenue', 'label': 'Revenue'},
+              {'field': 'v0', 'key': 'sum:total', 'label': 'Total billed'},
             ],
             'data': [
+              {'label': 'May', 'v0': 3500},
+              {'label': 'Jun', 'v0': 2000},
+              {'label': 'Jul', 'v0': 7200},
+              {'label': 'Aug', 'v0': 5300},
+              {'label': 'Sep', 'v0': 9100},
               {'label': 'Oct', 'v0': 8200},
               {'label': 'Nov', 'v0': 7800},
               {'label': 'Dec', 'v0': 12540},
@@ -246,6 +285,12 @@ void prototypeScreens() {
       ),
     ),
     'detail-phone': () => _toolPage('invoices', record: '1'),
+    'create-lead-phone': () => RecordForm(
+      GenericResourceRepository(CrmRepository(_PrototypeSession()), 'leads'),
+      _leadFields,
+      null,
+      resourceLabel: 'Lead',
+    ),
     'create-form-phone': () => RecordForm(
       GenericResourceRepository(CrmRepository(_PrototypeSession()), 'invoices'),
       _invoiceFields,
@@ -358,6 +403,21 @@ void prototypeScreens() {
     );
   });
 }
+
+const _leadFields = <Json>[
+  {'attribute': 'name', 'label': 'Lead name', 'type': 'string', 'required': true},
+  {'attribute': 'description', 'label': 'Description', 'type': 'text'},
+  {'attribute': 'status', 'label': 'Status', 'type': 'select', 'options': [
+    {'value': 'new', 'label': 'New'}, {'value': 'qualified', 'label': 'Qualified'},
+  ]},
+  {'attribute': 'source', 'label': 'Source', 'type': 'select', 'options': [
+    {'value': 'web', 'label': 'Website'}, {'value': 'referral', 'label': 'Referral'},
+  ]},
+  {'attribute': 'value', 'label': 'Value', 'type': 'number'},
+  {'attribute': 'currency', 'label': 'Currency', 'type': 'string'},
+  {'attribute': 'email', 'label': 'Email', 'type': 'string'},
+  {'attribute': 'owner', 'label': 'Owner', 'type': 'string'},
+];
 
 const _invoiceFields = <Json>[
   {

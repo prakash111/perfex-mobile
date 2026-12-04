@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../core/session.dart';
 import 'motion.dart';
+import 'orbit.dart';
 import 'surfaces.dart';
 
 class StatePanel extends StatelessWidget {
@@ -28,7 +30,11 @@ class StatePanel extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 10,
           children: [
-            Center(child: ScreenSymbol(icon)),
+            Center(
+              child: OrbitArtwork(
+                child: SizedBox.square(dimension: 110, child: Center(child: ScreenSymbol(icon))),
+              ),
+            ),
             Text(
               title,
               textAlign: TextAlign.center,
@@ -157,7 +163,7 @@ class ReadPanel extends StatefulWidget {
   });
   final Object identity;
   final Stream<dynamic> Function() load;
-  final Widget Function(dynamic, VoidCallback) render;
+  final Widget Function(dynamic, Future<void> Function()) render;
   @override
   State<ReadPanel> createState() => _ReadPanelState();
 }
@@ -170,7 +176,18 @@ class _ReadPanelState extends State<ReadPanel> {
     if (widget.identity != old.identity) stream = widget.load();
   }
 
-  void retry() => setState(() => stream = widget.load());
+  Future<void> retry() {
+    final finished = Completer<void>();
+    Stream<dynamic> refresh() async* {
+      try {
+        yield* widget.load();
+      } finally {
+        finished.complete();
+      }
+    }
+    setState(() => stream = refresh());
+    return finished.future;
+  }
   @override
   Widget build(BuildContext context) => StreamBuilder<dynamic>(
     key: ValueKey(widget.identity),

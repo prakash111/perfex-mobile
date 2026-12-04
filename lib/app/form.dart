@@ -1,11 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../core/session.dart';
 import '../data/repository.dart';
 import '../shared/widgets.dart';
 import '../shared/surfaces.dart';
-import '../shared/motion.dart';
 
 bool visible(Json field, Map values) {
   final rules = field['visible_when'] as Map? ?? {};
@@ -57,29 +59,159 @@ class RecordForm extends StatefulWidget {
 class _FormState extends State<RecordForm> {
   late final original = schemaValues(widget.fields, widget.row ?? {});
   late final Json values = jsonDecode(jsonEncode(original));
-  final form = GlobalKey<FormState>();
-  Json errors = {};
+  late final sections = formSections();
+  late final forms = [for (final _ in sections) GlobalKey<FormState>()];
+  late final session = widget.repo.api.session;
+  late final cache = session.cache;
+  late final epoch = session.epoch;
+  String get draftKey => 'draft/create/${widget.repo.name}';
+  bool get creating => widget.row == null;
+  bool get invoice => widget.repo.name == 'invoices';
+  bool dirty = false;
+  bool closing = false;
+  bool prompting = false;
+  bool draftFailed = false;
   bool busy = false;
   int revision = 0;
+  int step = 0;
+  Timer? autosave;
+  final scroll = ScrollController();
+  Json errors = {};
+
+  @override
+  void initState() {
+    super.initState();
+    if (creating && cache != null) unawaited(restoreDraft());
+  }
+
+  @override
+  void dispose() {
+    autosave?.cancel();
+    if (creating && dirty && !closing) unawaited(writeDraft());
+    scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> restoreDraft() async {
+    try {
+      final draft = await serialized(session, () => cache!.read(draftKey));
+      if (!mounted || dirty || session.epoch != epoch || draft is! Map) return;
+      setState(() {
+        values.addAll(Json.from(draft));
+        dirty = true;
+        revision++;
+      });
+    } catch (_) {
+      if (mounted) setState(() => draftFailed = true);
+    }
+  }
+
+  Future<bool> writeDraft({bool clear = false}) async {
+    autosave?.cancel();
+    if (cache == null || session.epoch != epoch) return false;
+    try {
+      final snapshot = clear ? null : jsonDecode(jsonEncode(values));
+      await serialized(session, () async {
+        if (session.epoch != epoch) throw StateError('Session changed');
+        await cache!.put(draftKey, snapshot);
+      });
+      if (mounted && draftFailed) setState(() => draftFailed = false);
+      return true;
+    } catch (_) {
+      if (mounted) setState(() => draftFailed = true);
+      return false;
+    }
+  }
+
+  void changed() {
+    setState(() => dirty = true);
+    if (creating) {
+      autosave?.cancel();
+      autosave = Timer(const Duration(milliseconds: 550), () => unawaited(writeDraft()));
+    }
+  }
+
+  void showStep(int index) {
+    FocusScope.of(context).unfocus();
+    HapticFeedback.selectionClick();
+    setState(() => step = index);
+    if (scroll.hasClients) scroll.jumpTo(0);
+  }
+
+  void finish(bool result) {
+    setState(() => closing = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.of(context).pop(result);
+    });
+  }
+
+  Future<void> leave() async {
+    if (busy || prompting) return;
+    if (!dirty) {
+      finish(false);
+      return;
+    }
+    prompting = true;
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(creating ? 'Leave this draft?' : 'Discard these changes?'),
+        content: Text(creating
+            ? 'Keep the draft to return to it later, or discard it.'
+            : 'Your unsaved changes will be lost.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Keep editing')),
+          TextButton(onPressed: () => Navigator.pop(context, 'discard'), child: const Text('Discard')),
+          if (creating)
+            FilledButton(onPressed: () => Navigator.pop(context, 'keep'), child: const Text('Keep draft')),
+        ],
+      ),
+    );
+    prompting = false;
+    if (!mounted || choice == null) return;
+    if (creating && cache != null && !await writeDraft(clear: choice == 'discard')) {
+      if (mounted) toast(context, 'Couldn’t update the draft on this device.');
+      return;
+    }
+    if (!mounted) return;
+    if (creating && cache == null && choice == 'keep') {
+      toast(context, 'Draft storage is unavailable.');
+      return;
+    }
+    dirty = false;
+    finish(false);
+  }
+
   Future<void> save() async {
-    if (!form.currentState!.validate()) return;
+    for (final (index, key) in forms.indexed) {
+      if (key.currentState?.validate() == false) {
+        showStep(index);
+        return;
+      }
+    }
+    FocusScope.of(context).unfocus();
     setState(() {
       busy = true;
       errors = {};
     });
     try {
       final body = schemaValues(widget.fields, values);
-      if (widget.row != null) {
+      if (!creating) {
         body.removeWhere((k, v) => jsonEncode(original[k]) == jsonEncode(v));
       }
-      if (body.isNotEmpty || widget.row == null) {
+      if (body.isNotEmpty || creating) {
         await widget.repo.save(body, id: widget.row?['id']?.toString());
       }
-      if (mounted) Navigator.pop(context, true);
+      if (creating) await writeDraft(clear: true);
+      dirty = false;
+      if (mounted) finish(true);
     } catch (e) {
       if (mounted) {
         if (e is DioException && e.response?.data is Map) {
           errors = Map.from(e.response?.data['errors'] ?? {});
+          final names = errors.keys.map((key) => key.split('.').first).toSet();
+          final invalid = sections.indexWhere((section) => section.$2.any((field) => names.contains(field['attribute'])));
+          if (invalid >= 0) showStep(invalid);
         }
         toast(context, errorText(e));
       }
@@ -113,9 +245,7 @@ class _FormState extends State<RecordForm> {
         value: value == true,
         onChanged: change,
       );
-    } else if (f['type'] == 'select' &&
-        f['attribute'] == 'status' &&
-        choices.length <= 8 &&
+    } else if (['status', 'status_id', 'source', 'source_id'].contains(f['attribute']) &&
         choices.isNotEmpty) {
       result = FormField<dynamic>(
         initialValue: value,
@@ -131,7 +261,7 @@ class _FormState extends State<RecordForm> {
                 for (final option in choices)
                   ChoiceChip(
                     label: Text(option['label'].toString()),
-                    selected: value == option['value'],
+                    selected: value?.toString() == option['value']?.toString(),
                     onSelected: (_) {
                       state.didChange(option['value']);
                       change(option['value']);
@@ -324,12 +454,65 @@ class _FormState extends State<RecordForm> {
     );
   }
 
+  bool address(Json field) => RegExp(r'(^|_)(address|city|state|zip|postcode|postal|country)(_|$)')
+      .hasMatch(field['attribute'].toString());
+
+  List<(String, List<Json>)> formSections() {
+    final writable = widget.fields.where((field) => field['read_only'] != true).toList();
+    if (!creating) return [('Details', writable)];
+    if (invoice) {
+      final billTo = <Json>[], items = <Json>[], details = <Json>[];
+      for (final field in writable) {
+        final key = field['attribute'].toString();
+        if (key == 'items' || key == 'line_items') {
+          items.add(field);
+        } else if (key.startsWith('bill') || key == 'customer' || key == 'currency' || address(field)) {
+          billTo.add(field);
+        } else {
+          details.add(field);
+        }
+      }
+      return [
+        if (billTo.isNotEmpty) ('Bill to', billTo),
+        if (items.isNotEmpty) ('Line items', items),
+        if (details.isNotEmpty || writable.isEmpty) ('Invoice details', details),
+      ];
+    }
+    if (widget.repo.name == 'leads') {
+      final basics = <Json>[], contact = <Json>[], details = <Json>[];
+      for (final field in writable) {
+        final key = field['attribute'];
+        if (['name', 'first_name', 'last_name', 'description', 'status', 'status_id', 'source', 'source_id', 'value', 'currency'].contains(key)) {
+          basics.add(field);
+        } else if (['email', 'phone', 'website', 'company', 'job_title'].contains(key) || address(field)) {
+          contact.add(field);
+        } else {
+          details.add(field);
+        }
+      }
+      return [
+        if (basics.isNotEmpty) ('Basics', basics),
+        if (contact.isNotEmpty) ('Contact details', contact),
+        if (details.isNotEmpty || writable.isEmpty) ('More details', details),
+      ];
+    }
+    final main = writable.where((field) => !address(field) || field['required'] == true).toList();
+    final optional = writable.where((field) => address(field) && field['required'] != true).toList();
+    if (main.length <= 6) return [('Basics', [...main, ...optional])];
+    return [
+      for (var start = 0; start < main.length; start += 6)
+        (start == 0 ? 'Basics' : 'Additional details', main.skip(start).take(6).toList()),
+      if (optional.isNotEmpty) ('Address', optional),
+    ];
+  }
+
   List<Widget> group(
     List<Json> schema,
     Json map,
     VoidCallback changed,
-    String prefix,
-  ) => [
+    String prefix, {
+    List<Json>? scope,
+  }) => [
     for (final f in schema)
       if (visible(f, map) && f['read_only'] != true)
         field(
@@ -337,7 +520,7 @@ class _FormState extends State<RecordForm> {
           map[f['attribute']],
           (v) {
             map[f['attribute']] = v;
-            for (final sibling in schema) {
+            for (final sibling in scope ?? schema) {
               if (sibling['depends_on'] == f['attribute']) {
                 map.remove(sibling['attribute']);
               }
@@ -346,60 +529,205 @@ class _FormState extends State<RecordForm> {
           },
           prefix.isEmpty ? f['attribute'] : '$prefix.${f['attribute']}',
           map,
-          schema,
+          scope ?? schema,
         ),
   ];
-  List<Widget> formLayout() {
-    final visibleFields = widget.fields
-        .where((field) => field['read_only'] != true && visible(field, values))
-        .toList();
-    final widgets = group(widget.fields, values, () => setState(() {}), '');
+
+  List<Widget> formLayout(List<Json> section) {
+    final active = section.where((field) => visible(field, values)).toList();
+    final optional = creating
+        ? active.where((field) => address(field) && field['required'] != true).toList()
+        : <Json>[];
+    final main = active.where((field) => !optional.contains(field)).toList();
+    final value = main.where((field) => field['attribute'] == 'value').firstOrNull;
+    final currency = main.where((field) => field['attribute'] == 'currency').firstOrNull;
+    if (value != null && currency != null) {
+      main.remove(currency);
+      main.insert(main.indexOf(value) + 1, currency);
+    }
+    final widgets = group(main, values, changed, '', scope: widget.fields);
     final result = <Widget>[];
     for (var index = 0; index < widgets.length; index++) {
-      final canPair =
-          index + 1 < widgets.length &&
-          visibleFields[index]['type'] == 'date' &&
-          visibleFields[index + 1]['type'] == 'date';
-      if (canPair) {
-        result.add(
-          Reveal(
-            order: index,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 8,
-              children: [
-                Expanded(child: widgets[index]),
-                Expanded(child: widgets[index + 1]),
-              ],
-            ),
-          ),
-        );
+      final pair = index + 1 < widgets.length &&
+          ((main[index]['type'] == 'date' && main[index + 1]['type'] == 'date') ||
+              (main[index] == value && main[index + 1] == currency));
+      if (pair) {
+        result.add(Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 8,
+          children: [
+            Expanded(child: widgets[index]),
+            Expanded(child: widgets[index + 1]),
+          ],
+        ));
         index++;
       } else {
-        result.add(Reveal(order: index, child: widgets[index]));
+        result.add(widgets[index]);
       }
     }
+    if (optional.isNotEmpty) {
+      final invalid = optional.any((field) => errors.keys.any((path) => path.split('.').first == field['attribute']));
+      result.add(Surface(
+        padding: EdgeInsets.zero,
+        child: ExpansionTile(
+          key: ValueKey(('address', invalid)),
+          initiallyExpanded: invalid,
+          maintainState: true,
+          shape: const Border(),
+          title: const Text('Address'),
+          subtitle: const Text('Optional'),
+          childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+          children: group(optional, values, changed, '', scope: widget.fields),
+        ),
+      ));
+    }
+    if (result.isEmpty) result.add(const Text('No additional fields for these selections.'));
     return result;
   }
 
+  Widget invoiceTotal(BuildContext context) {
+    double number(Object? value) => double.tryParse(value?.toString() ?? '') ?? 0;
+    final rows = (values['line_items'] as List? ?? values['items'] as List? ?? const []).whereType<Map>();
+    var total = 0.0;
+    var groupTax = false;
+    for (final line in rows) {
+      final subtotal = number(line['quantity']) * number(line['unit_price']);
+      final discount = number(line['discount_value']);
+      final reduction = values['discount_type'] == 'no_discount' ? 0 :
+          line['discount_type'] == 'percentage' ? subtotal * discount / 100 :
+          line['discount_type'] == 'fixed' ? discount : 0;
+      final net = subtotal - math.min(reduction, subtotal.abs());
+      var taxTotal = 0.0;
+      if (!['tax_inclusive', 'no_tax'].contains(values['tax_type'])) {
+        final base = values['discount_type'] == 'after_tax' ? subtotal : net;
+        final taxes = (line['taxes'] as List? ?? const []).whereType<Map>().toList()
+          ..sort((a, b) => number(a['order']).compareTo(number(b['order'])));
+        groupTax |= taxes.isEmpty && line['tax_group_id'] != null;
+        for (final tax in taxes) {
+          if (tax['role'] == 'withholding') continue;
+          final rate = number(tax['rate']);
+          taxTotal += tax['type'] == 'fixed'
+              ? rate
+              : (base + (tax['is_compound'] == true ? taxTotal : 0)) * rate / 100;
+        }
+      }
+      total += net + taxTotal;
+    }
+    final currency = values['currency'];
+    return Row(
+      spacing: 8,
+      children: [
+        Expanded(child: Text(groupTax ? 'Total before tax group' : 'Estimated total')),
+        Text([if (currency is String) currency, total.toStringAsFixed(2)].join(' '),
+          style: Theme.of(context).textTheme.titleLarge),
+      ],
+    );
+  }
+
   @override
-  Widget build(BuildContext c) => Scaffold(
-    appBar: AppBar(
-      title: Text(
-        widget.row == null
-            ? 'New ${widget.resourceLabel ?? 'record'}'
-            : 'Edit ${widget.resourceLabel ?? 'record'}',
+  Widget build(BuildContext context) => PopScope<bool>(
+    canPop: closing,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) unawaited(leave());
+    },
+    child: Scaffold(
+      resizeToAvoidBottomInset: true,
+      appBar: AppBar(
+        leading: BackButton(onPressed: busy ? null : () => step > 0 ? showStep(step - 1) : unawaited(leave())),
+        title: Text('${creating ? 'New' : 'Edit'} ${widget.resourceLabel ?? 'record'}'),
       ),
-    ),
-    body: Form(
-      key: form,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          ...formLayout(),
-          const SizedBox(height: 10),
-          GradientButton('Save', save, busy: busy),
-        ],
+      body: SafeArea(
+        top: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (creating)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 7,
+                  children: [
+                    Text('Step ${step + 1} of ${sections.length} · ${sections[step].$1}'),
+                    LinearProgressIndicator(
+                      value: (step + 1) / sections.length,
+                      borderRadius: BorderRadius.circular(4),
+                      semanticsLabel: 'Form progress',
+                    ),
+                  ],
+                ),
+              ),
+            Expanded(
+              child: SingleChildScrollView(
+                controller: scroll,
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  children: [
+                    for (final (index, section) in sections.indexed)
+                      Offstage(
+                        offstage: index != step,
+                        child: ExcludeFocus(
+                          excluding: index != step || busy,
+                          child: AbsorbPointer(
+                            absorbing: busy,
+                            child: Form(
+                              key: forms[index],
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                spacing: 4,
+                                children: formLayout(section.$2),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              child: Surface(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 8,
+                  children: [
+                    if (invoice && creating) invoiceTotal(context),
+                    if (draftFailed)
+                      Text('Couldn’t save the draft on this device.',
+                        style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                    Row(
+                      spacing: 8,
+                      children: [
+                        if (creating)
+                          OutlinedButton(
+                            onPressed: busy ? null : () async {
+                              final saved = await writeDraft();
+                              if (context.mounted) toast(context, saved ? 'Draft saved on this device.' : 'Draft storage is unavailable.');
+                            },
+                            child: const Text('Save draft'),
+                          ),
+                        Expanded(
+                          child: GradientButton(
+                            step + 1 < sections.length ? 'Next' : creating ? 'Create' : 'Save',
+                            () {
+                              if (step + 1 == sections.length) {
+                                unawaited(save());
+                              } else if (forms[step].currentState?.validate() == true) {
+                                showStep(step + 1);
+                              }
+                            },
+                            busy: busy,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     ),
   );

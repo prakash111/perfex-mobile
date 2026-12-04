@@ -14,6 +14,25 @@ void main() {
   runApp(const ProviderScope(child: MobileApp()));
 }
 
+CustomTransitionPage<void> _workspacePage(GoRouterState state, Widget child) =>
+    CustomTransitionPage<void>(
+      key: state.pageKey,
+      child: child,
+      transitionDuration: const Duration(milliseconds: 250),
+      reverseTransitionDuration: const Duration(milliseconds: 250),
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        if (MediaQuery.disableAnimationsOf(context)) return child;
+        final progress = animation.drive(CurveTween(curve: Curves.easeOutCubic));
+        return FadeTransition(
+          opacity: progress,
+          child: SlideTransition(
+            position: progress.drive(Tween(begin: const Offset(0, .025), end: Offset.zero)),
+            child: child,
+          ),
+        );
+      },
+    );
+
 class MobileApp extends ConsumerStatefulWidget {
   const MobileApp({super.key});
   @override
@@ -63,38 +82,38 @@ class _MobileAppState extends ConsumerState<MobileApp> {
       return null;
     },
     routes: [
-      GoRoute(path: '/auth', builder: (c, s) => AuthScreen(session)),
+      GoRoute(path: '/auth', pageBuilder: (c, s) => _workspacePage(s, AuthScreen(session))),
       GoRoute(
         path: '/push',
-        builder: (c, s) => PushPermissionScreen(
+        pageBuilder: (c, s) => _workspacePage(s, PushPermissionScreen(
           enable: push.enable,
           skip: session.dismissPushPrompt,
-        ),
+        )),
       ),
       GoRoute(
         path: '/',
-        builder: (c, s) => Workspace(session: session),
+        pageBuilder: (c, s) => _workspacePage(s, Workspace(session: session)),
       ),
       GoRoute(
         path: '/resources/:resource/:id',
-        builder: (c, s) => Workspace(
+        pageBuilder: (c, s) => _workspacePage(s, Workspace(
           session: session,
           section: s.pathParameters['resource'],
           record: s.pathParameters['id'],
-        ),
+        )),
       ),
       GoRoute(
         path: '/report/:id',
-        builder: (c, s) => Workspace(
+        pageBuilder: (c, s) => _workspacePage(s, Workspace(
           session: session,
           section: 'report',
           record: s.pathParameters['id'],
-        ),
+        )),
       ),
       GoRoute(
         path: '/:section',
-        builder: (c, s) =>
-            Workspace(session: session, section: s.pathParameters['section']),
+        pageBuilder: (c, s) => _workspacePage(s,
+            Workspace(session: session, section: s.pathParameters['section'])),
       ),
     ],
   );
@@ -117,7 +136,7 @@ class _MobileAppState extends ConsumerState<MobileApp> {
   Widget build(BuildContext c) => ListenableBuilder(
     listenable: session,
     builder: (c, _) {
-      final seed = accentOf(session.accentOverride ?? session.brand['accent']);
+      final seed = accentOf(session.accentOverride);
       return MaterialApp.router(
         title: session.name,
         scaffoldMessengerKey: messengerKey,
@@ -126,7 +145,7 @@ class _MobileAppState extends ConsumerState<MobileApp> {
         themeMode: switch (session.brightness) {
           Brightness.dark => ThemeMode.dark,
           Brightness.light => ThemeMode.light,
-          null => ThemeMode.system,
+          null => ThemeMode.dark,
         },
         routerConfig: router,
       );
