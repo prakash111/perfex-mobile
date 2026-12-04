@@ -32,8 +32,16 @@ Uri serverUri(String input) {
       uri.hasFragment) {
     throw const FormatException('Enter an HTTPS CRM address.');
   }
-  return Uri.parse(uri.toString().replaceFirst(RegExp(r'/+$'), ''));
+  final base = uri.toString().replaceFirst(RegExp(r'/+$'), '');
+  return Uri.parse(
+    base.replaceFirst(
+      RegExp(r'/api(?:/flutter/v1(?:/bootstrap(?:/public)?)?)?$'),
+      '',
+    ),
+  );
 }
+
+String _apiUrl(String base, String path) => '$base/api/$path';
 
 bool isOffline(Object? error) =>
     error is DioException &&
@@ -150,9 +158,20 @@ class Session extends ChangeNotifier {
 
   Future<void> connect(String address) async {
     final base = serverUri(address).toString();
-    final response = await dio.get<Json>(
-      '$base/api/flutter/v1/bootstrap/public',
-    );
+    final Response<Json> response;
+    try {
+      response = await dio.get<Json>(
+        _apiUrl(base, 'flutter/v1/bootstrap/public'),
+      );
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 404) {
+        throw const FormatException(
+          'Mobile connector unavailable. Check the CRM address and ask your '
+          'administrator to enable FlutterAppConnector.',
+        );
+      }
+      rethrow;
+    }
     if (response.data?['api_version'] != 1) {
       throw const FormatException(
         'This server does not provide the mobile connector.',
@@ -183,7 +202,7 @@ class Session extends ChangeNotifier {
     }
     final current = epoch, origin = server, bearer = _tokens['access_token'];
     Future<Response<dynamic>> send() => dio.request<dynamic>(
-      '$origin/api/$path',
+      _apiUrl(origin, path),
       data: data,
       queryParameters: query,
       options: (options ?? Options()).copyWith(
