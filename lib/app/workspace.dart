@@ -146,10 +146,12 @@ class _WorkspaceState extends State<Workspace> {
         if (menu.any((row) => row.name == key)) key,
       'more',
     ];
-    String label(String key) => key == 'dashboard'
-        ? 'Home'
-        : menu.where((row) => row.name == key).firstOrNull?.label ??
-              pretty(key);
+    String label(String key) => switch (key) {
+      'dashboard' => 'Home',
+      'notification-preferences' => 'Notification settings',
+      'ai' => 'AI Assistant',
+      _ => menu.where((row) => row.name == key).firstOrNull?.label ?? pretty(key),
+    };
     final navIndex = navigation.contains(current)
         ? navigation.indexOf(current)
         : navigation.indexOf('more');
@@ -544,8 +546,9 @@ class _WorkspaceState extends State<Workspace> {
     final group = status is Map
         ? (status['group'] ?? status['name']).toString().toLowerCase()
         : status?.toString().toLowerCase();
-    if (['done', 'completed', 'complete', 'closed'].contains(group))
+    if (['done', 'completed', 'complete', 'closed'].contains(group)) {
       return 'Done';
+    }
     final due = DateTime.tryParse(row['due_date']?.toString() ?? '');
     if (due == null) return 'Upcoming';
     final now = widget.clock();

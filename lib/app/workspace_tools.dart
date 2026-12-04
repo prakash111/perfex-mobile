@@ -524,6 +524,19 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
       return ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (session.feature('push'))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Surface(
+                padding: EdgeInsets.zero,
+                child: ListTile(
+                  title: const Text('Push notifications'),
+                  leading: const Icon(Icons.notifications_outlined),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: session.showPushPrompt,
+                ),
+              ),
+            ),
           Surface(
             padding: EdgeInsets.zero,
             child: ListTile(

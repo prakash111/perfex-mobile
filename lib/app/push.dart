@@ -40,8 +40,9 @@ class MobilePush {
     if (![
       AuthorizationStatus.authorized,
       AuthorizationStatus.provisional,
-    ].contains(settings.authorizationStatus))
+    ].contains(settings.authorizationStatus)) {
       return false;
+    }
     await attach(epoch);
     return true;
   }

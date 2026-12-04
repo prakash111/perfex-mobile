@@ -318,6 +318,10 @@ void prototypeScreens() {
   for (final entry in screens.entries) {
     testWidgets('Prototype layout ${entry.key}', (tester) async {
       await render(tester, entry.value());
+      if (entry.key == 'reports-phone') {
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 550));
+      }
       expect(tester.takeException(), isNull);
       await expectLater(
         find.byType(Scaffold),

@@ -117,6 +117,11 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
+  void showPushPrompt() {
+    askPush = true;
+    notifyListeners();
+  }
+
   void dismissPushPrompt() {
     askPush = false;
     notifyListeners();
