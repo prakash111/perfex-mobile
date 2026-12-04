@@ -150,7 +150,8 @@ class _WorkspaceState extends State<Workspace> {
       'dashboard' => 'Home',
       'notification-preferences' => 'Notification settings',
       'ai' => 'AI Assistant',
-      _ => menu.where((row) => row.name == key).firstOrNull?.label ?? pretty(key),
+      _ =>
+        menu.where((row) => row.name == key).firstOrNull?.label ?? pretty(key),
     };
     final navIndex = navigation.contains(current)
         ? navigation.indexOf(current)
