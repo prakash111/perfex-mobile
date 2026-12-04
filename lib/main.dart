@@ -95,10 +95,7 @@ class _MobileAppState extends ConsumerState<MobileApp> {
         path: '/push',
         pageBuilder: (c, s) => _workspacePage(
           s,
-          PushPermissionScreen(
-            enable: push.enable,
-            skip: push.dismissPrompt,
-          ),
+          PushPermissionScreen(enable: push.enable, skip: push.dismissPrompt),
         ),
       ),
       GoRoute(
