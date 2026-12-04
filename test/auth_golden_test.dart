@@ -146,7 +146,10 @@ void main() {
         clock: () => DateTime(2026, 12, 3, 9),
       ),
     );
+    await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('Due today'), findsOneWidget);
+    expect(find.text('Invoice revenue'), findsOneWidget);
+    expect(find.text('USD 28,540'), findsNWidgets(2));
     expect(find.text('Review invoice'), findsOneWidget);
     expect(find.text('More'), findsOneWidget);
     await expectLater(
@@ -203,7 +206,7 @@ Future<void> render(
 }
 
 class _PreviewSession extends Session {
-  _PreviewSession() {
+  _PreviewSession({this.hasDue = true}) {
     stage = Stage.ready;
     brand = {'name': 'Acme CRM'};
     bootstrap = {
@@ -215,10 +218,13 @@ class _PreviewSession extends Session {
           },
       ],
       'permissions': {
-        'leads': {'create': true},
+        for (final key in ['leads', 'tasks', 'invoices', 'expenses', 'companies'])
+          key: {'create': true},
       },
     };
   }
+
+  final bool hasDue;
 
   @override
   Future<dynamic> call(
@@ -258,7 +264,7 @@ class _PreviewSession extends Session {
         },
       ],
       'due_today': [
-        {'id': 1, 'title': 'Review invoice'},
+        if (hasDue) {'id': 1, 'title': 'Review invoice'},
       ],
     },
     'resources/leads' => {
@@ -309,6 +315,12 @@ void prototypeScreens() {
     'license-inactive-phone': () =>
         AuthScreen(_PrototypeSession()..stage = Stage.inactive),
     'loading-phone': () => samplePage('Leads', const SkeletonList()),
+    'assistant-off-phone': () => samplePage('AI Assistant', const AssistantLayout(enabled: false)),
+    'empty-companies-phone': () => _toolPage('companies', session: _PrototypeSession(empty: true)),
+    'dashboard-clear-phone': () => Workspace(
+      session: _PreviewSession(hasDue: false),
+      clock: () => DateTime(2026, 12, 3, 9),
+    ),
     'empty-phone': () =>
         _toolPage('leads', session: _PrototypeSession(empty: true)),
     'error-phone': () =>
@@ -410,9 +422,9 @@ void prototypeScreens() {
   for (final entry in screens.entries) {
     testWidgets('Prototype layout ${entry.key}', (tester) async {
       await render(tester, entry.value());
-      if (entry.key == 'reports-phone') {
+      if (entry.key == 'reports-phone' || entry.key == 'dashboard-clear-phone') {
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 550));
+        await tester.pump(const Duration(milliseconds: 650));
       }
       expect(tester.takeException(), isNull);
       await expectLater(
@@ -490,6 +502,11 @@ const _invoiceFields = <Json>[
     'type': 'reference',
     'related_resource': 'companies',
   },
+  {'attribute': 'billing_city', 'label': 'City', 'type': 'string'},
+  {'attribute': 'billing_address_line_1', 'label': 'Address line 1', 'type': 'string'},
+  {'attribute': 'currency', 'label': 'Currency', 'type': 'select', 'options': [
+    {'label': 'USD', 'value': 'USD'}, {'label': 'EUR', 'value': 'EUR'},
+  ]},
   {'attribute': 'date', 'label': 'Date', 'type': 'date'},
   {'attribute': 'due_date', 'label': 'Due date', 'type': 'date'},
   {
@@ -698,9 +715,11 @@ class _PrototypeSession extends _PreviewSession {
       'flutter/v1/reports/1' || 'flutter/v1/reports/2' => {
         'title': path.endsWith('/1') ? 'Monthly revenue' : 'Income by source',
         'visualization': path.endsWith('/1') ? 'bar' : 'donut',
+        'totals': {'total': 'USD 28,540', 'paid': 'USD 24,260'},
         'chart': {
           'series': [
-            {'field': 'v0'},
+            {'field': 'v0', 'key': 'total', 'label': 'Total billed'},
+            {'field': 'v1', 'key': 'paid', 'label': 'Amount paid'},
           ],
           'data': [
             {'label': 'Oct', 'v0': 45},

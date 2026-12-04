@@ -35,6 +35,16 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
   String? searchGroup;
   String? selectedReport;
   late final profile = api.watch('me');
+  String? summaryKey;
+  Stream<dynamic>? reportSummary;
+
+  Stream<dynamic> summaryFor(String key) {
+    if (key != summaryKey) {
+      summaryKey = key;
+      reportSummary = api.watch('flutter/v1/reports/${Uri.encodeComponent(key)}');
+    }
+    return reportSummary!;
+  }
 
   @override
   void dispose() {
@@ -381,43 +391,31 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
             ],
           ),
           if (visible.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              child: SizedBox(
-                height: 100,
-                child: ReadPanel(
-                  identity: visible.first['key'],
-                  load: () => api.watch(
-                    'flutter/v1/reports/${Uri.encodeComponent(visible.first['key'].toString())}',
-                  ),
-                  render: (result, _) {
-                    final report = result as Json;
-                    final totals = report['totals'] as Map?;
-                    final series = rowsOf((report['chart'] as Map?)?['series']);
-                    if (totals == null || totals.isEmpty)
-                      return const SizedBox.shrink();
-                    return Row(
-                      spacing: 8,
-                      children: [
-                        for (final item in totals.entries.take(2))
-                          Expanded(
-                            child: MetricCard(
-                              labelOf(
-                                    series
-                                        .where(
-                                          (entry) => entry['key'] == item.key,
-                                        )
-                                        .firstOrNull?['label'],
-                                  ) ??
-                                  pretty(item.key.toString()),
-                              display(item.value),
-                            ),
+            StreamBuilder<dynamic>(
+              key: ValueKey(visible.first['key']),
+              stream: summaryFor(visible.first['key'].toString()),
+              builder: (context, snapshot) {
+                final report = snapshot.data;
+                final totals = report is Map ? report['totals'] as Map? : null;
+                if (totals == null || totals.isEmpty) return const SizedBox.shrink();
+                final series = rowsOf((report['chart'] as Map?)?['series']);
+                return Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Row(
+                    spacing: 8,
+                    children: [
+                      for (final item in totals.entries.take(2))
+                        Expanded(
+                          child: MetricCard(
+                            labelOf(series.where((entry) => entry['key'] == item.key).firstOrNull?['label']) ??
+                                pretty(item.key.toString()),
+                            display(item.value),
                           ),
-                      ],
-                    );
-                  },
-                ),
-              ),
+                        ),
+                    ],
+                  ),
+                );
+              },
             ),
           const SizedBox(height: 8),
           Text('Reports', style: Theme.of(context).textTheme.titleMedium),

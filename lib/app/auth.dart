@@ -317,17 +317,12 @@ class _AuthState extends State<AuthScreen> {
                   children: [
                     if (splash)
                       Center(
-                        child: Transform.translate(
-                          offset: const Offset(0, -44),
-                          child: TweenAnimationBuilder<double>(
-                            tween: Tween(begin: 0, end: 1),
-                            duration: reduceMotion
-                                ? Duration.zero
-                                : const Duration(milliseconds: 950),
-                            builder: (context, value, _) => OrbitArtwork(
-                              phase: value,
-                              child: const SizedBox.square(dimension: 264),
-                            ),
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween(begin: 0, end: 1),
+                          duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 950),
+                          builder: (context, value, _) => OrbitArtwork(
+                            phase: value,
+                            child: const SizedBox.square(dimension: 264),
                           ),
                         ),
                       )
@@ -370,60 +365,32 @@ class _AuthState extends State<AuthScreen> {
                                           crossAxisAlignment:
                                               CrossAxisAlignment.stretch,
                                           spacing: 12,
-                                          children: loginFields(context),
+                                          children: [
+                                            ...loginFields(context),
+                                            if (!compact) loginActions(),
+                                          ],
                                         ),
                                       ),
                                     ),
                                   ),
+                                  if (!compact) serverButton(),
                                 ],
                               ),
                             ),
                           ),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(18, 4, 18, 2),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Row(
-                                  spacing: 10,
-                                  children: [
-                                    Expanded(
-                                      child: GradientButton(
-                                        'Sign in',
-                                        signIn,
-                                        busy: busy,
-                                        complete: accepted,
-                                      ),
-                                    ),
-                                    IconButton.outlined(
-                                      tooltip: 'Biometric unlock',
-                                      onPressed: busy
-                                          ? null
-                                          : () => toast(
-                                              context,
-                                              'Sign in, then enable biometric unlock in Settings for this device.',
-                                            ),
-                                      icon: const Icon(Icons.fingerprint),
-                                      style: IconButton.styleFrom(
-                                        minimumSize: const Size(52, 52),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                TextButton(
-                                  onPressed: busy ? null : changeServer,
-                                  child: Text(
-                                    '${Uri.tryParse(session.server)?.host ?? session.server} · Change server',
-                                  ),
-                                ),
-                              ],
+                          if (compact)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(18, 4, 18, 2),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [loginActions(), serverButton()],
+                              ),
                             ),
-                          ),
                         ],
                       ),
                     if (splash)
                       Positioned(
-                        top: size.maxHeight / 2 + 22,
+                        top: size.maxHeight / 2 + 62,
                         left: 14,
                         right: 14,
                         child: Column(
@@ -455,7 +422,7 @@ class _AuthState extends State<AuthScreen> {
                       key: const ValueKey('auth-monogram'),
                       duration: duration,
                       curve: Curves.easeOutCubic,
-                      top: splash ? size.maxHeight / 2 - 86 : loginMarkTop,
+                      top: splash ? size.maxHeight / 2 - 42 : loginMarkTop,
                       left: 0,
                       right: 0,
                       child: IgnorePointer(
@@ -487,6 +454,27 @@ class _AuthState extends State<AuthScreen> {
       ),
     );
   }
+
+  Widget loginActions() => Row(
+    spacing: 10,
+    children: [
+      Expanded(
+        child: GradientButton('Sign in', signIn, busy: busy, complete: accepted),
+      ),
+      IconButton.outlined(
+        tooltip: 'Biometric unlock',
+        onPressed: busy ? null : () => toast(context,
+          'Sign in, then enable biometric unlock in Settings for this device.'),
+        icon: const Icon(Icons.fingerprint),
+        style: IconButton.styleFrom(minimumSize: const Size(52, 52)),
+      ),
+    ],
+  );
+
+  Widget serverButton() => TextButton(
+    onPressed: busy ? null : changeServer,
+    child: Text('${Uri.tryParse(session.server)?.host ?? session.server} · Change server'),
+  );
 
   List<Widget> loginFields(BuildContext context) => [
     _FocusGlow(
