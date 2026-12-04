@@ -2,6 +2,8 @@ name: Cloud App Builder platform release
 run-name: Perfex build ${{ inputs.build_id }}
 
 on:
+  push:
+    branches: [ci/cloud-platform-builds]
   workflow_dispatch:
     inputs:
       build_id: {description: Builder run identifier, type: string, required: true}
@@ -21,14 +23,14 @@ permissions:
   contents: read
 
 env:
-  BUILD_ID: ${{ inputs.build_id }}
-  BUILD_PLATFORM: ${{ inputs.platform }}
-  APP_NAME: ${{ inputs.app_name }}
-  PACKAGE_ID: ${{ inputs.package_id }}
-  SERVER_URL: ${{ inputs.server_url }}
-  ACCENT_COLOR: ${{ inputs.accent_color }}
-  LOGO_URL: ${{ inputs.logo_url }}
-  VERSION: ${{ inputs.version }}
+  BUILD_ID: ${{ inputs.build_id || 'platform-validation' }}
+  BUILD_PLATFORM: ${{ inputs.platform || 'ios' }}
+  APP_NAME: ${{ inputs.app_name || 'ZooM CRM' }}
+  PACKAGE_ID: ${{ inputs.package_id || 'com.zoomnearby.perfex_mobile' }}
+  SERVER_URL: ${{ inputs.server_url || 'https://crm.zoomnearby.com' }}
+  ACCENT_COLOR: ${{ inputs.accent_color || '#4F46E5' }}
+  LOGO_URL: ${{ inputs.logo_url || 'https://raw.githubusercontent.com/prakash111/perfex-mobile/4c2a6ede4a914d0e0dac7ca9c6560c8694c4d48c/assets/branding/zoom-splash.png' }}
+  VERSION: ${{ inputs.version || '1.0.0+1' }}
   BUILD_TYPE: apk
   SPLIT_APKS: 'false'
 
@@ -47,7 +49,9 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: flutter test
   ios:
-    if: inputs.platform == 'ios'
+    if: github.event_name == 'push' || inputs.platform == 'ios'
+    env:
+      BUILD_PLATFORM: ios
     needs: test
     runs-on: macos-latest
     steps:
@@ -76,7 +80,9 @@ jobs:
           if-no-files-found: error
           retention-days: 3
   windows:
-    if: inputs.platform == 'windows'
+    if: github.event_name == 'push' || inputs.platform == 'windows'
+    env:
+      BUILD_PLATFORM: windows
     needs: test
     runs-on: windows-latest
     steps:
