@@ -3,7 +3,7 @@ run-name: Perfex build ${{ inputs.build_id }}
 
 on:
   push:
-    branches: [ci/cloud-platform-builds]
+    branches: [ci/cloud-ios-runner]
   workflow_dispatch:
     inputs:
       build_id: {description: Builder run identifier, type: string, required: true}
@@ -53,7 +53,7 @@ jobs:
     env:
       BUILD_PLATFORM: ios
     needs: test
-    runs-on: macos-latest
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -77,51 +77,5 @@ jobs:
         with:
           name: perfex-${{ inputs.build_id }}-ios
           path: build/distribution/
-          if-no-files-found: error
-          retention-days: 3
-  windows:
-    if: github.event_name == 'push' || inputs.platform == 'windows'
-    env:
-      BUILD_PLATFORM: windows
-    needs: test
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
-        with:
-          flutter-version-file: .fvmrc
-          cache: true
-      - name: Prepare the Windows runner
-        shell: pwsh
-        run: |
-          if (!(Test-Path windows/runner/main.cpp)) {
-            $scaffold = Join-Path $env:RUNNER_TEMP 'perfex-windows-scaffold'
-            flutter create --platforms=windows --no-pub --project-name perfex_mobile "$scaffold"
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            Copy-Item -Path (Join-Path $scaffold 'windows') -Destination windows -Recurse
-          }
-          python tool/branding.py --artwork
-      - run: flutter pub get --enforce-lockfile
-      - shell: pwsh
-        run: dart run flutter_launcher_icons -f "$env:RUNNER_TEMP/branding.yaml"
-      - name: Build Windows x64 app
-        shell: pwsh
-        run: |
-          $name, $number = $env:VERSION -split '\+', 2
-          # Pinned Windows plugins still use <experimental/coroutine> with MSVC.
-          $env:CL = "$env:CL /D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS"
-          flutter build windows --release --build-name="$name" --build-number="$number" `
-            --dart-define="APP_NAME=$env:APP_NAME" --dart-define="SERVER_URL=$env:SERVER_URL" `
-            --dart-define="ACCENT_COLOR=$env:ACCENT_COLOR" --dart-define="APP_VERSION=$env:VERSION"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if (!(Test-Path build/windows/x64/runner/Release/perfex_mobile.exe)) {
-            throw 'Windows release executable is missing.'
-          }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: perfex-${{ inputs.build_id }}-windows
-          path: build/windows/x64/runner/Release/
           if-no-files-found: error
           retention-days: 3
