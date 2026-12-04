@@ -107,6 +107,14 @@ ThemeData appTheme(Color seed, Brightness brightness) {
         borderSide: BorderSide(color: cs.outlineVariant),
       ),
     ),
+    chipTheme: ChipThemeData(
+      shape: const StadiumBorder(),
+      backgroundColor: cs.surface,
+      selectedColor: cs.primary,
+      secondaryLabelStyle: TextStyle(color: cs.onPrimary),
+      showCheckmark: false,
+      side: BorderSide(color: cs.outlineVariant),
+    ),
     cardTheme: CardThemeData(
       elevation: 0,
       color: cs.surface,

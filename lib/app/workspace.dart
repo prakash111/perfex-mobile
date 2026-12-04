@@ -32,9 +32,11 @@ class Workspace extends StatefulWidget {
     required this.session,
     this.section,
     this.record,
+    this.clock = DateTime.now,
     super.key,
   });
   final Session session;
+  final DateTime Function() clock;
   final String? section, record;
 
   @override
@@ -46,6 +48,7 @@ class _WorkspaceState extends State<Workspace> {
   int page = 1;
   String? filter;
   bool board = false;
+  late Stream<dynamic> staffProfile = api.watch('me');
   int refresh = 0;
   int searchReset = 0;
   Session get session => widget.session;
@@ -57,6 +60,9 @@ class _WorkspaceState extends State<Workspace> {
   @override
   void didUpdateWidget(Workspace oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.session != oldWidget.session) {
+      staffProfile = api.watch('me');
+    }
     if (widget.section != oldWidget.section) {
       search = '';
       page = 1;
@@ -190,40 +196,45 @@ class _WorkspaceState extends State<Workspace> {
       appBar: AppBar(
         automaticallyImplyLeading: current != 'dashboard',
         title: current == 'dashboard'
-            ? Row(
-                spacing: 10,
-                children: [
-                  Container(
-                    alignment: Alignment.center,
-                    width: 39,
-                    height: 39,
-                    decoration: BoxDecoration(
-                      gradient: brandGradient(context),
-                      borderRadius: BorderRadius.circular(13),
-                    ),
-                    child: const Icon(
-                      Icons.space_dashboard_outlined,
-                      size: 20,
-                      color: Colors.white,
-                    ),
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Workspace',
-                          style: Theme.of(context).textTheme.labelSmall,
+            ? StreamBuilder<dynamic>(
+                stream: staffProfile,
+                builder: (context, snapshot) {
+                  final profile = snapshot.data;
+                  final staff = profile is Map ? labelOf(profile['name']) : null;
+                  final initials = (staff ?? session.name)
+                      .split(RegExp(r'\s+'))
+                      .where((part) => part.isNotEmpty)
+                      .take(2)
+                      .map((part) => String.fromCharCode(part.runes.first))
+                      .join()
+                      .toUpperCase();
+                  final hour = widget.clock().hour;
+                  final greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+                  return Row(
+                    spacing: 10,
+                    children: [
+                      Container(
+                        alignment: Alignment.center,
+                        width: 39,
+                        height: 39,
+                        decoration: BoxDecoration(
+                          gradient: brandGradient(context),
+                          borderRadius: BorderRadius.circular(13),
                         ),
-                        Text(
-                          session.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        child: Text(initials, style: const TextStyle(fontSize: 13, color: Colors.white, fontWeight: FontWeight.w800)),
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(staff == null ? 'Workspace' : greeting, style: Theme.of(context).textTheme.labelSmall),
+                            Text(staff ?? session.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                          ],
                         ),
-                      ],
-                    ),
-                  ),
-                ],
+                      ),
+                    ],
+                  );
+                },
               )
             : Text(label(current)),
         actions: [

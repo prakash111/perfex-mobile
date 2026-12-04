@@ -12,7 +12,9 @@ void main() {
   setUpAll(() async {
     final font = FontLoader('Inter')
       ..addFont(rootBundle.load('assets/fonts/Inter.ttf'));
-    await font.load();
+    final icons = FontLoader('MaterialIcons')
+      ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+    await Future.wait([font.load(), icons.load()]);
   });
 
   for (final variant in ['phone', 'tablet', 'dark', 'reduced-motion']) {
@@ -51,7 +53,7 @@ void main() {
   testWidgets('Dashboard displays live metric cards and navigation', (
     tester,
   ) async {
-    await render(tester, Workspace(session: _PreviewSession()));
+    await render(tester, Workspace(session: _PreviewSession(), clock: () => DateTime(2026, 12, 3, 9)));
     expect(find.text('Due today'), findsOneWidget);
     expect(find.text('Review invoice'), findsOneWidget);
     expect(find.text('More'), findsOneWidget);
@@ -135,6 +137,7 @@ class _PreviewSession extends Session {
     bool auth = true,
     Options? options,
   }) async => switch (path) {
+    'me' => {'id': 1, 'name': 'Aman Kumar'},
     'flutter/v1/dashboard' => {
       'widgets': [
         {
