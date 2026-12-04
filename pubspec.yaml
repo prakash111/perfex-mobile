@@ -28,6 +28,7 @@ dependencies:
   fl_chart: 0.69.2
   cached_network_image: 4.1.1
   table_calendar: 3.3.0
+  timezone: 0.10.1
   image_picker: 1.2.4
   url_launcher: 6.3.3
   google_fonts: 9.0.0

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:perfex_mobile/app/auth.dart';
+import 'package:perfex_mobile/app/contact.dart';
 import 'package:perfex_mobile/app/conversation.dart';
 import 'package:perfex_mobile/app/form.dart';
 import 'package:perfex_mobile/app/push.dart';
@@ -12,6 +13,7 @@ import 'package:perfex_mobile/shared/widgets.dart';
 import 'package:perfex_mobile/app/theme.dart';
 import 'package:perfex_mobile/app/workspace.dart';
 import 'package:perfex_mobile/core/session.dart';
+import 'contact_test.dart' show ContactFixture;
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -23,6 +25,93 @@ void main() {
     final icons = FontLoader('MaterialIcons')
       ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
     await Future.wait([font.load(), headings.load(), icons.load()]);
+  });
+
+  testWidgets('Contact detail shows the real module layout', (tester) async {
+    final session = ContactFixture();
+    session.bootstrap = {
+      'features': {'contact_detail': true},
+      'menu': [
+        {'name': 'contacts', 'label': 'Contacts'},
+      ],
+    };
+    await render(
+      tester,
+      Workspace(session: session, section: 'contacts', record: '17'),
+    );
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.byType(ContactDetail), findsOneWidget);
+    await expectLater(
+      find.byType(Scaffold),
+      matchesGoldenFile('goldens/contact-detail-phone.png'),
+    );
+  });
+
+  testWidgets('Contact form shows the CRM field groups and sticky actions', (
+    tester,
+  ) async {
+    await render(
+      tester,
+      RecordForm(
+        GenericResourceRepository(CrmRepository(ContactFixture()), 'contacts'),
+        const [
+          {
+            'attribute': 'first_name',
+            'label': 'First name',
+            'type': 'string',
+            'required': true,
+          },
+          {'attribute': 'last_name', 'label': 'Last name', 'type': 'string'},
+          {'attribute': 'email', 'label': 'Email', 'type': 'string'},
+          {
+            'attribute': 'user_id',
+            'label': 'Owner',
+            'type': 'reference',
+            'related_resource': 'users',
+          },
+          {'attribute': 'phone', 'label': 'Phone', 'type': 'string'},
+          {'attribute': 'job_title', 'label': 'Job title', 'type': 'string'},
+          {
+            'attribute': 'tags',
+            'type': 'list',
+            'items': {
+              'type': 'reference',
+              'options': [
+                {'value': 7, 'label': 'VIP'},
+              ],
+            },
+          },
+          {
+            'attribute': 'country',
+            'label': 'Country',
+            'type': 'string',
+            'format': 'country',
+            'options': [
+              {'value': 'IN', 'label': 'India'},
+            ],
+          },
+        ],
+        const {
+          'id': 17,
+          'first_name': 'Asha',
+          'last_name': 'Contact',
+          'email': 'asha@example.test',
+          'user_id': 3,
+          'user': {'id': 3, 'name': 'Asha Sharma'},
+          'phone': '+91 55555 01234',
+          'job_title': 'Operations Manager',
+          'tags': [7],
+          'country': 'IN',
+        },
+        resourceLabel: 'Contact',
+      ),
+    );
+    expect(find.text('Cancel'), findsOneWidget);
+    expect(find.text('Save'), findsOneWidget);
+    await expectLater(
+      find.byType(Scaffold),
+      matchesGoldenFile('goldens/contact-edit-phone.png'),
+    );
   });
 
   prototypeScreens();

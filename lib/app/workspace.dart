@@ -8,6 +8,7 @@ import '../shared/surfaces.dart';
 import '../shared/motion.dart';
 import '../shared/widgets.dart';
 import 'dashboard.dart';
+import 'contact.dart';
 import 'form.dart';
 import 'workspace_tools.dart';
 import 'theme.dart';
@@ -110,20 +111,36 @@ class _WorkspaceState extends State<Workspace> {
   void openReport(String key) =>
       context.push('/report/${Uri.encodeComponent(key)}');
 
-  Future<void> edit(String resource, Json? row, VoidCallback reload) async {
+  Future<void> edit(
+    String resource,
+    Json? row,
+    VoidCallback reload, {
+    Json prefill = const {},
+    List<Json>? fieldsOverride,
+  }) async {
     final repository = GenericResourceRepository(api, resource);
     try {
-      final fields = await repository.fields(row != null);
+      final fields = fieldsOverride ?? await repository.fields(row != null);
       if (!mounted) return;
       final label = createLabel(resource);
       final saved = await Navigator.push<bool>(
         context,
         MaterialPageRoute(
-          builder: (_) =>
-              RecordForm(repository, fields, row, resourceLabel: label),
+          builder: (_) => RecordForm(
+            repository,
+            fields,
+            row,
+            resourceLabel: label,
+            prefill: prefill,
+          ),
         ),
       );
-      if (saved == true && mounted) reload();
+      if (saved == true && mounted) {
+        reload();
+        if (resource == 'contacts' || prefill.isNotEmpty) {
+          toast(context, '$label saved');
+        }
+      }
     } catch (error) {
       if (mounted) toast(context, errorText(error));
     }
@@ -219,6 +236,19 @@ class _WorkspaceState extends State<Workspace> {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: current != 'dashboard',
+        leading: current == 'contacts' && record != null
+            ? IconButton(
+                tooltip: 'Back to Contacts',
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go('/contacts');
+                  }
+                },
+              )
+            : null,
         title: current == 'dashboard'
             ? StreamBuilder<dynamic>(
                 stream: staffProfile,
@@ -821,17 +851,32 @@ class _WorkspaceState extends State<Workspace> {
         ],
       );
 
-  Widget detail() => ReadPanel(
-    identity: (current, record, refresh),
-    load: () => repo.detail(record!),
-    render: (data, reload) => RecordDetail(
-      resource: current,
-      row: data as Json,
-      onEdit: () => edit(current, data, reload),
-      onReload: reload,
-      session: session,
-    ),
-  );
+  Widget detail() {
+    if (current == 'contacts' && session.feature('contact_detail')) {
+      return ContactDetail(
+        key: ValueKey(record),
+        id: record!,
+        api: api,
+        edit: (row, fields) =>
+            edit('contacts', row, () {}, fieldsOverride: fields),
+        create: (resource, values) =>
+            edit(resource, null, () {}, prefill: values),
+        open: open,
+        deleted: () => context.go('/contacts'),
+      );
+    }
+    return ReadPanel(
+      identity: (current, record, refresh),
+      load: () => repo.detail(record!),
+      render: (data, reload) => RecordDetail(
+        resource: current,
+        row: data as Json,
+        onEdit: () => edit(current, data, reload),
+        onReload: reload,
+        session: session,
+      ),
+    );
+  }
 
   Widget more() {
     final destinations = {
