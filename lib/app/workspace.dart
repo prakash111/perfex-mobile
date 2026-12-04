@@ -42,6 +42,7 @@ class _WorkspaceState extends State<Workspace> {
   String? filter;
   bool board = false;
   int refresh = 0;
+  int searchReset = 0;
   Session get session => widget.session;
   String get current => widget.section ?? 'dashboard';
   String? get record => widget.record;
@@ -275,14 +276,14 @@ class _WorkspaceState extends State<Workspace> {
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
         child: TextFormField(
-          key: ValueKey(current),
+          key: ValueKey((current, searchReset)),
           initialValue: search,
           decoration: InputDecoration(
             hintText: 'Search ${pretty(current).toLowerCase()}…',
             prefixIcon: const Icon(Icons.search),
             suffixIcon: search.isEmpty ? null : IconButton(
               tooltip: 'Clear search',
-              onPressed: () => setState(() { search = ''; page = 1; filter = null; }),
+              onPressed: () => setState(() { search = ''; page = 1; filter = null; searchReset++; }),
               icon: const Icon(Icons.close),
             ),
           ),
@@ -363,7 +364,7 @@ class _WorkspaceState extends State<Workspace> {
     };
     final title = recordTitle(row);
     final subtitle = labelOf(row['subtitle'] ?? row['company'] ?? row['customer'] ?? row['bill_to'] ?? row['due_date'] ?? row['email']);
-    final total = current == 'invoices' ? labelOf(row['total']) : null;
+    final total = current == 'invoices' ? labelOf(row['formatted_total'] ?? row['total']) : null;
     return RecordTile(
       title: title,
       subtitle: subtitle,
@@ -490,6 +491,8 @@ class RecordDetail extends StatelessWidget {
               amount ?? recordTitle(row),
               subtitle: status,
             ),
+            if (resource == 'tasks' && session.feature('task_timers'))
+              TaskTimer(session: session, id: row['id'].toString()),
             if (sections.length > 1)
               TabBar(
                 isScrollable: true,

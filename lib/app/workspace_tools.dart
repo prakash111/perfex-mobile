@@ -388,3 +388,68 @@ class _QuietHoursState extends State<_QuietHours> {
     );
   }
 }
+
+class TaskTimer extends StatefulWidget {
+  const TaskTimer({required this.session, required this.id, super.key});
+  final Session session;
+  final String id;
+
+  @override
+  State<TaskTimer> createState() => _TaskTimerState();
+}
+
+class _TaskTimerState extends State<TaskTimer> {
+  DateTime? startedAt;
+  bool busy = false;
+
+  Future<void> updateTimer(bool start) async {
+    setState(() => busy = true);
+    try {
+      final path = 'flutter/v1/tasks/${Uri.encodeComponent(widget.id)}/timer/${start ? 'start' : 'stop'}';
+      final response = await widget.session.call(path, method: 'POST') as Json;
+      if (!mounted) return;
+      setState(() {
+        startedAt = start ? DateTime.tryParse(response['started_at']?.toString() ?? '') : null;
+      });
+      toast(context, start ? 'Timer started' : 'Timer stopped');
+    } catch (error) {
+      if (mounted) toast(context, errorText(error));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final started = startedAt;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [Color(0xff0f172a), Color(0xff312e81)]),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        spacing: 6,
+        children: [
+          const Icon(Icons.timer_outlined, color: Colors.white),
+          Expanded(
+            child: Text(started == null ? 'Task timer' : 'Tracking since ${TimeOfDay.fromDateTime(started.toLocal()).format(context)}',
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+          ),
+          IconButton(
+            tooltip: 'Start timer',
+            color: Colors.white,
+            onPressed: busy || started != null ? null : () => updateTimer(true),
+            icon: const Icon(Icons.play_arrow_rounded),
+          ),
+          IconButton(
+            tooltip: 'Stop timer',
+            color: Colors.white,
+            onPressed: busy ? null : () => updateTimer(false),
+            icon: const Icon(Icons.stop_rounded),
+          ),
+        ],
+      ),
+    );
+  }
+}

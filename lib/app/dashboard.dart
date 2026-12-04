@@ -103,7 +103,7 @@ class MetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Ink(
+    return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
         gradient: color == null
