@@ -283,7 +283,10 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
                     color: accent.withValues(alpha: .7),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  markerDecoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+                  markerDecoration: BoxDecoration(
+                    color: accent,
+                    shape: BoxShape.circle,
+                  ),
                   markersMaxCount: 1,
                 ),
                 selectedDayPredicate: (day) => isSameDay(day, selected),
