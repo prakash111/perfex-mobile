@@ -26,7 +26,7 @@ env:
   BUILD_ID: ${{ inputs.build_id || 'platform-validation' }}
   BUILD_PLATFORM: ${{ inputs.platform || 'ios' }}
   APP_NAME: ${{ inputs.app_name || 'ZooM CRM' }}
-  PACKAGE_ID: ${{ inputs.package_id || 'com.zoomnearby.perfex_mobile' }}
+  PACKAGE_ID: ${{ inputs.package_id || 'com.zoomnearby.perfexmobile' }}
   SERVER_URL: ${{ inputs.server_url || 'https://crm.zoomnearby.com' }}
   ACCENT_COLOR: ${{ inputs.accent_color || '#4F46E5' }}
   LOGO_URL: ${{ inputs.logo_url || 'https://raw.githubusercontent.com/prakash111/perfex-mobile/4c2a6ede4a914d0e0dac7ca9c6560c8694c4d48c/assets/branding/zoom-splash.png' }}
@@ -110,6 +110,8 @@ jobs:
         shell: pwsh
         run: |
           $name, $number = $env:VERSION -split '\+', 2
+          # Pinned Windows plugins still use <experimental/coroutine> with MSVC.
+          $env:CL = "$env:CL /D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS"
           flutter build windows --release --build-name="$name" --build-number="$number" `
             --dart-define="APP_NAME=$env:APP_NAME" --dart-define="SERVER_URL=$env:SERVER_URL" `
             --dart-define="ACCENT_COLOR=$env:ACCENT_COLOR" --dart-define="APP_VERSION=$env:VERSION"

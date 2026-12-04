@@ -102,7 +102,9 @@ if __name__ == "__main__":
         raise SystemExit("Invalid BUILD_PLATFORM")
     checked("BUILD_ID", r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
     checked("APP_NAME", r"[A-Za-z0-9][A-Za-z0-9 ._-]{0,49}")
-    checked("PACKAGE_ID", r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+")
+    package_id = checked("PACKAGE_ID", r"[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+")
+    if platform == "ios" and "_" in package_id:
+        raise SystemExit("An iOS bundle identifier cannot contain underscores")
     checked("BUILD_TYPE", r"apk|aab")
     if checked("SPLIT_APKS", r"true|false") == "true" and os.environ["BUILD_TYPE"] != "apk":
         raise SystemExit("Per-architecture builds require APK output")
