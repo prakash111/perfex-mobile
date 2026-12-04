@@ -171,13 +171,8 @@ class _FormState extends State<RecordForm> {
       result = FormField<dynamic>(
         initialValue: value,
         validator: requiredValue,
-        builder: (state) => ListTile(
-          title: Text(title),
-          subtitle: Text(
-            error ??
-                state.errorText ??
-                (value?.toString() ?? 'Select a record'),
-          ),
+        builder: (state) => InkWell(
+          borderRadius: BorderRadius.circular(14),
           onTap: resource == null
               ? null
               : () async {
@@ -185,11 +180,18 @@ class _FormState extends State<RecordForm> {
                     context: context,
                     builder: (c) => RelationSearch(widget.repo.api, resource),
                   );
-                  if (choice != null) {
+                  if (choice != null && state.mounted) {
                     state.didChange(choice['id']);
                     change(choice['id']);
                   }
                 },
+          child: InputDecorator(
+            decoration: decoration.copyWith(
+              errorText: error ?? state.errorText,
+              suffixIcon: const Icon(Icons.expand_more),
+            ),
+            child: Text(value?.toString() ?? 'Select a record'),
+          ),
         ),
       );
     } else if (f['type'] == 'object' && childrenOf(f).isNotEmpty) {
