@@ -182,6 +182,7 @@ class _WorkspaceState extends State<Workspace> {
                 data: data as Json,
                 onReport: openReport,
                 onRefresh: reload,
+                currency: session.bootstrap['currency']?.toString(),
                 onTask: menu.any((row) => row.name == 'tasks')
                     ? (id) => open('tasks', id)
                     : null,

@@ -60,6 +60,22 @@ void main() {
     );
   });
 
+  testWidgets('Sign in stays above the keyboard and validates missing credentials', (tester) async {
+    final session = Session()
+      ..stage = Stage.login
+      ..server = 'https://crm.example.com';
+    await render(tester, AuthScreen(session));
+    tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pump();
+    final submit = find.widgetWithText(FilledButton, 'Sign in');
+    expect(tester.getBottomLeft(submit).dy, lessThan(524));
+    await tester.tap(submit);
+    await tester.pump();
+    expect(find.text('Enter your work email'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Lead wizard validates a step and keeps entries when navigating back', (tester) async {
     await render(tester, RecordForm(
       GenericResourceRepository(CrmRepository(_PrototypeSession()), 'leads'),

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -26,6 +27,7 @@ class _AuthState extends State<AuthScreen> {
   bool accepted = false;
   String? loginError;
   bool showingIntro = true;
+  Timer? introTimer;
   bool get reduceMotion => MediaQuery.disableAnimationsOf(context);
   bool recovery = false;
   bool showPassword = false;
@@ -40,7 +42,7 @@ class _AuthState extends State<AuthScreen> {
     address.text = session.server;
     showingIntro = session.stage == Stage.splash;
     if (showingIntro) {
-      Future<void>.delayed(const Duration(milliseconds: 1150), () {
+      introTimer = Timer(const Duration(milliseconds: 1150), () {
         if (mounted) setState(() => showingIntro = false);
       });
     }
@@ -48,6 +50,7 @@ class _AuthState extends State<AuthScreen> {
 
   @override
   void dispose() {
+    introTimer?.cancel();
     for (final controller in [address, email, password, code]) {
       controller.dispose();
     }
@@ -332,7 +335,7 @@ class _AuthState extends State<AuthScreen> {
                                     style: Theme.of(context).textTheme.headlineMedium,
                                   ),
                                   const SizedBox(height: 5),
-                                  Text('Sign in to continue', textAlign: TextAlign.center,
+                                  Text('Sign in to ${session.name}', textAlign: TextAlign.center,
                                     style: TextStyle(color: colors.onSurfaceVariant)),
                                   const SizedBox(height: 15),
                                   Surface(

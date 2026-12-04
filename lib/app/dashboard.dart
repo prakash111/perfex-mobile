@@ -21,9 +21,11 @@ class DashboardContent extends StatelessWidget {
     required this.onTask,
     required this.onRefresh,
     this.actions = const {},
+    this.currency,
     super.key,
   });
   final Json data;
+  final String? currency;
   final ValueChanged<String> onReport;
   final ValueChanged<String>? onTask;
   final Future<void> Function() onRefresh;
@@ -42,14 +44,18 @@ class DashboardContent extends StatelessWidget {
     final chartReport = revenue.where((report) => rowsOf((report['chart'] as Map?)?['data']).isNotEmpty).firstOrNull
         ?? revenue.firstOrNull;
     final totals = chartReport?['totals'] as Map? ?? const {};
-    final billed = totals['sum:total'] ?? totals['revenue'];
-    final paid = totals['sum:amount_paid'];
     final chart = chartReport?['chart'] as Map?;
+    final currencyCode = (chart?['yFormat'] as Map?)?['currency']?.toString() ?? currency;
+    final billed = _revenueLabel(context, totals['sum:total'] ?? totals['revenue'], currencyCode);
+    final paid = _revenueLabel(context, totals['sum:amount_paid'], currencyCode);
     final series = rowsOf(chart?['series']);
     final key = (series.where((item) => item['key'] == 'sum:total').firstOrNull ?? series.firstOrNull)?['field'];
     final buckets = rowsOf(chart?['data']);
-    final points = buckets.skip(math.max(0, buckets.length - 8))
-        .map((row) => (double.tryParse(row[key].toString()) ?? 0).abs()).toList();
+    final points = [
+      ...List.filled(math.max(0, 8 - buckets.length), 0.0),
+      for (final row in buckets.skip(math.max(0, buckets.length - 8)))
+        (double.tryParse(row[key].toString()) ?? 0).abs(),
+    ];
     final peak = points.fold(0.0, math.max);
     final reportId = chartReport?['report_id']?.toString();
     return RefreshIndicator(
@@ -83,7 +89,7 @@ class DashboardContent extends StatelessWidget {
                                   child: _RevenueAmount(billed),
                                 ),
                               ),
-                              if (points.isNotEmpty)
+                              if (buckets.isNotEmpty)
                                 Expanded(
                                   flex: 3,
                                   child: Semantics(
@@ -130,8 +136,8 @@ class DashboardContent extends StatelessWidget {
               child: Row(
                 spacing: 10,
                 children: [
-                  Expanded(child: MetricCard('Total billed', display(billed))),
-                  Expanded(child: MetricCard('Amount paid', display(paid))),
+                  Expanded(child: MetricCard('Total billed', billed)),
+                  Expanded(child: MetricCard('Amount paid', paid)),
                 ],
               ),
             ),
@@ -221,14 +227,24 @@ class DashboardContent extends StatelessWidget {
   }
 }
 
+String _revenueLabel(BuildContext context, Object? raw, String? currency) {
+  final text = display(raw);
+  final number = num.tryParse(text);
+  if (number == null || !number.isFinite) return text;
+  final decimals = currency == 'JPY' ? 0 : 2;
+  final rounded = number.abs().toStringAsFixed(decimals).split('.');
+  final amount = MaterialLocalizations.of(context).formatDecimal(int.tryParse(rounded.first) ?? number.abs().round());
+  return [if (currency != null) currency, '${number < 0 ? '−' : ''}$amount${rounded.length > 1 ? '.${rounded.last}' : ''}'].join(' ');
+}
+
 class _RevenueAmount extends StatelessWidget {
   const _RevenueAmount(this.amount);
-  final Object? amount;
+  final String amount;
 
   @override
   Widget build(BuildContext context) {
-    final text = display(amount);
-    final numeric = RegExp(r'-?[0-9][0-9,]*(?:\.[0-9]+)?').firstMatch(text);
+    final text = amount;
+    final numeric = RegExp(r'[0-9][0-9,]*(?:\.[0-9]+)?').firstMatch(text);
     final value = double.tryParse(numeric?.group(0)?.replaceAll(',', '') ?? '');
     final style = Theme.of(context).textTheme.displaySmall?.copyWith(fontSize: 40, fontWeight: FontWeight.w700);
     if (value == null || !value.isFinite || MediaQuery.disableAnimationsOf(context)) {
@@ -263,11 +279,15 @@ class MetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final darkCard = theme.brightness == Brightness.dark || color != null;
+    final ink = color != null ? zoomInk : darkCard ? zoomText : theme.colorScheme.onSurface;
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
+        color: darkCard ? null : theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(22),
         gradient: color == null
-            ? brandGradient(context)
+            ? (darkCard ? brandGradient(context) : null)
             : LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
@@ -284,7 +304,7 @@ class MetricCard extends StatelessWidget {
             title,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white, fontSize: 12),
+            style: TextStyle(color: ink, fontSize: 12),
           ),
           FittedBox(
             fit: BoxFit.scaleDown,
@@ -292,8 +312,9 @@ class MetricCard extends StatelessWidget {
             child: Text(
               value,
               maxLines: 1,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: ink,
+                fontFamily: zoomHeading,
                 fontSize: 23,
                 fontWeight: FontWeight.w800,
               ),
@@ -308,7 +329,7 @@ class MetricCard extends StatelessWidget {
               ),
               child: Text(
                 subtitle!,
-                style: const TextStyle(color: Colors.white, fontSize: 12),
+                style: TextStyle(color: ink, fontSize: 12),
               ),
             ),
           if (progress != null)
