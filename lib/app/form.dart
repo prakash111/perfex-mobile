@@ -841,27 +841,38 @@ class _FormState extends State<RecordForm> {
         ),
   ];
 
+  Iterable<Widget> contactPairs(List<Json> fields) sync* {
+    final inputs = group(fields, values, changed, '', scope: widget.fields);
+    const paired = {'first_name': 'last_name', 'city': 'state', 'postal_code': 'country'};
+    for (var index = 0; index < fields.length; index++) {
+      if (index + 1 < fields.length && paired[fields[index]['attribute']] == fields[index + 1]['attribute']) {
+        yield Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 8,
+          children: [Expanded(child: inputs[index]), Expanded(child: inputs[++index])],
+        );
+      } else {
+        yield inputs[index];
+      }
+    }
+  }
+
   List<Widget> formLayout(List<Json> section) {
     final active = section.where((field) => visible(field, values)).toList();
     if (contact) {
-      final basics = active
-          .where(
-            (field) => !address(field) && field['attribute'] != 'companies',
-          )
-          .toList();
+      final basics = active.where((field) => !address(field) &&
+          !['locale', 'companies'].contains(field['attribute'])).toList();
       final addresses = active.where(address).toList();
-      final companies = active
-          .where((field) => field['attribute'] == 'companies')
-          .toList();
+      final tail = active.where((field) => ['locale', 'companies'].contains(field['attribute'])).toList();
       return [
         Text('Basics', style: Theme.of(context).textTheme.titleMedium),
-        ...group(basics, values, changed, '', scope: widget.fields),
+        ...contactPairs(basics),
         if (addresses.isNotEmpty) ...[
           const SizedBox(height: 10),
           Text('Address', style: Theme.of(context).textTheme.titleMedium),
-          ...group(addresses, values, changed, '', scope: widget.fields),
+          ...contactPairs(addresses),
         ],
-        ...group(companies, values, changed, '', scope: widget.fields),
+        ...group(tail, values, changed, '', scope: widget.fields),
       ];
     }
     final optional = creating && !contact

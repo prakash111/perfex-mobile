@@ -236,6 +236,19 @@ class _WorkspaceState extends State<Workspace> {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: current != 'dashboard',
+        leading: current == 'contacts' && record != null
+            ? IconButton(
+                tooltip: 'Back to Contacts',
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go('/contacts');
+                  }
+                },
+              )
+            : null,
         title: current == 'dashboard'
             ? StreamBuilder<dynamic>(
                 stream: staffProfile,
