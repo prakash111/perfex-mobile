@@ -1,0 +1,603 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:table_calendar/table_calendar.dart';
+import '../core/session.dart';
+import '../data/repository.dart';
+import '../shared/surfaces.dart';
+import '../shared/widgets.dart';
+import 'dashboard.dart';
+
+class WorkspaceTools extends StatefulWidget {
+  const WorkspaceTools({
+    required this.session,
+    required this.section,
+    required this.openRecord,
+    required this.openReport,
+    super.key,
+  });
+  final Session session;
+  final String section;
+  final void Function(String, Object?) openRecord;
+  final ValueChanged<String> openReport;
+
+  @override
+  State<WorkspaceTools> createState() => _WorkspaceToolsState();
+}
+
+class _WorkspaceToolsState extends State<WorkspaceTools> {
+  String query = '';
+  bool unreadOnly = false;
+  DateTime selected = DateTime.now();
+  DateTime month = DateTime.now();
+  Session get session => widget.session;
+  CrmRepository get api => CrmRepository(session);
+
+  @override
+  Widget build(BuildContext context) => switch (widget.section) {
+    'search' => search(),
+    'notifications' => notifications(),
+    'calendar' when session.feature('calendar') => calendar(),
+    'reports' when session.feature('reports') => reports(),
+    'settings' => settings(),
+    'notification-preferences' => preferences(),
+    'inbox' || 'ai' => StatePanel(
+      widget.section == 'inbox'
+          ? 'Inbox unavailable'
+          : 'AI Assistant unavailable',
+      message: 'This feature is unavailable on your CRM server.',
+      icon: widget.section == 'inbox'
+          ? Icons.mail_outline
+          : Icons.auto_awesome_outlined,
+    ),
+    _ => const StatePanel('Page unavailable'),
+  };
+
+  Widget search() => Column(
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+        child: TextField(
+          autofocus: true,
+          decoration: const InputDecoration(
+            hintText: 'Search CRM records…',
+            prefixIcon: Icon(Icons.search),
+          ),
+          textInputAction: TextInputAction.search,
+          onSubmitted: (value) => setState(() => query = value.trim()),
+        ),
+      ),
+      if (query.isNotEmpty)
+        Expanded(
+          child: ReadPanel(
+            identity: query,
+            load: () =>
+                api.watch('flutter/v1/search', query: {'search': query}),
+            render: (data, _) {
+              final groups = rowsOf(data['groups']);
+              if (groups.isEmpty) {
+                return const StatePanel('No results', icon: Icons.search_off);
+              }
+              return ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  for (final group in groups) ...[
+                    _caption(display(group['label'])),
+                    for (final row in rowsOf(group['items']))
+                      RecordTile(
+                        title: recordTitle(row),
+                        subtitle: labelOf(row['subtitle']),
+                        onTap: () => widget.openRecord(
+                          group['resource'].toString(),
+                          row['id'],
+                        ),
+                      ),
+                  ],
+                ],
+              );
+            },
+          ),
+        ),
+    ],
+  );
+
+  Widget notifications() => ReadPanel(
+    identity: unreadOnly,
+    load: () => api.watch(
+      'flutter/v1/notifications',
+      query: unreadOnly ? {'unread': 1} : null,
+    ),
+    render: (data, reload) {
+      final items = rowsOf(data['data']);
+      final now = DateTime.now();
+      bool today(Json row) => isSameDay(
+        DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal(),
+        now,
+      );
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              FilterChip(
+                label: Text('Unread · ${data['unread_count'] ?? 0}'),
+                selected: unreadOnly,
+                onSelected: (value) => setState(() => unreadOnly = value),
+              ),
+              if ((data['unread_count'] as int? ?? 0) > 0)
+                TextButton(
+                  onPressed: () =>
+                      write('flutter/v1/notifications/read-all', reload),
+                  child: const Text('Mark all read'),
+                ),
+            ],
+          ),
+          if (items.isEmpty)
+            const StatePanel(
+              'No notifications',
+              icon: Icons.notifications_none,
+            ),
+          for (final (label, group) in [
+            ('Today', items.where(today)),
+            ('Earlier', items.where((row) => !today(row))),
+          ])
+            if (group.isNotEmpty) ...[
+              _caption(label),
+              for (final row in group)
+                RecordTile(
+                  title: labelOf(row['message']) ?? display(row['type']),
+                  subtitle: labelOf(row['created_at']),
+                  icon: Icons.notifications_none,
+                  trailing: row['read_at'] == null
+                      ? const Pill('Unread')
+                      : null,
+                  onTap: () async {
+                    if (row['read_at'] == null) {
+                      await write(
+                        'flutter/v1/notifications/${Uri.encodeComponent(row['id'].toString())}/read',
+                        reload,
+                      );
+                    }
+                    if (!mounted) return;
+                    final path = Uri.tryParse(row['path']?.toString() ?? '');
+                    final parts = path?.pathSegments ?? [];
+                    if (path != null &&
+                        !path.hasScheme &&
+                        !path.hasAuthority &&
+                        parts.length == 3 &&
+                        parts[0] == 'resources') {
+                      widget.openRecord(parts[1], parts[2]);
+                    }
+                  },
+                ),
+            ],
+        ],
+      );
+    },
+  );
+
+  Widget calendar() {
+    final start = DateTime(month.year, month.month);
+    final end = DateTime(month.year, month.month + 1);
+    String date(DateTime value) => value.toIso8601String().split('T').first;
+    return ReadPanel(
+      identity: date(start),
+      load: () => api.watch(
+        'flutter/v1/calendar',
+        query: {'start': date(start), 'end': date(end)},
+      ),
+      render: (data, _) {
+        final events = rowsOf(data);
+        List<Json> forDay(DateTime day) => events
+            .where(
+              (event) => isSameDay(
+                DateTime.tryParse(event['start']?.toString() ?? '')?.toLocal(),
+                day,
+              ),
+            )
+            .toList();
+        return ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Surface(
+              child: TableCalendar<Json>(
+                firstDay: DateTime(1900),
+                lastDay: DateTime(2100),
+                focusedDay: month,
+                selectedDayPredicate: (day) => isSameDay(day, selected),
+                eventLoader: forDay,
+                availableCalendarFormats: const {CalendarFormat.month: 'Month'},
+                headerStyle: const HeaderStyle(
+                  formatButtonVisible: false,
+                  titleCentered: true,
+                ),
+                onDaySelected: (day, focus) => setState(() {
+                  selected = day;
+                  month = focus;
+                }),
+                onPageChanged: (focus) => setState(() {
+                  month = focus;
+                  selected = focus;
+                }),
+              ),
+            ),
+            _caption(
+              MaterialLocalizations.of(context).formatMediumDate(selected),
+            ),
+            if (forDay(selected).isEmpty)
+              const Surface(child: Text('No events on this date.')),
+            for (final event in forDay(selected))
+              RecordTile(
+                title: display(event['title']),
+                subtitle: labelOf(event['start']),
+                icon: Icons.event_outlined,
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget reports() => ReadPanel(
+    identity: 'reports',
+    load: () => api.watch('flutter/v1/reports'),
+    render: (data, _) {
+      final reports = rowsOf(data['reports']);
+      if (reports.isEmpty) {
+        return const StatePanel(
+          'No reports available',
+          icon: Icons.bar_chart_outlined,
+        );
+      }
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          for (final report in reports)
+            RecordTile(
+              title: display(report['title']),
+              subtitle: labelOf(report['source']),
+              icon: Icons.bar_chart_outlined,
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => widget.openReport(report['key'].toString()),
+            ),
+        ],
+      );
+    },
+  );
+
+  Widget settings() => ListView(
+    padding: const EdgeInsets.all(16),
+    children: [
+      MetricCard(
+        'Workspace',
+        session.name,
+        subtitle: Uri.tryParse(session.server)?.host,
+      ),
+      const SizedBox(height: 12),
+      Surface(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Column(
+          children: [
+            if (session.remember)
+              SwitchListTile(
+                value: session.biometric,
+                title: const Text('Biometric unlock'),
+                secondary: const Icon(Icons.fingerprint),
+                onChanged: (value) async {
+                  try {
+                    await session.enableBiometric(value);
+                    if (mounted) setState(() {});
+                  } catch (error) {
+                    if (mounted) toast(context, errorText(error));
+                  }
+                },
+              ),
+            ListTile(
+              title: const Text('Notification preferences'),
+              leading: const Icon(Icons.notifications_outlined),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/notification-preferences'),
+            ),
+            ListTile(
+              title: const Text('Server'),
+              subtitle: Text(session.server),
+              leading: const Icon(Icons.dns_outlined),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
+      OutlinedButton.icon(
+        onPressed: () async {
+          try {
+            await session.logout();
+          } catch (error) {
+            if (mounted) toast(context, errorText(error));
+          }
+        },
+        icon: const Icon(Icons.logout),
+        label: const Text('Sign out'),
+      ),
+    ],
+  );
+
+  Widget preferences() => ReadPanel(
+    identity: 'preferences',
+    load: () => api.watch('flutter/v1/notification-preferences'),
+    render: (data, reload) {
+      final events = data['events'] as Map? ?? {};
+      final hours = data['quiet_hours'] as Map?;
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Surface(
+            padding: EdgeInsets.zero,
+            child: ListTile(
+              title: const Text('Quiet hours'),
+              subtitle: Text(
+                hours == null
+                    ? 'Off'
+                    : '${hours['start']}–${hours['end']} · ${hours['timezone']}',
+              ),
+              leading: const Icon(Icons.bedtime_outlined),
+              trailing: const Icon(Icons.edit_outlined),
+              onTap: () async {
+                final update = await showDialog<Json>(
+                  context: context,
+                  builder: (_) => _QuietHours(hours),
+                );
+                if (update != null && mounted) {
+                  await write(
+                    'flutter/v1/notification-preferences',
+                    reload,
+                    method: 'PUT',
+                    data: update,
+                  );
+                }
+              },
+            ),
+          ),
+          _caption('Events'),
+          for (final event in events.entries)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Surface(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      display(event.value['name']),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    for (final channel in ['push', 'email'])
+                      if (event.value[channel] is bool)
+                        SwitchListTile(
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(pretty(channel)),
+                          value: event.value[channel] == true,
+                          onChanged: (value) => write(
+                            'flutter/v1/notification-preferences',
+                            reload,
+                            method: 'PUT',
+                            data: {
+                              'events': {
+                                event.key: {channel: value},
+                              },
+                            },
+                          ),
+                        ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      );
+    },
+  );
+
+  Future<void> write(
+    String path,
+    VoidCallback reload, {
+    String method = 'POST',
+    Json? data,
+  }) async {
+    try {
+      await session.call(path, method: method, data: data);
+      if (mounted) reload();
+    } catch (error) {
+      if (mounted) toast(context, errorText(error));
+    }
+  }
+}
+
+Widget reportPage(CrmRepository api, String? key) {
+  if (key == null) return const StatePanel('Report unavailable');
+  return ReadPanel(
+    identity: key,
+    load: () => api.watch('flutter/v1/reports/${Uri.encodeComponent(key)}'),
+    render: (data, _) => ListView(
+      padding: const EdgeInsets.all(16),
+      children: [ReportCard(data as Json)],
+    ),
+  );
+}
+
+Widget _caption(String label) => Padding(
+  padding: const EdgeInsets.symmetric(vertical: 10),
+  child: Text(
+    label,
+    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+  ),
+);
+
+class _QuietHours extends StatefulWidget {
+  const _QuietHours(this.current);
+  final Map? current;
+  @override
+  State<_QuietHours> createState() => _QuietHoursState();
+}
+
+class _QuietHoursState extends State<_QuietHours> {
+  final form = GlobalKey<FormState>();
+  late final start = TextEditingController(
+    text: widget.current?['start']?.toString() ?? '22:00',
+  );
+  late final end = TextEditingController(
+    text: widget.current?['end']?.toString() ?? '07:00',
+  );
+  late final zone = TextEditingController(
+    text: widget.current?['timezone']?.toString() ?? 'UTC',
+  );
+
+  @override
+  void dispose() {
+    start.dispose();
+    end.dispose();
+    zone.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    String? time(String? value) =>
+        RegExp(r'^(?:[01][0-9]|2[0-3]):[0-5][0-9]$').hasMatch(value ?? '')
+        ? null
+        : 'Use HH:mm';
+    return AlertDialog(
+      title: const Text('Quiet hours'),
+      content: Form(
+        key: form,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 10,
+          children: [
+            TextFormField(
+              controller: start,
+              decoration: const InputDecoration(labelText: 'Start'),
+              validator: time,
+            ),
+            TextFormField(
+              controller: end,
+              decoration: const InputDecoration(labelText: 'End'),
+              validator: (value) =>
+                  value == start.text ? 'Choose a different time' : time(value),
+            ),
+            TextFormField(
+              controller: zone,
+              decoration: const InputDecoration(
+                labelText: 'Time zone',
+                hintText: 'Asia/Kolkata',
+              ),
+              validator: (value) => value == null || value.trim().isEmpty
+                  ? 'Enter an IANA time zone'
+                  : null,
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        if (widget.current != null)
+          TextButton(
+            onPressed: () => Navigator.pop(context, {'quiet_hours': null}),
+            child: const Text('Turn off'),
+          ),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            if (form.currentState!.validate()) {
+              Navigator.pop(context, {
+                'quiet_hours': {
+                  'start': start.text,
+                  'end': end.text,
+                  'timezone': zone.text.trim(),
+                },
+              });
+            }
+          },
+          child: const Text('Save'),
+        ),
+      ],
+    );
+  }
+}
+
+class TaskTimer extends StatefulWidget {
+  const TaskTimer({required this.session, required this.id, super.key});
+  final Session session;
+  final String id;
+
+  @override
+  State<TaskTimer> createState() => _TaskTimerState();
+}
+
+class _TaskTimerState extends State<TaskTimer> {
+  DateTime? startedAt;
+  bool busy = false;
+
+  Future<void> updateTimer(bool start) async {
+    setState(() => busy = true);
+    try {
+      final path =
+          'flutter/v1/tasks/${Uri.encodeComponent(widget.id)}/timer/${start ? 'start' : 'stop'}';
+      final response = await widget.session.call(path, method: 'POST') as Json;
+      if (!mounted) return;
+      setState(() {
+        startedAt = start
+            ? DateTime.tryParse(response['started_at']?.toString() ?? '')
+            : null;
+      });
+      toast(context, start ? 'Timer started' : 'Timer stopped');
+    } catch (error) {
+      if (mounted) toast(context, errorText(error));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final started = startedAt;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xff0f172a), Color(0xff312e81)],
+        ),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        spacing: 6,
+        children: [
+          const Icon(Icons.timer_outlined, color: Colors.white),
+          Expanded(
+            child: Text(
+              started == null
+                  ? 'Task timer'
+                  : 'Tracking since ${TimeOfDay.fromDateTime(started.toLocal()).format(context)}',
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Start timer',
+            color: Colors.white,
+            onPressed: busy || started != null ? null : () => updateTimer(true),
+            icon: const Icon(Icons.play_arrow_rounded),
+          ),
+          IconButton(
+            tooltip: 'Stop timer',
+            color: Colors.white,
+            onPressed: busy ? null : () => updateTimer(false),
+            icon: const Icon(Icons.stop_rounded),
+          ),
+        ],
+      ),
+    );
+  }
+}

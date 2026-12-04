@@ -2,259 +2,805 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../core/session.dart';
 import '../data/repository.dart';
+import '../shared/surfaces.dart';
 import '../shared/widgets.dart';
+import 'dashboard.dart';
 import 'form.dart';
+import 'workspace_tools.dart';
 
-class Workspace extends StatelessWidget {
+IconData sectionIcon(String key) => switch (key) {
+  'dashboard' => Icons.home_outlined,
+  'leads' || 'contacts' || 'companies' => Icons.people_outline,
+  'tasks' => Icons.task_alt,
+  'invoices' || 'credit_notes' => Icons.receipt_long_outlined,
+  'deals' => Icons.view_kanban_outlined,
+  'projects' => Icons.folder_open,
+  'notifications' => Icons.notifications_outlined,
+  'calendar' => Icons.calendar_month_outlined,
+  'reports' => Icons.bar_chart_outlined,
+  'settings' => Icons.settings_outlined,
+  'search' => Icons.search,
+  'inbox' => Icons.mail_outline,
+  'ai' => Icons.auto_awesome_outlined,
+  'tickets' => Icons.confirmation_number_outlined,
+  'more' => Icons.grid_view_rounded,
+  _ => Icons.description_outlined,
+};
+
+class Workspace extends StatefulWidget {
   const Workspace({
     required this.session,
     this.section,
     this.record,
+    this.clock = DateTime.now,
     super.key,
   });
   final Session session;
+  final DateTime Function() clock;
   final String? section, record;
+
+  @override
+  State<Workspace> createState() => _WorkspaceState();
+}
+
+class _WorkspaceState extends State<Workspace> {
+  String search = '';
+  int page = 1;
+  String? filter;
+  bool board = false;
+  late Stream<dynamic> staffProfile = api.watch('me');
+  int refresh = 0;
+  int searchReset = 0;
+  Session get session => widget.session;
+  String get current => widget.section ?? 'dashboard';
+  String? get record => widget.record;
+  CrmRepository get api => CrmRepository(session);
+  GenericResourceRepository get repo => GenericResourceRepository(api, current);
+
+  @override
+  void didUpdateWidget(Workspace oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.session != oldWidget.session) {
+      staffProfile = api.watch('me');
+    }
+    if (widget.section != oldWidget.section) {
+      search = '';
+      page = 1;
+      filter = null;
+      board = false;
+    }
+  }
+
+  void go(String name) =>
+      context.go(name == 'dashboard' ? '/' : '/${Uri.encodeComponent(name)}');
+
+  void open(String resource, Object? id) {
+    if (id == null || !session.menu.any((row) => row.name == resource)) return;
+    final path =
+        '/resources/${Uri.encodeComponent(resource)}/${Uri.encodeComponent(id.toString())}';
+    if (MediaQuery.sizeOf(context).width >= 1000 && current == resource) {
+      context.go(path);
+    } else {
+      context.push(path);
+    }
+  }
+
+  void openReport(String key) =>
+      context.push('/report/${Uri.encodeComponent(key)}');
+
+  Future<void> edit(String resource, Json? row, VoidCallback reload) async {
+    final repository = GenericResourceRepository(api, resource);
+    try {
+      final fields = await repository.fields(row != null);
+      if (!mounted) return;
+      final label =
+          session.menu
+              .where((entry) => entry.name == resource)
+              .firstOrNull
+              ?.label ??
+          pretty(resource);
+      final saved = await Navigator.push<bool>(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              RecordForm(repository, fields, row, resourceLabel: label),
+        ),
+      );
+      if (saved == true && mounted) reload();
+    } catch (error) {
+      if (mounted) toast(context, errorText(error));
+    }
+  }
+
+  Future<void> sync() async {
+    try {
+      final failures = await syncEdits(api);
+      if (!mounted) return;
+      setState(() => refresh++);
+      toast(
+        context,
+        failures.isEmpty
+            ? 'Edits synced'
+            : 'Rejected edits: ${failures.join(', ')}',
+      );
+    } catch (error) {
+      if (mounted) toast(context, errorText(error));
+    }
+  }
+
+  bool canCreate(String resource) =>
+      session.bootstrap['permissions']?[resource]?['create'] == true;
+
   @override
   Widget build(BuildContext context) {
-    final api = CrmRepository(session);
     final menu = session.menu;
-    final current = section ?? 'dashboard';
-    final selected = menu.where((r) => r.name == current).firstOrNull;
-    final repo = GenericResourceRepository(api, current);
-    void go(String destination) => context.go(
-      destination == 'dashboard' ? '/' : '/${Uri.encodeComponent(destination)}',
-    );
-    Future<void> edit(Json? row, VoidCallback reload) async {
-      try {
-        final fields = await repo.fields(row != null);
-        if (!context.mounted) return;
-        final saved = await Navigator.push<bool>(
-          context,
-          MaterialPageRoute(builder: (_) => RecordForm(repo, fields, row)),
-        );
-        if (saved == true && context.mounted) reload();
-      } catch (e) {
-        if (context.mounted) toast(context, errorText(e));
-      }
-    }
-
-    Widget listing() => ReadPanel(
-      identity: current,
-      load: () => repo.list(1, ''),
-      render: (data, reload) => ListView(
-        children: [
-          if (session.bootstrap['permissions']?[current]?['create'] == true)
-            ListTile(
-              leading: const Icon(Icons.add),
-              title: const Text('New record'),
-              onTap: () => edit(null, reload),
-            ),
-          for (final row in data['data'])
-            ListTile(
-              title: Text(recordTitle(row)),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.push(
-                '/resources/${Uri.encodeComponent(current)}/${Uri.encodeComponent(row['id'].toString())}',
-              ),
-            ),
-          IconButton(
-            tooltip: 'Reload',
-            onPressed: reload,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
-    );
-    Widget detail() => ReadPanel(
-      identity: '$current/$record',
-      load: () => repo.detail(record!),
-      render: (row, reload) => ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text(
-            recordTitle(row),
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
-          Wrap(
-            children: [
-              TextButton.icon(
-                onPressed: () => edit(row, reload),
-                icon: const Icon(Icons.edit),
-                label: const Text('Edit'),
-              ),
-              IconButton(
-                tooltip: 'Reload',
-                onPressed: reload,
-                icon: const Icon(Icons.refresh),
-              ),
-            ],
-          ),
-          for (final e in (row as Json).entries)
-            ListTile(
-              title: Text(pretty(e.key)),
-              subtitle: Text(display(e.value)),
-            ),
-        ],
-      ),
-    );
+    final available = menu.any((entry) => entry.name == current);
     final width = MediaQuery.sizeOf(context).width;
-    final pages = [
+    final hasMaster = available && record != null && width >= 1000;
+    final navigation = [
       'dashboard',
-      for (final name in ['leads', 'tasks', 'invoices'])
-        if (menu.any((r) => r.name == name)) name,
+      for (final key in ['leads', 'tasks', 'invoices'])
+        if (menu.any((row) => row.name == key)) key,
+      'more',
     ];
-    String label(String key) =>
-        menu.where((r) => r.name == key).firstOrNull?.label ?? pretty(key);
-    final index = pages.indexOf(current);
-    final body = selected != null
-        ? (record == null
+    String label(String key) => key == 'dashboard'
+        ? 'Home'
+        : menu.where((row) => row.name == key).firstOrNull?.label ??
+              pretty(key);
+    final navIndex = navigation.contains(current)
+        ? navigation.indexOf(current)
+        : navigation.indexOf('more');
+    final body = available
+        ? record == null
               ? listing()
-              : width >= 1000
+              : hasMaster
               ? Row(
                   children: [
                     Expanded(child: listing()),
-                    const VerticalDivider(),
+                    const VerticalDivider(width: 1),
                     Expanded(child: detail()),
                   ],
                 )
-              : detail())
-        : current == 'dashboard'
-        ? ReadPanel(
-            identity: session.epoch,
-            load: () => api.watch('flutter/v1/dashboard'),
-            render: (data, reload) => ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                for (final w in data['widgets'])
-                  Card(
-                    child: ListTile(
-                      title: Text(w['title']),
-                      subtitle: Text(
-                        (w['totals'] as Map).entries
-                            .map((e) => '${pretty(e.key)}  ${display(e.value)}')
-                            .join('\n'),
-                      ),
-                    ),
-                  ),
-                for (final t in data['due_today'])
-                  ListTile(
-                    title: Text(t['title']),
-                    subtitle: const Text('Due today'),
-                    onTap: menu.any((r) => r.name == 'tasks')
-                        ? () => context.push('/resources/tasks/${t['id']}')
-                        : null,
-                  ),
-                for (final r in menu)
-                  ListTile(
-                    title: Text(r.label),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => go(r.name),
-                  ),
-              ],
+              : detail()
+        : switch (current) {
+            'dashboard' => ReadPanel(
+              identity: (session.epoch, refresh),
+              load: () => api.watch('flutter/v1/dashboard'),
+              render: (data, reload) => DashboardContent(
+                data: data as Json,
+                onReport: openReport,
+                onTask: menu.any((row) => row.name == 'tasks')
+                    ? (id) => open('tasks', id)
+                    : null,
+                actions: {
+                  for (final (key, title) in [
+                    ('leads', 'Lead'),
+                    ('invoices', 'Invoice'),
+                    ('tasks', 'Task'),
+                    ('expenses', 'Expense'),
+                  ])
+                    if (canCreate(key)) title: () => edit(key, null, reload),
+                },
+              ),
             ),
-          )
-        : const StatePanel('Unavailable');
+            'more' => more(label),
+            'report' => reportPage(api, record),
+            _ => WorkspaceTools(
+              session: session,
+              section: current,
+              openRecord: open,
+              openReport: openReport,
+            ),
+          };
     return Scaffold(
       appBar: AppBar(
-        title: Text(label(current)),
-        actions: [
-          if (session.offline) const StatusBadge('Offline'),
-          IconButton(
-            tooltip: 'Sync queued edits',
-            icon: const Icon(Icons.sync),
-            onPressed: () async {
-              try {
-                final failures = await syncEdits(api);
-                if (context.mounted) {
-                  toast(
-                    context,
-                    failures.isEmpty
-                        ? 'Edits synced'
-                        : 'Rejected edits: ${failures.join(', ')}',
+        automaticallyImplyLeading: current != 'dashboard',
+        title: current == 'dashboard'
+            ? StreamBuilder<dynamic>(
+                stream: staffProfile,
+                builder: (context, snapshot) {
+                  final profile = snapshot.data;
+                  final staff = profile is Map
+                      ? labelOf(profile['name'])
+                      : null;
+                  final initials = (staff ?? session.name)
+                      .split(RegExp(r'\s+'))
+                      .where((part) => part.isNotEmpty)
+                      .take(2)
+                      .map((part) => String.fromCharCode(part.runes.first))
+                      .join()
+                      .toUpperCase();
+                  final hour = widget.clock().hour;
+                  final greeting = hour < 12
+                      ? 'Good morning'
+                      : hour < 18
+                      ? 'Good afternoon'
+                      : 'Good evening';
+                  return Row(
+                    spacing: 10,
+                    children: [
+                      Container(
+                        alignment: Alignment.center,
+                        width: 39,
+                        height: 39,
+                        decoration: BoxDecoration(
+                          gradient: brandGradient(context),
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                        child: Text(
+                          initials,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              staff == null ? 'Workspace' : greeting,
+                              style: Theme.of(context).textTheme.labelSmall,
+                            ),
+                            Text(
+                              staff ?? session.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   );
-                }
-              } catch (e) {
-                if (context.mounted) toast(context, errorText(e));
-              }
-            },
+                },
+              )
+            : Text(label(current)),
+        actions: [
+          if (current != 'search')
+            SquareIcon(Icons.search, 'Search', () => context.push('/search')),
+          if (current != 'notifications')
+            SquareIcon(
+              Icons.notifications_outlined,
+              'Notifications',
+              () => context.push('/notifications'),
+            ),
+          if (current == 'deals' && record == null)
+            SquareIcon(
+              board ? Icons.view_list_outlined : Icons.view_kanban_outlined,
+              board ? 'List view' : 'Pipeline board',
+              () => setState(() => board = !board),
+            ),
+          const SizedBox(width: 10),
+        ],
+      ),
+      body: Column(
+        children: [
+          if (session.offline)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+              child: Surface(
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.cloud_off_outlined,
+                      size: 20,
+                      color: amber,
+                    ),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text('Offline · showing cached data'),
+                    ),
+                    TextButton(onPressed: sync, child: const Text('Sync now')),
+                  ],
+                ),
+              ),
+            ),
+          Expanded(
+            child: width >= 700
+                ? Row(
+                    children: [
+                      NavigationRail(
+                        selectedIndex: navIndex,
+                        labelType: NavigationRailLabelType.all,
+                        onDestinationSelected: (i) => go(navigation[i]),
+                        destinations: [
+                          for (final key in navigation)
+                            NavigationRailDestination(
+                              icon: Icon(sectionIcon(key)),
+                              label: Text(label(key)),
+                            ),
+                        ],
+                      ),
+                      const VerticalDivider(width: 1),
+                      Expanded(child: body),
+                    ],
+                  )
+                : body,
           ),
         ],
       ),
-      drawer: Drawer(
-        child: SafeArea(
-          child: ListView(
-            children: [
-              ListTile(title: Text(session.name)),
-              for (final r in ['dashboard', ...menu.map((m) => m.name)])
-                ListTile(
-                  title: Text(label(r)),
-                  onTap: () {
-                    Navigator.pop(context);
-                    go(r);
-                  },
+      bottomNavigationBar: width < 700
+          ? SafeArea(
+              child: Material(
+                color: Theme.of(context).colorScheme.surface,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 7,
+                  ),
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < navigation.length; i++)
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 2),
+                            child: Semantics(
+                              selected: i == navIndex,
+                              button: true,
+                              child: InkWell(
+                                onTap: () => go(navigation[i]),
+                                borderRadius: BorderRadius.circular(14),
+                                child: Ink(
+                                  decoration: BoxDecoration(
+                                    color: i == navIndex
+                                        ? Theme.of(context).colorScheme.primary
+                                              .withValues(alpha: .13)
+                                        : null,
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 7,
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    spacing: 3,
+                                    children: [
+                                      Icon(
+                                        sectionIcon(navigation[i]),
+                                        size: 21,
+                                        color: i == navIndex
+                                            ? Theme.of(
+                                                context,
+                                              ).colorScheme.primary
+                                            : null,
+                                      ),
+                                      Text(
+                                        label(navigation[i]),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              if (session.remember)
-                SwitchListTile(
-                  title: const Text('Biometric unlock'),
-                  value: session.biometric,
-                  onChanged: (v) async {
-                    try {
-                      await session.enableBiometric(v);
-                    } catch (e) {
-                      if (context.mounted) toast(context, errorText(e));
-                    }
-                  },
-                ),
-              ListTile(
-                title: const Text('Sign out'),
-                onTap: () async {
-                  try {
-                    await session.logout();
-                  } catch (e) {
-                    if (context.mounted) toast(context, errorText(e));
-                  }
-                },
               ),
-            ],
-          ),
-        ),
-      ),
-      body: width >= 650 && pages.length >= 2
-          ? Row(
-              children: [
-                NavigationRail(
-                  selectedIndex: index < 0 ? null : index,
-                  labelType: NavigationRailLabelType.all,
-                  onDestinationSelected: (i) => go(pages[i]),
-                  destinations: [
-                    for (final p in pages)
-                      NavigationRailDestination(
-                        icon: Icon(_icon(p)),
-                        label: Text(label(p)),
-                      ),
-                  ],
-                ),
-                Expanded(child: body),
-              ],
             )
-          : body,
-      bottomNavigationBar: width < 650 && pages.length >= 2 && index >= 0
-          ? NavigationBar(
-              selectedIndex: index,
-              onDestinationSelected: (i) => go(pages[i]),
-              destinations: [
-                for (final p in pages)
-                  NavigationDestination(icon: Icon(_icon(p)), label: label(p)),
-              ],
+          : null,
+      floatingActionButton:
+          available && (record == null || hasMaster) && canCreate(current)
+          ? FloatingActionButton(
+              tooltip: 'New record',
+              elevation: 0,
+              focusElevation: 0,
+              hoverElevation: 0,
+              highlightElevation: 0,
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              foregroundColor: Theme.of(context).colorScheme.onPrimary,
+              onPressed: () =>
+                  edit(current, null, () => setState(() => refresh++)),
+              child: const Icon(Icons.add),
             )
           : null,
     );
   }
 
-  IconData _icon(String key) => switch (key) {
-    'leads' => Icons.people_outline,
-    'tasks' => Icons.task_alt,
-    'invoices' => Icons.receipt_long,
-    _ => Icons.dashboard_outlined,
-  };
+  Widget listing() => Column(
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: TextFormField(
+          key: ValueKey((current, searchReset)),
+          initialValue: search,
+          decoration: InputDecoration(
+            hintText: 'Search ${pretty(current).toLowerCase()}…',
+            prefixIcon: const Icon(Icons.search),
+            suffixIcon: search.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'Clear search',
+                    onPressed: () => setState(() {
+                      search = '';
+                      page = 1;
+                      filter = null;
+                      searchReset++;
+                    }),
+                    icon: const Icon(Icons.close),
+                  ),
+          ),
+          textInputAction: TextInputAction.search,
+          onFieldSubmitted: (value) => setState(() {
+            search = value.trim();
+            page = 1;
+            filter = null;
+          }),
+        ),
+      ),
+      Expanded(
+        child: ReadPanel(
+          identity: (current, search, page, refresh),
+          load: () => repo.list(page, search),
+          render: (data, reload) {
+            final records = rowsOf(data['data']);
+            final groups = <String, List<Json>>{};
+            for (final row in records) {
+              final label = statusOf(row) ?? 'No status';
+              groups.putIfAbsent(label, () => []).add(row);
+            }
+
+            if (board && current == 'deals' && groups.isNotEmpty) {
+              return pipeline(groups);
+            }
+            return ListView(
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 80),
+              children: [
+                if (groups.length > 1)
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      spacing: 8,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('All'),
+                          selected: filter == null,
+                          onSelected: (_) => setState(() => filter = null),
+                        ),
+                        for (final status in groups.keys)
+                          ChoiceChip(
+                            label: Text(status),
+                            selected: filter == status,
+                            onSelected: (_) => setState(() => filter = status),
+                          ),
+                      ],
+                    ),
+                  ),
+                if (records.isEmpty)
+                  StatePanel(
+                    'No ${pretty(current).toLowerCase()} found',
+                    message: search.isEmpty ? null : 'Try a different search.',
+                    icon: Icons.folder_open,
+                  ),
+                for (final row
+                    in filter == null ? records : groups[filter] ?? records)
+                  tile(row),
+                if (records.isNotEmpty)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      IconButton(
+                        tooltip: 'Previous page',
+                        onPressed: page > 1
+                            ? () => setState(() {
+                                page--;
+                                filter = null;
+                              })
+                            : null,
+                        icon: const Icon(Icons.chevron_left),
+                      ),
+                      Text('Page $page'),
+                      IconButton(
+                        tooltip: 'Next page',
+                        onPressed: page < (data['last_page'] as int? ?? 1)
+                            ? () => setState(() {
+                                page++;
+                                filter = null;
+                              })
+                            : null,
+                        icon: const Icon(Icons.chevron_right),
+                      ),
+                      IconButton(
+                        tooltip: 'Reload',
+                        onPressed: reload,
+                        icon: const Icon(Icons.refresh),
+                      ),
+                    ],
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    ],
+  );
+
+  String? statusOf(Json row) {
+    final status = row['status'] ?? row['stage'] ?? row['priority'];
+    if (status is Map) {
+      return labelOf(status['label'] ?? status['name'] ?? status['value']);
+    }
+    final label = labelOf(status);
+    return label == null ? null : pretty(label);
+  }
+
+  Widget tile(Json row) {
+    final status = statusOf(row);
+    final lower = status?.toLowerCase() ?? '';
+    final color = switch (lower) {
+      'paid' ||
+      'won' ||
+      'qualified' ||
+      'done' ||
+      'completed' => const Color(0xff168245),
+      'overdue' || 'lost' || 'cancelled' => const Color(0xffdc2626),
+      'unpaid' || 'high' || 'part paid' => const Color(0xffa65b08),
+      _ => null,
+    };
+    final title = recordTitle(row);
+    final subtitle = labelOf(
+      row['subtitle'] ??
+          row['company'] ??
+          row['customer'] ??
+          row['bill_to'] ??
+          row['due_date'] ??
+          row['email'],
+    );
+    final total = current == 'invoices'
+        ? labelOf(row['formatted_total'] ?? row['total'])
+        : null;
+    return RecordTile(
+      title: title,
+      subtitle: subtitle,
+      icon: ['invoices', 'tasks', 'credit_notes'].contains(current)
+          ? sectionIcon(current)
+          : null,
+      color: color,
+      trailing: status == null && total == null
+          ? null
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              spacing: 3,
+              children: [
+                if (total != null)
+                  Text(
+                    total,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                if (status != null) Pill(status, color: color),
+              ],
+            ),
+      onTap: () => open(current, row['id']),
+    );
+  }
+
+  Widget pipeline(Map<String, List<Json>> groups) => ListView(
+    padding: const EdgeInsets.all(16),
+    scrollDirection: Axis.horizontal,
+    children: [
+      for (final group in groups.entries)
+        Container(
+          width: 232,
+          margin: const EdgeInsets.only(right: 10),
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.primary.withValues(alpha: .09),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: ListView(
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        group.key,
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    Pill(group.value.length.toString()),
+                  ],
+                ),
+              ),
+              for (final row in group.value) tile(row),
+            ],
+          ),
+        ),
+    ],
+  );
+
+  Widget detail() => ReadPanel(
+    identity: (current, record, refresh),
+    load: () => repo.detail(record!),
+    render: (data, reload) => RecordDetail(
+      resource: current,
+      row: data as Json,
+      onEdit: () => edit(current, data, reload),
+      onReload: reload,
+      session: session,
+    ),
+  );
+
+  Widget more(String Function(String) label) {
+    final destinations = {
+      for (final entry in session.menu) entry.name: entry.label,
+      if (session.feature('calendar')) 'calendar': 'Calendar',
+      if (session.feature('reports')) 'reports': 'Reports',
+      'inbox': 'Inbox',
+      'ai': 'AI Assistant',
+      'settings': 'Settings',
+    };
+    return GridView.extent(
+      maxCrossAxisExtent: 147,
+      mainAxisSpacing: 10,
+      crossAxisSpacing: 10,
+      padding: const EdgeInsets.all(16),
+      children: [
+        for (final entry in destinations.entries)
+          Surface(
+            padding: EdgeInsets.zero,
+            child: Material(
+              type: MaterialType.transparency,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: () => context.push('/${Uri.encodeComponent(entry.key)}'),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  spacing: 6,
+                  children: [
+                    Icon(
+                      sectionIcon(entry.key),
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    Text(
+                      entry.value,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class RecordDetail extends StatelessWidget {
+  const RecordDetail({
+    required this.resource,
+    required this.row,
+    required this.onEdit,
+    required this.onReload,
+    required this.session,
+    super.key,
+  });
+  final String resource;
+  final Json row;
+  final VoidCallback onEdit, onReload;
+  final Session session;
+
+  @override
+  Widget build(BuildContext context) {
+    final sections = {
+      'Overview': row.entries
+          .where(
+            (entry) =>
+                entry.value != null &&
+                entry.value is! List &&
+                !['id', 'display_name', 'name', 'title'].contains(entry.key),
+          )
+          .toList(),
+      for (final entry in row.entries)
+        if (entry.value is List && (entry.value as List).isNotEmpty)
+          pretty(entry.key): (entry.value as List)
+              .asMap()
+              .entries
+              .map((item) => MapEntry((item.key + 1).toString(), item.value))
+              .toList(),
+    };
+    final bill = resource == 'invoices' || resource == 'credit_notes';
+    final amount = bill ? labelOf(row['total']) : null;
+    final status = labelOf(row['status']);
+    return DefaultTabController(
+      length: sections.length,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 10,
+          children: [
+            MetricCard(
+              amount == null ? pretty(resource) : recordTitle(row),
+              amount ?? recordTitle(row),
+              subtitle: status,
+            ),
+            if (resource == 'tasks' && session.feature('task_timers'))
+              TaskTimer(session: session, id: row['id'].toString()),
+            if (sections.length > 1)
+              TabBar(
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                tabs: [for (final name in sections.keys) Tab(text: name)],
+              ),
+            Expanded(
+              child: TabBarView(
+                physics: sections.length > 1
+                    ? null
+                    : const NeverScrollableScrollPhysics(),
+                children: [
+                  for (final entries in sections.values)
+                    ListView(
+                      children: [
+                        Surface(
+                          child: Column(
+                            spacing: 12,
+                            children: [
+                              if (entries.isEmpty)
+                                const Text('No additional details.'),
+                              for (final entry in entries)
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  spacing: 8,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        pretty(entry.key),
+                                        style: TextStyle(
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: Text(
+                                        display(entry.value),
+                                        textAlign: TextAlign.end,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+            Row(
+              children: [
+                SquareIcon(Icons.refresh, 'Reload', onReload),
+                const SizedBox(width: 6),
+                Expanded(child: GradientButton('Edit record', onEdit)),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

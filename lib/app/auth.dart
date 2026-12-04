@@ -1,13 +1,23 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/session.dart';
+import '../shared/surfaces.dart';
 import '../shared/widgets.dart';
 
 class AuthBackdrop extends StatefulWidget {
-  const AuthBackdrop(this.title, this.subtitle, {super.key, this.logo});
+  const AuthBackdrop(
+    this.title,
+    this.subtitle, {
+    this.logo,
+    this.splash = false,
+    super.key,
+  });
   final String title, subtitle;
   final String? logo;
+  final bool splash;
+
   @override
   State<AuthBackdrop> createState() => _BackdropState();
 }
@@ -16,22 +26,25 @@ class _BackdropState extends State<AuthBackdrop>
     with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final motion = AnimationController(
     vsync: this,
-    duration: const Duration(seconds: 8),
+    duration: const Duration(seconds: 12),
   );
   bool resumed = true;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
   }
 
-  void update() {
-    if (resumed &&
+  void updateMotion() {
+    final animate =
+        resumed &&
         TickerMode.valuesOf(context).enabled &&
         !MediaQuery.disableAnimationsOf(context) &&
-        (ModalRoute.of(context)?.isCurrent ?? true)) {
-      if (!motion.isAnimating) motion.repeat(reverse: true);
-    } else {
+        (ModalRoute.of(context)?.isCurrent ?? true);
+    if (animate && !motion.isAnimating) {
+      motion.repeat();
+    } else if (!animate) {
       motion.stop();
     }
   }
@@ -39,13 +52,13 @@ class _BackdropState extends State<AuthBackdrop>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    update();
+    updateMotion();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     resumed = state == AppLifecycleState.resumed;
-    update();
+    updateMotion();
   }
 
   @override
@@ -56,272 +69,542 @@ class _BackdropState extends State<AuthBackdrop>
   }
 
   @override
-  Widget build(BuildContext c) => ClipRRect(
-    borderRadius: BorderRadius.circular(24),
-    child: AnimatedBuilder(
-      animation: motion,
-      builder: (c, child) => Container(
-        height: 195,
-        width: double.infinity,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment(-1, motion.value - 1),
-            end: Alignment.bottomRight,
-            colors: [
-              const Color(0xff273073),
-              Theme.of(c).colorScheme.primary,
-              const Color(0xff6639a9),
-            ],
-          ),
-        ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            for (final r in [120.0, 185.0, 250.0])
-              Transform.translate(
-                offset: Offset(12 * math.sin(motion.value * math.pi), 0),
-                child: Container(
-                  width: r,
-                  height: r,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white24),
-                  ),
-                ),
-              ),
-            child!,
-          ],
-        ),
+  Widget build(BuildContext context) {
+    final primary = Theme.of(context).colorScheme.primary;
+    final logo = Uri.tryParse(widget.logo ?? '');
+    final letter = widget.title.isEmpty
+        ? 'P'
+        : String.fromCharCode(widget.title.runes.first).toUpperCase();
+    final mark = Text(
+      letter,
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 34,
+        fontWeight: FontWeight.w800,
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+    );
+    return ClipRect(
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          if (widget.logo != null &&
-              Uri.tryParse(widget.logo!)?.scheme == 'https')
-            Image.network(
-              widget.logo!,
-              height: 38,
-              errorBuilder: (c, e, s) =>
-                  const Icon(Icons.business, color: Colors.white),
-            )
-          else
-            const Icon(Icons.business, color: Colors.white, size: 36),
-          const SizedBox(height: 12),
-          Text(
-            widget.title,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Color.lerp(primary, const Color(0xff0a0d1f), .32)!,
+                  const Color(0xff312e81),
+                  const Color(0xff0f172a),
+                ],
+              ),
             ),
           ),
-          Text(
-            widget.subtitle,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white),
+          RepaintBoundary(child: CustomPaint(painter: _AuthPattern(motion))),
+          Center(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(20, 12, 20, widget.splash ? 0 : 26),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 10,
+                children: [
+                  Container(
+                    width: 74,
+                    height: 74,
+                    padding: const EdgeInsets.all(10),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: .16),
+                      borderRadius: BorderRadius.circular(26),
+                      border: Border.all(color: Colors.white38),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Colors.black26,
+                          blurRadius: 24,
+                          offset: Offset(0, 9),
+                        ),
+                      ],
+                    ),
+                    child: logo?.scheme == 'https'
+                        ? Image.network(
+                            logo.toString(),
+                            errorBuilder: (_, _, _) => mark,
+                          )
+                        : mark,
+                  ),
+                  Text(
+                    widget.title,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: widget.splash ? 31 : 24,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  if (widget.subtitle.isNotEmpty)
+                    Text(
+                      widget.subtitle,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 13,
+                      ),
+                    ),
+                  if (widget.splash)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 12),
+                      child: SizedBox.square(
+                        dimension: 22,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const Align(
+            alignment: Alignment(-.73, -.42),
+            child: _FloatingIcon(Icons.show_chart),
+          ),
+          const Align(
+            alignment: Alignment(.74, -.55),
+            child: _FloatingIcon(Icons.chat_bubble_outline),
+          ),
+          const Align(
+            alignment: Alignment(-.62, .5),
+            child: _FloatingIcon(Icons.receipt_long_outlined),
+          ),
+          const Align(
+            alignment: Alignment(.67, .43),
+            child: _FloatingIcon(Icons.calendar_month_outlined),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _FloatingIcon extends StatelessWidget {
+  const _FloatingIcon(this.icon);
+  final IconData icon;
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: Container(
+      padding: const EdgeInsets.all(7),
+      decoration: BoxDecoration(
+        color: Colors.white12,
+        borderRadius: BorderRadius.circular(11),
+      ),
+      child: Icon(icon, color: Colors.white70, size: 18),
     ),
   );
+}
+
+class _AuthPattern extends CustomPainter {
+  _AuthPattern(this.animation) : super(repaint: animation);
+  final Animation<double> animation;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final time = animation.value * math.pi * 2;
+    final center = Offset(size.width / 2, size.height * .43);
+    for (final item in [
+      (Offset(size.width * .06, size.height * .14), const Color(0xff22d3ee)),
+      (Offset(size.width * .94, size.height * .87), const Color(0xffa855f7)),
+    ]) {
+      final point = item.$1 + Offset(16 * math.sin(time), 10 * math.cos(time));
+      final radius = size.width * .48;
+      canvas.drawCircle(
+        point,
+        radius,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [item.$2.withValues(alpha: .42), Colors.transparent],
+          ).createShader(Rect.fromCircle(center: point, radius: radius)),
+      );
+    }
+
+    final drift = 10 * math.sin(time);
+    for (var x = 12.0; x < size.width; x += 22) {
+      for (var y = 0.0; y < size.height; y += 22) {
+        final point = Offset(x + drift, y + drift);
+        final fade = (1 - (point - center).distance / (size.width * .58)).clamp(
+          0.0,
+          1.0,
+        );
+        canvas.drawCircle(
+          point,
+          1.15,
+          Paint()..color = Colors.white.withValues(alpha: .32 * fade),
+        );
+      }
+    }
+    for (final ring in [60.0, 95.0, 130.0]) {
+      canvas.drawCircle(
+        center,
+        ring + 5 * math.sin(time + ring),
+        Paint()
+          ..color = Colors.white24
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_AuthPattern oldDelegate) =>
+      oldDelegate.animation != animation;
 }
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen(this.session, {super.key});
   final Session session;
+
   @override
   State<AuthScreen> createState() => _AuthState();
 }
 
 class _AuthState extends State<AuthScreen> {
-  final address = TextEditingController(),
-      email = TextEditingController(),
-      password = TextEditingController(),
-      code = TextEditingController();
-  bool busy = false, recovery = false;
-  Session get s => widget.session;
+  final address = TextEditingController();
+  final email = TextEditingController();
+  final password = TextEditingController();
+  final code = TextEditingController();
+  bool busy = false;
+  bool recovery = false;
+  bool showPassword = false;
+  Session get session => widget.session;
+
   @override
   void initState() {
     super.initState();
-    address.text = s.server;
+    address.text = session.server;
   }
 
   @override
   void dispose() {
-    for (final c in [address, email, password, code]) {
-      c.dispose();
+    for (final controller in [address, email, password, code]) {
+      controller.dispose();
     }
     super.dispose();
   }
 
   Future<void> run(Future<void> Function() action) async {
+    if (busy) return;
     setState(() => busy = true);
     try {
       await action();
-    } catch (e) {
-      if (mounted) toast(context, errorText(e));
+    } catch (error) {
+      if (mounted) toast(context, errorText(error));
     } finally {
       if (mounted) setState(() => busy = false);
     }
   }
 
+  void changeServer() => run(() async {
+    address.text = session.server;
+    password.clear();
+    code.clear();
+    await session.clear();
+    session.move(Stage.connect);
+  });
+
+  void signIn() => run(() async {
+    await session.login(email.text, password.text);
+    if (mounted) password.clear();
+  });
+
+  void resetPassword() => run(() async {
+    final url = Uri.parse(
+      session.brand['forgot_password_url'] ??
+          '${session.server}/admin/forgot-password',
+    );
+    if (url.origin != Uri.parse(session.server).origin ||
+        !await launchUrl(url, mode: LaunchMode.externalApplication)) {
+      throw const FormatException('Cannot open password reset.');
+    }
+  });
+
   @override
-  Widget build(BuildContext c) => Scaffold(
-    body: SafeArea(
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
-            child: ListenableBuilder(
-              listenable: s,
-              builder: (c, _) {
-                final stage = s.stage;
-                final title = switch (stage) {
-                  Stage.connect => 'Connect server',
-                  Stage.login => 'Welcome back',
-                  Stage.challenge => 'Two-step verification',
-                  Stage.locked => 'Unlock workspace',
-                  Stage.inactive => 'License inactive',
-                  Stage.denied => 'API access denied',
-                  Stage.failure => 'Connection failed',
-                  _ => s.name,
-                };
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 12,
-                  children: [
-                    AuthBackdrop(
-                      title,
-                      stage == Stage.login
-                          ? 'Sign in to ${s.name}'
-                          : s.brand['tagline'] ?? '',
-                      logo: s.brand['logo_url'],
-                    ),
-                    if (stage == Stage.splash) const LinearProgressIndicator(),
-                    if (stage == Stage.connect) ...[
-                      TextField(
-                        controller: address,
-                        keyboardType: TextInputType.url,
-                        decoration: const InputDecoration(
-                          labelText: 'CRM server URL',
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: session,
+    builder: (context, _) {
+      final stage = session.stage;
+      if (stage == Stage.splash) {
+        return Scaffold(
+          backgroundColor: const Color(0xff0f172a),
+          body: AuthBackdrop(
+            session.name,
+            'Connecting to your workspace',
+            splash: true,
+          ),
+        );
+      }
+
+      final login = stage == Stage.login;
+      final connect = stage == Stage.connect;
+      final hero = login || connect;
+      return Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: SingleChildScrollView(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (hero)
+                        SizedBox(
+                          height: login ? 270 : 210,
+                          child: AuthBackdrop(
+                            login ? session.name : 'Connect your CRM',
+                            login
+                                ? (session.brand['tagline'] as String? ?? '')
+                                          .isEmpty
+                                      ? 'Your business, in your pocket'
+                                      : session.brand['tagline'] as String
+                                : 'Enter your Perfex CRM Next address',
+                            logo: login
+                                ? session.brand['logo_url'] as String?
+                                : null,
+                          ),
                         ),
-                      ),
-                      PrimaryButton(
-                        'Connect',
-                        () => run(() => s.connect(address.text)),
-                        loading: busy,
-                      ),
-                    ],
-                    if (stage == Stage.login) ...[
-                      TextField(
-                        controller: email,
-                        keyboardType: TextInputType.emailAddress,
-                        autofillHints: const [AutofillHints.username],
-                        decoration: const InputDecoration(labelText: 'Email'),
-                      ),
-                      TextField(
-                        controller: password,
-                        obscureText: true,
-                        autofillHints: const [AutofillHints.password],
-                        decoration: const InputDecoration(
-                          labelText: 'Password',
-                        ),
-                      ),
-                      CheckboxListTile(
-                        value: s.remember,
-                        title: const Text('Remember me'),
-                        onChanged: (v) =>
-                            setState(() => s.remember = v == true),
-                      ),
-                      PrimaryButton(
-                        'Sign in',
-                        () => run(() async {
-                          await s.login(email.text, password.text);
-                          password.clear();
-                        }),
-                        loading: busy,
-                      ),
-                      TextButton(
-                        onPressed: () => run(() async {
-                          final url = Uri.parse(
-                            s.brand['forgot_password_url'] ??
-                                '${s.server}/admin/forgot-password',
-                          );
-                          if (url.origin != Uri.parse(s.server).origin ||
-                              !await launchUrl(
-                                url,
-                                mode: LaunchMode.externalApplication,
-                              )) {
-                            throw const FormatException(
-                              'Cannot open password reset.',
-                            );
-                          }
-                        }),
-                        child: const Text('Forgot password?'),
-                      ),
-                    ],
-                    if (stage == Stage.challenge) ...[
-                      TextField(
-                        controller: code,
-                        decoration: InputDecoration(
-                          labelText: recovery
-                              ? 'Recovery code'
-                              : 'Authenticator code',
-                        ),
-                      ),
-                      PrimaryButton(
-                        'Verify',
-                        () => run(() => s.verify(code.text, recovery)),
-                        loading: busy,
-                      ),
-                      TextButton(
-                        onPressed: () => setState(() {
-                          recovery = !recovery;
-                          code.clear();
-                        }),
-                        child: Text(
-                          recovery ? 'Use authenticator' : 'Use recovery code',
+                      Transform.translate(
+                        offset: Offset(0, hero ? -24 : 0),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Theme.of(context).scaffoldBackgroundColor,
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(28),
+                            ),
+                          ),
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              20,
+                              hero ? 23 : 42,
+                              20,
+                              16,
+                            ),
+                            child: AutofillGroup(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                spacing: 12,
+                                children: [
+                                  if (login) ...loginFields(context),
+                                  if (connect) ...[
+                                    TextField(
+                                      controller: address,
+                                      keyboardType: TextInputType.url,
+                                      textInputAction: TextInputAction.go,
+                                      decoration: const InputDecoration(
+                                        labelText: 'CRM server URL',
+                                        hintText: 'crm.yourcompany.com',
+                                        prefixIcon: Icon(Icons.language),
+                                      ),
+                                      onSubmitted: (_) => run(
+                                        () => session.connect(address.text),
+                                      ),
+                                    ),
+                                    GradientButton(
+                                      'Connect',
+                                      () => run(
+                                        () => session.connect(address.text),
+                                      ),
+                                      busy: busy,
+                                    ),
+                                  ],
+                                  if (stage == Stage.challenge)
+                                    ...challengeFields(context),
+                                  if (!hero && stage != Stage.challenge)
+                                    ...statusFields(context, stage),
+                                  if (!connect)
+                                    TextButton(
+                                      onPressed: busy ? null : changeServer,
+                                      child: Text(
+                                        login
+                                            ? '${Uri.tryParse(session.server)?.host ?? session.server} · Change server'
+                                            : 'Change server',
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ],
-                    if (stage == Stage.locked)
-                      PrimaryButton(
-                        'Unlock',
-                        () => run(s.unlock),
-                        loading: busy,
-                      ),
-                    if ([
-                      Stage.denied,
-                      Stage.failure,
-                      Stage.inactive,
-                    ].contains(stage)) ...[
-                      Text(
-                        stage == Stage.denied
-                            ? 'Ask your administrator for staff API access.'
-                            : stage == Stage.inactive
-                            ? 'Ask your administrator to activate the mobile connector.'
-                            : s.issue,
-                      ),
-                      PrimaryButton('Retry', () => run(s.retry), loading: busy),
-                    ],
-                    if (![Stage.splash, Stage.connect].contains(stage))
-                      TextButton(
-                        onPressed: busy
-                            ? null
-                            : () => run(() async {
-                                await s.clear();
-                                s.move(Stage.connect);
-                              }),
-                        child: const Text('Change server'),
-                      ),
-                  ],
-                );
-              },
+                  ),
+                ),
+              ),
             ),
           ),
         ),
+      );
+    },
+  );
+
+  List<Widget> loginFields(BuildContext context) => [
+    Text(
+      'Welcome back',
+      style: Theme.of(
+        context,
+      ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+    ),
+    const Text('Sign in to continue'),
+    TextField(
+      controller: email,
+      textInputAction: TextInputAction.next,
+      keyboardType: TextInputType.emailAddress,
+      autofillHints: const [AutofillHints.username],
+      decoration: const InputDecoration(labelText: 'Email'),
+    ),
+    TextField(
+      controller: password,
+      obscureText: !showPassword,
+      autofillHints: const [AutofillHints.password],
+      textInputAction: TextInputAction.go,
+      onSubmitted: (_) => signIn(),
+      decoration: InputDecoration(
+        labelText: 'Password',
+        suffixIcon: IconButton(
+          icon: Icon(
+            showPassword
+                ? Icons.visibility_off_outlined
+                : Icons.visibility_outlined,
+          ),
+          tooltip: showPassword ? 'Hide password' : 'Show password',
+          onPressed: () => setState(() => showPassword = !showPassword),
+        ),
       ),
+    ),
+    Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Semantics(
+          label: 'Remember me',
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 8,
+            children: [
+              Switch(
+                value: session.remember,
+                onChanged: (value) => setState(() => session.remember = value),
+              ),
+              const Text('Remember me', style: TextStyle(fontSize: 12)),
+            ],
+          ),
+        ),
+        TextButton(
+          onPressed: busy ? null : resetPassword,
+          child: const Text('Forgot password?'),
+        ),
+      ],
+    ),
+    GradientButton('Sign in', signIn, busy: busy),
+  ];
+
+  List<Widget> challengeFields(BuildContext context) => [
+    _intro(
+      context,
+      Icons.phonelink_lock_outlined,
+      'Enter your 2-step code',
+      recovery
+          ? 'Use a recovery code from your CRM account.'
+          : 'Enter the six-digit code from your authenticator app.',
+    ),
+    TextField(
+      controller: code,
+      keyboardType: recovery ? TextInputType.text : TextInputType.number,
+      inputFormatters: recovery
+          ? null
+          : [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(6),
+            ],
+      autofillHints: recovery ? null : const [AutofillHints.oneTimeCode],
+      textAlign: TextAlign.center,
+      style: recovery
+          ? null
+          : const TextStyle(
+              fontSize: 24,
+              letterSpacing: 10,
+              fontWeight: FontWeight.w700,
+            ),
+      decoration: InputDecoration(
+        labelText: recovery ? 'Recovery code' : 'Authenticator code',
+        hintText: recovery ? null : '000000',
+        floatingLabelAlignment: FloatingLabelAlignment.center,
+      ),
+      onSubmitted: (_) => run(() => session.verify(code.text, recovery)),
+    ),
+    GradientButton(
+      'Verify & continue',
+      () => run(() => session.verify(code.text, recovery)),
+      busy: busy,
+    ),
+    TextButton(
+      onPressed: () => setState(() {
+        recovery = !recovery;
+        code.clear();
+      }),
+      child: Text(recovery ? 'Use authenticator' : 'Use recovery code'),
+    ),
+  ];
+
+  List<Widget> statusFields(BuildContext context, Stage stage) {
+    final (icon, title, message) = switch (stage) {
+      Stage.inactive => (
+        Icons.vpn_key_outlined,
+        'Mobile access is inactive',
+        'Ask your CRM administrator to activate the mobile connector.',
+      ),
+      Stage.denied => (
+        Icons.lock_outline,
+        'API access denied',
+        'Ask your administrator for staff API access.',
+      ),
+      Stage.locked => (
+        Icons.fingerprint,
+        'Unlock workspace',
+        'Use biometrics to continue to your CRM.',
+      ),
+      _ => (Icons.cloud_off_outlined, 'Connection failed', session.issue),
+    };
+    return [
+      _intro(context, icon, title, message),
+      GradientButton(
+        stage == Stage.locked ? 'Unlock' : 'Retry',
+        () => run(stage == Stage.locked ? session.unlock : session.retry),
+        busy: busy,
+      ),
+    ];
+  }
+
+  Widget _intro(
+    BuildContext context,
+    IconData icon,
+    String title,
+    String message,
+  ) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 12),
+    child: Column(
+      spacing: 10,
+      children: [
+        Icon(icon, size: 54, color: Theme.of(context).colorScheme.primary),
+        Text(
+          title,
+          textAlign: TextAlign.center,
+          style: Theme.of(
+            context,
+          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+        ),
+        Text(message, textAlign: TextAlign.center),
+      ],
     ),
   );
 }
