@@ -218,7 +218,13 @@ class _PreviewSession extends Session {
           },
       ],
       'permissions': {
-        for (final key in ['leads', 'tasks', 'invoices', 'expenses', 'companies'])
+        for (final key in [
+          'leads',
+          'tasks',
+          'invoices',
+          'expenses',
+          'companies',
+        ])
           key: {'create': true},
       },
     };
@@ -315,8 +321,10 @@ void prototypeScreens() {
     'license-inactive-phone': () =>
         AuthScreen(_PrototypeSession()..stage = Stage.inactive),
     'loading-phone': () => samplePage('Leads', const SkeletonList()),
-    'assistant-off-phone': () => samplePage('AI Assistant', const AssistantLayout(enabled: false)),
-    'empty-companies-phone': () => _toolPage('companies', session: _PrototypeSession(empty: true)),
+    'assistant-off-phone': () =>
+        samplePage('AI Assistant', const AssistantLayout(enabled: false)),
+    'empty-companies-phone': () =>
+        _toolPage('companies', session: _PrototypeSession(empty: true)),
     'dashboard-clear-phone': () => Workspace(
       session: _PreviewSession(hasDue: false),
       clock: () => DateTime(2026, 12, 3, 9),
@@ -422,7 +430,8 @@ void prototypeScreens() {
   for (final entry in screens.entries) {
     testWidgets('Prototype layout ${entry.key}', (tester) async {
       await render(tester, entry.value());
-      if (entry.key == 'reports-phone' || entry.key == 'dashboard-clear-phone') {
+      if (entry.key == 'reports-phone' ||
+          entry.key == 'dashboard-clear-phone') {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 650));
       }
@@ -503,10 +512,20 @@ const _invoiceFields = <Json>[
     'related_resource': 'companies',
   },
   {'attribute': 'billing_city', 'label': 'City', 'type': 'string'},
-  {'attribute': 'billing_address_line_1', 'label': 'Address line 1', 'type': 'string'},
-  {'attribute': 'currency', 'label': 'Currency', 'type': 'select', 'options': [
-    {'label': 'USD', 'value': 'USD'}, {'label': 'EUR', 'value': 'EUR'},
-  ]},
+  {
+    'attribute': 'billing_address_line_1',
+    'label': 'Address line 1',
+    'type': 'string',
+  },
+  {
+    'attribute': 'currency',
+    'label': 'Currency',
+    'type': 'select',
+    'options': [
+      {'label': 'USD', 'value': 'USD'},
+      {'label': 'EUR', 'value': 'EUR'},
+    ],
+  },
   {'attribute': 'date', 'label': 'Date', 'type': 'date'},
   {'attribute': 'due_date', 'label': 'Due date', 'type': 'date'},
   {

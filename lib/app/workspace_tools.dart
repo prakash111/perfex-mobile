@@ -41,7 +41,9 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
   Stream<dynamic> summaryFor(String key) {
     if (key != summaryKey) {
       summaryKey = key;
-      reportSummary = api.watch('flutter/v1/reports/${Uri.encodeComponent(key)}');
+      reportSummary = api.watch(
+        'flutter/v1/reports/${Uri.encodeComponent(key)}',
+      );
     }
     return reportSummary!;
   }
@@ -397,7 +399,8 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
               builder: (context, snapshot) {
                 final report = snapshot.data;
                 final totals = report is Map ? report['totals'] as Map? : null;
-                if (totals == null || totals.isEmpty) return const SizedBox.shrink();
+                if (totals == null || totals.isEmpty)
+                  return const SizedBox.shrink();
                 final series = rowsOf((report['chart'] as Map?)?['series']);
                 return Padding(
                   padding: const EdgeInsets.only(top: 8),
@@ -407,7 +410,13 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
                       for (final item in totals.entries.take(2))
                         Expanded(
                           child: MetricCard(
-                            labelOf(series.where((entry) => entry['key'] == item.key).firstOrNull?['label']) ??
+                            labelOf(
+                                  series
+                                      .where(
+                                        (entry) => entry['key'] == item.key,
+                                      )
+                                      .firstOrNull?['label'],
+                                ) ??
                                 pretty(item.key.toString()),
                             display(item.value),
                           ),

@@ -74,7 +74,10 @@ class GradientButton extends StatelessWidget {
           ? Duration.zero
           : const Duration(milliseconds: 170),
       child: complete
-          ? const Icon(Icons.check_rounded, semanticLabel: 'Credentials accepted')
+          ? const Icon(
+              Icons.check_rounded,
+              semanticLabel: 'Credentials accepted',
+            )
           : busy
           ? const SizedBox.square(
               dimension: 20,

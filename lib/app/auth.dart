@@ -319,7 +319,9 @@ class _AuthState extends State<AuthScreen> {
                       Center(
                         child: TweenAnimationBuilder<double>(
                           tween: Tween(begin: 0, end: 1),
-                          duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 950),
+                          duration: reduceMotion
+                              ? Duration.zero
+                              : const Duration(milliseconds: 950),
                           builder: (context, value, _) => OrbitArtwork(
                             phase: value,
                             child: const SizedBox.square(dimension: 264),
@@ -459,12 +461,21 @@ class _AuthState extends State<AuthScreen> {
     spacing: 10,
     children: [
       Expanded(
-        child: GradientButton('Sign in', signIn, busy: busy, complete: accepted),
+        child: GradientButton(
+          'Sign in',
+          signIn,
+          busy: busy,
+          complete: accepted,
+        ),
       ),
       IconButton.outlined(
         tooltip: 'Biometric unlock',
-        onPressed: busy ? null : () => toast(context,
-          'Sign in, then enable biometric unlock in Settings for this device.'),
+        onPressed: busy
+            ? null
+            : () => toast(
+                context,
+                'Sign in, then enable biometric unlock in Settings for this device.',
+              ),
         icon: const Icon(Icons.fingerprint),
         style: IconButton.styleFrom(minimumSize: const Size(52, 52)),
       ),
@@ -473,7 +484,9 @@ class _AuthState extends State<AuthScreen> {
 
   Widget serverButton() => TextButton(
     onPressed: busy ? null : changeServer,
-    child: Text('${Uri.tryParse(session.server)?.host ?? session.server} · Change server'),
+    child: Text(
+      '${Uri.tryParse(session.server)?.host ?? session.server} · Change server',
+    ),
   );
 
   List<Widget> loginFields(BuildContext context) => [
