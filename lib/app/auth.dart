@@ -464,8 +464,9 @@ class _AuthState extends State<AuthScreen> {
                                         prefixIcon: Icon(Icons.language),
                                       ),
                                       onChanged: (_) {
-                                        if (discovery != null)
+                                        if (discovery != null) {
                                           setState(() => discovery = null);
+                                        }
                                       },
                                       onSubmitted: (_) => checkServer(),
                                     ),

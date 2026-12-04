@@ -4,7 +4,6 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../core/session.dart';
-import '../shared/motion.dart';
 import '../shared/surfaces.dart';
 import '../shared/widgets.dart';
 
@@ -16,7 +15,6 @@ class MobilePush {
   final subscriptions = <StreamSubscription<dynamic>>[];
   Future<FirebaseApp>? initializing;
   int? listeningEpoch;
-  String? token;
 
   bool get supported =>
       !kIsWeb &&
@@ -71,6 +69,8 @@ class MobilePush {
     final messaging = FirebaseMessaging.instance;
     try {
       subscriptions.add(
+        // The connector sends to FCM tokens. The onRegistered event emits installation IDs.
+        // ignore: deprecated_member_use
         messaging.onTokenRefresh.listen((value) {
           unawaited(register(value, epoch).catchError((Object _) {}));
         }),
@@ -88,8 +88,11 @@ class MobilePush {
       final initial = await messaging.getInitialMessage();
       if (initial != null && current(epoch)) route(initial);
       if (defaultTargetPlatform == TargetPlatform.iOS &&
-          await messaging.getAPNSToken() == null)
+          await messaging.getAPNSToken() == null) {
         return;
+      }
+      // The connector device endpoint requires an FCM token.
+      // ignore: deprecated_member_use
       final value = await messaging.getToken();
       if (value != null) await register(value, epoch);
     } catch (_) {
@@ -115,7 +118,6 @@ class MobilePush {
         'locale': (session.bootstrap['locale'] ?? 'en').toString(),
       },
     );
-    if (current(epoch)) token = value;
   }
 
   void route(RemoteMessage message) {
@@ -136,7 +138,6 @@ class MobilePush {
 
   Future<void> stop() async {
     listeningEpoch = null;
-    token = null;
     final currentSubscriptions = [...subscriptions];
     subscriptions.clear();
     for (final subscription in currentSubscriptions) {

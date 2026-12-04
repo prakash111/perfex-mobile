@@ -889,8 +889,9 @@ class RecordDetail extends StatelessWidget {
         toast(context, 'Couldn’t open the CRM in your browser.');
       }
     } catch (_) {
-      if (context.mounted)
+      if (context.mounted) {
         toast(context, 'Couldn’t open the CRM in your browser.');
+      }
     }
   }
 

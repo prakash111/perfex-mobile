@@ -193,7 +193,7 @@ class _PreviewSession extends Session {
 
 DateTime prototypeDate() => DateTime(2026, 12, 3, 9, 24, 10);
 
-Widget toolPage(
+Widget _toolPage(
   String section, {
   String? record,
   bool board = false,
@@ -219,16 +219,16 @@ void prototypeScreens() {
         AuthScreen(_PrototypeSession()..stage = Stage.challenge),
     'push-permission-phone': () =>
         PushPermissionScreen(enable: () async => true, skip: () {}),
-    'push-settings-phone': () => toolPage('notification-preferences'),
+    'push-settings-phone': () => _toolPage('notification-preferences'),
     'license-inactive-phone': () =>
         AuthScreen(_PrototypeSession()..stage = Stage.inactive),
     'loading-phone': () => samplePage('Leads', const SkeletonList()),
     'empty-phone': () =>
-        toolPage('leads', session: _PrototypeSession(empty: true)),
+        _toolPage('leads', session: _PrototypeSession(empty: true)),
     'error-phone': () =>
-        toolPage('leads', session: _PrototypeSession(status: 500)),
+        _toolPage('leads', session: _PrototypeSession(status: 500)),
     'no-access-phone': () =>
-        toolPage('reports', session: _PrototypeSession(status: 403)),
+        _toolPage('reports', session: _PrototypeSession(status: 403)),
     'offline-phone': () => samplePage(
       'Leads',
       Column(
@@ -245,14 +245,14 @@ void prototypeScreens() {
         ],
       ),
     ),
-    'detail-phone': () => toolPage('invoices', record: '1'),
+    'detail-phone': () => _toolPage('invoices', record: '1'),
     'create-form-phone': () => RecordForm(
       GenericResourceRepository(CrmRepository(_PrototypeSession()), 'invoices'),
       _invoiceFields,
       null,
       resourceLabel: 'Invoice',
     ),
-    'kanban-phone': () => toolPage('deals', board: true),
+    'kanban-phone': () => _toolPage('deals', board: true),
     'tasks-phone': () {
       final session = _PrototypeSession()
         ..taskTimer = {
@@ -260,9 +260,9 @@ void prototypeScreens() {
           'title': 'Acme website',
           'started_at': DateTime(2026, 12, 3, 9).toIso8601String(),
         };
-      return toolPage('tasks', session: session);
+      return _toolPage('tasks', session: session);
     },
-    'calendar-phone': () => toolPage('calendar'),
+    'calendar-phone': () => _toolPage('calendar'),
     'inbox-phone': () => samplePage(
       'Inbox',
       const InboxLayout(
@@ -309,11 +309,11 @@ void prototypeScreens() {
         ],
       ),
     ),
-    'reports-phone': () => toolPage('reports'),
-    'notifications-phone': () => toolPage('notifications'),
-    'more-phone': () => toolPage('more'),
-    'settings-phone': () => toolPage('settings'),
-    'invoices-phone': () => toolPage('invoices'),
+    'reports-phone': () => _toolPage('reports'),
+    'notifications-phone': () => _toolPage('notifications'),
+    'more-phone': () => _toolPage('more'),
+    'settings-phone': () => _toolPage('settings'),
+    'invoices-phone': () => _toolPage('invoices'),
   };
   for (final entry in screens.entries) {
     testWidgets('Prototype layout ${entry.key}', (tester) async {
@@ -331,7 +331,7 @@ void prototypeScreens() {
   }
 
   testWidgets('Prototype search with grouped results', (tester) async {
-    await render(tester, toolPage('search'));
+    await render(tester, _toolPage('search'));
     await tester.enterText(find.byType(TextField), 'acme');
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pump();
