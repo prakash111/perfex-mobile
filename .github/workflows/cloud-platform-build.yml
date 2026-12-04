@@ -97,8 +97,10 @@ jobs:
         shell: pwsh
         run: |
           if (!(Test-Path windows/runner/main.cpp)) {
-            flutter create --platforms=windows --no-pub --project-name perfex_mobile .
+            $scaffold = Join-Path $env:RUNNER_TEMP 'perfex-windows-scaffold'
+            flutter create --platforms=windows --no-pub --project-name perfex_mobile "$scaffold"
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            Copy-Item -Path (Join-Path $scaffold 'windows') -Destination windows -Recurse
           }
           python tool/branding.py --artwork
       - run: flutter pub get --enforce-lockfile
