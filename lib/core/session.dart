@@ -98,9 +98,12 @@ class Session extends ChangeNotifier {
   String _cacheKey = '';
   DeviceCache? cache;
   Future<void>? _refresh;
+  Future<void>? _inventoryRefresh;
+  bool _inventorySuppressed = false;
   int epoch = 0;
   List<MenuEntry> get menu => (bootstrap['menu'] as List? ?? [])
       .map((x) => MenuEntry.fromJson(x as Json))
+      .where((entry) => entry.name != 'inventory' || inventoryAvailable)
       .toList();
   Json? taskTimer;
   void trackTask(Json? timer) {
@@ -128,6 +131,37 @@ class Session extends ChangeNotifier {
   }
 
   bool feature(String key) => bootstrap['features']?[key] == true;
+  bool get inventoryAvailable =>
+      !offline && !_inventorySuppressed && feature('inventory');
+
+  void hideInventory() {
+    if (!inventoryAvailable) return;
+    _inventorySuppressed = true;
+    notifyListeners();
+  }
+
+  Future<void> refreshInventoryAvailability() {
+    return _inventoryRefresh ??= _loadInventoryAvailability().whenComplete(() {
+      _inventoryRefresh = null;
+    });
+  }
+
+  Future<void> _loadInventoryAvailability() async {
+    if (stage != Stage.ready) return;
+    final previous = epoch;
+    final visible = inventoryAvailable;
+    try {
+      final fresh = await call('flutter/v1/bootstrap') as Json;
+      if (epoch != previous || stage != Stage.ready) return;
+      bootstrap = fresh;
+      offline = false;
+      _inventorySuppressed = false;
+      if (visible != inventoryAvailable) notifyListeners();
+    } catch (_) {
+      if (epoch == previous) hideInventory();
+    }
+  }
+
   String get name =>
       (brand['name'] as String?) ??
       const String.fromEnvironment('APP_NAME', defaultValue: 'Perfex CRM');
@@ -227,6 +261,7 @@ class Session extends ChangeNotifier {
     Json? query,
     bool auth = true,
     Options? options,
+    CancelToken? cancelToken,
   }) async {
     if (path.startsWith('/') || path.contains('..') || path.contains('://')) {
       throw const FormatException('Invalid API path.');
@@ -243,6 +278,7 @@ class Session extends ChangeNotifier {
             })
           : data,
       queryParameters: query,
+      cancelToken: cancelToken,
       options: (options ?? Options()).copyWith(
         method: method,
         headers: {
@@ -379,6 +415,7 @@ class Session extends ChangeNotifier {
     cache ??= await openCache(_cacheKey);
     try {
       bootstrap = await call('flutter/v1/bootstrap') as Json;
+      _inventorySuppressed = false;
       offline = false;
       await cache!.put('bootstrap', bootstrap);
     } catch (e) {
@@ -419,6 +456,7 @@ class Session extends ChangeNotifier {
     epoch++;
     _tokens = {};
     bootstrap = {};
+    _inventorySuppressed = false;
     taskTimer = null;
     challenge = '';
     askPush = false;

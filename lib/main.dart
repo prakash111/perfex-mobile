@@ -80,6 +80,12 @@ class _MobileAppState extends ConsumerState<MobileApp> {
       if (session.stage != Stage.ready) {
         return state.uri.path == '/auth' ? null : '/auth';
       }
+      if (state.uri.path == '/inventory' && !session.inventoryAvailable) {
+        return '/more';
+      }
+      if (state.uri.path.startsWith('/resources/inventory/')) {
+        return session.inventoryAvailable ? '/inventory' : '/more';
+      }
       if (session.askPush && session.feature('push') && push.supported) {
         return state.uri.path == '/push' ? null : '/push';
       }
@@ -137,7 +143,12 @@ class _MobileAppState extends ConsumerState<MobileApp> {
   void initState() {
     super.initState();
     session.addListener(sessionChanged);
-    lifecycle = AppLifecycleListener(onResume: sessionChanged);
+    lifecycle = AppLifecycleListener(
+      onResume: () {
+        sessionChanged();
+        unawaited(session.refreshInventoryAvailability());
+      },
+    );
     session.restore();
   }
 
