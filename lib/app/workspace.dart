@@ -446,7 +446,9 @@ class _WorkspaceState extends State<Workspace> {
             final records = rowsOf(data['data']);
             final groups = <String, List<Json>>{};
             for (final row in records) {
-              final label = current == 'tasks' ? taskGroup(row) : statusOf(row) ?? 'No status';
+              final label = current == 'tasks'
+                  ? taskGroup(row)
+                  : statusOf(row) ?? 'No status';
               groups.putIfAbsent(label, () => []).add(row);
             }
 
@@ -459,11 +461,16 @@ class _WorkspaceState extends State<Workspace> {
                 if (current == 'tasks' && session.taskTimer != null)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
-                    child: TaskTimer(session: session, id: session.taskTimer!['task_id'].toString()),
+                    child: TaskTimer(
+                      session: session,
+                      id: session.taskTimer!['task_id'].toString(),
+                    ),
                   ),
                 if (current == 'invoices' && records.isNotEmpty)
                   invoiceBalances(records),
-                if (groups.length > 1 || current == 'tasks' || current == 'invoices')
+                if (groups.length > 1 ||
+                    current == 'tasks' ||
+                    current == 'invoices')
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.only(bottom: 8),
@@ -475,9 +482,10 @@ class _WorkspaceState extends State<Workspace> {
                           selected: filter == null,
                           onSelected: (_) => setState(() => filter = null),
                         ),
-                        for (final status in current == 'tasks'
-                            ? ['Today', 'Upcoming', 'Overdue', 'Done']
-                            : groups.keys)
+                        for (final status
+                            in current == 'tasks'
+                                ? ['Today', 'Upcoming', 'Overdue', 'Done']
+                                : groups.keys)
                           ChoiceChip(
                             label: Text(status),
                             selected: filter == status,
@@ -493,7 +501,9 @@ class _WorkspaceState extends State<Workspace> {
                     icon: Icons.folder_open,
                   ),
                 for (final row
-                    in filter == null ? records : groups[filter] ?? const <Json>[])
+                    in filter == null
+                        ? records
+                        : groups[filter] ?? const <Json>[])
                   tile(row),
                 if (records.isNotEmpty)
                   Row(
@@ -537,8 +547,11 @@ class _WorkspaceState extends State<Workspace> {
 
   String taskGroup(Json row) {
     final status = row['status'];
-    final group = status is Map ? (status['group'] ?? status['name']).toString().toLowerCase() : status?.toString().toLowerCase();
-    if (['done', 'completed', 'complete', 'closed'].contains(group)) return 'Done';
+    final group = status is Map
+        ? (status['group'] ?? status['name']).toString().toLowerCase()
+        : status?.toString().toLowerCase();
+    if (['done', 'completed', 'complete', 'closed'].contains(group))
+      return 'Done';
     final due = DateTime.tryParse(row['due_date']?.toString() ?? '');
     if (due == null) return 'Upcoming';
     final now = widget.clock();
@@ -549,7 +562,14 @@ class _WorkspaceState extends State<Workspace> {
   }
 
   Widget invoiceBalances(List<Json> invoices) {
-    final currencies = invoices.map((row) => row['currency']?.toString() ?? session.bootstrap['currency']?.toString() ?? '').toSet();
+    final currencies = invoices
+        .map(
+          (row) =>
+              row['currency']?.toString() ??
+              session.bootstrap['currency']?.toString() ??
+              '',
+        )
+        .toSet();
     if (currencies.length != 1) return const SizedBox.shrink();
     num outstanding = 0, overdue = 0;
     var available = false;
@@ -561,7 +581,10 @@ class _WorkspaceState extends State<Workspace> {
       available = true;
       outstanding += value;
       final due = DateTime.tryParse(row['due_date']?.toString() ?? '');
-      if (due != null && DateUtils.dateOnly(due).isBefore(DateUtils.dateOnly(widget.clock()))) {
+      if (due != null &&
+          DateUtils.dateOnly(
+            due,
+          ).isBefore(DateUtils.dateOnly(widget.clock()))) {
         overdue += value;
       }
     }
@@ -569,23 +592,45 @@ class _WorkspaceState extends State<Workspace> {
     final currency = currencies.single;
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Reveal(child: Surface(child: Row(
-        children: [
-          for (final (title, number, accent) in [('Outstanding on page', outstanding, false), ('Overdue on page', overdue, true)])
-            Expanded(child: Column(
-              spacing: 4,
-              children: [
-                Text('${currency.isEmpty ? '' : '$currency '}${number.toStringAsFixed(2)}', style: TextStyle(fontWeight: FontWeight.w800, color: accent ? const Color(0xffb91c1c) : null)),
-                Text(title, textAlign: TextAlign.center, style: Theme.of(context).textTheme.labelSmall),
-              ],
-            )),
-        ],
-      ))),
+      child: Reveal(
+        child: Surface(
+          child: Row(
+            children: [
+              for (final (title, number, accent) in [
+                ('Outstanding on page', outstanding, false),
+                ('Overdue on page', overdue, true),
+              ])
+                Expanded(
+                  child: Column(
+                    spacing: 4,
+                    children: [
+                      Text(
+                        '${currency.isEmpty ? '' : '$currency '}${number.toStringAsFixed(2)}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: accent ? const Color(0xffb91c1c) : null,
+                        ),
+                      ),
+                      Text(
+                        title,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
   String? statusOf(Json row) {
-    final status = (current == 'deals' ? row['stage'] : null) ?? row['status'] ?? row['priority'];
+    final status =
+        (current == 'deals' ? row['stage'] : null) ??
+        row['status'] ??
+        row['priority'];
     if (status is Map) {
       return labelOf(status['label'] ?? status['name'] ?? status['value']);
     }
@@ -710,36 +755,40 @@ class _WorkspaceState extends State<Workspace> {
       padding: const EdgeInsets.all(16),
       children: [
         for (final (index, entry) in destinations.entries.indexed)
-          Reveal(order: index, child: Surface(
-            padding: EdgeInsets.zero,
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(18),
-                onTap: () => context.push('/${Uri.encodeComponent(entry.key)}'),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  spacing: 6,
-                  children: [
-                    Icon(
-                      sectionIcon(entry.key),
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    Text(
-                      entry.value,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
+          Reveal(
+            order: index,
+            child: Surface(
+              padding: EdgeInsets.zero,
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: () =>
+                      context.push('/${Uri.encodeComponent(entry.key)}'),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    spacing: 6,
+                    children: [
+                      Icon(
+                        sectionIcon(entry.key),
+                        color: Theme.of(context).colorScheme.primary,
                       ),
-                    ),
-                  ],
+                      Text(
+                        entry.value,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          )),
+          ),
       ],
     );
   }
@@ -767,19 +816,49 @@ class RecordDetail extends StatelessWidget {
         for (final (index, item) in raw.indexed)
           if (item is Map)
             MapEntry(
-              labelOf(item['description'] ?? item['name'] ?? item['label'] ?? item['payment_method']) ?? (index + 1).toString(),
-              item['formatted_total'] ?? item['total'] ?? item['amount'] ?? item['filename'] ?? item,
+              labelOf(
+                    item['description'] ??
+                        item['name'] ??
+                        item['label'] ??
+                        item['payment_method'],
+                  ) ??
+                  (index + 1).toString(),
+              item['formatted_total'] ??
+                  item['total'] ??
+                  item['amount'] ??
+                  item['filename'] ??
+                  item,
             )
           else
             MapEntry((index + 1).toString(), item),
       ];
     }
+
     final bill = resource == 'invoices' || resource == 'credit_notes';
     final sections = <String, List<MapEntry<String, dynamic>>>{
-      'Overview': row.entries.where((entry) => entry.value != null && entry.value is! List &&
-        (bill
-          ? ['date', 'issue_date', 'due_date', 'amount_paid', 'amount_due', 'balance', 'currency'].contains(entry.key)
-          : !['id', 'display_name', 'name', 'title'].contains(entry.key))).toList(),
+      'Overview': row.entries
+          .where(
+            (entry) =>
+                entry.value != null &&
+                entry.value is! List &&
+                (bill
+                    ? [
+                        'date',
+                        'issue_date',
+                        'due_date',
+                        'amount_paid',
+                        'amount_due',
+                        'balance',
+                        'currency',
+                      ].contains(entry.key)
+                    : ![
+                        'id',
+                        'display_name',
+                        'name',
+                        'title',
+                      ].contains(entry.key)),
+          )
+          .toList(),
       if (bill) ...{
         'Items': listEntries(row['items'] ?? row['line_items']),
         'Payments': listEntries(row['payments']),
@@ -789,7 +868,9 @@ class RecordDetail extends StatelessWidget {
           if (entry.value is List && (entry.value as List).isNotEmpty)
             pretty(entry.key): listEntries(entry.value),
     };
-    final amount = bill ? labelOf(row['formatted_total'] ?? row['total']) : null;
+    final amount = bill
+        ? labelOf(row['formatted_total'] ?? row['total'])
+        : null;
     final status = labelOf(row['status']);
     final paid = num.tryParse(row['amount_paid']?.toString() ?? '');
     final total = num.tryParse(row['total']?.toString() ?? '');
@@ -801,14 +882,27 @@ class RecordDetail extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 10,
           children: [
-            Reveal(child: MetricCard(
-              amount == null ? pretty(resource) : labelOf(row['customer'] ?? row['company'] ?? row['bill_to']) ?? recordTitle(row),
-              amount ?? recordTitle(row),
-              subtitle: status,
-              progress: paid != null && total != null && total > 0 ? (paid / total).clamp(0.0, 1.0) : null,
-            )),
+            Reveal(
+              child: MetricCard(
+                amount == null
+                    ? pretty(resource)
+                    : labelOf(
+                            row['customer'] ?? row['company'] ?? row['bill_to'],
+                          ) ??
+                          recordTitle(row),
+                amount ?? recordTitle(row),
+                subtitle: status,
+                progress: paid != null && total != null && total > 0
+                    ? (paid / total).clamp(0.0, 1.0)
+                    : null,
+              ),
+            ),
             if (resource == 'tasks' && session.feature('task_timers'))
-              TaskTimer(session: session, id: row['id'].toString(), title: recordTitle(row)),
+              TaskTimer(
+                session: session,
+                id: row['id'].toString(),
+                title: recordTitle(row),
+              ),
             if (sections.length > 1)
               TabBar(
                 isScrollable: true,
