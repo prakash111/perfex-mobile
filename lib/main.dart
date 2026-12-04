@@ -23,7 +23,7 @@ class MobileApp extends ConsumerStatefulWidget {
 class _MobileAppState extends ConsumerState<MobileApp> {
   late final Session session = ref.read(mobileSessionProvider);
   final messengerKey = GlobalKey<ScaffoldMessengerState>();
-  late final push = MobilePush(
+  late final MobilePush push = MobilePush(
     session,
     open: (path) => router.push(path),
     foreground: (message) {
@@ -38,7 +38,7 @@ class _MobileAppState extends ConsumerState<MobileApp> {
   );
 
   void sessionChanged() {
-    if (session.stage == Stage.ready) {
+    if (session.stage == Stage.ready && session.feature('push')) {
       unawaited(push.restore().catchError((Object _) {}));
     } else {
       unawaited(push.stop());

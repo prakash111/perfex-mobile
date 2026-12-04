@@ -38,7 +38,11 @@ class Surface extends StatelessWidget {
           ),
         ],
       ),
-      child: Padding(padding: padding, child: child),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(padding: padding, child: child),
+      ),
     );
   }
 }

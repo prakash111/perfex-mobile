@@ -13,11 +13,12 @@ class AuthBackdrop extends StatefulWidget {
     this.subtitle, {
     this.logo,
     this.splash = false,
+    this.server = false,
     super.key,
   });
   final String title, subtitle;
   final String? logo;
-  final bool splash;
+  final bool splash, server;
 
   @override
   State<AuthBackdrop> createState() => _BackdropState();
@@ -76,7 +77,9 @@ class _BackdropState extends State<AuthBackdrop>
     final letter = widget.title.isEmpty
         ? 'P'
         : String.fromCharCode(widget.title.runes.first).toUpperCase();
-    final mark = Text(
+    final mark = widget.server
+        ? const Icon(Icons.language, color: Colors.white, size: 34)
+        : Text(
       letter,
       style: const TextStyle(
         color: Colors.white,
@@ -93,15 +96,17 @@ class _BackdropState extends State<AuthBackdrop>
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [
-                  Color.lerp(primary, const Color(0xff0a0d1f), .32)!,
-                  const Color(0xff312e81),
-                  const Color(0xff0f172a),
-                ],
+                colors: widget.server
+                    ? [primary, violet, cyan]
+                    : [
+                        Color.lerp(primary, const Color(0xff0a0d1f), .32)!,
+                        const Color(0xff312e81),
+                        const Color(0xff0f172a),
+                      ],
               ),
             ),
           ),
-          RepaintBoundary(child: CustomPaint(painter: _AuthPattern(motion))),
+          if (!widget.server) RepaintBoundary(child: CustomPaint(painter: _AuthPattern(motion))),
           Center(
             child: Padding(
               padding: EdgeInsets.fromLTRB(20, 12, 20, widget.splash ? 0 : 26),
@@ -109,29 +114,44 @@ class _BackdropState extends State<AuthBackdrop>
                 mainAxisSize: MainAxisSize.min,
                 spacing: 10,
                 children: [
-                  Container(
-                    width: 74,
-                    height: 74,
-                    padding: const EdgeInsets.all(10),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: .16),
-                      borderRadius: BorderRadius.circular(26),
-                      border: Border.all(color: Colors.white38),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Colors.black26,
-                          blurRadius: 24,
-                          offset: Offset(0, 9),
+                  SizedBox.square(
+                    dimension: widget.splash ? 124 : 74,
+                    child: Stack(
+                      alignment: Alignment.center,
+                      children: [
+                        if (widget.splash)
+                          Positioned.fill(child: CircularProgressIndicator(
+                            value: MediaQuery.disableAnimationsOf(context) ? .35 : null,
+                            color: Colors.white,
+                            backgroundColor: Colors.white24,
+                            strokeWidth: 3,
+                          )),
+                        Container(
+                          width: 74,
+                          height: 74,
+                          padding: const EdgeInsets.all(10),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: .16),
+                            borderRadius: BorderRadius.circular(26),
+                            border: Border.all(color: Colors.white38),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Colors.black26,
+                                blurRadius: 24,
+                                offset: Offset(0, 9),
+                              ),
+                            ],
+                          ),
+                          child: logo?.scheme == 'https'
+                              ? Image.network(
+                                  logo.toString(),
+                                  errorBuilder: (_, _, _) => mark,
+                                )
+                              : mark,
                         ),
                       ],
                     ),
-                    child: logo?.scheme == 'https'
-                        ? Image.network(
-                            logo.toString(),
-                            errorBuilder: (_, _, _) => mark,
-                          )
-                        : mark,
                   ),
                   Text(
                     widget.title,
@@ -151,37 +171,32 @@ class _BackdropState extends State<AuthBackdrop>
                         fontSize: 13,
                       ),
                     ),
-                  if (widget.splash)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 12),
-                      child: SizedBox.square(
-                        dimension: 22,
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
-                          strokeWidth: 2,
-                        ),
-                      ),
-                    ),
+
                 ],
               ),
             ),
           ),
-          const Align(
-            alignment: Alignment(-.73, -.42),
-            child: _FloatingIcon(Icons.show_chart),
-          ),
-          const Align(
-            alignment: Alignment(.74, -.55),
-            child: _FloatingIcon(Icons.chat_bubble_outline),
-          ),
-          const Align(
-            alignment: Alignment(-.62, .5),
-            child: _FloatingIcon(Icons.receipt_long_outlined),
-          ),
-          const Align(
-            alignment: Alignment(.67, .43),
-            child: _FloatingIcon(Icons.calendar_month_outlined),
-          ),
+          if (!widget.server)
+            for (final (index, item) in [
+              (const Alignment(-.73, -.42), Icons.show_chart),
+              (const Alignment(.74, -.55), Icons.chat_bubble_outline),
+              (const Alignment(-.62, .50), Icons.receipt_long_outlined),
+              (const Alignment(.67, .43), Icons.calendar_month_outlined),
+            ].indexed)
+              Align(
+                alignment: item.$1,
+                child: AnimatedBuilder(
+                  animation: motion,
+                  child: _FloatingIcon(item.$2),
+                  builder: (_, child) {
+                    final drift = math.sin(motion.value * 2 * math.pi + index);
+                    return Transform.translate(
+                      offset: Offset(0, -7 * drift),
+                      child: Transform.rotate(angle: .13 * drift, child: child),
+                    );
+                  },
+                ),
+              ),
         ],
       ),
     );
@@ -372,6 +387,16 @@ class _AuthState extends State<AuthScreen> {
       final hero = login || connect;
       final verified = connect && discovery != null && checkedAddress == address.text;
       return Scaffold(
+        appBar: stage == Stage.challenge
+            ? AppBar(
+                title: const Text('2-step code'),
+                leading: BackButton(onPressed: () {
+                  session.challenge = '';
+                  code.clear();
+                  session.move(Stage.login);
+                }),
+              )
+            : null,
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -393,6 +418,7 @@ class _AuthState extends State<AuthScreen> {
                                       ? 'Your business, in your pocket'
                                       : session.brand['tagline'] as String
                                 : 'Enter your Perfex CRM Next address',
+                            server: connect,
                             logo: login
                                 ? session.brand['logo_url'] as String?
                                 : null,

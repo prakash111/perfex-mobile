@@ -266,7 +266,7 @@ void prototypeScreens() {
     await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 550));
-    expect(find.text('Acme Industries'), findsOneWidget);
+    expect(find.text('Acme Industries'), findsNWidgets(2));
     await expectLater(find.byType(Scaffold), matchesGoldenFile('goldens/search-phone.png'));
   });
 
