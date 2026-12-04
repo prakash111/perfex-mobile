@@ -74,7 +74,9 @@ void main() {
   ) async {
     final session = _InventorySession();
     await tester.pumpWidget(
-      MaterialApp(home: Scaffold(body: InventoryView(session: session))),
+      MaterialApp(
+        home: Scaffold(body: InventoryView(session: session)),
+      ),
     );
     await tester.pumpAndSettle();
     expect(find.text('Stock item'), findsOneWidget);
