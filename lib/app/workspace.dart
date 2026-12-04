@@ -151,7 +151,8 @@ class _WorkspaceState extends State<Workspace> {
       'dashboard' => 'Home',
       'notification-preferences' => 'Notification settings',
       'ai' => 'AI Assistant',
-      _ => menu.where((row) => row.name == key).firstOrNull?.label ?? pretty(key),
+      _ =>
+        menu.where((row) => row.name == key).firstOrNull?.label ?? pretty(key),
     };
     final navIndex = navigation.contains(current)
         ? navigation.indexOf(current)
@@ -879,13 +880,17 @@ class RecordDetail extends StatelessWidget {
   Future<void> openInvoice(BuildContext context, {bool pdf = false}) async {
     final id = row['id']?.toString() ?? '';
     if (!RegExp(r'^[0-9]+$').hasMatch(id)) return;
-    final url = Uri.parse('${session.server}/admin/invoices/$id${pdf ? '/pdf' : ''}');
+    final url = Uri.parse(
+      '${session.server}/admin/invoices/$id${pdf ? '/pdf' : ''}',
+    );
     try {
-      if (!await launchUrl(url, mode: LaunchMode.externalApplication) && context.mounted) {
+      if (!await launchUrl(url, mode: LaunchMode.externalApplication) &&
+          context.mounted) {
         toast(context, 'Couldn’t open the CRM in your browser.');
       }
     } catch (_) {
-      if (context.mounted) toast(context, 'Couldn’t open the CRM in your browser.');
+      if (context.mounted)
+        toast(context, 'Couldn’t open the CRM in your browser.');
     }
   }
 
@@ -964,7 +969,12 @@ class RecordDetail extends StatelessWidget {
           spacing: 10,
           children: [
             if (bill)
-              Text(recordTitle(row), style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+              Text(
+                recordTitle(row),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+              ),
             Reveal(
               child: MetricCard(
                 amount == null
@@ -1044,13 +1054,21 @@ class RecordDetail extends StatelessWidget {
             Row(
               children: [
                 if (resource == 'invoices')
-                  SquareIcon(Icons.picture_as_pdf_outlined, 'Open invoice PDF in browser', () => openInvoice(context, pdf: true))
+                  SquareIcon(
+                    Icons.picture_as_pdf_outlined,
+                    'Open invoice PDF in browser',
+                    () => openInvoice(context, pdf: true),
+                  )
                 else
                   SquareIcon(Icons.refresh, 'Reload', onReload),
                 const SizedBox(width: 6),
                 Expanded(child: GradientButton('Edit record', onEdit)),
                 if (resource == 'invoices')
-                  SquareIcon(Icons.open_in_new, 'Open invoice actions in browser', () => openInvoice(context)),
+                  SquareIcon(
+                    Icons.open_in_new,
+                    'Open invoice actions in browser',
+                    () => openInvoice(context),
+                  ),
               ],
             ),
           ],
