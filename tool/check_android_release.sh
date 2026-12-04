@@ -56,6 +56,3 @@ done
 echo 'Size limit per distributable: 25,000,000 bytes. Startup, scroll FPS and battery benchmarks: not run.' >> "$GITHUB_STEP_SUMMARY"
 if (( oversize )); then echo 'Release exceeds the configured size limit'; exit 1; fi
 cp -- "${files[@]}" build/distribution/
-if [[ "$BUILD_TYPE" == apk ]]; then
-  convert "$RUNNER_TEMP/branding-logo.png" -resize 96x96 -strip "PNG32:$branding_dir/icon.png"
-fi
