@@ -258,10 +258,11 @@ class _ContactDetailState extends State<ContactDetail> {
     final document = await _documents.invokeMapMethod<String, dynamic>('pick');
     if (document == null || !mounted) return;
     final bytes = document['bytes'] as Uint8List;
-    if (bytes.length > limit)
+    if (bytes.length > limit) {
       throw FormatException(
         'The CRM accepts files up to ${(limit / 1024).floor()} KB.',
       );
+    }
     await session.call(
       '$path/attachments',
       method: 'POST',
@@ -1434,8 +1435,9 @@ class _ContactLayoutState extends State<_ContactLayout> {
         error = null;
         busy = false;
       });
-      if (save || reset)
+      if (save || reset) {
         toast(context, reset ? 'Page layout restored' : 'Page layout saved');
+      }
     } catch (exception) {
       if (!mounted) return;
       setState(() {
