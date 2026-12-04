@@ -46,6 +46,7 @@ class MobileApp extends ConsumerStatefulWidget {
 class _MobileAppState extends ConsumerState<MobileApp> {
   late final Session session = ref.read(mobileSessionProvider);
   final messengerKey = GlobalKey<ScaffoldMessengerState>();
+  late final AppLifecycleListener lifecycle;
   late final MobilePush push = MobilePush(
     session,
     open: (path) => router.push(path),
@@ -96,7 +97,7 @@ class _MobileAppState extends ConsumerState<MobileApp> {
           s,
           PushPermissionScreen(
             enable: push.enable,
-            skip: session.dismissPushPrompt,
+            skip: push.dismissPrompt,
           ),
         ),
       ),
@@ -139,11 +140,13 @@ class _MobileAppState extends ConsumerState<MobileApp> {
   void initState() {
     super.initState();
     session.addListener(sessionChanged);
+    lifecycle = AppLifecycleListener(onResume: sessionChanged);
     session.restore();
   }
 
   @override
   void dispose() {
+    lifecycle.dispose();
     session.removeListener(sessionChanged);
     unawaited(push.stop());
     router.dispose();
