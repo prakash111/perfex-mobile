@@ -65,3 +65,17 @@ The macOS job compiles with signing disabled. Signed iOS distribution requires a
 Startup, scroll FPS, battery use, real Firebase delivery, biometric hardware and signed distribution are not run. Measure on a release build and record device/OS details when handset or device-farm access is available. Laravel staging checks belong to the connector's staging copy.
 
 For standalone Android downloads, dispatch with `build_type=apk` and `split_apks=true`. The artifact contains one installable APK per supported ABI. Use the arm64-v8a APK for a 64-bit ARM device. CI checks the signing certificate and the 25,000,000-byte limit for each file and lists its SHA-256 in the summary. The default APK is universal. AAB dispatch measures the complete bundle.
+
+### Cloud App Builder platforms
+
+Android remains in `build.yml` and produces a signed APK or AAB. The
+`cloud-platform-build.yml` workflow accepts one `platform` per dispatch.
+The `ios` job produces an unsigned Xcode application bundle archive for
+signing on macOS. It is not an installable IPA. The `windows` job produces
+a portable x64 package containing the executable, DLLs, and data directory.
+The Windows runner scaffold is generated on the Actions runner using the
+pinned Flutter version when the checkout has no Windows runner.
+
+The CRM can submit multiple platforms as separate builds. Each platform uses
+one build slot and has its own result and completion email. The new choices
+become available when the platform workflow is active on the default branch.
