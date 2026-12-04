@@ -29,10 +29,15 @@ class _MobileAppState extends ConsumerState<MobileApp> {
     foreground: (message) {
       final title = message.notification?.title ?? message.notification?.body;
       if (title != null) {
-        messengerKey.currentState?.showSnackBar(SnackBar(
-          content: Text(title),
-          action: SnackBarAction(label: 'Open', onPressed: () => push.route(message)),
-        ));
+        messengerKey.currentState?.showSnackBar(
+          SnackBar(
+            content: Text(title),
+            action: SnackBarAction(
+              label: 'Open',
+              onPressed: () => push.route(message),
+            ),
+          ),
+        );
       }
     },
   );
@@ -59,10 +64,13 @@ class _MobileAppState extends ConsumerState<MobileApp> {
     },
     routes: [
       GoRoute(path: '/auth', builder: (c, s) => AuthScreen(session)),
-      GoRoute(path: '/push', builder: (c, s) => PushPermissionScreen(
-        enable: push.enable,
-        skip: session.dismissPushPrompt,
-      )),
+      GoRoute(
+        path: '/push',
+        builder: (c, s) => PushPermissionScreen(
+          enable: push.enable,
+          skip: session.dismissPushPrompt,
+        ),
+      ),
       GoRoute(
         path: '/',
         builder: (c, s) => Workspace(session: session),

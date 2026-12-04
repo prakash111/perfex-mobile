@@ -16,8 +16,16 @@ class Reveal extends StatelessWidget {
       tween: Tween(begin: 0, end: 1),
       child: child,
       builder: (context, value, child) {
-        final progress = Curves.easeOutCubic.transform(((value * duration - delay) / 340).clamp(0.0, 1.0));
-        return Opacity(opacity: progress, child: Transform.translate(offset: Offset(0, 12 * (1 - progress)), child: child));
+        final progress = Curves.easeOutCubic.transform(
+          ((value * duration - delay) / 340).clamp(0.0, 1.0),
+        );
+        return Opacity(
+          opacity: progress,
+          child: Transform.translate(
+            offset: Offset(0, 12 * (1 - progress)),
+            child: child,
+          ),
+        );
       },
     );
   }
@@ -38,8 +46,12 @@ class MotionLoop extends StatefulWidget {
   State<MotionLoop> createState() => _MotionLoopState();
 }
 
-class _MotionLoopState extends State<MotionLoop> with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  late final controller = AnimationController(vsync: this, duration: widget.duration);
+class _MotionLoopState extends State<MotionLoop>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  late final controller = AnimationController(
+    vsync: this,
+    duration: widget.duration,
+  );
   bool active = true;
 
   @override
@@ -62,7 +74,9 @@ class _MotionLoopState extends State<MotionLoop> with SingleTickerProviderStateM
 
   void update() {
     final reduced = MediaQuery.disableAnimationsOf(context);
-    final visible = TickerMode.valuesOf(context).enabled && (ModalRoute.of(context)?.isCurrent ?? true);
+    final visible =
+        TickerMode.valuesOf(context).enabled &&
+        (ModalRoute.of(context)?.isCurrent ?? true);
     if (active && visible && !reduced) {
       if (!controller.isAnimating) controller.repeat();
     } else {
@@ -82,7 +96,8 @@ class _MotionLoopState extends State<MotionLoop> with SingleTickerProviderStateM
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: controller,
     child: widget.child,
-    builder: (context, child) => widget.builder(context, controller.value, child),
+    builder: (context, child) =>
+        widget.builder(context, controller.value, child),
   );
 }
 
@@ -105,7 +120,9 @@ class ScreenSymbol extends StatelessWidget {
           height: 88,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            gradient: RadialGradient(colors: [ink.withValues(alpha: .19), ink.withValues(alpha: .035)]),
+            gradient: RadialGradient(
+              colors: [ink.withValues(alpha: .19), ink.withValues(alpha: .035)],
+            ),
           ),
           child: Icon(icon, size: 48, color: ink),
         ),

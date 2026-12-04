@@ -113,7 +113,10 @@ class _FormState extends State<RecordForm> {
         value: value == true,
         onChanged: change,
       );
-    } else if (f['type'] == 'select' && f['attribute'] == 'status' && choices.length <= 8 && choices.isNotEmpty) {
+    } else if (f['type'] == 'select' &&
+        f['attribute'] == 'status' &&
+        choices.length <= 8 &&
+        choices.isNotEmpty) {
       result = FormField<dynamic>(
         initialValue: value,
         validator: requiredValue,
@@ -122,18 +125,22 @@ class _FormState extends State<RecordForm> {
           spacing: 5,
           children: [
             Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
-            Wrap(spacing: 8, children: [
-              for (final option in choices)
-                ChoiceChip(
-                  label: Text(option['label'].toString()),
-                  selected: value == option['value'],
-                  onSelected: (_) {
-                    state.didChange(option['value']);
-                    change(option['value']);
-                  },
-                ),
-            ]),
-            if (error != null || state.hasError) Text(error ?? state.errorText!),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final option in choices)
+                  ChoiceChip(
+                    label: Text(option['label'].toString()),
+                    selected: value == option['value'],
+                    onSelected: (_) {
+                      state.didChange(option['value']);
+                      change(option['value']);
+                    },
+                  ),
+              ],
+            ),
+            if (error != null || state.hasError)
+              Text(error ?? state.errorText!),
           ],
         ),
       );
@@ -208,18 +215,26 @@ class _FormState extends State<RecordForm> {
             children: [
               Row(
                 children: [
-                  Expanded(child: Text(title, style: const TextStyle(fontWeight: FontWeight.w800))),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
                   TextButton.icon(
-                    onPressed: max != null && items.length >= max ? null : () {
-                      items.add(null);
-                      change(items);
-                    },
+                    onPressed: max != null && items.length >= max
+                        ? null
+                        : () {
+                            items.add(null);
+                            change(items);
+                          },
                     icon: const Icon(Icons.add, size: 18),
                     label: const Text('Add'),
                   ),
                 ],
               ),
-              if (error != null || state.hasError) Text(error ?? state.errorText!),
+              if (error != null || state.hasError)
+                Text(error ?? state.errorText!),
               for (int i = 0; i < items.length; i++) ...[
                 if (i > 0) const Divider(height: 1),
                 Row(
@@ -228,18 +243,27 @@ class _FormState extends State<RecordForm> {
                     IconButton(
                       tooltip: 'Remove item ${i + 1}',
                       icon: const Icon(Icons.remove_circle_outline),
-                      onPressed: items.length <= min ? null : () {
-                        items.removeAt(i);
-                        revision++;
-                        change(items);
-                      },
+                      onPressed: items.length <= min
+                          ? null
+                          : () {
+                              items.removeAt(i);
+                              revision++;
+                              change(items);
+                            },
                     ),
                   ],
                 ),
-                field(f['items'], items[i], (value) {
-                  items[i] = value;
-                  change(items);
-                }, '$path.$i', {}, []),
+                field(
+                  f['items'],
+                  items[i],
+                  (value) {
+                    items[i] = value;
+                    change(items);
+                  },
+                  '$path.$i',
+                  {},
+                  [],
+                ),
               ],
             ],
           ),
@@ -324,20 +348,30 @@ class _FormState extends State<RecordForm> {
         ),
   ];
   List<Widget> formLayout() {
-    final visibleFields = widget.fields.where((field) => field['read_only'] != true && visible(field, values)).toList();
+    final visibleFields = widget.fields
+        .where((field) => field['read_only'] != true && visible(field, values))
+        .toList();
     final widgets = group(widget.fields, values, () => setState(() {}), '');
     final result = <Widget>[];
     for (var index = 0; index < widgets.length; index++) {
-      final canPair = index + 1 < widgets.length && visibleFields[index]['type'] == 'date' && visibleFields[index + 1]['type'] == 'date';
+      final canPair =
+          index + 1 < widgets.length &&
+          visibleFields[index]['type'] == 'date' &&
+          visibleFields[index + 1]['type'] == 'date';
       if (canPair) {
-        result.add(Reveal(
-          order: index,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 8,
-            children: [Expanded(child: widgets[index]), Expanded(child: widgets[index + 1])],
+        result.add(
+          Reveal(
+            order: index,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 8,
+              children: [
+                Expanded(child: widgets[index]),
+                Expanded(child: widgets[index + 1]),
+              ],
+            ),
           ),
-        ));
+        );
         index++;
       } else {
         result.add(Reveal(order: index, child: widgets[index]));

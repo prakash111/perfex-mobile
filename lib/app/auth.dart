@@ -80,13 +80,13 @@ class _BackdropState extends State<AuthBackdrop>
     final mark = widget.server
         ? const Icon(Icons.language, color: Colors.white, size: 34)
         : Text(
-      letter,
-      style: const TextStyle(
-        color: Colors.white,
-        fontSize: 34,
-        fontWeight: FontWeight.w800,
-      ),
-    );
+            letter,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 34,
+              fontWeight: FontWeight.w800,
+            ),
+          );
     return ClipRect(
       child: Stack(
         fit: StackFit.expand,
@@ -106,7 +106,8 @@ class _BackdropState extends State<AuthBackdrop>
               ),
             ),
           ),
-          if (!widget.server) RepaintBoundary(child: CustomPaint(painter: _AuthPattern(motion))),
+          if (!widget.server)
+            RepaintBoundary(child: CustomPaint(painter: _AuthPattern(motion))),
           Center(
             child: Padding(
               padding: EdgeInsets.fromLTRB(20, 12, 20, widget.splash ? 0 : 26),
@@ -120,12 +121,16 @@ class _BackdropState extends State<AuthBackdrop>
                       alignment: Alignment.center,
                       children: [
                         if (widget.splash)
-                          Positioned.fill(child: CircularProgressIndicator(
-                            value: MediaQuery.disableAnimationsOf(context) ? .35 : null,
-                            color: Colors.white,
-                            backgroundColor: Colors.white24,
-                            strokeWidth: 3,
-                          )),
+                          Positioned.fill(
+                            child: CircularProgressIndicator(
+                              value: MediaQuery.disableAnimationsOf(context)
+                                  ? .35
+                                  : null,
+                              color: Colors.white,
+                              backgroundColor: Colors.white24,
+                              strokeWidth: 3,
+                            ),
+                          ),
                         Container(
                           width: 74,
                           height: 74,
@@ -171,7 +176,6 @@ class _BackdropState extends State<AuthBackdrop>
                         fontSize: 13,
                       ),
                     ),
-
                 ],
               ),
             ),
@@ -385,16 +389,19 @@ class _AuthState extends State<AuthScreen> {
       final login = stage == Stage.login;
       final connect = stage == Stage.connect;
       final hero = login || connect;
-      final verified = connect && discovery != null && checkedAddress == address.text;
+      final verified =
+          connect && discovery != null && checkedAddress == address.text;
       return Scaffold(
         appBar: stage == Stage.challenge
             ? AppBar(
                 title: const Text('2-step code'),
-                leading: BackButton(onPressed: () {
-                  session.challenge = '';
-                  code.clear();
-                  session.move(Stage.login);
-                }),
+                leading: BackButton(
+                  onPressed: () {
+                    session.challenge = '';
+                    code.clear();
+                    session.move(Stage.login);
+                  },
+                ),
               )
             : null,
         body: SafeArea(
@@ -457,23 +464,48 @@ class _AuthState extends State<AuthScreen> {
                                         prefixIcon: Icon(Icons.language),
                                       ),
                                       onChanged: (_) {
-                                        if (discovery != null) setState(() => discovery = null);
+                                        if (discovery != null)
+                                          setState(() => discovery = null);
                                       },
                                       onSubmitted: (_) => checkServer(),
                                     ),
                                     if (verified)
-                                      Reveal(child: Surface(child: Column(
-                                        spacing: 10,
-                                        children: [
-                                          const _ServerLine('Reachable', '✓ HTTPS'),
-                                          _ServerLine('Workspace', discovery!['name']?.toString() ?? 'Perfex CRM'),
-                                          _ServerLine('REST API', '/api · v${discovery!['api_version']}'),
-                                          const _ServerLine('Branding', 'Loaded'),
-                                        ],
-                                      ))),
+                                      Reveal(
+                                        child: Surface(
+                                          child: Column(
+                                            spacing: 10,
+                                            children: [
+                                              const _ServerLine(
+                                                'Reachable',
+                                                '✓ HTTPS',
+                                              ),
+                                              _ServerLine(
+                                                'Workspace',
+                                                discovery!['name']
+                                                        ?.toString() ??
+                                                    'Perfex CRM',
+                                              ),
+                                              _ServerLine(
+                                                'REST API',
+                                                '/api · v${discovery!['api_version']}',
+                                              ),
+                                              const _ServerLine(
+                                                'Branding',
+                                                'Loaded',
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
                                     GradientButton(
                                       verified ? 'Continue' : 'Connect',
-                                      verified ? () => run(() => session.connect(checkedAddress!)) : checkServer,
+                                      verified
+                                          ? () => run(
+                                              () => session.connect(
+                                                checkedAddress!,
+                                              ),
+                                            )
+                                          : checkServer,
                                       busy: busy,
                                     ),
                                   ],
@@ -584,7 +616,10 @@ class _AuthState extends State<AuthScreen> {
         onSubmitted: (_) => run(() => session.verify(code.text, true)),
       )
     else
-      VerificationCode(controller: code, onSubmit: () => run(() => session.verify(code.text, false))),
+      VerificationCode(
+        controller: code,
+        onSubmit: () => run(() => session.verify(code.text, false)),
+      ),
     GradientButton(
       'Verify & continue',
       () => run(() => session.verify(code.text, recovery)),
@@ -660,14 +695,32 @@ class _ServerLine extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     spacing: 8,
     children: [
-      Expanded(child: Text(label, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
-      Expanded(child: Text(value, textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w700))),
+      Expanded(
+        child: Text(
+          label,
+          style: TextStyle(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+      Expanded(
+        child: Text(
+          value,
+          textAlign: TextAlign.end,
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+      ),
     ],
   );
 }
 
 class ResetPasswordScreen extends StatelessWidget {
-  const ResetPasswordScreen({required this.onBack, required this.onOpen, this.busy = false, super.key});
+  const ResetPasswordScreen({
+    required this.onBack,
+    required this.onOpen,
+    this.busy = false,
+    super.key,
+  });
   final VoidCallback onBack, onOpen;
   final bool busy;
 
@@ -687,7 +740,8 @@ class ResetPasswordScreen extends StatelessWidget {
             const StatePanel(
               'Reset on your server',
               icon: Icons.lock_reset,
-              message: 'Open your CRM’s secure password reset page in the browser.',
+              message:
+                  'Open your CRM’s secure password reset page in the browser.',
             ),
             GradientButton('Open reset page', onOpen, busy: busy),
             TextButton(onPressed: onBack, child: const Text('Back to sign in')),
@@ -699,7 +753,11 @@ class ResetPasswordScreen extends StatelessWidget {
 }
 
 class VerificationCode extends StatelessWidget {
-  const VerificationCode({required this.controller, required this.onSubmit, super.key});
+  const VerificationCode({
+    required this.controller,
+    required this.onSubmit,
+    super.key,
+  });
   final TextEditingController controller;
   final VoidCallback onSubmit;
 
@@ -725,9 +783,19 @@ class VerificationCode extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: colors.surface,
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: index == input.length ? colors.primary : colors.outlineVariant),
+                          border: Border.all(
+                            color: index == input.length
+                                ? colors.primary
+                                : colors.outlineVariant,
+                          ),
                         ),
-                        child: Text(index < input.length ? input[index] : '', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                        child: Text(
+                          index < input.length ? input[index] : '',
+                          style: const TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                       ),
                     ),
                 ],
@@ -744,7 +812,10 @@ class VerificationCode extends StatelessWidget {
               controller: controller,
               keyboardType: TextInputType.number,
               autofillHints: const [AutofillHints.oneTimeCode],
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(6),
+              ],
               onSubmitted: (_) => onSubmit(),
             ),
           ),

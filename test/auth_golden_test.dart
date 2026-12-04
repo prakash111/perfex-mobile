@@ -193,7 +193,12 @@ class _PreviewSession extends Session {
 
 DateTime prototypeDate() => DateTime(2026, 12, 3, 9, 24, 10);
 
-Widget toolPage(String section, {String? record, bool board = false, _PrototypeSession? session}) => Workspace(
+Widget toolPage(
+  String section, {
+  String? record,
+  bool board = false,
+  _PrototypeSession? session,
+}) => Workspace(
   session: session ?? _PrototypeSession(),
   section: section,
   record: record,
@@ -201,51 +206,109 @@ Widget toolPage(String section, {String? record, bool board = false, _PrototypeS
   clock: prototypeDate,
 );
 
-Widget samplePage(String title, Widget child) => Scaffold(appBar: AppBar(title: Text(title)), body: child);
+Widget samplePage(String title, Widget child) => Scaffold(
+  appBar: AppBar(title: Text(title)),
+  body: child,
+);
 
 void prototypeScreens() {
   final screens = <String, Widget Function()>{
     'splash-phone': () => AuthScreen(_PrototypeSession()..stage = Stage.splash),
     'reset-phone': () => ResetPasswordScreen(onBack: () {}, onOpen: () {}),
-    'verification-phone': () => AuthScreen(_PrototypeSession()..stage = Stage.challenge),
-    'push-permission-phone': () => PushPermissionScreen(enable: () async => true, skip: () {}),
+    'verification-phone': () =>
+        AuthScreen(_PrototypeSession()..stage = Stage.challenge),
+    'push-permission-phone': () =>
+        PushPermissionScreen(enable: () async => true, skip: () {}),
     'push-settings-phone': () => toolPage('notification-preferences'),
-    'license-inactive-phone': () => AuthScreen(_PrototypeSession()..stage = Stage.inactive),
+    'license-inactive-phone': () =>
+        AuthScreen(_PrototypeSession()..stage = Stage.inactive),
     'loading-phone': () => samplePage('Leads', const SkeletonList()),
-    'empty-phone': () => toolPage('leads', session: _PrototypeSession(empty: true)),
-    'error-phone': () => toolPage('leads', session: _PrototypeSession(status: 500)),
-    'no-access-phone': () => toolPage('reports', session: _PrototypeSession(status: 403)),
-    'offline-phone': () => samplePage('Leads', Column(
-      children: [
-        OfflineNotice(pending: 2, onSync: () {}),
-        const Padding(
-          padding: EdgeInsets.all(16),
-          child: RecordTile(title: 'Acme Industries', subtitle: 'Website enquiry', trailing: Pill('Qualified')),
-        ),
-      ],
-    )),
+    'empty-phone': () =>
+        toolPage('leads', session: _PrototypeSession(empty: true)),
+    'error-phone': () =>
+        toolPage('leads', session: _PrototypeSession(status: 500)),
+    'no-access-phone': () =>
+        toolPage('reports', session: _PrototypeSession(status: 403)),
+    'offline-phone': () => samplePage(
+      'Leads',
+      Column(
+        children: [
+          OfflineNotice(pending: 2, onSync: () {}),
+          const Padding(
+            padding: EdgeInsets.all(16),
+            child: RecordTile(
+              title: 'Acme Industries',
+              subtitle: 'Website enquiry',
+              trailing: Pill('Qualified'),
+            ),
+          ),
+        ],
+      ),
+    ),
     'detail-phone': () => toolPage('invoices', record: '1'),
     'create-form-phone': () => RecordForm(
       GenericResourceRepository(CrmRepository(_PrototypeSession()), 'invoices'),
-      _invoiceFields, null, resourceLabel: 'Invoice',
+      _invoiceFields,
+      null,
+      resourceLabel: 'Invoice',
     ),
     'kanban-phone': () => toolPage('deals', board: true),
     'tasks-phone': () {
       final session = _PrototypeSession()
-        ..taskTimer = {'task_id': 1, 'title': 'Acme website', 'started_at': DateTime(2026, 12, 3, 9).toIso8601String()};
+        ..taskTimer = {
+          'task_id': 1,
+          'title': 'Acme website',
+          'started_at': DateTime(2026, 12, 3, 9).toIso8601String(),
+        };
       return toolPage('tasks', session: session);
     },
     'calendar-phone': () => toolPage('calendar'),
-    'inbox-phone': () => samplePage('Inbox', const InboxLayout(enabled: true, items: [
-      (name: 'Priya Shah', preview: 'CRM rollout · Can we start next week?', time: '9:12', category: 'All', unread: true),
-      (name: 'Acme Support', preview: 'Ticket #204 · Login issue', time: '8:40', category: 'Tickets', unread: true),
-      (name: 'John Miller', preview: 'Proposal feedback · Looks great', time: 'Yesterday', category: 'All', unread: false),
-    ])),
-    'assistant-phone': () => samplePage('AI Assistant', const AssistantLayout(enabled: true, entries: [
-      (outgoing: false, text: 'I can help search your records and summarize your pipeline.'),
-      (outgoing: true, text: 'Show overdue invoices'),
-      (outgoing: false, text: 'You have one overdue invoice: INV-0140 · BlueTech Labs.'),
-    ])),
+    'inbox-phone': () => samplePage(
+      'Inbox',
+      const InboxLayout(
+        enabled: true,
+        items: [
+          (
+            name: 'Priya Shah',
+            preview: 'CRM rollout · Can we start next week?',
+            time: '9:12',
+            category: 'All',
+            unread: true,
+          ),
+          (
+            name: 'Acme Support',
+            preview: 'Ticket #204 · Login issue',
+            time: '8:40',
+            category: 'Tickets',
+            unread: true,
+          ),
+          (
+            name: 'John Miller',
+            preview: 'Proposal feedback · Looks great',
+            time: 'Yesterday',
+            category: 'All',
+            unread: false,
+          ),
+        ],
+      ),
+    ),
+    'assistant-phone': () => samplePage(
+      'AI Assistant',
+      const AssistantLayout(
+        enabled: true,
+        entries: [
+          (
+            outgoing: false,
+            text: 'I can help search your records and summarize your pipeline.',
+          ),
+          (outgoing: true, text: 'Show overdue invoices'),
+          (
+            outgoing: false,
+            text: 'You have one overdue invoice: INV-0140 · BlueTech Labs.',
+          ),
+        ],
+      ),
+    ),
     'reports-phone': () => toolPage('reports'),
     'notifications-phone': () => toolPage('notifications'),
     'more-phone': () => toolPage('more'),
@@ -256,7 +319,10 @@ void prototypeScreens() {
     testWidgets('Prototype layout ${entry.key}', (tester) async {
       await render(tester, entry.value());
       expect(tester.takeException(), isNull);
-      await expectLater(find.byType(Scaffold), matchesGoldenFile('goldens/${entry.key}.png'));
+      await expectLater(
+        find.byType(Scaffold),
+        matchesGoldenFile('goldens/${entry.key}.png'),
+      );
     });
   }
 
@@ -267,36 +333,59 @@ void prototypeScreens() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 550));
     expect(find.text('Acme Industries'), findsNWidgets(2));
-    await expectLater(find.byType(Scaffold), matchesGoldenFile('goldens/search-phone.png'));
+    await expectLater(
+      find.byType(Scaffold),
+      matchesGoldenFile('goldens/search-phone.png'),
+    );
   });
 
-  testWidgets('Server verification card shows real discovery response', (tester) async {
+  testWidgets('Server verification card shows real discovery response', (
+    tester,
+  ) async {
     final session = _PrototypeSession()..stage = Stage.connect;
     await render(tester, AuthScreen(session));
     await tester.tap(find.text('Connect'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 550));
     expect(find.text('Continue'), findsOneWidget);
-    await expectLater(find.byType(Scaffold), matchesGoldenFile('goldens/server-confirmed-phone.png'));
+    await expectLater(
+      find.byType(Scaffold),
+      matchesGoldenFile('goldens/server-confirmed-phone.png'),
+    );
   });
 }
 
 const _invoiceFields = <Json>[
-  {'attribute': 'customer', 'label': 'Customer', 'type': 'reference', 'related_resource': 'companies'},
+  {
+    'attribute': 'customer',
+    'label': 'Customer',
+    'type': 'reference',
+    'related_resource': 'companies',
+  },
   {'attribute': 'date', 'label': 'Date', 'type': 'date'},
   {'attribute': 'due_date', 'label': 'Due date', 'type': 'date'},
-  {'attribute': 'status', 'label': 'Status', 'type': 'select', 'options': [
-    {'value': 'draft', 'label': 'Draft'},
-    {'value': 'unpaid', 'label': 'Unpaid'},
-    {'value': 'paid', 'label': 'Paid'},
-  ]},
-  {'attribute': 'items', 'label': 'Items', 'type': 'list', 'items': {
-    'type': 'object',
-    'properties': [
-      {'attribute': 'description', 'type': 'string'},
-      {'attribute': 'quantity', 'type': 'integer', 'min': 1},
+  {
+    'attribute': 'status',
+    'label': 'Status',
+    'type': 'select',
+    'options': [
+      {'value': 'draft', 'label': 'Draft'},
+      {'value': 'unpaid', 'label': 'Unpaid'},
+      {'value': 'paid', 'label': 'Paid'},
     ],
-  }},
+  },
+  {
+    'attribute': 'items',
+    'label': 'Items',
+    'type': 'list',
+    'items': {
+      'type': 'object',
+      'properties': [
+        {'attribute': 'description', 'type': 'string'},
+        {'attribute': 'quantity', 'type': 'integer', 'min': 1},
+      ],
+    },
+  },
   {'attribute': 'notes', 'label': 'Notes', 'type': 'text'},
 ];
 
@@ -304,10 +393,23 @@ class _PrototypeSession extends _PreviewSession {
   _PrototypeSession({this.empty = false, this.status}) {
     server = 'https://crm.example.com';
     bootstrap['menu'] = [
-      for (final key in ['leads', 'tasks', 'invoices', 'deals', 'companies', 'projects', 'tickets', 'knowledge'])
+      for (final key in [
+        'leads',
+        'tasks',
+        'invoices',
+        'deals',
+        'companies',
+        'projects',
+        'tickets',
+        'knowledge',
+      ])
         {'name': key, 'label': '${key[0].toUpperCase()}${key.substring(1)}'},
     ];
-    bootstrap['features'] = {'calendar': true, 'reports': true, 'task_timers': true};
+    bootstrap['features'] = {
+      'calendar': true,
+      'reports': true,
+      'task_timers': true,
+    };
     bootstrap['locale'] = 'en';
   }
 
@@ -315,66 +417,147 @@ class _PrototypeSession extends _PreviewSession {
   final int? status;
 
   @override
-  Future<Json> discover(String address) async => {'api_version': 1, 'name': 'Acme CRM'};
+  Future<Json> discover(String address) async => {
+    'api_version': 1,
+    'name': 'Acme CRM',
+  };
 
   @override
-  Future<dynamic> call(String path, {
-    String method = 'GET', Json? data, Json? query, bool auth = true, Options? options,
+  Future<dynamic> call(
+    String path, {
+    String method = 'GET',
+    Json? data,
+    Json? query,
+    bool auth = true,
+    Options? options,
   }) async {
     if (status != null) {
       final request = RequestOptions(path: path);
       throw DioException.badResponse(
         statusCode: status!,
         requestOptions: request,
-        response: Response(requestOptions: request, statusCode: status, data: {'message': 'Try again to reload your records.'}),
+        response: Response(
+          requestOptions: request,
+          statusCode: status,
+          data: {'message': 'Try again to reload your records.'},
+        ),
       );
     }
     if (empty) return {'data': <Json>[], 'last_page': 1};
 
     return switch (path) {
       'me' => {'id': 1, 'name': 'Aman Kumar', 'email': 'aman@example.com'},
-      'resources/invoices' => {'data': [_invoice], 'last_page': 1},
+      'resources/invoices' => {
+        'data': [_invoice],
+        'last_page': 1,
+      },
       'resources/invoices/1' => _invoice,
       'resources/tasks' => {
         'data': [
-          {'id': 1, 'title': 'Acme website', 'due_date': '2026-12-03', 'status': 'High'},
-          {'id': 2, 'title': 'Schedule launch', 'due_date': '2026-12-07', 'status': 'Open'},
+          {
+            'id': 1,
+            'title': 'Acme website',
+            'due_date': '2026-12-03',
+            'status': 'High',
+          },
+          {
+            'id': 2,
+            'title': 'Schedule launch',
+            'due_date': '2026-12-07',
+            'status': 'Open',
+          },
           {'id': 3, 'title': 'Review invoice', 'status': 'Done'},
         ],
         'last_page': 1,
       },
       'resources/deals' => {
         'data': [
-          {'id': 1, 'title': 'Orbit Intranet', 'stage': {'id': 4, 'name': 'New'}, 'pipeline_id': 1},
-          {'id': 2, 'title': 'Acme CRM rollout', 'stage': {'id': 5, 'name': 'Qualified'}, 'pipeline_id': 1},
-          {'id': 3, 'title': 'Zen mobile app', 'stage': {'id': 4, 'name': 'New'}, 'pipeline_id': 1},
+          {
+            'id': 1,
+            'title': 'Orbit Intranet',
+            'stage': {'id': 4, 'name': 'New'},
+            'pipeline_id': 1,
+          },
+          {
+            'id': 2,
+            'title': 'Acme CRM rollout',
+            'stage': {'id': 5, 'name': 'Qualified'},
+            'pipeline_id': 1,
+          },
+          {
+            'id': 3,
+            'title': 'Zen mobile app',
+            'stage': {'id': 4, 'name': 'New'},
+            'pipeline_id': 1,
+          },
         ],
         'last_page': 1,
       },
       'flutter/v1/calendar' => [
         {'id': '1', 'title': 'Team standup', 'start': '2026-12-03T10:00:00'},
-        {'id': '2', 'title': 'Acme proposal due', 'start': '2026-12-03T11:00:00'},
+        {
+          'id': '2',
+          'title': 'Acme proposal due',
+          'start': '2026-12-03T11:00:00',
+        },
       ],
       'flutter/v1/notifications' => {
         'unread_count': 2,
         'data': [
-          {'id': 'one', 'message': 'Payment received', 'created_at': '2026-12-03T08:00:00'},
-          {'id': 'two', 'message': 'Task assigned', 'created_at': '2026-12-03T07:40:00'},
-          {'id': 'three', 'message': 'Deal won', 'created_at': '2026-12-01T10:30:00', 'read_at': '2026-12-03T08:00:00'},
+          {
+            'id': 'one',
+            'message': 'Payment received',
+            'created_at': '2026-12-03T08:00:00',
+          },
+          {
+            'id': 'two',
+            'message': 'Task assigned',
+            'created_at': '2026-12-03T07:40:00',
+          },
+          {
+            'id': 'three',
+            'message': 'Deal won',
+            'created_at': '2026-12-01T10:30:00',
+            'read_at': '2026-12-03T08:00:00',
+          },
         ],
       },
       'flutter/v1/notification-preferences' => {
-        'quiet_hours': {'start': '22:00', 'end': '07:00', 'timezone': 'Asia/Kolkata'},
+        'quiet_hours': {
+          'start': '22:00',
+          'end': '07:00',
+          'timezone': 'Asia/Kolkata',
+        },
         'events': {
           'invoice': {'name': 'Invoice assigned', 'push': true, 'email': true},
           'payment': {'name': 'Payment received', 'push': true, 'email': false},
-          'mention': {'name': 'Conversation mention', 'push': true, 'email': true},
+          'mention': {
+            'name': 'Conversation mention',
+            'push': true,
+            'email': true,
+          },
         },
       },
       'flutter/v1/search' => {
         'groups': [
-          {'resource': 'companies', 'label': 'Customers', 'items': [{'id': 1, 'title': 'Acme Industries', 'subtitle': 'Customer · New York'}]},
-          {'resource': 'invoices', 'label': 'Invoices', 'items': [{'id': 1, 'title': 'INV-0142', 'subtitle': 'Acme Industries'}]},
+          {
+            'resource': 'companies',
+            'label': 'Customers',
+            'items': [
+              {
+                'id': 1,
+                'title': 'Acme Industries',
+                'subtitle': 'Customer · New York',
+              },
+            ],
+          },
+          {
+            'resource': 'invoices',
+            'label': 'Invoices',
+            'items': [
+              {'id': 1, 'title': 'INV-0142', 'subtitle': 'Acme Industries'},
+            ],
+          },
         ],
       },
       'flutter/v1/reports' => {
@@ -388,7 +571,9 @@ class _PrototypeSession extends _PreviewSession {
         'title': path.endsWith('/1') ? 'Monthly revenue' : 'Income by source',
         'visualization': path.endsWith('/1') ? 'bar' : 'donut',
         'chart': {
-          'series': [{'field': 'v0'}],
+          'series': [
+            {'field': 'v0'},
+          ],
           'data': [
             {'label': 'Oct', 'v0': 45},
             {'label': 'Nov', 'v0': 68},
@@ -396,7 +581,14 @@ class _PrototypeSession extends _PreviewSession {
           ],
         },
       },
-      _ => super.call(path, method: method, data: data, query: query, auth: auth, options: options),
+      _ => super.call(
+        path,
+        method: method,
+        data: data,
+        query: query,
+        auth: auth,
+        options: options,
+      ),
     };
   }
 }
@@ -412,5 +604,8 @@ const Json _invoice = {
   'status': 'Part paid',
   'date': '2026-12-01',
   'due_date': '2026-12-15',
-  'items': [{'description': 'Web design', 'total': 3200}, {'description': 'Hosting', 'total': 1200}],
+  'items': [
+    {'description': 'Web design', 'total': 3200},
+    {'description': 'Hosting', 'total': 1200},
+  ],
 };
