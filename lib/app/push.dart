@@ -15,6 +15,12 @@ class MobilePush {
   final subscriptions = <StreamSubscription<dynamic>>[];
   Future<FirebaseApp>? initializing;
   int? listeningEpoch;
+  int? _offeredEpoch;
+  Future<void>? _restoring;
+  Future<void>? _registering;
+  String? _registeredToken;
+  String? _pendingToken;
+  static const _promptKey = 'push_prompt_seen';
 
   bool get supported =>
       !kIsWeb &&
@@ -45,31 +51,51 @@ class MobilePush {
     return true;
   }
 
-  Future<void> restore() async {
+  void dismissPrompt() {
+    unawaited(
+      session.vault
+          .write(key: _promptKey, value: '1')
+          .catchError((Object _) {}),
+    );
+    session.dismissPushPrompt();
+  }
+
+  Future<void> restore() =>
+      _restoring ??= _restore().whenComplete(() => _restoring = null);
+
+  Future<void> _restore() async {
     if (!supported || !session.feature('push') || session.askPush) return;
     final epoch = session.epoch;
     await initialize();
     final settings = await FirebaseMessaging.instance.getNotificationSettings();
+    if (!current(epoch)) return;
     if ([
       AuthorizationStatus.authorized,
       AuthorizationStatus.provisional,
     ].contains(settings.authorizationStatus)) {
       await attach(epoch);
+    } else if (_offeredEpoch != epoch) {
+      _offeredEpoch = epoch;
+      if (await session.vault.read(key: _promptKey) == null && current(epoch)) {
+        session.showPushPrompt();
+      }
     }
   }
 
   bool current(int epoch) =>
-      session.epoch == epoch && session.stage == Stage.ready;
+      session.epoch == epoch &&
+      session.stage == Stage.ready &&
+      session.feature('push');
 
   Future<void> attach(int epoch) async {
-    if (!current(epoch) || listeningEpoch == epoch) return;
-    await stop();
     if (!current(epoch)) return;
-    listeningEpoch = epoch;
     final messaging = FirebaseMessaging.instance;
-    try {
+    if (listeningEpoch != epoch) {
+      await stop();
+      if (!current(epoch) || listeningEpoch == epoch) return;
+      listeningEpoch = epoch;
       subscriptions.add(
-        // The connector sends to FCM tokens. The onRegistered event emits installation IDs.
+        // This connector uses the FCM token rather than the installation ID.
         // ignore: deprecated_member_use
         messaging.onTokenRefresh.listen((value) {
           unawaited(register(value, epoch).catchError((Object _) {}));
@@ -87,37 +113,68 @@ class MobilePush {
       );
       final initial = await messaging.getInitialMessage();
       if (initial != null && current(epoch)) route(initial);
-      if (defaultTargetPlatform == TargetPlatform.iOS &&
-          await messaging.getAPNSToken() == null) {
-        return;
+    }
+    if (_pendingToken case final token?) {
+      await register(token, epoch);
+      return;
+    }
+    if (_registeredToken != null || !current(epoch)) return;
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      for (var attempt = 0; await messaging.getAPNSToken() == null; attempt++) {
+        if (attempt == 2 || !current(epoch)) return;
+        await Future<void>.delayed(const Duration(seconds: 1));
       }
-      // The connector device endpoint requires an FCM token.
-      // ignore: deprecated_member_use
-      final value = await messaging.getToken();
-      if (value != null) await register(value, epoch);
-    } catch (_) {
-      if (listeningEpoch == epoch) await stop();
-      rethrow;
+    }
+    // The native SDK keeps this token across app restarts and sign-ins.
+    // ignore: deprecated_member_use
+    final token = await messaging.getToken();
+    if (token != null && _pendingToken == null && _registeredToken == null) {
+      await register(token, epoch);
     }
   }
 
   Future<void> register(String value, int epoch) async {
-    if (!current(epoch)) return;
-    await session.call(
-      'flutter/v1/devices',
-      method: 'POST',
-      data: {
-        'fcm_token': value,
-        'platform': defaultTargetPlatform == TargetPlatform.iOS
-            ? 'ios'
-            : 'android',
-        'app_version': const String.fromEnvironment(
-          'APP_VERSION',
-          defaultValue: '1.0.0',
-        ),
-        'locale': (session.bootstrap['locale'] ?? 'en').toString(),
-      },
-    );
+    if (!current(epoch) || listeningEpoch != epoch) return;
+    _pendingToken = value;
+    final previous = _registering;
+    final next = _registerLatest(value, epoch, previous);
+    _registering = next;
+    try {
+      await next;
+    } finally {
+      if (identical(_registering, next)) _registering = null;
+    }
+  }
+
+  Future<void> _registerLatest(
+    String value,
+    int epoch,
+    Future<void>? previous,
+  ) async {
+    await previous?.catchError((Object _) {});
+    if (!current(epoch) || listeningEpoch != epoch || _pendingToken != value) {
+      return;
+    }
+    if (_registeredToken != value) {
+      await session.call(
+        'flutter/v1/devices',
+        method: 'POST',
+        data: {
+          'fcm_token': value,
+          'platform': defaultTargetPlatform == TargetPlatform.iOS
+              ? 'ios'
+              : 'android',
+          'app_version': const String.fromEnvironment(
+            'APP_VERSION',
+            defaultValue: '1.0.0',
+          ),
+          'locale': (session.bootstrap['locale'] ?? 'en').toString(),
+        },
+      );
+      if (!current(epoch) || listeningEpoch != epoch) return;
+      _registeredToken = value;
+    }
+    if (_pendingToken == value) _pendingToken = null;
   }
 
   void route(RemoteMessage message) {
@@ -138,6 +195,8 @@ class MobilePush {
 
   Future<void> stop() async {
     listeningEpoch = null;
+    _registeredToken = null;
+    _pendingToken = null;
     final currentSubscriptions = [...subscriptions];
     subscriptions.clear();
     for (final subscription in currentSubscriptions) {

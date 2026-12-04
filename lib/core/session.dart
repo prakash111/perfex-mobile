@@ -356,7 +356,6 @@ class Session extends ChangeNotifier {
     cache = await openCache(_cacheKey);
     await cache!.clear();
     await _persist();
-    askPush = true;
     await resume();
   }
 
