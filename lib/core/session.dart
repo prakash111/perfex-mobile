@@ -88,7 +88,10 @@ class Session extends ChangeNotifier {
       connectTimeout: const Duration(seconds: 12),
       receiveTimeout: const Duration(seconds: 25),
       followRedirects: false,
-      headers: {'Accept': 'application/json'},
+      headers: {
+        'Accept': 'application/json',
+        'X-Perfex-Mobile-Capabilities': 'inventory-read-v1',
+      },
     ),
   );
   Stage stage = Stage.splash;
