@@ -54,6 +54,12 @@ jobs:
           cache: false
       - run: flutter clean
       - run: rm -rf -- build android/.gradle
+      - name: Prepare image conversion
+        run: |
+          if ! command -v convert >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y imagemagick
+          fi
       - run: python3 tool/branding.py --artwork
       - run: flutter pub get --enforce-lockfile
       - run: flutter test

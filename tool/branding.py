@@ -119,9 +119,15 @@ def native_name(platform):
     elif platform == "windows":
         runner = Path("windows/runner/main.cpp")
         source = runner.read_text(encoding="utf-8")
+        wide_name = "".join(
+            json.dumps(char)[1:-1] if ord(char) < 128
+            else f"\\u{ord(char):04x}" if ord(char) <= 0xFFFF
+            else f"\\U{ord(char):08x}"
+            for char in name
+        )
         source, replacements = re.subn(
             r'window\.Create\(L"perfex_mobile",',
-            lambda _: f'window.Create(L{json.dumps(name)},', source,
+            lambda _: f'window.Create(L"{wide_name}",', source,
         )
         if replacements == 0:
             raise SystemExit("Windows runner title was not found")

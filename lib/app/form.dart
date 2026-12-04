@@ -366,6 +366,34 @@ class _FormState extends State<RecordForm> {
         value: value == true,
         onChanged: change,
       );
+    } else if (['source', 'source_id'].contains(f['attribute']) &&
+        choices.isNotEmpty && choices.length <= 6) {
+      result = FormField<dynamic>(
+        initialValue: value,
+        validator: requiredValue,
+        builder: (state) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 5,
+          children: [
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final option in choices)
+                  ChoiceChip(
+                    label: Text(optionLabel(option)),
+                    selected: optionValue(value) == optionValue(option),
+                    onSelected: (_) {
+                      state.didChange(optionValue(option));
+                      change(optionValue(option));
+                    },
+                  ),
+              ],
+            ),
+            if (error != null || state.hasError) Text(error ?? state.errorText!),
+          ],
+        ),
+      );
     } else if (f['type'] == 'reference') {
       final resource = relationResource(f, schema, parent);
       final options = choices.whereType<Json>().toList();
