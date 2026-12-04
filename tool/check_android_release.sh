@@ -18,9 +18,21 @@ mkdir -p build/distribution
 oversize=0
 for file in "${files[@]}"; do
   if [[ "$BUILD_TYPE" == apk ]]; then
-    report=$("$signer" verify --verbose --print-certs "$file")
-    # V3 signatures are reported by SDK range; V1/V2 use numbered signers.
-    actual=$(sed -nE 's/^Signer (#([0-9]+)|\(minSdkVersion=[^)]*\)) certificate SHA-256 digest: ([[:xdigit:]]{64})$/\3/p' <<< "$report" | tr 'A-F' 'a-f' | sort -u)
+    report=$("$signer" verify --verbose --print-certs-pem "$file")
+    # Hash the verified certificates directly; apksigner's display labels vary.
+    cert_dir=$(mktemp -d)
+    awk -v dir="$cert_dir" '
+      /^-----BEGIN CERTIFICATE-----/ { cert = dir "/signer-" ++count ".pem" }
+      cert != "" { print > cert }
+      /^-----END CERTIFICATE-----/ { close(cert); cert = "" }
+      END { if (count == 0 || cert != "") exit 1 }
+    ' <<< "$report" || { printf '%s\n' "$report" >&2; exit 1; }
+    actual=$(
+      for certificate in "$cert_dir"/*.pem; do
+        openssl x509 -in "$certificate" -outform DER | sha256sum | cut -d' ' -f1
+      done | sort -u
+    )
+    rm -r -- "$cert_dir"
   else
     verification=$(jarsigner -verify "$file")
     grep -Fq 'jar verified.' <<< "$verification"
