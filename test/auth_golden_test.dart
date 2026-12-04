@@ -53,7 +53,13 @@ void main() {
   testWidgets('Dashboard displays live metric cards and navigation', (
     tester,
   ) async {
-    await render(tester, Workspace(session: _PreviewSession(), clock: () => DateTime(2026, 12, 3, 9)));
+    await render(
+      tester,
+      Workspace(
+        session: _PreviewSession(),
+        clock: () => DateTime(2026, 12, 3, 9),
+      ),
+    );
     expect(find.text('Due today'), findsOneWidget);
     expect(find.text('Review invoice'), findsOneWidget);
     expect(find.text('More'), findsOneWidget);

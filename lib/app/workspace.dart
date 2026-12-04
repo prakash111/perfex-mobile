@@ -200,7 +200,9 @@ class _WorkspaceState extends State<Workspace> {
                 stream: staffProfile,
                 builder: (context, snapshot) {
                   final profile = snapshot.data;
-                  final staff = profile is Map ? labelOf(profile['name']) : null;
+                  final staff = profile is Map
+                      ? labelOf(profile['name'])
+                      : null;
                   final initials = (staff ?? session.name)
                       .split(RegExp(r'\s+'))
                       .where((part) => part.isNotEmpty)
@@ -209,7 +211,11 @@ class _WorkspaceState extends State<Workspace> {
                       .join()
                       .toUpperCase();
                   final hour = widget.clock().hour;
-                  final greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+                  final greeting = hour < 12
+                      ? 'Good morning'
+                      : hour < 18
+                      ? 'Good afternoon'
+                      : 'Good evening';
                   return Row(
                     spacing: 10,
                     children: [
@@ -221,14 +227,28 @@ class _WorkspaceState extends State<Workspace> {
                           gradient: brandGradient(context),
                           borderRadius: BorderRadius.circular(13),
                         ),
-                        child: Text(initials, style: const TextStyle(fontSize: 13, color: Colors.white, fontWeight: FontWeight.w800)),
+                        child: Text(
+                          initials,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                       ),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(staff == null ? 'Workspace' : greeting, style: Theme.of(context).textTheme.labelSmall),
-                            Text(staff ?? session.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+                            Text(
+                              staff == null ? 'Workspace' : greeting,
+                              style: Theme.of(context).textTheme.labelSmall,
+                            ),
+                            Text(
+                              staff ?? session.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ],
                         ),
                       ),
