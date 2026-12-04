@@ -255,6 +255,7 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
       ),
       render: (data, _) {
         final events = rowsOf(data);
+        final accent = Theme.of(context).colorScheme.primary;
         List<Json> forDay(DateTime day) => events
             .where(
               (event) => isSameDay(
@@ -271,6 +272,20 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
                 firstDay: DateTime(1900),
                 lastDay: DateTime(2100),
                 focusedDay: month,
+                currentDay: widget.clock(),
+                calendarStyle: CalendarStyle(
+                  outsideDaysVisible: false,
+                  selectedDecoration: BoxDecoration(
+                    color: accent,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  todayDecoration: BoxDecoration(
+                    color: accent.withValues(alpha: .7),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  markerDecoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+                  markersMaxCount: 1,
+                ),
                 selectedDayPredicate: (day) => isSameDay(day, selected),
                 eventLoader: forDay,
                 availableCalendarFormats: const {CalendarFormat.month: 'Month'},
