@@ -111,7 +111,12 @@ class _WorkspaceState extends State<Workspace> {
   void openReport(String key) =>
       context.push('/report/${Uri.encodeComponent(key)}');
 
-  Future<void> edit(String resource, Json? row, VoidCallback reload, {Json prefill = const {}}) async {
+  Future<void> edit(
+    String resource,
+    Json? row,
+    VoidCallback reload, {
+    Json prefill = const {},
+  }) async {
     final repository = GenericResourceRepository(api, resource);
     try {
       final fields = await repository.fields(row != null);
@@ -120,13 +125,19 @@ class _WorkspaceState extends State<Workspace> {
       final saved = await Navigator.push<bool>(
         context,
         MaterialPageRoute(
-          builder: (_) =>
-              RecordForm(repository, fields, row, resourceLabel: label, prefill: prefill),
+          builder: (_) => RecordForm(
+            repository,
+            fields,
+            row,
+            resourceLabel: label,
+            prefill: prefill,
+          ),
         ),
       );
       if (saved == true && mounted) {
         reload();
-        if (resource == 'contacts' || prefill.isNotEmpty) toast(context, '$label saved');
+        if (resource == 'contacts' || prefill.isNotEmpty)
+          toast(context, '$label saved');
       }
     } catch (error) {
       if (mounted) toast(context, errorText(error));
@@ -828,23 +839,27 @@ class _WorkspaceState extends State<Workspace> {
   Widget detail() {
     if (current == 'contacts' && session.feature('contact_detail')) {
       return ContactDetail(
-        key: ValueKey(record), id: record!, api: api,
+        key: ValueKey(record),
+        id: record!,
+        api: api,
         edit: (row) => edit('contacts', row, () {}),
-        create: (resource, values) => edit(resource, null, () {}, prefill: values),
-        open: open, deleted: () => context.go('/contacts'),
+        create: (resource, values) =>
+            edit(resource, null, () {}, prefill: values),
+        open: open,
+        deleted: () => context.go('/contacts'),
       );
     }
     return ReadPanel(
-    identity: (current, record, refresh),
-    load: () => repo.detail(record!),
-    render: (data, reload) => RecordDetail(
-      resource: current,
-      row: data as Json,
-      onEdit: () => edit(current, data, reload),
-      onReload: reload,
-      session: session,
-    ),
-  );
+      identity: (current, record, refresh),
+      load: () => repo.detail(record!),
+      render: (data, reload) => RecordDetail(
+        resource: current,
+        row: data as Json,
+        onEdit: () => edit(current, data, reload),
+        onReload: reload,
+        session: session,
+      ),
+    );
   }
 
   Widget more() {

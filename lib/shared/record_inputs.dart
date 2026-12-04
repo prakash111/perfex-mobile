@@ -11,13 +11,23 @@ Object? optionValue(Object? item) =>
 
 String optionLabel(Object? item) {
   if (item is Map) {
-    return display(item['label'] ?? item['display_name'] ?? item['name'] ?? item['title'] ?? optionValue(item));
+    return display(
+      item['label'] ??
+          item['display_name'] ??
+          item['name'] ??
+          item['title'] ??
+          optionValue(item),
+    );
   }
   return display(item);
 }
 
 List<Object> tagPayload(Object? input) {
-  final items = input is List ? input : input is String ? input.split(',') : const [];
+  final items = input is List
+      ? input
+      : input is String
+      ? input.split(',')
+      : const [];
   final result = <Object>{};
   for (final item in items) {
     final value = optionValue(item);
@@ -35,17 +45,29 @@ List<Object> tagPayload(Object? input) {
 bool matchesOption(Json option, String query) {
   final needle = query.trim().toLowerCase();
   final dial = option['dial_code']?.toString() ?? '';
-  return [optionLabel(option), optionValue(option), option['email'], dial, dial.replaceFirst('+', '')]
-      .any((value) => value?.toString().toLowerCase().contains(needle) ?? false);
+  return [
+    optionLabel(option),
+    optionValue(option),
+    option['email'],
+    dial,
+    dial.replaceFirst('+', ''),
+  ].any((value) => value?.toString().toLowerCase().contains(needle) ?? false);
 }
 
-Future<List<Json>> searchRecords(CrmRepository api, String resource, String term) async {
+Future<List<Json>> searchRecords(
+  CrmRepository api,
+  String resource,
+  String term,
+) async {
   final segment = Uri.encodeComponent(resource);
-  final path = resource == 'users' ? 'users' : term.isEmpty ? 'resources/$segment' : 'resources/$segment/search';
-  final response = await api.watch(path, query: {
-    if (term.isNotEmpty) 'search': term,
-    'per_page': 25,
-  }).last;
+  final path = resource == 'users'
+      ? 'users'
+      : term.isEmpty
+      ? 'resources/$segment'
+      : 'resources/$segment/search';
+  final response = await api
+      .watch(path, query: {if (term.isNotEmpty) 'search': term, 'per_page': 25})
+      .last;
   final rows = response is Map ? response['data'] : response;
   return rows is List ? rows.whereType<Json>().toList() : [];
 }
@@ -61,7 +83,12 @@ Future<Json?> pickRecord(
   isScrollControlled: true,
   useSafeArea: true,
   showDragHandle: true,
-  builder: (_) => SearchRecordSheet(title: title, load: load, selected: selected, allowClear: allowClear),
+  builder: (_) => SearchRecordSheet(
+    title: title,
+    load: load,
+    selected: selected,
+    allowClear: allowClear,
+  ),
 );
 
 class SearchRecordSheet extends StatefulWidget {
@@ -128,7 +155,10 @@ class _SearchRecordState extends State<SearchRecordSheet> {
       loading = true;
     });
     if (debounce) {
-      timer = Timer(const Duration(milliseconds: 300), () => unawaited(search(request)));
+      timer = Timer(
+        const Duration(milliseconds: 300),
+        () => unawaited(search(request)),
+      );
     } else {
       unawaited(search(request));
     }
@@ -149,28 +179,46 @@ class _SearchRecordState extends State<SearchRecordSheet> {
             Text(widget.title, style: Theme.of(context).textTheme.titleLarge),
             TextField(
               onChanged: changeQuery,
-              decoration: const InputDecoration(labelText: 'Search', prefixIcon: Icon(Icons.search)),
+              decoration: const InputDecoration(
+                labelText: 'Search',
+                prefixIcon: Icon(Icons.search),
+              ),
             ),
             Expanded(
               child: loading
                   ? const Center(child: CircularProgressIndicator())
                   : error != null
-                  ? StatePanel('Couldn’t load options', message: errorText(error!), action: () => changeQuery(query, debounce: false))
+                  ? StatePanel(
+                      'Couldn’t load options',
+                      message: errorText(error!),
+                      action: () => changeQuery(query, debounce: false),
+                    )
                   : rows.isEmpty
                   ? const Center(child: Text('No matching records'))
                   : ListView.builder(
                       itemCount: rows.length,
                       itemBuilder: (context, index) {
                         final row = rows[index];
-                        final checked = optionValue(selection ?? widget.selected)?.toString() == optionValue(row)?.toString();
+                        final checked =
+                            optionValue(
+                              selection ?? widget.selected,
+                            )?.toString() ==
+                            optionValue(row)?.toString();
                         final description = row['dial_code'] == null
                             ? row['email']?.toString()
                             : '${optionValue(row)} · ${row['dial_code']}';
                         return ListTile(
                           title: Text(optionLabel(row)),
-                          subtitle: description == null ? null : Text(description),
+                          subtitle: description == null
+                              ? null
+                              : Text(description),
                           selected: checked,
-                          trailing: checked ? const Icon(Icons.check, semanticLabel: 'Selected') : null,
+                          trailing: checked
+                              ? const Icon(
+                                  Icons.check,
+                                  semanticLabel: 'Selected',
+                                )
+                              : null,
                           onTap: () => setState(() => selection = row),
                         );
                       },
@@ -180,10 +228,16 @@ class _SearchRecordState extends State<SearchRecordSheet> {
               spacing: 10,
               children: [
                 if (widget.allowClear)
-                  OutlinedButton(onPressed: () => Navigator.pop(context, <String, dynamic>{}), child: const Text('Clear')),
+                  OutlinedButton(
+                    onPressed: () =>
+                        Navigator.pop(context, <String, dynamic>{}),
+                    child: const Text('Clear'),
+                  ),
                 Expanded(
                   child: FilledButton(
-                    onPressed: selection == null ? null : () => Navigator.pop(context, selection),
+                    onPressed: selection == null
+                        ? null
+                        : () => Navigator.pop(context, selection),
                     child: const Text('Select'),
                   ),
                 ),
@@ -197,7 +251,14 @@ class _SearchRecordState extends State<SearchRecordSheet> {
 }
 
 class TagInput extends StatefulWidget {
-  const TagInput({required this.values, required this.options, required this.onChanged, this.label = 'Tags', this.error, super.key});
+  const TagInput({
+    required this.values,
+    required this.options,
+    required this.onChanged,
+    this.label = 'Tags',
+    this.error,
+    super.key,
+  });
   final List<Object> values;
   final List<Json> options;
   final ValueChanged<List<Object>> onChanged;
@@ -228,10 +289,21 @@ class _TagInputState extends State<TagInput> {
   @override
   Widget build(BuildContext context) {
     final options = {
-      for (final option in widget.options) optionValue(option)?.toString(): option,
+      for (final option in widget.options)
+        optionValue(option)?.toString(): option,
     };
-    final matches = widget.options.where((option) => matchesOption(option, query) && !widget.values.contains(optionValue(option))).take(8);
-    final exact = widget.options.where((option) => optionLabel(option).toLowerCase() == query.toLowerCase()).firstOrNull;
+    final matches = widget.options
+        .where(
+          (option) =>
+              matchesOption(option, query) &&
+              !widget.values.contains(optionValue(option)),
+        )
+        .take(8);
+    final exact = widget.options
+        .where(
+          (option) => optionLabel(option).toLowerCase() == query.toLowerCase(),
+        )
+        .firstOrNull;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 6,
@@ -243,17 +315,24 @@ class _TagInputState extends State<TagInput> {
             for (final item in widget.values)
               InputChip(
                 label: Text(optionLabel(options[item.toString()] ?? item)),
-                deleteButtonTooltipMessage: 'Remove ${optionLabel(options[item.toString()] ?? item)}',
-                onDeleted: () => widget.onChanged(widget.values.where((value) => value != item).toList()),
+                deleteButtonTooltipMessage:
+                    'Remove ${optionLabel(options[item.toString()] ?? item)}',
+                onDeleted: () => widget.onChanged(
+                  widget.values.where((value) => value != item).toList(),
+                ),
               ),
           ],
         ),
         TextField(
           controller: input,
-          decoration: InputDecoration(labelText: 'Add tag', errorText: widget.error),
+          decoration: InputDecoration(
+            labelText: 'Add tag',
+            errorText: widget.error,
+          ),
           onChanged: (value) => setState(() => query = value.trim()),
           onSubmitted: (_) {
-            if (query.isNotEmpty && (exact != null || int.tryParse(query) == null)) {
+            if (query.isNotEmpty &&
+                (exact != null || int.tryParse(query) == null)) {
               add(optionValue(exact) ?? query);
             }
           },
@@ -263,9 +342,15 @@ class _TagInputState extends State<TagInput> {
             spacing: 6,
             children: [
               for (final item in matches)
-                ActionChip(label: Text(optionLabel(item)), onPressed: () => add(optionValue(item)!)),
+                ActionChip(
+                  label: Text(optionLabel(item)),
+                  onPressed: () => add(optionValue(item)!),
+                ),
               if (exact == null && int.tryParse(query) == null)
-                ActionChip(label: Text('Create “$query”'), onPressed: () => add(query)),
+                ActionChip(
+                  label: Text('Create “$query”'),
+                  onPressed: () => add(query),
+                ),
             ],
           ),
       ],
@@ -293,10 +378,18 @@ String formatRecordDate(String value, bool withTime, String? zone) {
 
 String datePayload(DateTime day, TimeOfDay? time, String? zone) {
   if (time == null) return day.toIso8601String().split('T').first;
-  return tz.TZDateTime(_location(zone), day.year, day.month, day.day, time.hour, time.minute).toUtc().toIso8601String();
+  return tz.TZDateTime(
+    _location(zone),
+    day.year,
+    day.month,
+    day.day,
+    time.hour,
+    time.minute,
+  ).toUtc().toIso8601String();
 }
 
-Future<String?> pickRecordDate(BuildContext context, {
+Future<String?> pickRecordDate(
+  BuildContext context, {
   required String title,
   required bool time,
   String? value,
@@ -306,11 +399,18 @@ Future<String?> pickRecordDate(BuildContext context, {
   isScrollControlled: true,
   showDragHandle: true,
   useSafeArea: true,
-  builder: (_) => RecordDateSheet(title: title, withTime: time, value: value, zone: zone),
+  builder: (_) =>
+      RecordDateSheet(title: title, withTime: time, value: value, zone: zone),
 );
 
 class RecordDateSheet extends StatefulWidget {
-  const RecordDateSheet({required this.title, required this.withTime, this.value, this.zone, super.key});
+  const RecordDateSheet({
+    required this.title,
+    required this.withTime,
+    this.value,
+    this.zone,
+    super.key,
+  });
   final String title;
   final bool withTime;
   final String? value;
@@ -323,13 +423,17 @@ class RecordDateSheet extends StatefulWidget {
 class _RecordDateSheetState extends State<RecordDateSheet> {
   late final today = tz.TZDateTime.now(_location(widget.zone));
   late DateTime day = initialDate();
-  late TimeOfDay time = widget.value == null ? const TimeOfDay(hour: 9, minute: 0) : TimeOfDay.fromDateTime(day);
+  late TimeOfDay time = widget.value == null
+      ? const TimeOfDay(hour: 9, minute: 0)
+      : TimeOfDay.fromDateTime(day);
   int revision = 0;
 
   DateTime initialDate() {
     final initial = DateTime.tryParse(widget.value ?? '');
     if (initial == null) return today;
-    return widget.withTime ? tz.TZDateTime.from(initial, _location(widget.zone)) : initial;
+    return widget.withTime
+        ? tz.TZDateTime.from(initial, _location(widget.zone))
+        : initial;
   }
 
   @override
@@ -345,7 +449,11 @@ class _RecordDateSheetState extends State<RecordDateSheet> {
           Wrap(
             spacing: 6,
             children: [
-              for (final (label, shift) in [('Today', 0), ('Tomorrow', 1), ('Next week', 7)])
+              for (final (label, shift) in [
+                ('Today', 0),
+                ('Tomorrow', 1),
+                ('Next week', 7),
+              ])
                 ActionChip(
                   label: Text(label),
                   onPressed: () => setState(() {
@@ -369,17 +477,30 @@ class _RecordDateSheetState extends State<RecordDateSheet> {
               subtitle: Text(widget.zone ?? 'UTC'),
               trailing: Text(time.format(context)),
               onTap: () async {
-                final chosen = await showTimePicker(context: context, initialTime: time);
+                final chosen = await showTimePicker(
+                  context: context,
+                  initialTime: time,
+                );
                 if (mounted && chosen != null) setState(() => time = chosen);
               },
             ),
           Row(
             spacing: 10,
             children: [
-              OutlinedButton(onPressed: () => Navigator.pop(context, ''), child: const Text('Clear')),
+              OutlinedButton(
+                onPressed: () => Navigator.pop(context, ''),
+                child: const Text('Clear'),
+              ),
               Expanded(
                 child: FilledButton(
-                  onPressed: () => Navigator.pop(context, datePayload(day, widget.withTime ? time : null, widget.zone)),
+                  onPressed: () => Navigator.pop(
+                    context,
+                    datePayload(
+                      day,
+                      widget.withTime ? time : null,
+                      widget.zone,
+                    ),
+                  ),
                   child: const Text('Set date'),
                 ),
               ),

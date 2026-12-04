@@ -13,8 +13,9 @@ import '../shared/surfaces.dart';
 bool visible(Json field, Map values) {
   final rules = field['visible_when'] as Map? ?? {};
   return rules.entries.every(
-    (e) =>
-        (e.value as List).any((x) => x.toString() == optionValue(values[e.key])?.toString()),
+    (e) => (e.value as List).any(
+      (x) => x.toString() == optionValue(values[e.key])?.toString(),
+    ),
   );
 }
 
@@ -28,7 +29,9 @@ dynamic inputValue(Json f, dynamic v) {
   if (f['type'] == 'list' && v is List) {
     return [for (final item in v) inputValue(f['items'] ?? {}, item)];
   }
-  if ((['reference', 'select'].contains(f['type']) || ['country','locale'].contains(f['format'])) && v is Map) {
+  if ((['reference', 'select'].contains(f['type']) ||
+          ['country', 'locale'].contains(f['format'])) &&
+      v is Map) {
     return v['value'] ?? v['id'];
   }
   return v;
@@ -62,13 +65,16 @@ class RecordForm extends StatefulWidget {
 
 class _FormState extends State<RecordForm> {
   late final original = schemaValues(widget.fields, widget.row ?? {});
-  late final Json values = jsonDecode(jsonEncode({...?widget.row, ...widget.prefill}));
+  late final Json values = jsonDecode(
+    jsonEncode({...?widget.row, ...widget.prefill}),
+  );
   late final sections = formSections();
   late final forms = [for (final _ in sections) GlobalKey<FormState>()];
   late final session = widget.repo.api.session;
   late final cache = session.cache;
   late final epoch = session.epoch;
-  String get draftKey => 'draft/${widget.repo.name}/${widget.row?['id'] ?? (widget.prefill.isEmpty ? 'create' : jsonEncode(schemaValues(widget.fields, widget.prefill)))}';
+  String get draftKey =>
+      'draft/${widget.repo.name}/${widget.row?['id'] ?? (widget.prefill.isEmpty ? 'create' : jsonEncode(schemaValues(widget.fields, widget.prefill)))}';
   bool get contact => widget.repo.name == 'contacts';
   bool get drafts => creating || contact;
   bool get creating => widget.row == null;
@@ -258,9 +264,12 @@ class _FormState extends State<RecordForm> {
     final choices = (f['options'] as List? ?? [])
         .where((o) => dep == null || o[dep]?.toString() == parent?.toString())
         .toList();
-    final messages = [for (final entry in errors.entries)
-      if (entry.key == path || (f['attribute'] == 'tags' && entry.key.startsWith('$path.')))
-        ...(entry.value is List ? entry.value as List : [entry.value])];
+    final messages = [
+      for (final entry in errors.entries)
+        if (entry.key == path ||
+            (f['attribute'] == 'tags' && entry.key.startsWith('$path.')))
+          ...(entry.value is List ? entry.value as List : [entry.value]),
+    ];
     final error = messages.isEmpty ? null : messages.join('\n');
     final decoration = InputDecoration(labelText: title, errorText: error);
     String? requiredValue(dynamic v) =>
@@ -271,31 +280,55 @@ class _FormState extends State<RecordForm> {
     if (f['attribute'] == 'tags') {
       result = TagInput(
         values: tagPayload(value),
-        options: (itemsSchema?['options'] as List? ?? []).whereType<Json>().toList(),
+        options: (itemsSchema?['options'] as List? ?? [])
+            .whereType<Json>()
+            .toList(),
         onChanged: change,
         label: title,
         error: error,
       );
     } else if (format == 'country' || format == 'locale') {
       final options = choices.whereType<Json>().toList();
-      result = pickerField(title, value, options, decoration, requiredValue, change,
+      result = pickerField(
+        title,
+        value,
+        options,
+        decoration,
+        requiredValue,
+        change,
         (query) async {
           if (format == 'country' && session.feature('contact_detail')) {
-            final response = await widget.repo.api.watch('flutter/v1/contact-options/countries', query: {'search': query}).last;
+            final response = await widget.repo.api
+                .watch(
+                  'flutter/v1/contact-options/countries',
+                  query: {'search': query},
+                )
+                .last;
             return (response as List).whereType<Json>().toList();
           }
-          return options.where((option) => matchesOption(option, query)).toList();
+          return options
+              .where((option) => matchesOption(option, query))
+              .toList();
         },
       );
-    } else if (['date', 'datetime'].contains(f['type']) || ['date', 'date-time', 'datetime'].contains(format)) {
-      final withTime = f['type'] == 'datetime' || format == 'date-time' || format == 'datetime';
+    } else if (['date', 'datetime'].contains(f['type']) ||
+        ['date', 'date-time', 'datetime'].contains(format)) {
+      final withTime =
+          f['type'] == 'datetime' ||
+          format == 'date-time' ||
+          format == 'datetime';
       result = FormField<dynamic>(
         initialValue: value,
         validator: requiredValue,
         builder: (state) => InkWell(
           onTap: () async {
-            final selected = await pickRecordDate(context, title: title, time: withTime,
-              value: value?.toString(), zone: session.bootstrap['timezone']?.toString());
+            final selected = await pickRecordDate(
+              context,
+              title: title,
+              time: withTime,
+              value: value?.toString(),
+              zone: session.bootstrap['timezone']?.toString(),
+            );
             if (selected != null && state.mounted) {
               final next = selected.isEmpty ? null : selected;
               state.didChange(next);
@@ -303,8 +336,19 @@ class _FormState extends State<RecordForm> {
             }
           },
           child: InputDecorator(
-            decoration: decoration.copyWith(errorText: error ?? state.errorText, suffixIcon: const Icon(Icons.calendar_month_outlined)),
-            child: Text(value == null || value == '' ? 'Set date' : formatRecordDate(value.toString(), withTime, session.bootstrap['timezone']?.toString())),
+            decoration: decoration.copyWith(
+              errorText: error ?? state.errorText,
+              suffixIcon: const Icon(Icons.calendar_month_outlined),
+            ),
+            child: Text(
+              value == null || value == ''
+                  ? 'Set date'
+                  : formatRecordDate(
+                      value.toString(),
+                      withTime,
+                      session.bootstrap['timezone']?.toString(),
+                    ),
+            ),
           ),
         ),
       );
@@ -354,19 +398,32 @@ class _FormState extends State<RecordForm> {
     } else if (f['type'] == 'reference') {
       final resource = relationResource(f, schema, parent);
       final options = choices.whereType<Json>().toList();
-      result = pickerField(title, value, options, decoration, requiredValue, change,
+      result = pickerField(
+        title,
+        value,
+        options,
+        decoration,
+        requiredValue,
+        change,
         (term) => resource == null
-            ? Future.value(options.where((option) => matchesOption(option, term)).toList())
+            ? Future.value(
+                options.where((option) => matchesOption(option, term)).toList(),
+              )
             : searchRecords(widget.repo.api, resource, term),
       );
     } else if (f['options'] is List) {
       result = DropdownButtonFormField<dynamic>(
         isExpanded: true,
         decoration: decoration,
-        initialValue: choices.any((o) => o['value'] == optionValue(value)) ? optionValue(value) : null,
+        initialValue: choices.any((o) => o['value'] == optionValue(value))
+            ? optionValue(value)
+            : null,
         items: [
           for (final o in choices)
-            DropdownMenuItem(value: o['value'], child: Text(o['label'].toString())),
+            DropdownMenuItem(
+              value: o['value'],
+              child: Text(o['label'].toString()),
+            ),
         ],
         validator: requiredValue,
         onChanged: change,
@@ -461,7 +518,9 @@ class _FormState extends State<RecordForm> {
             : TextInputType.text,
         validator: (v) {
           final req = requiredValue(v?.trim());
-          if (v != null && v.trim().isNotEmpty && (format == 'email' || f['attribute'] == 'email') &&
+          if (v != null &&
+              v.trim().isNotEmpty &&
+              (format == 'email' || f['attribute'] == 'email') &&
               !RegExp(r'^[^@\s]+@[^@\s]+$').hasMatch(v.trim())) {
             return 'Enter a valid email address';
           }
@@ -507,69 +566,117 @@ class _FormState extends State<RecordForm> {
 
   String? relationResource(Json field, List<Json> schema, Object? parent) {
     String? resource = field['related_resource']?.toString();
-    if (field['attribute'] == 'user_id' || field['attribute'] == 'owner_id') return 'users';
-    for (final sibling in schema.where((item) => item['attribute'] == field['depends_on'])) {
+    if (field['attribute'] == 'user_id' || field['attribute'] == 'owner_id')
+      return 'users';
+    for (final sibling in schema.where(
+      (item) => item['attribute'] == field['depends_on'],
+    )) {
       for (final option in sibling['options'] ?? []) {
-        if (option['value'] == parent) resource = option['related_resource']?.toString() ?? resource;
+        if (option['value'] == parent)
+          resource = option['related_resource']?.toString() ?? resource;
       }
     }
     return resource;
   }
 
   String resolvedLabel(Object? value, List<Json> options) {
-    final match = options.where((item) => optionValue(item)?.toString() == optionValue(value)?.toString()).firstOrNull;
+    final match = options
+        .where(
+          (item) =>
+              optionValue(item)?.toString() == optionValue(value)?.toString(),
+        )
+        .firstOrNull;
     if (match != null) return optionLabel(match);
-    if (value is Map && optionLabel(value) != optionValue(value)?.toString()) return optionLabel(value);
-    return value is String && int.tryParse(value) == null ? value : 'Select a record';
+    if (value is Map && optionLabel(value) != optionValue(value)?.toString())
+      return optionLabel(value);
+    return value is String && int.tryParse(value) == null
+        ? value
+        : 'Select a record';
   }
 
   Widget pickerField(
-    String title, Object? value, List<Json> options, InputDecoration decoration,
-    String? Function(dynamic) validator, ValueChanged<dynamic> change,
+    String title,
+    Object? value,
+    List<Json> options,
+    InputDecoration decoration,
+    String? Function(dynamic) validator,
+    ValueChanged<dynamic> change,
     Future<List<Json>> Function(String) load,
   ) => FormField<dynamic>(
     initialValue: value,
     validator: validator,
     builder: (state) => InkWell(
       onTap: () async {
-        final selected = await pickRecord(context, title: 'Select ${title.toLowerCase()}', selected: value, load: load);
+        final selected = await pickRecord(
+          context,
+          title: 'Select ${title.toLowerCase()}',
+          selected: value,
+          load: load,
+        );
         if (selected != null && state.mounted) {
-          final next = selected.isEmpty ? null : {
-            'value': optionValue(selected),
-            'label': optionLabel(selected),
-          };
+          final next = selected.isEmpty
+              ? null
+              : {
+                  'value': optionValue(selected),
+                  'label': optionLabel(selected),
+                };
           state.didChange(next);
           change(next);
         }
       },
       child: InputDecorator(
-        decoration: decoration.copyWith(errorText: decoration.errorText ?? state.errorText, suffixIcon: const Icon(Icons.expand_more)),
+        decoration: decoration.copyWith(
+          errorText: decoration.errorText ?? state.errorText,
+          suffixIcon: const Icon(Icons.expand_more),
+        ),
         child: Text(resolvedLabel(value, options)),
       ),
     ),
   );
 
-  Widget referenceList(String title, Json schema, Object? value, String? error, ValueChanged<dynamic> change) {
+  Widget referenceList(
+    String title,
+    Json schema,
+    Object? value,
+    String? error,
+    ValueChanged<dynamic> change,
+  ) {
     final selected = value is List ? value : const [];
-    final options = (schema['options'] as List? ?? []).whereType<Json>().toList();
-    final resource = schema['related_resource']?.toString() ?? (title == 'Companies' ? 'companies' : null);
+    final options = (schema['options'] as List? ?? [])
+        .whereType<Json>()
+        .toList();
+    final resource =
+        schema['related_resource']?.toString() ??
+        (title == 'Companies' ? 'companies' : null);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Expanded(child: Text(title, style: Theme.of(context).textTheme.titleSmall)),
+            Expanded(
+              child: Text(title, style: Theme.of(context).textTheme.titleSmall),
+            ),
             TextButton.icon(
               onPressed: () async {
                 final row = await pickRecord(
-                  context, title: 'Select ${title.toLowerCase()}', allowClear: false,
-                  load: (term) => resource == null ? Future.value(options.where((option) => matchesOption(option, term)).toList())
+                  context,
+                  title: 'Select ${title.toLowerCase()}',
+                  allowClear: false,
+                  load: (term) => resource == null
+                      ? Future.value(
+                          options
+                              .where((option) => matchesOption(option, term))
+                              .toList(),
+                        )
                       : searchRecords(widget.repo.api, resource, term),
                 );
                 if (!mounted || row == null) return;
                 final id = optionValue(row);
                 if (!selected.any((item) => optionValue(item) == id)) {
-                  change([...selected, {'value': id, 'label': optionLabel(row)}]);
+                  change([
+                    ...selected,
+                    {'value': id, 'label': optionLabel(row)},
+                  ]);
                 }
               },
               icon: const Icon(Icons.add),
@@ -581,10 +688,17 @@ class _FormState extends State<RecordForm> {
           spacing: 8,
           children: [
             for (final (index, item) in selected.indexed)
-              InputChip(label: Text(resolvedLabel(item, options)), onDeleted: () => change([...selected]..removeAt(index))),
+              InputChip(
+                label: Text(resolvedLabel(item, options)),
+                onDeleted: () => change([...selected]..removeAt(index)),
+              ),
           ],
         ),
-        if (error != null) Text(error, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        if (error != null)
+          Text(
+            error,
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
       ],
     );
   }
@@ -708,9 +822,15 @@ class _FormState extends State<RecordForm> {
   List<Widget> formLayout(List<Json> section) {
     final active = section.where((field) => visible(field, values)).toList();
     if (contact) {
-      final basics = active.where((field) => !address(field) && field['attribute'] != 'companies').toList();
+      final basics = active
+          .where(
+            (field) => !address(field) && field['attribute'] != 'companies',
+          )
+          .toList();
       final addresses = active.where(address).toList();
-      final companies = active.where((field) => field['attribute'] == 'companies').toList();
+      final companies = active
+          .where((field) => field['attribute'] == 'companies')
+          .toList();
       return [
         Text('Basics', style: Theme.of(context).textTheme.titleMedium),
         ...group(basics, values, changed, '', scope: widget.fields),
