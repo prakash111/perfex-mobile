@@ -67,7 +67,18 @@ ThemeData appTheme(Color seed, Brightness brightness) {
   final cs = ColorScheme.fromSeed(
     seedColor: seed,
     brightness: brightness,
-  ).copyWith(secondary: Color.lerp(seed, const Color(0xff22d3ee), .55));
+  ).copyWith(
+    primary: brightness == Brightness.light
+        ? seed
+        : Color.lerp(seed, Colors.white, .42),
+    secondary: Color.lerp(seed, const Color(0xff22d3ee), .55),
+    surface: brightness == Brightness.light
+        ? Colors.white
+        : const Color(0xff1b2235),
+    outlineVariant: brightness == Brightness.light
+        ? const Color(0xffe6e8f0)
+        : const Color(0xff353e54),
+  );
   return ThemeData(
     useMaterial3: true,
     fontFamily: 'Inter',
@@ -76,11 +87,22 @@ ThemeData appTheme(Color seed, Brightness brightness) {
     scaffoldBackgroundColor: brightness == Brightness.light
         ? const Color(0xfff5f6fa)
         : const Color(0xff101523),
+    appBarTheme: AppBarTheme(
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      titleTextStyle: TextStyle(fontFamily: 'Inter', fontSize: 21, fontWeight: FontWeight.w800, color: cs.onSurface),
+    ),
     extensions: const [AppSpacing(), AppRadius(), AppColors(), AppMotion()],
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: cs.surface,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      floatingLabelBehavior: FloatingLabelBehavior.always,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: cs.outlineVariant),
+      ),
     ),
     cardTheme: CardThemeData(
       elevation: 0,

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../core/session.dart';
 import '../data/repository.dart';
 import '../shared/widgets.dart';
+import '../shared/surfaces.dart';
 
 bool visible(Json field, Map values) {
   final rules = field['visible_when'] as Map? ?? {};
@@ -37,7 +38,8 @@ Json schemaValues(List<Json> fields, Map values) => {
 };
 
 class RecordForm extends StatefulWidget {
-  const RecordForm(this.repo, this.fields, this.row, {super.key});
+  const RecordForm(this.repo, this.fields, this.row, {this.resourceLabel, super.key});
+  final String? resourceLabel;
   final GenericResourceRepository repo;
   final List<Json> fields;
   final Json? row;
@@ -295,7 +297,9 @@ class _FormState extends State<RecordForm> {
   @override
   Widget build(BuildContext c) => Scaffold(
     appBar: AppBar(
-      title: Text(widget.row == null ? 'New record' : 'Edit record'),
+      title: Text(widget.row == null
+          ? 'New ${widget.resourceLabel ?? 'record'}'
+          : 'Edit ${widget.resourceLabel ?? 'record'}'),
     ),
     body: Form(
       key: form,
@@ -303,7 +307,8 @@ class _FormState extends State<RecordForm> {
         padding: const EdgeInsets.all(16),
         children: [
           ...group(widget.fields, values, () => setState(() {}), ''),
-          PrimaryButton('Save', save, loading: busy),
+          const SizedBox(height: 10),
+          GradientButton('Save', save, busy: busy),
         ],
       ),
     ),
