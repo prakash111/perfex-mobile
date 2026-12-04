@@ -22,11 +22,15 @@ CustomTransitionPage<void> _workspacePage(GoRouterState state, Widget child) =>
       reverseTransitionDuration: const Duration(milliseconds: 250),
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
         if (MediaQuery.disableAnimationsOf(context)) return child;
-        final progress = animation.drive(CurveTween(curve: Curves.easeOutCubic));
+        final progress = animation.drive(
+          CurveTween(curve: Curves.easeOutCubic),
+        );
         return FadeTransition(
           opacity: progress,
           child: SlideTransition(
-            position: progress.drive(Tween(begin: const Offset(0, .025), end: Offset.zero)),
+            position: progress.drive(
+              Tween(begin: const Offset(0, .025), end: Offset.zero),
+            ),
             child: child,
           ),
         );
@@ -82,13 +86,19 @@ class _MobileAppState extends ConsumerState<MobileApp> {
       return null;
     },
     routes: [
-      GoRoute(path: '/auth', pageBuilder: (c, s) => _workspacePage(s, AuthScreen(session))),
+      GoRoute(
+        path: '/auth',
+        pageBuilder: (c, s) => _workspacePage(s, AuthScreen(session)),
+      ),
       GoRoute(
         path: '/push',
-        pageBuilder: (c, s) => _workspacePage(s, PushPermissionScreen(
-          enable: push.enable,
-          skip: session.dismissPushPrompt,
-        )),
+        pageBuilder: (c, s) => _workspacePage(
+          s,
+          PushPermissionScreen(
+            enable: push.enable,
+            skip: session.dismissPushPrompt,
+          ),
+        ),
       ),
       GoRoute(
         path: '/',
@@ -96,24 +106,32 @@ class _MobileAppState extends ConsumerState<MobileApp> {
       ),
       GoRoute(
         path: '/resources/:resource/:id',
-        pageBuilder: (c, s) => _workspacePage(s, Workspace(
-          session: session,
-          section: s.pathParameters['resource'],
-          record: s.pathParameters['id'],
-        )),
+        pageBuilder: (c, s) => _workspacePage(
+          s,
+          Workspace(
+            session: session,
+            section: s.pathParameters['resource'],
+            record: s.pathParameters['id'],
+          ),
+        ),
       ),
       GoRoute(
         path: '/report/:id',
-        pageBuilder: (c, s) => _workspacePage(s, Workspace(
-          session: session,
-          section: 'report',
-          record: s.pathParameters['id'],
-        )),
+        pageBuilder: (c, s) => _workspacePage(
+          s,
+          Workspace(
+            session: session,
+            section: 'report',
+            record: s.pathParameters['id'],
+          ),
+        ),
       ),
       GoRoute(
         path: '/:section',
-        pageBuilder: (c, s) => _workspacePage(s,
-            Workspace(session: session, section: s.pathParameters['section'])),
+        pageBuilder: (c, s) => _workspacePage(
+          s,
+          Workspace(session: session, section: s.pathParameters['section']),
+        ),
       ),
     ],
   );

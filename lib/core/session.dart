@@ -293,7 +293,11 @@ class Session extends ChangeNotifier {
     }
   }
 
-  Future<void> login(String email, String password, {Future<void> Function()? onAccepted}) async {
+  Future<void> login(
+    String email,
+    String password, {
+    Future<void> Function()? onAccepted,
+  }) async {
     final result =
         await call(
               'flutter/v1/auth/login',

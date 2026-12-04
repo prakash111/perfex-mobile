@@ -27,7 +27,13 @@ void main() {
 
   prototypeScreens();
 
-  for (final variant in ['phone', 'tablet', 'dark', 'light', 'reduced-motion']) {
+  for (final variant in [
+    'phone',
+    'tablet',
+    'dark',
+    'light',
+    'reduced-motion',
+  ]) {
     testWidgets('Connect server on $variant', (tester) async {
       await render(
         tester,
@@ -60,44 +66,66 @@ void main() {
     );
   });
 
-  testWidgets('Sign in stays above the keyboard and validates missing credentials', (tester) async {
-    final session = Session()
-      ..stage = Stage.login
-      ..server = 'https://crm.example.com';
-    await render(tester, AuthScreen(session));
-    tester.view.viewInsets = const FakeViewPadding(bottom: 320);
-    addTearDown(tester.view.resetViewInsets);
-    await tester.pump();
-    final submit = find.widgetWithText(FilledButton, 'Sign in');
-    expect(tester.getBottomLeft(submit).dy, lessThan(524));
-    await tester.tap(submit);
-    await tester.pump();
-    expect(find.text('Enter your work email'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'Sign in stays above the keyboard and validates missing credentials',
+    (tester) async {
+      final session = Session()
+        ..stage = Stage.login
+        ..server = 'https://crm.example.com';
+      await render(tester, AuthScreen(session));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pump();
+      final submit = find.widgetWithText(FilledButton, 'Sign in');
+      expect(tester.getBottomLeft(submit).dy, lessThan(524));
+      await tester.tap(submit);
+      await tester.pump();
+      expect(find.text('Enter your work email'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-  testWidgets('Lead wizard validates a step and keeps entries when navigating back', (tester) async {
-    await render(tester, RecordForm(
-      GenericResourceRepository(CrmRepository(_PrototypeSession()), 'leads'),
-      _leadFields,
-      null,
-      resourceLabel: 'Lead',
-    ));
-    await tester.tap(find.text('Next'));
-    await tester.pump();
-    expect(find.text('Required'), findsOneWidget);
-    await tester.enterText(find.widgetWithText(TextFormField, 'Lead name'), 'Anita');
-    await tester.tap(find.text('Referral'));
-    await tester.tap(find.text('Next'));
-    await tester.pump();
-    expect(find.text('Step 2 of 3 · Contact details'), findsOneWidget);
-    await tester.tap(find.byType(BackButton));
-    await tester.pump();
-    expect(find.text('Anita'), findsOneWidget);
-    expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Referral')).selected, isTrue);
-  });
+  testWidgets(
+    'Lead wizard validates a step and keeps entries when navigating back',
+    (tester) async {
+      await render(
+        tester,
+        RecordForm(
+          GenericResourceRepository(
+            CrmRepository(_PrototypeSession()),
+            'leads',
+          ),
+          _leadFields,
+          null,
+          resourceLabel: 'Lead',
+        ),
+      );
+      await tester.tap(find.text('Next'));
+      await tester.pump();
+      expect(find.text('Required'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Lead name'),
+        'Anita',
+      );
+      await tester.tap(find.text('Referral'));
+      await tester.tap(find.text('Next'));
+      await tester.pump();
+      expect(find.text('Step 2 of 3 · Contact details'), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
+      await tester.pump();
+      expect(find.text('Anita'), findsOneWidget);
+      expect(
+        tester
+            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Referral'))
+            .selected,
+        isTrue,
+      );
+    },
+  );
 
-  testWidgets('Flutter intro keeps the monogram when the workspace is ready', (tester) async {
+  testWidgets('Flutter intro keeps the monogram when the workspace is ready', (
+    tester,
+  ) async {
     final session = Session()..server = 'https://crm.example.com';
     await render(tester, AuthScreen(session));
     expect(find.text('Your business, in your pocket'), findsOneWidget);
@@ -208,7 +236,10 @@ class _PreviewSession extends Session {
           'report_id': 1,
           'title': 'Revenue trend',
           'visualization': 'line',
-          'totals': {'sum:total': 'USD 28,540', 'sum:amount_paid': 'USD 24,260'},
+          'totals': {
+            'sum:total': 'USD 28,540',
+            'sum:amount_paid': 'USD 24,260',
+          },
           'chart': {
             'series': [
               {'field': 'v0', 'key': 'sum:total', 'label': 'Total billed'},
@@ -421,14 +452,31 @@ void prototypeScreens() {
 }
 
 const _leadFields = <Json>[
-  {'attribute': 'name', 'label': 'Lead name', 'type': 'string', 'required': true},
+  {
+    'attribute': 'name',
+    'label': 'Lead name',
+    'type': 'string',
+    'required': true,
+  },
   {'attribute': 'description', 'label': 'Description', 'type': 'text'},
-  {'attribute': 'status', 'label': 'Status', 'type': 'select', 'options': [
-    {'value': 'new', 'label': 'New'}, {'value': 'qualified', 'label': 'Qualified'},
-  ]},
-  {'attribute': 'source', 'label': 'Source', 'type': 'select', 'options': [
-    {'value': 'web', 'label': 'Website'}, {'value': 'referral', 'label': 'Referral'},
-  ]},
+  {
+    'attribute': 'status',
+    'label': 'Status',
+    'type': 'select',
+    'options': [
+      {'value': 'new', 'label': 'New'},
+      {'value': 'qualified', 'label': 'Qualified'},
+    ],
+  },
+  {
+    'attribute': 'source',
+    'label': 'Source',
+    'type': 'select',
+    'options': [
+      {'value': 'web', 'label': 'Website'},
+      {'value': 'referral', 'label': 'Referral'},
+    ],
+  },
   {'attribute': 'value', 'label': 'Value', 'type': 'number'},
   {'attribute': 'currency', 'label': 'Currency', 'type': 'string'},
   {'attribute': 'email', 'label': 'Email', 'type': 'string'},

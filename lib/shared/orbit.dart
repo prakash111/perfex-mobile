@@ -3,7 +3,12 @@ import 'package:flutter/material.dart';
 import '../app/theme.dart';
 
 class OrbitArtwork extends StatelessWidget {
-  const OrbitArtwork({this.child, this.phase = 1, this.alignment = Alignment.center, super.key});
+  const OrbitArtwork({
+    this.child,
+    this.phase = 1,
+    this.alignment = Alignment.center,
+    super.key,
+  });
   final Widget? child;
   final double phase;
   final Alignment alignment;
@@ -39,7 +44,8 @@ class _Rings extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_Rings old) => color != old.color || phase != old.phase || alignment != old.alignment;
+  bool shouldRepaint(_Rings old) =>
+      color != old.color || phase != old.phase || alignment != old.alignment;
 }
 
 class ZoomMonogram extends StatelessWidget {
@@ -60,7 +66,12 @@ class ZoomMonogram extends StatelessWidget {
       alignment: Alignment.center,
       child: Text(
         'Z',
-        style: TextStyle(fontFamily: zoomHeading, fontSize: size * .48, fontWeight: FontWeight.w700, color: zoomInk),
+        style: TextStyle(
+          fontFamily: zoomHeading,
+          fontSize: size * .48,
+          fontWeight: FontWeight.w700,
+          color: zoomInk,
+        ),
       ),
     ),
   );

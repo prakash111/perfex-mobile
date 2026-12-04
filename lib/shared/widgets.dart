@@ -32,7 +32,10 @@ class StatePanel extends StatelessWidget {
           children: [
             Center(
               child: OrbitArtwork(
-                child: SizedBox.square(dimension: 110, child: Center(child: ScreenSymbol(icon))),
+                child: SizedBox.square(
+                  dimension: 110,
+                  child: Center(child: ScreenSymbol(icon)),
+                ),
               ),
             ),
             Text(
@@ -185,9 +188,11 @@ class _ReadPanelState extends State<ReadPanel> {
         finished.complete();
       }
     }
+
     setState(() => stream = refresh());
     return finished.future;
   }
+
   @override
   Widget build(BuildContext context) => StreamBuilder<dynamic>(
     key: ValueKey(widget.identity),

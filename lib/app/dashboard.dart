@@ -39,17 +39,34 @@ class DashboardContent extends StatelessWidget {
     final tasks = rowsOf(data['due_today']);
     final revenue = reports.where((report) {
       final totals = report['totals'] as Map?;
-      return totals?.containsKey('sum:total') == true || totals?.containsKey('revenue') == true;
+      return totals?.containsKey('sum:total') == true ||
+          totals?.containsKey('revenue') == true;
     }).toList();
-    final chartReport = revenue.where((report) => rowsOf((report['chart'] as Map?)?['data']).isNotEmpty).firstOrNull
-        ?? revenue.firstOrNull;
+    final chartReport =
+        revenue
+            .where(
+              (report) => rowsOf((report['chart'] as Map?)?['data']).isNotEmpty,
+            )
+            .firstOrNull ??
+        revenue.firstOrNull;
     final totals = chartReport?['totals'] as Map? ?? const {};
     final chart = chartReport?['chart'] as Map?;
-    final currencyCode = (chart?['yFormat'] as Map?)?['currency']?.toString() ?? currency;
-    final billed = _revenueLabel(context, totals['sum:total'] ?? totals['revenue'], currencyCode);
-    final paid = _revenueLabel(context, totals['sum:amount_paid'], currencyCode);
+    final currencyCode =
+        (chart?['yFormat'] as Map?)?['currency']?.toString() ?? currency;
+    final billed = _revenueLabel(
+      context,
+      totals['sum:total'] ?? totals['revenue'],
+      currencyCode,
+    );
+    final paid = _revenueLabel(
+      context,
+      totals['sum:amount_paid'],
+      currencyCode,
+    );
     final series = rowsOf(chart?['series']);
-    final key = (series.where((item) => item['key'] == 'sum:total').firstOrNull ?? series.firstOrNull)?['field'];
+    final key =
+        (series.where((item) => item['key'] == 'sum:total').firstOrNull ??
+        series.firstOrNull)?['field'];
     final buckets = rowsOf(chart?['data']);
     final points = [
       ...List.filled(math.max(0, 8 - buckets.length), 0.0),
@@ -77,7 +94,10 @@ class DashboardContent extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         spacing: 8,
                         children: [
-                          Text('Invoice revenue', style: theme.textTheme.titleMedium),
+                          Text(
+                            'Invoice revenue',
+                            style: theme.textTheme.titleMedium,
+                          ),
                           Row(
                             spacing: 8,
                             children: [
@@ -93,20 +113,34 @@ class DashboardContent extends StatelessWidget {
                                 Expanded(
                                   flex: 3,
                                   child: Semantics(
-                                    label: 'Invoice revenue by period, latest on the right',
+                                    label:
+                                        'Invoice revenue by period, latest on the right',
                                     child: SizedBox(
                                       height: 48,
                                       child: Row(
                                         spacing: 4,
-                                        crossAxisAlignment: CrossAxisAlignment.end,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.end,
                                         children: [
-                                          for (final (index, value) in points.indexed)
+                                          for (final (index, value)
+                                              in points.indexed)
                                             Expanded(
                                               child: Container(
-                                                height: peak == 0 ? 3 : 3 + 45 * value / peak,
+                                                height: peak == 0
+                                                    ? 3
+                                                    : 3 + 45 * value / peak,
                                                 decoration: BoxDecoration(
-                                                  color: colors.primary.withValues(alpha: index == points.length - 1 ? 1 : .48),
-                                                  borderRadius: BorderRadius.circular(5),
+                                                  color: colors.primary
+                                                      .withValues(
+                                                        alpha:
+                                                            index ==
+                                                                points.length -
+                                                                    1
+                                                            ? 1
+                                                            : .48,
+                                                      ),
+                                                  borderRadius:
+                                                      BorderRadius.circular(5),
                                                 ),
                                               ),
                                             ),
@@ -167,13 +201,24 @@ class DashboardContent extends StatelessWidget {
                               borderRadius: BorderRadius.circular(22),
                               onTap: action,
                               child: Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 10),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                ),
                                 child: Column(
                                   spacing: 6,
                                   children: [
-                                    CircleAvatar(radius: 16, backgroundColor: color, foregroundColor: zoomInk,
-                                      child: Icon(icon, size: 17)),
-                                    Text(label, style: theme.textTheme.labelMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+                                    CircleAvatar(
+                                      radius: 16,
+                                      backgroundColor: color,
+                                      foregroundColor: zoomInk,
+                                      child: Icon(icon, size: 17),
+                                    ),
+                                    Text(
+                                      label,
+                                      style: theme.textTheme.labelMedium,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                   ],
                                 ),
                               ),
@@ -196,13 +241,19 @@ class DashboardContent extends StatelessWidget {
                   spacing: 12,
                   children: [
                     OrbitArtwork(
-                      child: SizedBox.square(dimension: 54, child: Icon(Icons.done_all, color: colors.primary)),
+                      child: SizedBox.square(
+                        dimension: 54,
+                        child: Icon(Icons.done_all, color: colors.primary),
+                      ),
                     ),
                     const Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('All clear', style: TextStyle(fontWeight: FontWeight.w700)),
+                          Text(
+                            'All clear',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
                           Text('You have no tasks due today.'),
                         ],
                       ),
@@ -215,12 +266,17 @@ class DashboardContent extends StatelessWidget {
             RecordTile(
               title: recordTitle(task),
               icon: Icons.task_alt,
-              onTap: onTask == null ? null : () => onTask!(task['id'].toString()),
+              onTap: onTask == null
+                  ? null
+                  : () => onTask!(task['id'].toString()),
             ),
           for (final report in reports)
             if (report != chartReport && report['report_id'] != null)
-              RecordTile(title: display(report['title']), icon: Icons.bar_chart_outlined,
-                onTap: () => onReport(report['report_id'].toString())),
+              RecordTile(
+                title: display(report['title']),
+                icon: Icons.bar_chart_outlined,
+                onTap: () => onReport(report['report_id'].toString()),
+              ),
         ],
       ),
     );
@@ -233,8 +289,13 @@ String _revenueLabel(BuildContext context, Object? raw, String? currency) {
   if (number == null || !number.isFinite) return text;
   final decimals = currency == 'JPY' ? 0 : 2;
   final rounded = number.abs().toStringAsFixed(decimals).split('.');
-  final amount = MaterialLocalizations.of(context).formatDecimal(int.tryParse(rounded.first) ?? number.abs().round());
-  return [if (currency != null) currency, '${number < 0 ? '−' : ''}$amount${rounded.length > 1 ? '.${rounded.last}' : ''}'].join(' ');
+  final amount = MaterialLocalizations.of(
+    context,
+  ).formatDecimal(int.tryParse(rounded.first) ?? number.abs().round());
+  return [
+    if (currency != null) currency,
+    '${number < 0 ? '−' : ''}$amount${rounded.length > 1 ? '.${rounded.last}' : ''}',
+  ].join(' ');
 }
 
 class _RevenueAmount extends StatelessWidget {
@@ -246,8 +307,13 @@ class _RevenueAmount extends StatelessWidget {
     final text = amount;
     final numeric = RegExp(r'[0-9][0-9,]*(?:\.[0-9]+)?').firstMatch(text);
     final value = double.tryParse(numeric?.group(0)?.replaceAll(',', '') ?? '');
-    final style = Theme.of(context).textTheme.displaySmall?.copyWith(fontSize: 40, fontWeight: FontWeight.w700);
-    if (value == null || !value.isFinite || MediaQuery.disableAnimationsOf(context)) {
+    final style = Theme.of(context).textTheme.displaySmall?.copyWith(
+      fontSize: 40,
+      fontWeight: FontWeight.w700,
+    );
+    if (value == null ||
+        !value.isFinite ||
+        MediaQuery.disableAnimationsOf(context)) {
       return Text(text, style: style);
     }
     return TweenAnimationBuilder<double>(
@@ -255,8 +321,15 @@ class _RevenueAmount extends StatelessWidget {
       duration: const Duration(milliseconds: 640),
       curve: Curves.easeOutCubic,
       builder: (context, current, _) => Text(
-        current == value ? text : text.replaceRange(numeric!.start, numeric.end,
-          MaterialLocalizations.of(context).formatDecimal(current.round())),
+        current == value
+            ? text
+            : text.replaceRange(
+                numeric!.start,
+                numeric.end,
+                MaterialLocalizations.of(
+                  context,
+                ).formatDecimal(current.round()),
+              ),
         style: style,
       ),
     );
@@ -281,7 +354,11 @@ class MetricCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final darkCard = theme.brightness == Brightness.dark || color != null;
-    final ink = color != null ? zoomInk : darkCard ? zoomText : theme.colorScheme.onSurface;
+    final ink = color != null
+        ? zoomInk
+        : darkCard
+        ? zoomText
+        : theme.colorScheme.onSurface;
     return Container(
       decoration: BoxDecoration(
         color: darkCard ? null : theme.colorScheme.surface,

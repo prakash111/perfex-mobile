@@ -85,13 +85,17 @@ class _AuthState extends State<AuthScreen> {
     run(() async {
       HapticFeedback.selectionClick();
       try {
-        await session.login(email.text, password.text, onAccepted: () async {
-          if (!mounted) return;
-          setState(() => accepted = true);
-          if (!reduceMotion) {
-            await Future<void>.delayed(const Duration(milliseconds: 220));
-          }
-        });
+        await session.login(
+          email.text,
+          password.text,
+          onAccepted: () async {
+            if (!mounted) return;
+            setState(() => accepted = true);
+            if (!reduceMotion) {
+              await Future<void>.delayed(const Duration(milliseconds: 220));
+            }
+          },
+        );
         if (mounted) password.clear();
       } catch (error) {
         if (mounted) setState(() => loginError = errorText(error));
@@ -127,7 +131,8 @@ class _AuthState extends State<AuthScreen> {
     listenable: session,
     builder: (context, _) {
       final stage = session.stage;
-      if (stage == Stage.splash || showingIntro) return loginLayout(splash: true);
+      if (stage == Stage.splash || showingIntro)
+        return loginLayout(splash: true);
 
       if (stage == Stage.login && resetPage) {
         return ResetPasswordScreen(
@@ -174,8 +179,15 @@ class _AuthState extends State<AuthScreen> {
                               spacing: 10,
                               children: [
                                 const ZoomMonogram(size: 62),
-                                Text('Connect your CRM', style: Theme.of(context).textTheme.headlineSmall),
-                                const Text('Enter your Perfex CRM Next address'),
+                                Text(
+                                  'Connect your CRM',
+                                  style: Theme.of(
+                                    context,
+                                  ).textTheme.headlineSmall,
+                                ),
+                                const Text(
+                                  'Enter your Perfex CRM Next address',
+                                ),
                               ],
                             ),
                           ),
@@ -286,7 +298,9 @@ class _AuthState extends State<AuthScreen> {
 
   Widget loginLayout({bool splash = false}) {
     final colors = Theme.of(context).colorScheme;
-    final duration = reduceMotion ? Duration.zero : const Duration(milliseconds: 250);
+    final duration = reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 250);
     return Scaffold(
       backgroundColor: splash ? zoomInk : null,
       resizeToAvoidBottomInset: true,
@@ -307,7 +321,9 @@ class _AuthState extends State<AuthScreen> {
                           offset: const Offset(0, -44),
                           child: TweenAnimationBuilder<double>(
                             tween: Tween(begin: 0, end: 1),
-                            duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 950),
+                            duration: reduceMotion
+                                ? Duration.zero
+                                : const Duration(milliseconds: 950),
                             builder: (context, value, _) => OrbitArtwork(
                               phase: value,
                               child: const SizedBox.square(dimension: 264),
@@ -332,11 +348,18 @@ class _AuthState extends State<AuthScreen> {
                                   Text(
                                     'Welcome back',
                                     textAlign: TextAlign.center,
-                                    style: Theme.of(context).textTheme.headlineMedium,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.headlineMedium,
                                   ),
                                   const SizedBox(height: 5),
-                                  Text('Sign in to ${session.name}', textAlign: TextAlign.center,
-                                    style: TextStyle(color: colors.onSurfaceVariant)),
+                                  Text(
+                                    'Sign in to ${session.name}',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: colors.onSurfaceVariant,
+                                    ),
+                                  ),
                                   const SizedBox(height: 15),
                                   Surface(
                                     padding: const EdgeInsets.all(16),
@@ -344,7 +367,8 @@ class _AuthState extends State<AuthScreen> {
                                       child: Form(
                                         key: credentials,
                                         child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
                                           spacing: 12,
                                           children: loginFields(context),
                                         ),
@@ -364,20 +388,33 @@ class _AuthState extends State<AuthScreen> {
                                   spacing: 10,
                                   children: [
                                     Expanded(
-                                      child: GradientButton('Sign in', signIn, busy: busy, complete: accepted),
+                                      child: GradientButton(
+                                        'Sign in',
+                                        signIn,
+                                        busy: busy,
+                                        complete: accepted,
+                                      ),
                                     ),
                                     IconButton.outlined(
                                       tooltip: 'Biometric unlock',
-                                      onPressed: busy ? null : () => toast(context,
-                                        'Sign in, then enable biometric unlock in Settings for this device.'),
+                                      onPressed: busy
+                                          ? null
+                                          : () => toast(
+                                              context,
+                                              'Sign in, then enable biometric unlock in Settings for this device.',
+                                            ),
                                       icon: const Icon(Icons.fingerprint),
-                                      style: IconButton.styleFrom(minimumSize: const Size(52, 52)),
+                                      style: IconButton.styleFrom(
+                                        minimumSize: const Size(52, 52),
+                                      ),
                                     ),
                                   ],
                                 ),
                                 TextButton(
                                   onPressed: busy ? null : changeServer,
-                                  child: Text('${Uri.tryParse(session.server)?.host ?? session.server} · Change server'),
+                                  child: Text(
+                                    '${Uri.tryParse(session.server)?.host ?? session.server} · Change server',
+                                  ),
                                 ),
                               ],
                             ),
@@ -392,9 +429,15 @@ class _AuthState extends State<AuthScreen> {
                         child: Column(
                           spacing: 17,
                           children: [
-                            const Text('Your business, in your pocket',
+                            const Text(
+                              'Your business, in your pocket',
                               textAlign: TextAlign.center,
-                              style: TextStyle(color: zoomText, fontFamily: zoomHeading, fontSize: 20)),
+                              style: TextStyle(
+                                color: zoomText,
+                                fontFamily: zoomHeading,
+                                fontSize: 20,
+                              ),
+                            ),
                             SizedBox(
                               width: 132,
                               child: LinearProgressIndicator(
@@ -419,7 +462,9 @@ class _AuthState extends State<AuthScreen> {
                         child: Center(
                           child: TweenAnimationBuilder<double>(
                             tween: Tween(begin: .9, end: 1),
-                            duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 450),
+                            duration: reduceMotion
+                                ? Duration.zero
+                                : const Duration(milliseconds: 450),
                             builder: (context, value, _) => Transform.scale(
                               scale: value,
                               child: AnimatedScale(
@@ -450,9 +495,14 @@ class _AuthState extends State<AuthScreen> {
         textInputAction: TextInputAction.next,
         keyboardType: TextInputType.emailAddress,
         autofillHints: const [AutofillHints.username],
-        validator: (value) => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value?.trim() ?? '')
-            ? null : 'Enter your work email',
-        decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.mail_outline)),
+        validator: (value) =>
+            RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value?.trim() ?? '')
+            ? null
+            : 'Enter your work email',
+        decoration: const InputDecoration(
+          labelText: 'Email',
+          prefixIcon: Icon(Icons.mail_outline),
+        ),
       ),
     ),
     _FocusGlow(
@@ -462,12 +512,17 @@ class _AuthState extends State<AuthScreen> {
         autofillHints: const [AutofillHints.password],
         textInputAction: TextInputAction.go,
         onFieldSubmitted: (_) => signIn(),
-        validator: (value) => value?.isNotEmpty == true ? null : 'Enter your password',
+        validator: (value) =>
+            value?.isNotEmpty == true ? null : 'Enter your password',
         decoration: InputDecoration(
           labelText: 'Password',
           prefixIcon: const Icon(Icons.lock_outline),
           suffixIcon: IconButton(
-            icon: Icon(showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+            icon: Icon(
+              showPassword
+                  ? Icons.visibility_off_outlined
+                  : Icons.visibility_outlined,
+            ),
             tooltip: showPassword ? 'Hide password' : 'Show password',
             onPressed: () => setState(() => showPassword = !showPassword),
           ),
@@ -475,7 +530,10 @@ class _AuthState extends State<AuthScreen> {
       ),
     ),
     if (loginError != null)
-      Text(loginError!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+      Text(
+        loginError!,
+        style: TextStyle(color: Theme.of(context).colorScheme.error),
+      ),
     Wrap(
       alignment: WrapAlignment.spaceBetween,
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -605,12 +663,21 @@ class _FocusGlowState extends State<_FocusGlow> {
     canRequestFocus: false,
     onFocusChange: (value) => setState(() => focused = value),
     child: AnimatedContainer(
-      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 150),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 150),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
-        boxShadow: focused ? [
-          BoxShadow(color: Theme.of(context).colorScheme.primary.withValues(alpha: .25), blurRadius: 12),
-        ] : const [],
+        boxShadow: focused
+            ? [
+                BoxShadow(
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.primary.withValues(alpha: .25),
+                  blurRadius: 12,
+                ),
+              ]
+            : const [],
       ),
       child: widget.child,
     ),

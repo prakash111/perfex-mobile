@@ -339,7 +339,9 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
       final current = sources.contains(selectedReport)
           ? selectedReport
           : sources.first;
-      final visible = reports.where((row) => (row['source'] ?? '') == current).toList();
+      final visible = reports
+          .where((row) => (row['source'] ?? '') == current)
+          .toList();
       return ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -352,12 +354,17 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
                 children: [
                   for (final source in sources)
                     ChoiceChip(
-                      label: Text(source.isEmpty ? 'Reports' : pretty(source),
-                        style: TextStyle(color: current == source
-                            ? Theme.of(context).colorScheme.onPrimary
-                            : Theme.of(context).colorScheme.onSurface)),
+                      label: Text(
+                        source.isEmpty ? 'Reports' : pretty(source),
+                        style: TextStyle(
+                          color: current == source
+                              ? Theme.of(context).colorScheme.onPrimary
+                              : Theme.of(context).colorScheme.onSurface,
+                        ),
+                      ),
                       selected: current == source,
-                      onSelected: (_) => setState(() => selectedReport = source),
+                      onSelected: (_) =>
+                          setState(() => selectedReport = source),
                     ),
                 ],
               ),
@@ -368,36 +375,49 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
             spacing: 8,
             children: [
               Expanded(child: MetricCard('Reports', visible.length.toString())),
-              Expanded(child: MetricCard('Categories', sources.length.toString())),
+              Expanded(
+                child: MetricCard('Categories', sources.length.toString()),
+              ),
             ],
           ),
           if (visible.isNotEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 10),
-              child: SizedBox(height: 100, child: ReadPanel(
-                identity: visible.first['key'],
-                load: () => api.watch(
-                  'flutter/v1/reports/${Uri.encodeComponent(visible.first['key'].toString())}',
-                ),
-                render: (result, _) {
-                  final report = result as Json;
-                  final totals = report['totals'] as Map?;
-                  final series = rowsOf((report['chart'] as Map?)?['series']);
-                  if (totals == null || totals.isEmpty) return const SizedBox.shrink();
-                  return Row(
-                    spacing: 8,
-                    children: [
-                      for (final item in totals.entries.take(2))
-                        Expanded(
-                          child: MetricCard(
-                            labelOf(series.where((entry) => entry['key'] == item.key).firstOrNull?['label']) ?? pretty(item.key.toString()),
-                            display(item.value),
+              child: SizedBox(
+                height: 100,
+                child: ReadPanel(
+                  identity: visible.first['key'],
+                  load: () => api.watch(
+                    'flutter/v1/reports/${Uri.encodeComponent(visible.first['key'].toString())}',
+                  ),
+                  render: (result, _) {
+                    final report = result as Json;
+                    final totals = report['totals'] as Map?;
+                    final series = rowsOf((report['chart'] as Map?)?['series']);
+                    if (totals == null || totals.isEmpty)
+                      return const SizedBox.shrink();
+                    return Row(
+                      spacing: 8,
+                      children: [
+                        for (final item in totals.entries.take(2))
+                          Expanded(
+                            child: MetricCard(
+                              labelOf(
+                                    series
+                                        .where(
+                                          (entry) => entry['key'] == item.key,
+                                        )
+                                        .firstOrNull?['label'],
+                                  ) ??
+                                  pretty(item.key.toString()),
+                              display(item.value),
+                            ),
                           ),
-                        ),
-                    ],
-                  );
-                },
-              )),
+                      ],
+                    );
+                  },
+                ),
+              ),
             ),
           const SizedBox(height: 8),
           Text('Reports', style: Theme.of(context).textTheme.titleMedium),

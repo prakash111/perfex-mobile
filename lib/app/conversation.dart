@@ -157,7 +157,8 @@ class _AssistantLayoutState extends State<AssistantLayout> {
               const StatePanel(
                 'AI Assistant is off',
                 icon: Icons.auto_awesome_outlined,
-                message: 'Ask your CRM administrator to enable the AI Assistant.',
+                message:
+                    'Ask your CRM administrator to enable the AI Assistant.',
               )
             else ...[
               for (final (index, entry) in widget.entries.indexed)

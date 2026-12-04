@@ -89,7 +89,11 @@ class _WorkspaceState extends State<Workspace> {
     'billing-items' || 'billing_items' => 'Billing item',
     'credit-notes' || 'credit_notes' => 'Credit note',
     'knowledge-base' || 'knowledge_base' => 'Article',
-    _ => pretty(resource.endsWith('s') ? resource.substring(0, resource.length - 1) : resource),
+    _ => pretty(
+      resource.endsWith('s')
+          ? resource.substring(0, resource.length - 1)
+          : resource,
+    ),
   };
 
   void open(String resource, Object? id) {
@@ -199,7 +203,8 @@ class _WorkspaceState extends State<Workspace> {
             ),
             'more' => more(),
             'leads' || 'tasks' || 'invoices' => const StatePanel(
-              'Access restricted', message: 'Ask your administrator to give you access.',
+              'Access restricted',
+              message: 'Ask your administrator to give you access.',
               icon: Icons.lock_outline,
             ),
             'report' => reportPage(api, record),
@@ -277,12 +282,20 @@ class _WorkspaceState extends State<Workspace> {
               )
             : Text(label(current)),
         actions: [
-          if (session.taskTimer != null && current != 'tasks' && menu.any((row) => row.name == 'tasks'))
-            SquareIcon(Icons.timer_outlined, 'Open running task timer',
-              () => open('tasks', session.taskTimer!['task_id'])),
+          if (session.taskTimer != null &&
+              current != 'tasks' &&
+              menu.any((row) => row.name == 'tasks'))
+            SquareIcon(
+              Icons.timer_outlined,
+              'Open running task timer',
+              () => open('tasks', session.taskTimer!['task_id']),
+            ),
           if (available && (record == null || hasMaster) && canCreate(current))
-            SquareIcon(Icons.add, 'New ${createLabel(current).toLowerCase()}',
-              () => edit(current, null, () => setState(() => refresh++))),
+            SquareIcon(
+              Icons.add,
+              'New ${createLabel(current).toLowerCase()}',
+              () => edit(current, null, () => setState(() => refresh++)),
+            ),
           if (current != 'search')
             SquareIcon(Icons.search, 'Search', () => context.push('/search')),
           if (current != 'notifications')
@@ -341,7 +354,9 @@ class _WorkspaceState extends State<Workspace> {
               minimum: const EdgeInsets.fromLTRB(12, 0, 12, 9),
               child: Material(
                 color: colors.surface,
-                shape: StadiumBorder(side: BorderSide(color: colors.outlineVariant)),
+                shape: StadiumBorder(
+                  side: BorderSide(color: colors.outlineVariant),
+                ),
                 clipBehavior: Clip.antiAlias,
                 child: Padding(
                   padding: const EdgeInsets.all(5),
@@ -357,23 +372,37 @@ class _WorkspaceState extends State<Workspace> {
                               borderRadius: BorderRadius.circular(40),
                               child: Ink(
                                 decoration: ShapeDecoration(
-                                  color: navIndex == index ? colors.primary : Colors.transparent,
+                                  color: navIndex == index
+                                      ? colors.primary
+                                      : Colors.transparent,
                                   shape: const StadiumBorder(),
                                 ),
                                 child: Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 6),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 6,
+                                  ),
                                   child: Column(
                                     mainAxisSize: MainAxisSize.min,
                                     spacing: 3,
                                     children: [
-                                      Icon(sectionIcon(destination), size: 21,
-                                        color: navIndex == index ? colors.onPrimary : colors.onSurfaceVariant),
+                                      Icon(
+                                        sectionIcon(destination),
+                                        size: 21,
+                                        color: navIndex == index
+                                            ? colors.onPrimary
+                                            : colors.onSurfaceVariant,
+                                      ),
                                       Text(
                                         label(destination),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700,
-                                          color: navIndex == index ? colors.onPrimary : colors.onSurfaceVariant),
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: navIndex == index
+                                              ? colors.onPrimary
+                                              : colors.onSurfaceVariant,
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -479,16 +508,20 @@ class _WorkspaceState extends State<Workspace> {
                       ],
                     ),
                   ),
-                if (records.isEmpty || (filter != null && (groups[filter]?.isEmpty ?? true)))
+                if (records.isEmpty ||
+                    (filter != null && (groups[filter]?.isEmpty ?? true)))
                   StatePanel(
-                    search.isEmpty && filter == null ? 'No ${pretty(current).toLowerCase()} yet' : 'No results found',
+                    search.isEmpty && filter == null
+                        ? 'No ${pretty(current).toLowerCase()} yet'
+                        : 'No results found',
                     message: search.isEmpty && filter == null
                         ? 'New ${pretty(current).toLowerCase()} will appear here.'
                         : 'Try a different search or filter.',
                     icon: sectionIcon(current),
                     label: 'Add ${createLabel(current).toLowerCase()}',
                     action: search.isEmpty && canCreate(current)
-                        ? () => edit(current, null, reload) : null,
+                        ? () => edit(current, null, reload)
+                        : null,
                   ),
                 for (final row
                     in filter == null
@@ -811,14 +844,22 @@ class _WorkspaceState extends State<Workspace> {
     };
     final groups = [
       ('Sales', zoomViolet, ['deals', 'companies', 'contacts', 'leads']),
-      ('Money', zoomTeal, ['invoices', 'billing-items', 'billing_items', 'expenses']),
+      (
+        'Money',
+        zoomTeal,
+        ['invoices', 'billing-items', 'billing_items', 'expenses'],
+      ),
       ('Work', zoomAmber, ['tasks', 'projects', 'calendar', 'tickets']),
       ('Insights', zoomCoral, ['reports', 'ai', 'inbox', 'settings']),
     ];
     final grouped = groups.expand((group) => group.$3).toSet();
     final all = [
       ...groups,
-      ('Other modules', zoomViolet, destinations.keys.where((key) => !grouped.contains(key)).toList()),
+      (
+        'Other modules',
+        zoomViolet,
+        destinations.keys.where((key) => !grouped.contains(key)).toList(),
+      ),
     ];
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
@@ -837,7 +878,9 @@ class _WorkspaceState extends State<Workspace> {
                     LayoutBuilder(
                       builder: (context, constraints) {
                         final columns = constraints.maxWidth >= 620 ? 4 : 2;
-                        final width = (constraints.maxWidth - (columns - 1) * 8) / columns;
+                        final width =
+                            (constraints.maxWidth - (columns - 1) * 8) /
+                            columns;
                         return Wrap(
                           spacing: 8,
                           runSpacing: 8,
@@ -852,18 +895,34 @@ class _WorkspaceState extends State<Workspace> {
                                       borderRadius: BorderRadius.circular(22),
                                       onTap: () {
                                         HapticFeedback.selectionClick();
-                                        context.push('/${Uri.encodeComponent(key)}');
+                                        context.push(
+                                          '/${Uri.encodeComponent(key)}',
+                                        );
                                       },
                                       child: Padding(
                                         padding: const EdgeInsets.all(10),
                                         child: Row(
                                           spacing: 8,
                                           children: [
-                                            CircleAvatar(radius: 17, backgroundColor: color,
-                                              foregroundColor: zoomInk, child: Icon(sectionIcon(key), size: 18)),
-                                            Expanded(child: Text(label, maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(fontWeight: FontWeight.w600))),
+                                            CircleAvatar(
+                                              radius: 17,
+                                              backgroundColor: color,
+                                              foregroundColor: zoomInk,
+                                              child: Icon(
+                                                sectionIcon(key),
+                                                size: 18,
+                                              ),
+                                            ),
+                                            Expanded(
+                                              child: Text(
+                                                label,
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ),
                                           ],
                                         ),
                                       ),

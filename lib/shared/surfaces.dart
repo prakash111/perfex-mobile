@@ -63,16 +63,23 @@ class GradientButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => FilledButton(
-    onPressed: busy || onPressed == null ? null : () {
-      HapticFeedback.selectionClick();
-      onPressed!();
-    },
+    onPressed: busy || onPressed == null
+        ? null
+        : () {
+            HapticFeedback.selectionClick();
+            onPressed!();
+          },
     child: AnimatedSwitcher(
-      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 170),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 170),
       child: complete
           ? const Icon(Icons.check_rounded, semanticLabel: 'Signed in')
           : busy
-          ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+          ? const SizedBox.square(
+              dimension: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
           : Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
     ),
   );
@@ -108,7 +115,8 @@ class Pill extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final raw = color ?? theme.colorScheme.primary;
-    final ink = theme.brightness == Brightness.dark && raw.computeLuminance() < .3
+    final ink =
+        theme.brightness == Brightness.dark && raw.computeLuminance() < .3
         ? Color.lerp(raw, Colors.white, .55)!
         : theme.brightness == Brightness.light && raw.computeLuminance() > .3
         ? Color.lerp(raw, zoomInk, .62)!
