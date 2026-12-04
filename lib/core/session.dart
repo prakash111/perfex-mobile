@@ -234,7 +234,12 @@ class Session extends ChangeNotifier {
     final current = epoch, origin = server, bearer = _tokens['access_token'];
     Future<Response<dynamic>> send() => dio.request<dynamic>(
       _apiUrl(origin, path),
-      data: data,
+      data: options?.contentType == 'multipart/form-data' && data != null
+          ? FormData.fromMap({
+              for (final entry in data.entries)
+                entry.key: entry.value is MultipartFile ? (entry.value as MultipartFile).clone() : entry.value,
+            })
+          : data,
       queryParameters: query,
       options: (options ?? Options()).copyWith(
         method: method,
