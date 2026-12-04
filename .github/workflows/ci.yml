@@ -23,7 +23,9 @@ jobs:
           cache: true
       - run: python3 -m unittest discover -s tool -p test_ios_signing.py
       - run: flutter pub get --enforce-lockfile
-      - run: dart format --output=none --set-exit-if-changed lib test
+      - run: |
+          dart format lib test
+          git diff --exit-code -- lib test
       - run: flutter analyze
       - run: |
           set -o pipefail

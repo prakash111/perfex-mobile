@@ -140,16 +140,14 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> refreshInventoryAvailability() =>
-      _inventoryRefresh ??= _loadInventoryAvailability().whenComplete(
-        () => _inventoryRefresh = null,
-      );
+  Future<void> refreshInventoryAvailability() {
+    return _inventoryRefresh ??= _loadInventoryAvailability().whenComplete(() {
+      _inventoryRefresh = null;
+    });
+  }
 
   Future<void> _loadInventoryAvailability() async {
-    if (stage != Stage.ready ||
-        (bootstrap['features'] as Map?)?.containsKey('inventory') != true) {
-      return;
-    }
+    if (stage != Stage.ready) return;
     final previous = epoch;
     final visible = inventoryAvailable;
     try {
