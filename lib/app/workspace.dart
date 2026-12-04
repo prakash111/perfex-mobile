@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../core/session.dart';
 import '../data/repository.dart';
 import '../shared/surfaces.dart';
+import '../shared/motion.dart';
 import '../shared/widgets.dart';
 import 'dashboard.dart';
 import 'form.dart';
@@ -33,10 +35,12 @@ class Workspace extends StatefulWidget {
     this.section,
     this.record,
     this.clock = DateTime.now,
+    this.startInBoard = false,
     super.key,
   });
   final Session session;
   final DateTime Function() clock;
+  final bool startInBoard;
   final String? section, record;
 
   @override
@@ -47,7 +51,7 @@ class _WorkspaceState extends State<Workspace> {
   String search = '';
   int page = 1;
   String? filter;
-  bool board = false;
+  late bool board = widget.startInBoard;
   late Stream<dynamic> staffProfile = api.watch('me');
   int refresh = 0;
   int searchReset = 0;
@@ -67,7 +71,7 @@ class _WorkspaceState extends State<Workspace> {
       search = '';
       page = 1;
       filter = null;
-      board = false;
+      board = widget.startInBoard;
     }
   }
 
@@ -143,10 +147,13 @@ class _WorkspaceState extends State<Workspace> {
         if (menu.any((row) => row.name == key)) key,
       'more',
     ];
-    String label(String key) => key == 'dashboard'
-        ? 'Home'
-        : menu.where((row) => row.name == key).firstOrNull?.label ??
-              pretty(key);
+    String label(String key) => switch (key) {
+      'dashboard' => 'Home',
+      'notification-preferences' => 'Notification settings',
+      'ai' => 'AI Assistant',
+      _ =>
+        menu.where((row) => row.name == key).firstOrNull?.label ?? pretty(key),
+    };
     final navIndex = navigation.contains(current)
         ? navigation.indexOf(current)
         : navigation.indexOf('more');
@@ -187,6 +194,7 @@ class _WorkspaceState extends State<Workspace> {
             'report' => reportPage(api, record),
             _ => WorkspaceTools(
               session: session,
+              clock: widget.clock,
               section: current,
               openRecord: open,
               openReport: openReport,
@@ -278,23 +286,13 @@ class _WorkspaceState extends State<Workspace> {
       body: Column(
         children: [
           if (session.offline)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
-              child: Surface(
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.cloud_off_outlined,
-                      size: 20,
-                      color: amber,
-                    ),
-                    const SizedBox(width: 8),
-                    const Expanded(
-                      child: Text('Offline · showing cached data'),
-                    ),
-                    TextButton(onPressed: sync, child: const Text('Sync now')),
-                  ],
-                ),
+            FutureBuilder<dynamic>(
+              future: session.cache?.read('outbox'),
+              builder: (context, snapshot) => OfflineNotice(
+                pending: snapshot.data is List
+                    ? (snapshot.data as List).length
+                    : 0,
+                onSync: sync,
               ),
             ),
           Expanded(
@@ -445,17 +443,32 @@ class _WorkspaceState extends State<Workspace> {
             final records = rowsOf(data['data']);
             final groups = <String, List<Json>>{};
             for (final row in records) {
-              final label = statusOf(row) ?? 'No status';
+              final label = current == 'tasks'
+                  ? taskGroup(row)
+                  : statusOf(row) ?? 'No status';
               groups.putIfAbsent(label, () => []).add(row);
             }
 
             if (board && current == 'deals' && groups.isNotEmpty) {
-              return pipeline(groups);
+              return pipeline(groups, reload);
             }
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 2, 16, 80),
               children: [
-                if (groups.length > 1)
+                if (current == 'tasks' && session.taskTimer != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: TaskTimer(
+                      session: session,
+                      id: session.taskTimer!['task_id'].toString(),
+                      clock: widget.clock,
+                    ),
+                  ),
+                if (current == 'invoices' && records.isNotEmpty)
+                  invoiceBalances(records),
+                if (groups.length > 1 ||
+                    current == 'tasks' ||
+                    current == 'invoices')
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     padding: const EdgeInsets.only(bottom: 8),
@@ -467,7 +480,10 @@ class _WorkspaceState extends State<Workspace> {
                           selected: filter == null,
                           onSelected: (_) => setState(() => filter = null),
                         ),
-                        for (final status in groups.keys)
+                        for (final status
+                            in current == 'tasks'
+                                ? ['Today', 'Upcoming', 'Overdue', 'Done']
+                                : groups.keys)
                           ChoiceChip(
                             label: Text(status),
                             selected: filter == status,
@@ -483,7 +499,9 @@ class _WorkspaceState extends State<Workspace> {
                     icon: Icons.folder_open,
                   ),
                 for (final row
-                    in filter == null ? records : groups[filter] ?? records)
+                    in filter == null
+                        ? records
+                        : groups[filter] ?? const <Json>[])
                   tile(row),
                 if (records.isNotEmpty)
                   Row(
@@ -525,8 +543,95 @@ class _WorkspaceState extends State<Workspace> {
     ],
   );
 
+  String taskGroup(Json row) {
+    final status = row['status'];
+    final group = status is Map
+        ? (status['group'] ?? status['name']).toString().toLowerCase()
+        : status?.toString().toLowerCase();
+    if (['done', 'completed', 'complete', 'closed'].contains(group)) {
+      return 'Done';
+    }
+    final due = DateTime.tryParse(row['due_date']?.toString() ?? '');
+    if (due == null) return 'Upcoming';
+    final now = widget.clock();
+    final today = DateUtils.dateOnly(now);
+    final dueDate = DateUtils.dateOnly(due);
+    if (dueDate.isBefore(today)) return 'Overdue';
+    return dueDate == today ? 'Today' : 'Upcoming';
+  }
+
+  Widget invoiceBalances(List<Json> invoices) {
+    final currencies = invoices
+        .map(
+          (row) =>
+              row['currency']?.toString() ??
+              session.bootstrap['currency']?.toString() ??
+              '',
+        )
+        .toSet();
+    if (currencies.length != 1) return const SizedBox.shrink();
+    num outstanding = 0, overdue = 0;
+    var available = false;
+    for (final row in invoices) {
+      final raw = row['amount_due'];
+      final balance = raw is Map ? raw['value'] ?? raw['amount'] : raw;
+      final value = num.tryParse(balance?.toString() ?? '');
+      if (value == null || value <= 0) continue;
+      available = true;
+      outstanding += value;
+      final due = DateTime.tryParse(row['due_date']?.toString() ?? '');
+      if (due != null &&
+          DateUtils.dateOnly(
+            due,
+          ).isBefore(DateUtils.dateOnly(widget.clock()))) {
+        overdue += value;
+      }
+    }
+    if (!available) return const SizedBox.shrink();
+    final currency = currencies.single;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Reveal(
+        child: Surface(
+          child: Row(
+            children: [
+              for (final (title, number, accent) in [
+                ('Outstanding on page', outstanding, false),
+                ('Overdue on page', overdue, true),
+              ])
+                Expanded(
+                  child: Column(
+                    spacing: 4,
+                    children: [
+                      Text(
+                        '${currency.isEmpty ? '' : '$currency '}${number.toStringAsFixed(2)}',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: accent ? const Color(0xffb91c1c) : null,
+                        ),
+                      ),
+                      Text(
+                        title,
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.labelSmall,
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   String? statusOf(Json row) {
-    final status = row['status'] ?? row['stage'] ?? row['priority'];
+    final status =
+        (current == 'deals'
+            ? row['stage'] ?? row['deal_stage'] ?? row['dealStage']
+            : null) ??
+        row['status'] ??
+        row['priority'];
     if (status is Map) {
       return labelOf(status['label'] ?? status['name'] ?? status['value']);
     }
@@ -566,6 +671,7 @@ class _WorkspaceState extends State<Workspace> {
           ? sectionIcon(current)
           : null,
       color: color,
+      animationOrder: 2,
       trailing: status == null && total == null
           ? null
           : Column(
@@ -585,42 +691,110 @@ class _WorkspaceState extends State<Workspace> {
     );
   }
 
-  Widget pipeline(Map<String, List<Json>> groups) => ListView(
-    padding: const EdgeInsets.all(16),
-    scrollDirection: Axis.horizontal,
-    children: [
-      for (final group in groups.entries)
-        Container(
-          width: 232,
-          margin: const EdgeInsets.only(right: 10),
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.primary.withValues(alpha: .09),
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: ListView(
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        group.key,
-                        style: const TextStyle(fontWeight: FontWeight.w800),
-                      ),
+  Object? dealStage(Json row) {
+    final stage = row['stage'] ?? row['deal_stage'] ?? row['dealStage'];
+    return row['deal_stage_id'] ?? (stage is Map ? stage['id'] : null);
+  }
+
+  Object? dealPipeline(Json row) {
+    final pipeline = row['pipeline'];
+    return row['pipeline_id'] ?? (pipeline is Map ? pipeline['id'] : null);
+  }
+
+  bool canMoveDeal(Json row, Json destination) {
+    final from = dealStage(row),
+        to = dealStage(destination),
+        pipeline = dealPipeline(row);
+    return row['id'] != null &&
+        from != null &&
+        to != null &&
+        from.toString() != to.toString() &&
+        pipeline != null &&
+        dealPipeline(destination)?.toString() == pipeline.toString();
+  }
+
+  Future<void> moveDeal(Json row, Json destination, VoidCallback reload) async {
+    try {
+      await repo.save({
+        'deal_stage_id': dealStage(destination),
+      }, id: row['id'].toString());
+      if (mounted) reload();
+    } catch (error) {
+      if (mounted) toast(context, errorText(error));
+    }
+  }
+
+  Widget pipeline(Map<String, List<Json>> groups, VoidCallback reload) =>
+      ListView(
+        padding: const EdgeInsets.all(16),
+        scrollDirection: Axis.horizontal,
+        children: [
+          for (final (index, group) in groups.entries.indexed)
+            Reveal(
+              order: index,
+              child: DragTarget<Json>(
+                onWillAcceptWithDetails: (detail) =>
+                    canMoveDeal(detail.data, group.value.first),
+                onAcceptWithDetails: (detail) =>
+                    moveDeal(detail.data, group.value.first, reload),
+                builder: (context, incoming, _) => AnimatedContainer(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 150),
+                  width: 226,
+                  margin: const EdgeInsets.only(right: 10),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.primary.withValues(
+                      alpha: incoming.isEmpty ? .09 : .19,
                     ),
-                    Pill(group.value.length.toString()),
-                  ],
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: ListView(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 10),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                group.key,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            Pill(group.value.length.toString()),
+                          ],
+                        ),
+                      ),
+                      for (final row in group.value)
+                        if (dealStage(row) != null && dealPipeline(row) != null)
+                          LongPressDraggable<Json>(
+                            data: row,
+                            feedback: SizedBox(
+                              width: 206,
+                              child: Material(
+                                type: MaterialType.transparency,
+                                child: tile(row),
+                              ),
+                            ),
+                            childWhenDragging: Opacity(
+                              opacity: .4,
+                              child: tile(row),
+                            ),
+                            child: tile(row),
+                          )
+                        else
+                          tile(row),
+                    ],
+                  ),
                 ),
               ),
-              for (final row in group.value) tile(row),
-            ],
-          ),
-        ),
-    ],
-  );
+            ),
+        ],
+      );
 
   Widget detail() => ReadPanel(
     identity: (current, record, refresh),
@@ -644,38 +818,42 @@ class _WorkspaceState extends State<Workspace> {
       'settings': 'Settings',
     };
     return GridView.extent(
-      maxCrossAxisExtent: 147,
+      maxCrossAxisExtent: 105,
       mainAxisSpacing: 10,
       crossAxisSpacing: 10,
       padding: const EdgeInsets.all(16),
       children: [
-        for (final entry in destinations.entries)
-          Surface(
-            padding: EdgeInsets.zero,
-            child: Material(
-              type: MaterialType.transparency,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(18),
-                onTap: () => context.push('/${Uri.encodeComponent(entry.key)}'),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  spacing: 6,
-                  children: [
-                    Icon(
-                      sectionIcon(entry.key),
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    Text(
-                      entry.value,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
+        for (final (index, entry) in destinations.entries.indexed)
+          Reveal(
+            order: index,
+            child: Surface(
+              padding: EdgeInsets.zero,
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: () =>
+                      context.push('/${Uri.encodeComponent(entry.key)}'),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    spacing: 6,
+                    children: [
+                      Icon(
+                        sectionIcon(entry.key),
+                        color: Theme.of(context).colorScheme.primary,
                       ),
-                    ),
-                  ],
+                      Text(
+                        entry.value,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -699,28 +877,90 @@ class RecordDetail extends StatelessWidget {
   final VoidCallback onEdit, onReload;
   final Session session;
 
+  Future<void> openInvoice(BuildContext context, {bool pdf = false}) async {
+    final id = row['id']?.toString() ?? '';
+    if (!RegExp(r'^[0-9]+$').hasMatch(id)) return;
+    final url = Uri.parse(
+      '${session.server}/admin/invoices/$id${pdf ? '/pdf' : ''}',
+    );
+    try {
+      if (!await launchUrl(url, mode: LaunchMode.externalApplication) &&
+          context.mounted) {
+        toast(context, 'Couldn’t open the CRM in your browser.');
+      }
+    } catch (_) {
+      if (context.mounted) {
+        toast(context, 'Couldn’t open the CRM in your browser.');
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final sections = {
+    List<MapEntry<String, dynamic>> listEntries(Object? raw) {
+      if (raw is! List) return [];
+      return [
+        for (final (index, item) in raw.indexed)
+          if (item is Map)
+            MapEntry(
+              labelOf(
+                    item['description'] ??
+                        item['name'] ??
+                        item['label'] ??
+                        item['payment_method'],
+                  ) ??
+                  (index + 1).toString(),
+              item['formatted_total'] ??
+                  item['total'] ??
+                  item['amount'] ??
+                  item['filename'] ??
+                  item,
+            )
+          else
+            MapEntry((index + 1).toString(), item),
+      ];
+    }
+
+    final bill = resource == 'invoices' || resource == 'credit_notes';
+    final sections = <String, List<MapEntry<String, dynamic>>>{
       'Overview': row.entries
           .where(
             (entry) =>
                 entry.value != null &&
                 entry.value is! List &&
-                !['id', 'display_name', 'name', 'title'].contains(entry.key),
+                (bill
+                    ? [
+                        'date',
+                        'issue_date',
+                        'due_date',
+                        'amount_paid',
+                        'amount_due',
+                        'balance',
+                        'currency',
+                      ].contains(entry.key)
+                    : ![
+                        'id',
+                        'display_name',
+                        'name',
+                        'title',
+                      ].contains(entry.key)),
           )
           .toList(),
-      for (final entry in row.entries)
-        if (entry.value is List && (entry.value as List).isNotEmpty)
-          pretty(entry.key): (entry.value as List)
-              .asMap()
-              .entries
-              .map((item) => MapEntry((item.key + 1).toString(), item.value))
-              .toList(),
+      if (bill) ...{
+        'Items': listEntries(row['items'] ?? row['line_items']),
+        'Payments': listEntries(row['payments']),
+        'Files': listEntries(row['files'] ?? row['attachments']),
+      } else
+        for (final entry in row.entries)
+          if (entry.value is List && (entry.value as List).isNotEmpty)
+            pretty(entry.key): listEntries(entry.value),
     };
-    final bill = resource == 'invoices' || resource == 'credit_notes';
-    final amount = bill ? labelOf(row['total']) : null;
+    final amount = bill
+        ? labelOf(row['formatted_total'] ?? row['total'])
+        : null;
     final status = labelOf(row['status']);
+    final paid = num.tryParse(row['amount_paid']?.toString() ?? '');
+    final total = num.tryParse(row['total']?.toString() ?? '');
     return DefaultTabController(
       length: sections.length,
       child: Padding(
@@ -729,13 +969,34 @@ class RecordDetail extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 10,
           children: [
-            MetricCard(
-              amount == null ? pretty(resource) : recordTitle(row),
-              amount ?? recordTitle(row),
-              subtitle: status,
+            if (bill)
+              Text(
+                recordTitle(row),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+              ),
+            Reveal(
+              child: MetricCard(
+                amount == null
+                    ? pretty(resource)
+                    : labelOf(
+                            row['customer'] ?? row['company'] ?? row['bill_to'],
+                          ) ??
+                          recordTitle(row),
+                amount ?? recordTitle(row),
+                subtitle: status,
+                progress: paid != null && total != null && total > 0
+                    ? (paid / total).clamp(0.0, 1.0)
+                    : null,
+              ),
             ),
             if (resource == 'tasks' && session.feature('task_timers'))
-              TaskTimer(session: session, id: row['id'].toString()),
+              TaskTimer(
+                session: session,
+                id: row['id'].toString(),
+                title: recordTitle(row),
+              ),
             if (sections.length > 1)
               TabBar(
                 isScrollable: true,
@@ -793,9 +1054,22 @@ class RecordDetail extends StatelessWidget {
             ),
             Row(
               children: [
-                SquareIcon(Icons.refresh, 'Reload', onReload),
+                if (resource == 'invoices')
+                  SquareIcon(
+                    Icons.picture_as_pdf_outlined,
+                    'Open invoice PDF in browser',
+                    () => openInvoice(context, pdf: true),
+                  )
+                else
+                  SquareIcon(Icons.refresh, 'Reload', onReload),
                 const SizedBox(width: 6),
                 Expanded(child: GradientButton('Edit record', onEdit)),
+                if (resource == 'invoices')
+                  SquareIcon(
+                    Icons.open_in_new,
+                    'Open invoice actions in browser',
+                    () => openInvoice(context),
+                  ),
               ],
             ),
           ],

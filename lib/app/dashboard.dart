@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../core/session.dart';
 import '../shared/surfaces.dart';
+import '../shared/motion.dart';
 import '../shared/widgets.dart';
 
 List<Json> rowsOf(Object? value) =>
@@ -83,11 +84,13 @@ class DashboardContent extends StatelessWidget {
         for (final report in reports)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
-            child: ReportCard(
-              report,
-              onOpen: report['report_id'] == null
-                  ? null
-                  : () => onReport(report['report_id'].toString()),
+            child: Reveal(
+              child: ReportCard(
+                report,
+                onOpen: report['report_id'] == null
+                    ? null
+                    : () => onReport(report['report_id'].toString()),
+              ),
             ),
           ),
         const SizedBox(height: 6),
@@ -124,10 +127,12 @@ class MetricCard extends StatelessWidget {
     this.value, {
     this.subtitle,
     this.color,
+    this.progress,
     super.key,
   });
   final String title, value;
   final String? subtitle;
+  final double? progress;
   final Color? color;
 
   @override
@@ -169,9 +174,24 @@ class MetricCard extends StatelessWidget {
             ),
           ),
           if (subtitle != null)
-            Text(
-              subtitle!,
-              style: const TextStyle(color: Colors.white, fontSize: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: Colors.white24,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                subtitle!,
+                style: const TextStyle(color: Colors.white, fontSize: 12),
+              ),
+            ),
+          if (progress != null)
+            LinearProgressIndicator(
+              value: progress,
+              color: const Color(0xff86efac),
+              backgroundColor: Colors.white24,
+              minHeight: 6,
+              borderRadius: BorderRadius.circular(8),
             ),
         ],
       ),
@@ -180,7 +200,13 @@ class MetricCard extends StatelessWidget {
 }
 
 class ReportCard extends StatelessWidget {
-  const ReportCard(this.report, {this.onOpen, super.key});
+  const ReportCard(
+    this.report, {
+    this.onOpen,
+    this.chartLayout = false,
+    super.key,
+  });
+  final bool chartLayout;
   final Json report;
   final VoidCallback? onOpen;
 
@@ -199,8 +225,15 @@ class ReportCard extends StatelessWidget {
       0.0,
       (max, point) => math.max(max, (point[key] as num).abs().toDouble()),
     );
+    final visualization = report['visualization'];
     final line =
-        report['visualization'] == 'line' || report['visualization'] == 'area';
+        !chartLayout && (visualization == 'line' || visualization == 'area');
+    final ring =
+        chartLayout && ['pie', 'donut', 'doughnut'].contains(visualization);
+    final chartPoints = points.take(8).toList();
+    final range = chartPoints
+        .map((point) => (point[key] as num).abs().toDouble())
+        .toList();
 
     return Surface(
       child: Column(
@@ -227,14 +260,110 @@ class ReportCard extends StatelessWidget {
                 label: points
                     .map((point) => '${point['label']} ${point[key]}')
                     .join(', '),
-                child: CustomPaint(
-                  painter: _TrendPainter(
-                    points
-                        .map((point) => (point[key] as num).toDouble())
-                        .toList(),
-                    color,
+                child: Reveal(
+                  child: CustomPaint(
+                    painter: _TrendPainter(
+                      points
+                          .map((point) => (point[key] as num).toDouble())
+                          .toList(),
+                      color,
+                    ),
                   ),
                 ),
+              ),
+            )
+          else if (ring && range.any((value) => value != 0))
+            Reveal(
+              child: Row(
+                spacing: 15,
+                children: [
+                  SizedBox.square(
+                    dimension: 108,
+                    child: CustomPaint(
+                      painter: _ReportRing(range, [color, cyan, amber, violet]),
+                    ),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 6,
+                      children: [
+                        for (final (index, point) in chartPoints.indexed)
+                          Text(
+                            '● ${display(point['label'])} · ${display(point[key])}',
+                            style: TextStyle(
+                              color: [color, cyan, amber, violet][index % 4],
+                              fontSize: 12,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else if (chartLayout && chartPoints.isNotEmpty)
+            SizedBox(
+              height: 135,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                spacing: 6,
+                children: [
+                  for (final (index, point) in chartPoints.indexed)
+                    Expanded(
+                      child: Semantics(
+                        label:
+                            '${display(point['label'])} ${display(point[key])}',
+                        child: Column(
+                          spacing: 5,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SizedBox(
+                              height: 98,
+                              child: Align(
+                                alignment: Alignment.bottomCenter,
+                                child: TweenAnimationBuilder<double>(
+                                  tween: Tween(
+                                    begin: 0,
+                                    end: maximum == 0
+                                        ? 0
+                                        : range[index] / maximum,
+                                  ),
+                                  duration:
+                                      MediaQuery.disableAnimationsOf(context)
+                                      ? Duration.zero
+                                      : Duration(
+                                          milliseconds: 390 + index * 40,
+                                        ),
+                                  curve: Curves.easeOutCubic,
+                                  builder: (_, height, _) =>
+                                      FractionallySizedBox(
+                                        widthFactor: .9,
+                                        heightFactor: height,
+                                        child: DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            gradient: brandGradient(context),
+                                            borderRadius:
+                                                const BorderRadius.vertical(
+                                                  top: Radius.circular(8),
+                                                ),
+                                          ),
+                                        ),
+                                      ),
+                                ),
+                              ),
+                            ),
+                            Text(
+                              display(point['label']),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 10),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
               ),
             )
           else
@@ -323,4 +452,35 @@ class _TrendPainter extends CustomPainter {
   @override
   bool shouldRepaint(_TrendPainter oldDelegate) =>
       oldDelegate.values != values || oldDelegate.color != color;
+}
+
+class _ReportRing extends CustomPainter {
+  _ReportRing(this.values, this.colors);
+  final List<double> values;
+  final List<Color> colors;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final total = values.fold(0.0, (sum, value) => sum + value);
+    if (total == 0) return;
+    final arc = (Offset.zero & size).deflate(12);
+    var start = -math.pi / 2;
+    for (final (index, value) in values.indexed) {
+      final sweep = math.pi * 2 * value / total;
+      canvas.drawArc(
+        arc,
+        start,
+        sweep,
+        false,
+        Paint()
+          ..color = colors[index % colors.length]
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 18,
+      );
+      start += sweep;
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ReportRing oldDelegate) =>
+      oldDelegate.values != values || oldDelegate.colors != colors;
 }

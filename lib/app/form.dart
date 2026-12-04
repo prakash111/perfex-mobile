@@ -5,6 +5,7 @@ import '../core/session.dart';
 import '../data/repository.dart';
 import '../shared/widgets.dart';
 import '../shared/surfaces.dart';
+import '../shared/motion.dart';
 
 bool visible(Json field, Map values) {
   final rules = field['visible_when'] as Map? ?? {};
@@ -112,6 +113,37 @@ class _FormState extends State<RecordForm> {
         value: value == true,
         onChanged: change,
       );
+    } else if (f['type'] == 'select' &&
+        f['attribute'] == 'status' &&
+        choices.length <= 8 &&
+        choices.isNotEmpty) {
+      result = FormField<dynamic>(
+        initialValue: value,
+        validator: requiredValue,
+        builder: (state) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 5,
+          children: [
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final option in choices)
+                  ChoiceChip(
+                    label: Text(option['label'].toString()),
+                    selected: value == option['value'],
+                    onSelected: (_) {
+                      state.didChange(option['value']);
+                      change(option['value']);
+                    },
+                  ),
+              ],
+            ),
+            if (error != null || state.hasError)
+              Text(error ?? state.errorText!),
+          ],
+        ),
+      );
     } else if (f['options'] is List) {
       result = DropdownButtonFormField<dynamic>(
         isExpanded: true,
@@ -139,13 +171,8 @@ class _FormState extends State<RecordForm> {
       result = FormField<dynamic>(
         initialValue: value,
         validator: requiredValue,
-        builder: (state) => ListTile(
-          title: Text(title),
-          subtitle: Text(
-            error ??
-                state.errorText ??
-                (value?.toString() ?? 'Select a record'),
-          ),
+        builder: (state) => InkWell(
+          borderRadius: BorderRadius.circular(14),
           onTap: resource == null
               ? null
               : () async {
@@ -153,11 +180,18 @@ class _FormState extends State<RecordForm> {
                     context: context,
                     builder: (c) => RelationSearch(widget.repo.api, resource),
                   );
-                  if (choice != null) {
+                  if (choice != null && state.mounted) {
                     state.didChange(choice['id']);
                     change(choice['id']);
                   }
                 },
+          child: InputDecorator(
+            decoration: decoration.copyWith(
+              errorText: error ?? state.errorText,
+              suffixIcon: const Icon(Icons.expand_more),
+            ),
+            child: Text(value?.toString() ?? 'Select a record'),
+          ),
         ),
       );
     } else if (f['type'] == 'object' && childrenOf(f).isNotEmpty) {
@@ -176,50 +210,65 @@ class _FormState extends State<RecordForm> {
       result = FormField<int>(
         validator: (_) =>
             items.length < min ? 'At least $min items required' : null,
-        builder: (state) => Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title),
-            if (error != null || state.hasError)
-              Text(error ?? state.errorText!),
-            for (int i = 0; i < items.length; i++)
+        builder: (state) => Surface(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 6,
+            children: [
               Row(
                 children: [
                   Expanded(
-                    child: field(
-                      f['items'],
-                      items[i],
-                      (v) {
-                        items[i] = v;
-                        change(items);
-                      },
-                      '$path.$i',
-                      {},
-                      [],
+                    child: Text(
+                      title,
+                      style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                   ),
-                  IconButton(
-                    icon: const Icon(Icons.remove_circle_outline),
-                    onPressed: items.length <= min
+                  TextButton.icon(
+                    onPressed: max != null && items.length >= max
                         ? null
                         : () {
-                            items.removeAt(i);
-                            revision++;
+                            items.add(null);
                             change(items);
                           },
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Add'),
                   ),
                 ],
               ),
-            TextButton(
-              onPressed: max != null && items.length >= max
-                  ? null
-                  : () {
-                      items.add(null);
-                      change(items);
-                    },
-              child: const Text('Add item'),
-            ),
-          ],
+              if (error != null || state.hasError)
+                Text(error ?? state.errorText!),
+              for (int i = 0; i < items.length; i++) ...[
+                if (i > 0) const Divider(height: 1),
+                Row(
+                  children: [
+                    const Expanded(child: SizedBox.shrink()),
+                    IconButton(
+                      tooltip: 'Remove item ${i + 1}',
+                      icon: const Icon(Icons.remove_circle_outline),
+                      onPressed: items.length <= min
+                          ? null
+                          : () {
+                              items.removeAt(i);
+                              revision++;
+                              change(items);
+                            },
+                    ),
+                  ],
+                ),
+                field(
+                  f['items'],
+                  items[i],
+                  (value) {
+                    items[i] = value;
+                    change(items);
+                  },
+                  '$path.$i',
+                  {},
+                  [],
+                ),
+              ],
+            ],
+          ),
         ),
       );
     } else {
@@ -300,6 +349,39 @@ class _FormState extends State<RecordForm> {
           schema,
         ),
   ];
+  List<Widget> formLayout() {
+    final visibleFields = widget.fields
+        .where((field) => field['read_only'] != true && visible(field, values))
+        .toList();
+    final widgets = group(widget.fields, values, () => setState(() {}), '');
+    final result = <Widget>[];
+    for (var index = 0; index < widgets.length; index++) {
+      final canPair =
+          index + 1 < widgets.length &&
+          visibleFields[index]['type'] == 'date' &&
+          visibleFields[index + 1]['type'] == 'date';
+      if (canPair) {
+        result.add(
+          Reveal(
+            order: index,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 8,
+              children: [
+                Expanded(child: widgets[index]),
+                Expanded(child: widgets[index + 1]),
+              ],
+            ),
+          ),
+        );
+        index++;
+      } else {
+        result.add(Reveal(order: index, child: widgets[index]));
+      }
+    }
+    return result;
+  }
+
   @override
   Widget build(BuildContext c) => Scaffold(
     appBar: AppBar(
@@ -314,7 +396,7 @@ class _FormState extends State<RecordForm> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          ...group(widget.fields, values, () => setState(() {}), ''),
+          ...formLayout(),
           const SizedBox(height: 10),
           GradientButton('Save', save, busy: busy),
         ],

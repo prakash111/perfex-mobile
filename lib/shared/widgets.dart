@@ -1,5 +1,8 @@
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../core/session.dart';
+import 'motion.dart';
+import 'surfaces.dart';
 
 class StatePanel extends StatelessWidget {
   const StatePanel(
@@ -17,25 +20,33 @@ class StatePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
     child: Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 42),
-          const SizedBox(height: 12),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          if (message != null)
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Text(message!, textAlign: TextAlign.center),
+      padding: const EdgeInsets.fromLTRB(18, 38, 18, 26),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 390),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 10,
+          children: [
+            Center(child: ScreenSymbol(icon)),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
             ),
-          if (action != null)
-            FilledButton(onPressed: action, child: Text(label)),
-        ],
+            if (message != null)
+              Text(
+                message!,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            if (action != null) GradientButton(label, action),
+          ],
+        ),
       ),
     ),
   );
@@ -43,24 +54,96 @@ class StatePanel extends StatelessWidget {
 
 class SkeletonList extends StatelessWidget {
   const SkeletonList({super.key});
+
   @override
-  Widget build(BuildContext context) => ListView.builder(
-    itemCount: 6,
-    itemBuilder: (c, i) => Card(
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: Theme.of(c).colorScheme.surfaceContainerHighest,
-        ),
-        title: FractionallySizedBox(
-          alignment: Alignment.centerLeft,
-          widthFactor: .5,
-          child: Container(
-            height: 10,
-            color: Theme.of(c).colorScheme.surfaceContainerHighest,
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Semantics(
+      label: 'Loading records',
+      child: ExcludeSemantics(
+        child: MotionLoop(
+          duration: const Duration(milliseconds: 1400),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            children: [
+              const _Placeholder(
+                width: double.infinity,
+                height: 43,
+                radius: 14,
+              ),
+              const SizedBox(height: 10),
+              for (var i = 0; i < 6; i++)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: Surface(
+                    padding: EdgeInsets.all(10),
+                    child: Row(
+                      spacing: 10,
+                      children: [
+                        _Placeholder(width: 38, height: 38, radius: 13),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 7,
+                            children: [
+                              FractionallySizedBox(
+                                widthFactor: .65,
+                                child: _Placeholder(
+                                  width: double.infinity,
+                                  height: 11,
+                                ),
+                              ),
+                              FractionallySizedBox(
+                                widthFactor: .42,
+                                child: _Placeholder(
+                                  width: double.infinity,
+                                  height: 9,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        _Placeholder(width: 52, height: 18, radius: 18),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          builder: (context, value, child) => ShaderMask(
+            blendMode: BlendMode.srcATop,
+            shaderCallback: (bounds) => LinearGradient(
+              begin: Alignment(-3 + 5 * value, -1),
+              end: Alignment(-1 + 5 * value, 1),
+              colors: [
+                Colors.transparent,
+                colors.primary.withValues(alpha: .13),
+                Colors.transparent,
+              ],
+            ).createShader(bounds),
+            child: child,
           ),
         ),
-        subtitle: const SizedBox(height: 16),
       ),
+    );
+  }
+}
+
+class _Placeholder extends StatelessWidget {
+  const _Placeholder({
+    required this.width,
+    required this.height,
+    this.radius = 5,
+  });
+  final double width, height, radius;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: width,
+    height: height,
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      borderRadius: BorderRadius.circular(radius),
     ),
   );
 }
@@ -94,10 +177,16 @@ class _ReadPanelState extends State<ReadPanel> {
     stream: stream,
     builder: (c, s) {
       if (s.hasError) {
+        final error = s.error!;
+        final denied =
+            error is DioException && error.response?.statusCode == 403;
         return StatePanel(
-          'Unable to load',
-          message: errorText(s.error!),
-          action: retry,
+          denied ? 'Access restricted' : 'Couldn’t load data',
+          message: denied
+              ? 'Ask your administrator for access.'
+              : errorText(error),
+          icon: denied ? Icons.lock_outline : Icons.warning_amber_outlined,
+          action: denied ? null : retry,
         );
       }
       if (!s.hasData) return const SkeletonList();
@@ -169,3 +258,65 @@ String recordTitle(Json row) => display(
 );
 void toast(BuildContext c, String message) =>
     ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(message)));
+
+class OfflineNotice extends StatelessWidget {
+  const OfflineNotice({required this.pending, required this.onSync, super.key});
+  final int pending;
+  final VoidCallback onSync;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: const Color(0xfff59e0b),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: const Padding(
+            padding: EdgeInsets.all(10),
+            child: Row(
+              spacing: 7,
+              children: [
+                Icon(
+                  Icons.cloud_off_outlined,
+                  size: 19,
+                  color: Color(0xff2b1700),
+                ),
+                Expanded(
+                  child: Text(
+                    'You’re offline · showing cached data',
+                    style: TextStyle(
+                      color: Color(0xff2b1700),
+                      fontWeight: FontWeight.w700,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        Surface(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  pending == 0
+                      ? 'Check for a connection'
+                      : '$pending ${pending == 1 ? 'change' : 'changes'} waiting to sync',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+              TextButton(onPressed: onSync, child: const Text('Sync now')),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}

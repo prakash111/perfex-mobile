@@ -4,6 +4,8 @@ import 'package:table_calendar/table_calendar.dart';
 import '../core/session.dart';
 import '../data/repository.dart';
 import '../shared/surfaces.dart';
+import '../shared/motion.dart';
+import 'conversation.dart';
 import '../shared/widgets.dart';
 import 'dashboard.dart';
 
@@ -13,12 +15,14 @@ class WorkspaceTools extends StatefulWidget {
     required this.section,
     required this.openRecord,
     required this.openReport,
+    this.clock = DateTime.now,
     super.key,
   });
   final Session session;
   final String section;
   final void Function(String, Object?) openRecord;
   final ValueChanged<String> openReport;
+  final DateTime Function() clock;
 
   @override
   State<WorkspaceTools> createState() => _WorkspaceToolsState();
@@ -26,9 +30,33 @@ class WorkspaceTools extends StatefulWidget {
 
 class _WorkspaceToolsState extends State<WorkspaceTools> {
   String query = '';
+  final searchText = TextEditingController();
+  final recent = <String>[];
+  String? searchGroup;
+  String? selectedReport;
+  late final profile = api.watch('me');
+
+  @override
+  void dispose() {
+    searchText.dispose();
+    super.dispose();
+  }
+
+  void searchFor(String input) {
+    final value = input.trim();
+    setState(() {
+      query = value;
+      searchGroup = null;
+      if (value.isNotEmpty) {
+        recent.remove(value);
+        recent.insert(0, value);
+      }
+    });
+  }
+
   bool unreadOnly = false;
-  DateTime selected = DateTime.now();
-  DateTime month = DateTime.now();
+  late DateTime selected = widget.clock();
+  late DateTime month = widget.clock();
   Session get session => widget.session;
   CrmRepository get api => CrmRepository(session);
 
@@ -40,15 +68,8 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
     'reports' when session.feature('reports') => reports(),
     'settings' => settings(),
     'notification-preferences' => preferences(),
-    'inbox' || 'ai' => StatePanel(
-      widget.section == 'inbox'
-          ? 'Inbox unavailable'
-          : 'AI Assistant unavailable',
-      message: 'This feature is unavailable on your CRM server.',
-      icon: widget.section == 'inbox'
-          ? Icons.mail_outline
-          : Icons.auto_awesome_outlined,
-    ),
+    'inbox' => InboxLayout(enabled: session.feature('inbox')),
+    'ai' => AssistantLayout(enabled: session.feature('ai')),
     _ => const StatePanel('Page unavailable'),
   };
 
@@ -57,15 +78,37 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
         child: TextField(
-          autofocus: true,
+          controller: searchText,
           decoration: const InputDecoration(
             hintText: 'Search CRM records…',
             prefixIcon: Icon(Icons.search),
           ),
           textInputAction: TextInputAction.search,
-          onSubmitted: (value) => setState(() => query = value.trim()),
+          onSubmitted: searchFor,
         ),
       ),
+      if (query.isEmpty && recent.isNotEmpty)
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            children: [
+              _caption('Recent'),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final value in recent.take(6))
+                    ActionChip(
+                      label: Text(value),
+                      onPressed: () {
+                        searchText.text = value;
+                        searchFor(value);
+                      },
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
       if (query.isNotEmpty)
         Expanded(
           child: ReadPanel(
@@ -80,18 +123,41 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
               return ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
-                  for (final group in groups) ...[
-                    _caption(display(group['label'])),
-                    for (final row in rowsOf(group['items']))
-                      RecordTile(
-                        title: recordTitle(row),
-                        subtitle: labelOf(row['subtitle']),
-                        onTap: () => widget.openRecord(
-                          group['resource'].toString(),
-                          row['id'],
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      spacing: 8,
+                      children: [
+                        ChoiceChip(
+                          label: const Text('All'),
+                          selected: searchGroup == null,
+                          onSelected: (_) => setState(() => searchGroup = null),
                         ),
-                      ),
-                  ],
+                        for (final group in groups)
+                          ChoiceChip(
+                            label: Text(display(group['label'])),
+                            selected: searchGroup == group['resource'],
+                            onSelected: (_) => setState(
+                              () => searchGroup = group['resource']?.toString(),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  for (final group in groups)
+                    if (searchGroup == null ||
+                        group['resource'] == searchGroup) ...[
+                      _caption(display(group['label'])),
+                      for (final row in rowsOf(group['items']))
+                        RecordTile(
+                          title: recordTitle(row),
+                          subtitle: labelOf(row['subtitle']),
+                          onTap: () => widget.openRecord(
+                            group['resource'].toString(),
+                            row['id'],
+                          ),
+                        ),
+                    ],
                 ],
               );
             },
@@ -108,7 +174,7 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
     ),
     render: (data, reload) {
       final items = rowsOf(data['data']);
-      final now = DateTime.now();
+      final now = widget.clock();
       bool today(Json row) => isSameDay(
         DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal(),
         now,
@@ -188,6 +254,7 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
       ),
       render: (data, _) {
         final events = rowsOf(data);
+        final accent = Theme.of(context).colorScheme.primary;
         List<Json> forDay(DateTime day) => events
             .where(
               (event) => isSameDay(
@@ -204,6 +271,23 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
                 firstDay: DateTime(1900),
                 lastDay: DateTime(2100),
                 focusedDay: month,
+                currentDay: widget.clock(),
+                calendarStyle: CalendarStyle(
+                  outsideDaysVisible: false,
+                  selectedDecoration: BoxDecoration(
+                    color: accent,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  todayDecoration: BoxDecoration(
+                    color: accent.withValues(alpha: .7),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  markerDecoration: BoxDecoration(
+                    color: accent,
+                    shape: BoxShape.circle,
+                  ),
+                  markersMaxCount: 1,
+                ),
                 selectedDayPredicate: (day) => isSameDay(day, selected),
                 eventLoader: forDay,
                 availableCalendarFormats: const {CalendarFormat.month: 'Month'},
@@ -249,15 +333,55 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
           icon: Icons.bar_chart_outlined,
         );
       }
+      final sources = reports
+          .map((report) => report['source']?.toString() ?? '')
+          .toSet();
+      final current = sources.contains(selectedReport)
+          ? selectedReport
+          : sources.first;
+      final visible = reports.where((row) => (row['source'] ?? '') == current);
       return ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          for (final report in reports)
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              spacing: 8,
+              children: [
+                for (final source in sources)
+                  ChoiceChip(
+                    label: Text(source.isEmpty ? 'Reports' : pretty(source)),
+                    selected: current == source,
+                    onSelected: (_) => setState(() => selectedReport = source),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          for (final report in visible.take(2))
+            SizedBox(
+              height: 265,
+              child: ReadPanel(
+                identity: report['key'],
+                load: () => api.watch(
+                  'flutter/v1/reports/${Uri.encodeComponent(report['key'].toString())}',
+                ),
+                render: (result, _) => ListView(
+                  primary: false,
+                  children: [
+                    ReportCard(
+                      result as Json,
+                      chartLayout: true,
+                      onOpen: () => widget.openReport(report['key'].toString()),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          for (final report in visible.skip(2))
             RecordTile(
               title: display(report['title']),
-              subtitle: labelOf(report['source']),
               icon: Icons.bar_chart_outlined,
-              trailing: const Icon(Icons.chevron_right),
               onTap: () => widget.openReport(report['key'].toString()),
             ),
         ],
@@ -268,21 +392,40 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
   Widget settings() => ListView(
     padding: const EdgeInsets.all(16),
     children: [
-      MetricCard(
-        'Workspace',
-        session.name,
-        subtitle: Uri.tryParse(session.server)?.host,
+      StreamBuilder<dynamic>(
+        stream: profile,
+        builder: (context, snapshot) {
+          final account = snapshot.data;
+          final name = account is Map
+              ? labelOf(account['name']) ?? session.name
+              : session.name;
+          return Reveal(
+            child: ProfileHero(
+              name: name,
+              subtitle: account is Map ? labelOf(account['email']) : null,
+            ),
+          );
+        },
       ),
       const SizedBox(height: 12),
       Surface(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Column(
           children: [
+            SwitchListTile(
+              title: const Text('Dark mode'),
+              value: Theme.of(context).brightness == Brightness.dark,
+              onChanged: (value) {
+                session.appearance(
+                  mode: value ? Brightness.dark : Brightness.light,
+                );
+                setState(() {});
+              },
+            ),
             if (session.remember)
               SwitchListTile(
                 value: session.biometric,
                 title: const Text('Biometric unlock'),
-                secondary: const Icon(Icons.fingerprint),
                 onChanged: (value) async {
                   try {
                     await session.enableBiometric(value);
@@ -293,21 +436,75 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
                 },
               ),
             ListTile(
-              title: const Text('Notification preferences'),
-              leading: const Icon(Icons.notifications_outlined),
+              title: const Text('Push notifications'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => context.push('/notification-preferences'),
-            ),
-            ListTile(
-              title: const Text('Server'),
-              subtitle: Text(session.server),
-              leading: const Icon(Icons.dns_outlined),
             ),
           ],
         ),
       ),
+      const SizedBox(height: 10),
+      Surface(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 8,
+          children: [
+            const Text(
+              'Accent color',
+              style: TextStyle(fontWeight: FontWeight.w800),
+            ),
+            Wrap(
+              spacing: 7,
+              children: [
+                for (final (label, hex, color) in const [
+                  ('Indigo', '#4F46E5', Color(0xff4f46e5)),
+                  ('Cyan', '#0891B2', Color(0xff0891b2)),
+                  ('Green', '#16A34A', Color(0xff16a34a)),
+                  ('Rose', '#E11D48', Color(0xffe11d48)),
+                  ('Amber', '#D97706', Color(0xffd97706)),
+                ])
+                  IconButton(
+                    tooltip: label,
+                    onPressed: () => session.appearance(accent: hex),
+                    icon: Icon(Icons.circle, color: color, size: 28),
+                  ),
+                IconButton(
+                  tooltip: 'Server accent',
+                  onPressed: () => session.appearance(accent: ''),
+                  icon: const Icon(Icons.restart_alt),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 10),
+      Surface(
+        child: Column(
+          spacing: 10,
+          children: [
+            _setting(
+              'Server',
+              Uri.tryParse(session.server)?.host ?? session.server,
+            ),
+            _setting(
+              'Version',
+              const String.fromEnvironment(
+                'APP_VERSION',
+                defaultValue: '1.0.0',
+              ),
+            ),
+            if (session.bootstrap['locale'] != null)
+              _setting('Language', display(session.bootstrap['locale'])),
+          ],
+        ),
+      ),
       const SizedBox(height: 12),
-      OutlinedButton.icon(
+      FilledButton.icon(
+        style: FilledButton.styleFrom(
+          backgroundColor: const Color(0xffb91c1c),
+          foregroundColor: Colors.white,
+        ),
         onPressed: () async {
           try {
             await session.logout();
@@ -316,7 +513,21 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
           }
         },
         icon: const Icon(Icons.logout),
-        label: const Text('Sign out'),
+        label: const Text('Log out'),
+      ),
+    ],
+  );
+
+  Widget _setting(String key, String value) => Row(
+    spacing: 10,
+    children: [
+      Expanded(child: Text(key)),
+      Expanded(
+        child: Text(
+          value,
+          textAlign: TextAlign.end,
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
       ),
     ],
   );
@@ -330,6 +541,19 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
       return ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          if (session.feature('push'))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Surface(
+                padding: EdgeInsets.zero,
+                child: ListTile(
+                  title: const Text('Push notifications'),
+                  leading: const Icon(Icons.notifications_outlined),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: session.showPushPrompt,
+                ),
+              ),
+            ),
           Surface(
             padding: EdgeInsets.zero,
             child: ListTile(
@@ -357,40 +581,44 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
               },
             ),
           ),
-          _caption('Events'),
-          for (final event in events.entries)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Surface(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      display(event.value['name']),
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
+          const SizedBox(height: 12),
+          const _PreferenceRow('Event', [
+            Text('Push', textAlign: TextAlign.center),
+            Text('Email', textAlign: TextAlign.center),
+          ]),
+          Surface(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Column(
+              children: [
+                for (final event in events.entries)
+                  _PreferenceRow(display(event.value['name']), [
                     for (final channel in ['push', 'email'])
                       if (event.value[channel] is bool)
-                        SwitchListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(pretty(channel)),
-                          value: event.value[channel] == true,
-                          onChanged: (value) => write(
-                            'flutter/v1/notification-preferences',
-                            reload,
-                            method: 'PUT',
-                            data: {
-                              'events': {
-                                event.key: {channel: value},
-                              },
-                            },
+                        Semantics(
+                          label:
+                              '${pretty(channel)} for ${display(event.value['name'])}',
+                          child: FittedBox(
+                            child: Switch(
+                              value: event.value[channel] == true,
+                              onChanged: (value) => write(
+                                'flutter/v1/notification-preferences',
+                                reload,
+                                method: 'PUT',
+                                data: {
+                                  'events': {
+                                    event.key: {channel: value},
+                                  },
+                                },
+                              ),
+                            ),
                           ),
-                        ),
-                  ],
-                ),
-              ),
+                        )
+                      else
+                        const SizedBox.shrink(),
+                  ]),
+              ],
             ),
+          ),
         ],
       );
     },
@@ -418,7 +646,7 @@ Widget reportPage(CrmRepository api, String? key) {
     load: () => api.watch('flutter/v1/reports/${Uri.encodeComponent(key)}'),
     render: (data, _) => ListView(
       padding: const EdgeInsets.all(16),
-      children: [ReportCard(data as Json)],
+      children: [ReportCard(data as Json, chartLayout: true)],
     ),
   );
 }
@@ -526,7 +754,15 @@ class _QuietHoursState extends State<_QuietHours> {
 }
 
 class TaskTimer extends StatefulWidget {
-  const TaskTimer({required this.session, required this.id, super.key});
+  const TaskTimer({
+    required this.session,
+    required this.id,
+    this.title,
+    this.clock = DateTime.now,
+    super.key,
+  });
+  final String? title;
+  final DateTime Function() clock;
   final Session session;
   final String id;
 
@@ -535,7 +771,13 @@ class TaskTimer extends StatefulWidget {
 }
 
 class _TaskTimerState extends State<TaskTimer> {
-  DateTime? startedAt;
+  late final ticks = Stream<int>.periodic(const Duration(seconds: 1), (i) => i);
+
+  Json? get running {
+    final value = widget.session.taskTimer;
+    return value?['task_id']?.toString() == widget.id ? value : null;
+  }
+
   bool busy = false;
 
   Future<void> updateTimer(bool start) async {
@@ -545,11 +787,9 @@ class _TaskTimerState extends State<TaskTimer> {
           'flutter/v1/tasks/${Uri.encodeComponent(widget.id)}/timer/${start ? 'start' : 'stop'}';
       final response = await widget.session.call(path, method: 'POST') as Json;
       if (!mounted) return;
-      setState(() {
-        startedAt = start
-            ? DateTime.tryParse(response['started_at']?.toString() ?? '')
-            : null;
-      });
+      widget.session.trackTask(
+        start ? {...response, 'title': widget.title} : null,
+      );
       toast(context, start ? 'Timer started' : 'Timer stopped');
     } catch (error) {
       if (mounted) toast(context, errorText(error));
@@ -560,7 +800,21 @@ class _TaskTimerState extends State<TaskTimer> {
 
   @override
   Widget build(BuildContext context) {
-    final started = startedAt;
+    final current = running;
+    final started = DateTime.tryParse(current?['started_at']?.toString() ?? '');
+    String elapsed() {
+      final seconds = widget
+          .clock()
+          .difference(started!)
+          .inSeconds
+          .clamp(0, 359999);
+      return [
+        seconds ~/ 3600,
+        seconds ~/ 60 % 60,
+        seconds % 60,
+      ].map((part) => part.toString().padLeft(2, '0')).join(':');
+    }
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -574,20 +828,38 @@ class _TaskTimerState extends State<TaskTimer> {
         children: [
           const Icon(Icons.timer_outlined, color: Colors.white),
           Expanded(
-            child: Text(
-              started == null
-                  ? 'Task timer'
-                  : 'Tracking since ${TimeOfDay.fromDateTime(started.toLocal()).format(context)}',
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w700,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 2,
+              children: [
+                Text(
+                  started == null
+                      ? 'Task timer'
+                      : 'Tracking · ${current?['title'] ?? 'Task'}',
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+                if (started != null)
+                  StreamBuilder<int>(
+                    stream: ticks,
+                    builder: (_, _) => Text(
+                      elapsed(),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 26,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
           IconButton(
             tooltip: 'Start timer',
             color: Colors.white,
-            onPressed: busy || started != null ? null : () => updateTimer(true),
+            onPressed: busy || widget.session.taskTimer != null
+                ? null
+                : () => updateTimer(true),
             icon: const Icon(Icons.play_arrow_rounded),
           ),
           IconButton(
@@ -600,4 +872,28 @@ class _TaskTimerState extends State<TaskTimer> {
       ),
     );
   }
+}
+
+class _PreferenceRow extends StatelessWidget {
+  const _PreferenceRow(this.label, this.columns);
+  final String label;
+  final List<Widget> columns;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 5),
+    child: Row(
+      spacing: 6,
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+          ),
+        ),
+        for (final item in columns)
+          SizedBox(width: 50, height: 34, child: Center(child: item)),
+      ],
+    ),
+  );
 }
