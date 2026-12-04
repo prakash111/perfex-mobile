@@ -807,7 +807,8 @@ class _ContactDetailState extends State<ContactDetail> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 cell('Customer portal', model['portal']),
-                if (model['portal_email_verified'] == false) const Text('Email not verified'),
+                if (model['portal_email_verified'] == false)
+                  const Text('Email not verified'),
                 if (model['can_send_portal_verification'] == true)
                   TextButton(
                     onPressed: sendingVerification ? null : sendVerification,

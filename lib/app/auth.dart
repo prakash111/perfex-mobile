@@ -326,15 +326,19 @@ class _AuthState extends State<AuthScreen> {
                   Center(
                     child: TweenAnimationBuilder<double>(
                       tween: Tween(begin: 0, end: 1),
-                      duration: reduceMotion ? Duration.zero : const Duration(milliseconds: 750),
+                      duration: reduceMotion
+                          ? Duration.zero
+                          : const Duration(milliseconds: 750),
                       builder: (context, phase, child) => OrbitArtwork(
                         phase: phase,
                         child: DecoratedBox(
                           decoration: BoxDecoration(
-                            gradient: RadialGradient(colors: [
-                              zoomViolet.withValues(alpha: .17 * phase),
-                              Colors.transparent,
-                            ]),
+                            gradient: RadialGradient(
+                              colors: [
+                                zoomViolet.withValues(alpha: .17 * phase),
+                                Colors.transparent,
+                              ],
+                            ),
                           ),
                           child: child,
                         ),
@@ -360,9 +364,19 @@ class _AuthState extends State<AuthScreen> {
                         child: Column(
                           spacing: 8,
                           children: [
-                            Text(session.name, textAlign: TextAlign.center, style: text.headlineSmall?.copyWith(color: zoomText)),
+                            Text(
+                              session.name,
+                              textAlign: TextAlign.center,
+                              style: text.headlineSmall?.copyWith(
+                                color: zoomText,
+                              ),
+                            ),
                             if (tagline.isNotEmpty)
-                              Text(tagline, textAlign: TextAlign.center, style: const TextStyle(color: zoomMuted)),
+                              Text(
+                                tagline,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(color: zoomMuted),
+                              ),
                             const SizedBox(
                               width: 132,
                               child: LinearProgressIndicator(
@@ -373,18 +387,26 @@ class _AuthState extends State<AuthScreen> {
                               ),
                             ),
                             if (slowConnection) ...[
-                              const Text('Still connecting…', style: TextStyle(color: zoomText)),
+                              const Text(
+                                'Still connecting…',
+                                style: TextStyle(color: zoomText),
+                              ),
                               Wrap(
                                 alignment: WrapAlignment.center,
                                 children: [
                                   TextButton(
-                                    onPressed: busy ? null : () => run(() async {
-                                      setState(trackConnection);
-                                      await session.retry();
-                                    }),
+                                    onPressed: busy
+                                        ? null
+                                        : () => run(() async {
+                                            setState(trackConnection);
+                                            await session.retry();
+                                          }),
                                     child: const Text('Retry'),
                                   ),
-                                  TextButton(onPressed: changeServer, child: const Text('Change server')),
+                                  TextButton(
+                                    onPressed: changeServer,
+                                    child: const Text('Change server'),
+                                  ),
                                 ],
                               ),
                             ],
@@ -411,9 +433,17 @@ class _AuthState extends State<AuthScreen> {
                             spacing: 8,
                             children: [
                               OrbitArtwork(
-                                child: Center(child: workspaceMark(compact ? 40 : 72)),
+                                child: Center(
+                                  child: workspaceMark(compact ? 40 : 72),
+                                ),
                               ),
-                              Text(session.name, textAlign: TextAlign.center, style: compact ? text.titleLarge : text.headlineMedium),
+                              Text(
+                                session.name,
+                                textAlign: TextAlign.center,
+                                style: compact
+                                    ? text.titleLarge
+                                    : text.headlineMedium,
+                              ),
                               if (tagline.isNotEmpty && !compact)
                                 Text(tagline, textAlign: TextAlign.center),
                               Surface(
@@ -422,7 +452,8 @@ class _AuthState extends State<AuthScreen> {
                                   child: Form(
                                     key: credentials,
                                     child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
                                       spacing: 10,
                                       children: [
                                         ...loginFields(context),
@@ -440,7 +471,12 @@ class _AuthState extends State<AuthScreen> {
                       if (compact)
                         Padding(
                           padding: const EdgeInsets.fromLTRB(18, 4, 18, 4),
-                          child: GradientButton('Sign in', signIn, busy: busy, complete: accepted),
+                          child: GradientButton(
+                            'Sign in',
+                            signIn,
+                            busy: busy,
+                            complete: accepted,
+                          ),
                         ),
                     ],
                   ),
@@ -473,13 +509,18 @@ class _AuthState extends State<AuthScreen> {
     children: [
       GradientButton('Sign in', signIn, busy: busy, complete: accepted),
       OutlinedButton.icon(
-        onPressed: busy ? null : () => run(() async {
-          if (session.biometric) {
-            await session.unlock();
-          } else {
-            toast(context, 'Sign in, then enable fingerprint unlock in Settings.');
-          }
-        }),
+        onPressed: busy
+            ? null
+            : () => run(() async {
+                if (session.biometric) {
+                  await session.unlock();
+                } else {
+                  toast(
+                    context,
+                    'Sign in, then enable fingerprint unlock in Settings.',
+                  );
+                }
+              }),
         icon: const Icon(Icons.fingerprint),
         label: const Text('Use fingerprint'),
       ),

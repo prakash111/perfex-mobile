@@ -36,7 +36,9 @@ Uri serverUri(String input) {
   final base = uri.toString().replaceFirst(RegExp(r'/+$'), '');
   return Uri.parse(
     base.replaceFirst(
-      RegExp(r'/api(?:/flutter/v1(?:/bootstrap(?:/public)?|/mobile/config)?)?$'),
+      RegExp(
+        r'/api(?:/flutter/v1(?:/bootstrap(?:/public)?|/mobile/config)?)?$',
+      ),
       '',
     ),
   );
@@ -170,7 +172,8 @@ class Session extends ChangeNotifier {
       (brand['app_name'] as String?) ??
       (brand['name'] as String?) ??
       const String.fromEnvironment('APP_NAME', defaultValue: 'Perfex CRM');
-  String get tagline => (brand['tagline'] as String?)?.trim() ?? 'Connect to your workspace';
+  String get tagline =>
+      (brand['tagline'] as String?)?.trim() ?? 'Connect to your workspace';
   Uri? get logo {
     final value = brand['logo_url'];
     if (value is! String || value.isEmpty || server.isEmpty) return null;
@@ -210,7 +213,11 @@ class Session extends ChangeNotifier {
       );
       final data = result.data;
       if (data != null && data['app_name'] is String) {
-        await _saveBrand(base, {...brand, ...data, 'accent': data['primary_color']});
+        await _saveBrand(base, {
+          ...brand,
+          ...data,
+          'accent': data['primary_color'],
+        });
       }
     } on DioException catch (error) {
       if (error.response?.statusCode == 404) {

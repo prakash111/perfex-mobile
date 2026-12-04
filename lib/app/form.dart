@@ -367,7 +367,8 @@ class _FormState extends State<RecordForm> {
         onChanged: change,
       );
     } else if (['source', 'source_id'].contains(f['attribute']) &&
-        choices.isNotEmpty && choices.length <= 6) {
+        choices.isNotEmpty &&
+        choices.length <= 6) {
       result = FormField<dynamic>(
         initialValue: value,
         validator: requiredValue,
@@ -390,7 +391,8 @@ class _FormState extends State<RecordForm> {
                   ),
               ],
             ),
-            if (error != null || state.hasError) Text(error ?? state.errorText!),
+            if (error != null || state.hasError)
+              Text(error ?? state.errorText!),
           ],
         ),
       );
@@ -419,7 +421,8 @@ class _FormState extends State<RecordForm> {
         decoration,
         requiredValue,
         change,
-        (query) async => options.where((option) => matchesOption(option, query)).toList(),
+        (query) async =>
+            options.where((option) => matchesOption(option, query)).toList(),
         storeLabel: false,
         accountCurrency: format == 'currency' || f['attribute'] == 'currency'
             ? (session.bootstrap['currency'] ?? '').toString()

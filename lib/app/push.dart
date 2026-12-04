@@ -70,12 +70,18 @@ class MobilePush {
     final events = <String, Json>{};
     for (final entry in current.entries) {
       final category = pushCategory(entry.key);
-      if (category != null && categories.containsKey(category) && entry.value['push'] is bool) {
+      if (category != null &&
+          categories.containsKey(category) &&
+          entry.value['push'] is bool) {
         events[entry.key] = {'push': categories[category]};
       }
     }
     if (events.isNotEmpty) {
-      await session.call('flutter/v1/notification-preferences', method: 'PUT', data: {'events': events});
+      await session.call(
+        'flutter/v1/notification-preferences',
+        method: 'PUT',
+        data: {'events': events},
+      );
     }
   }
 
@@ -230,7 +236,8 @@ String? pushCategory(String event) {
   if (event.contains('mention')) return 'Mentions';
   if (event.startsWith('ticket-')) return 'Tickets';
   if (event.contains('payment')) return 'Payments';
-  if (event.startsWith('task-') || event.startsWith('portal-task-')) return 'Tasks';
+  if (event.startsWith('task-') || event.startsWith('portal-task-'))
+    return 'Tasks';
   return null;
 }
 
@@ -304,7 +311,8 @@ class _PushPermissionState extends State<PushPermissionScreen> {
         toast(context, 'Notifications are off for this device.');
       }
     } catch (_) {
-      if (mounted) toast(context, 'Couldn’t save notification settings. Try again.');
+      if (mounted)
+        toast(context, 'Couldn’t save notification settings. Try again.');
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -332,16 +340,22 @@ class _PushPermissionState extends State<PushPermissionScreen> {
                       SwitchListTile(
                         title: Text(entry.key),
                         value: entry.value,
-                        onChanged: busy ? null : (value) => setState(() {
-                          categories[entry.key] = value;
-                          edited[entry.key] = value;
-                        }),
+                        onChanged: busy
+                            ? null
+                            : (value) => setState(() {
+                                categories[entry.key] = value;
+                                edited[entry.key] = value;
+                              }),
                       ),
                   ],
                 ),
               ),
               const SizedBox(height: 14),
-              GradientButton('Allow notifications', () => finish(enable: true), busy: busy),
+              GradientButton(
+                'Allow notifications',
+                () => finish(enable: true),
+                busy: busy,
+              ),
               TextButton(
                 onPressed: busy ? null : () => finish(enable: false),
                 child: const Text('Not now'),

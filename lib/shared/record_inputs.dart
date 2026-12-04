@@ -142,10 +142,12 @@ class _SearchRecordState extends State<SearchRecordSheet> {
     try {
       final items = await widget.load(query.trim());
       final currency = widget.accountCurrency;
-      final ordered = currency == null ? items : [
-        ...items.where((row) => optionValue(row) == currency),
-        ...items.where((row) => optionValue(row) != currency),
-      ];
+      final ordered = currency == null
+          ? items
+          : [
+              ...items.where((row) => optionValue(row) == currency),
+              ...items.where((row) => optionValue(row) != currency),
+            ];
       if (!mounted || request != generation) return;
       setState(() {
         rows = ordered;
@@ -205,11 +207,18 @@ class _SearchRecordState extends State<SearchRecordSheet> {
                 children: [
                   const Text('Popular'),
                   for (final row in widget.currencyOptions.where(
-                    (row) => const {'USD', 'EUR', 'GBP', 'INR'}.contains(optionValue(row)),
+                    (row) => const {
+                      'USD',
+                      'EUR',
+                      'GBP',
+                      'INR',
+                    }.contains(optionValue(row)),
                   ))
                     ChoiceChip(
                       label: Text(optionValue(row).toString()),
-                      selected: optionValue(selection ?? widget.selected) == optionValue(row),
+                      selected:
+                          optionValue(selection ?? widget.selected) ==
+                          optionValue(row),
                       onSelected: (_) => setState(() => selection = row),
                     ),
                 ],
@@ -243,7 +252,9 @@ class _SearchRecordState extends State<SearchRecordSheet> {
                             : '$code · ${row['dial_code']}';
                         return ListTile(
                           title: Text(optionLabel(row)),
-                          subtitle: description == null ? null : Text(description),
+                          subtitle: description == null
+                              ? null
+                              : Text(description),
                           selected: checked,
                           trailing: checked
                               ? const Icon(
@@ -270,7 +281,9 @@ class _SearchRecordState extends State<SearchRecordSheet> {
                     onPressed: selection == null
                         ? null
                         : () => Navigator.pop(context, selection),
-                    child: Text(widget.accountCurrency == null ? 'Select' : 'Done'),
+                    child: Text(
+                      widget.accountCurrency == null ? 'Select' : 'Done',
+                    ),
                   ),
                 ),
               ],
