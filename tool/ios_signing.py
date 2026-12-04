@@ -108,7 +108,7 @@ def prepare():
         f'\n\t\t\t\t"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "{identity}";'
         f'\n\t\t\t\tCODE_SIGN_STYLE = Manual;'
         f'\n\t\t\t\tDEVELOPMENT_TEAM = {team};'
-        f'\n\t\t\t\tPROVISIONING_PROFILE = "{uuid}";'
+        f'\n\t\t\t\tPROVISIONING_PROFILE_SPECIFIER = "{uuid}";'
     )
     source, count = target.subn(lambda match: settings + match[1], PROJECT.read_text(encoding="utf-8"))
     if count != 3:
