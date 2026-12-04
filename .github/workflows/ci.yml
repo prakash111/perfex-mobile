@@ -21,6 +21,7 @@ jobs:
         with:
           flutter-version-file: .fvmrc
           cache: true
+      - run: python3 -m unittest discover -s tool -p test_ios_signing.py
       - run: flutter pub get --enforce-lockfile
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze

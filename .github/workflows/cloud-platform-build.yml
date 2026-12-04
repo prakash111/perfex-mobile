@@ -16,6 +16,15 @@ on:
       accent_color: {description: 'Accent as #RRGGBB', type: string, required: true}
       logo_url: {description: Public HTTPS PNG URL, type: string, required: true}
       version: {description: Version MAJOR.MINOR.PATCH+BUILD, type: string, required: true}
+      ios_signing:
+        description: iOS signing source
+        type: choice
+        default: unsigned
+        options: [unsigned, default, uploaded]
+      ios_signing_namespace:
+        description: One-time uploaded iOS signing credential reference
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -39,6 +48,21 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      - name: Validate signing inputs
+        env:
+          IOS_SIGNING: ${{ inputs.ios_signing }}
+          SIGNING_NAMESPACE: ${{ inputs.ios_signing_namespace }}
+        run: |
+          set -euo pipefail
+          if [[ "$IOS_SIGNING" == unsigned && -z "$SIGNING_NAMESPACE" ]]; then exit 0; fi
+          [[ "$BUILD_PLATFORM" == ios && "$GITHUB_REF" == refs/heads/main ]] || exit 1
+          if [[ "$IOS_SIGNING" == default ]]; then
+            [[ -z "$SIGNING_NAMESPACE" ]]
+          else
+            [[ "$IOS_SIGNING" == uploaded && "$BUILD_ID" =~ ^perfex-[a-f0-9]{32}$ ]]
+            key_id="${BUILD_ID#perfex-}"
+            [[ "$SIGNING_NAMESPACE" == "${key_id^^}" ]]
+          fi
       - run: python3 tool/branding.py
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
@@ -47,7 +71,7 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: flutter test
   ios:
-    if: inputs.platform == 'ios'
+    if: inputs.platform == 'ios' && inputs.ios_signing == 'unsigned'
     needs: test
     runs-on: macos-latest
     steps:
@@ -73,6 +97,51 @@ jobs:
         with:
           name: perfex-${{ inputs.build_id }}-ios
           path: build/distribution/
+          if-no-files-found: error
+          retention-days: 3
+  ios-signed:
+    if: inputs.platform == 'ios' && inputs.ios_signing != 'unsigned' && github.ref == 'refs/heads/main'
+    needs: test
+    runs-on: macos-latest
+    environment: ios-release
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: python3 tool/branding.py --artwork
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: dart run flutter_launcher_icons -f "$RUNNER_TEMP/branding.yaml"
+      - name: Install iOS signing credentials
+        env:
+          IOS_SIGNING: ${{ inputs.ios_signing }}
+          SIGNING_NAMESPACE: ${{ inputs.ios_signing_namespace }}
+          DEFAULT_CERTIFICATE: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+          DEFAULT_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          DEFAULT_PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+          UPLOADED_CERTIFICATE: ${{ secrets[format('PERFEX_IOS_{0}_CERTIFICATE', inputs.ios_signing_namespace)] }}
+          UPLOADED_PASSWORD: ${{ secrets[format('PERFEX_IOS_{0}_PASSWORD', inputs.ios_signing_namespace)] }}
+          UPLOADED_PROFILE: ${{ secrets[format('PERFEX_IOS_{0}_PROFILE', inputs.ios_signing_namespace)] }}
+        run: python3 tool/ios_signing.py prepare
+      - name: Build and verify signed iOS IPA
+        run: |
+          set -euo pipefail
+          flutter build ipa --release --build-name="${VERSION%+*}" --build-number="${VERSION##*+}" \
+            --export-options-plist="$RUNNER_TEMP/perfex-ios-signing/ExportOptions.plist" \
+            --dart-define="APP_NAME=$APP_NAME" --dart-define="SERVER_URL=$SERVER_URL" \
+            --dart-define="ACCENT_COLOR=$ACCENT_COLOR" --dart-define="APP_VERSION=$VERSION"
+          python3 tool/ios_signing.py verify
+      - name: Remove temporary iOS signing credentials
+        if: always()
+        run: python3 tool/ios_signing.py cleanup
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: perfex-${{ inputs.build_id }}-ios
+          path: build/distribution/perfex-ios-signed.ipa
           if-no-files-found: error
           retention-days: 3
   windows:
