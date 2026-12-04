@@ -211,7 +211,7 @@ void main() {
             body: ContactDetail(
               id: '17',
               api: CrmRepository(session),
-              edit: (_) async {},
+              edit: (_, _) async {},
               create: (_, _) async {},
               open: (_, _) {},
               deleted: () {},

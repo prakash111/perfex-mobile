@@ -116,10 +116,11 @@ class _WorkspaceState extends State<Workspace> {
     Json? row,
     VoidCallback reload, {
     Json prefill = const {},
+    List<Json>? fieldsOverride,
   }) async {
     final repository = GenericResourceRepository(api, resource);
     try {
-      final fields = await repository.fields(row != null);
+      final fields = fieldsOverride ?? await repository.fields(row != null);
       if (!mounted) return;
       final label = createLabel(resource);
       final saved = await Navigator.push<bool>(
@@ -136,8 +137,9 @@ class _WorkspaceState extends State<Workspace> {
       );
       if (saved == true && mounted) {
         reload();
-        if (resource == 'contacts' || prefill.isNotEmpty)
+        if (resource == 'contacts' || prefill.isNotEmpty) {
           toast(context, '$label saved');
+        }
       }
     } catch (error) {
       if (mounted) toast(context, errorText(error));
@@ -842,7 +844,7 @@ class _WorkspaceState extends State<Workspace> {
         key: ValueKey(record),
         id: record!,
         api: api,
-        edit: (row) => edit('contacts', row, () {}),
+        edit: (row, fields) => edit('contacts', row, () {}, fieldsOverride: fields),
         create: (resource, values) =>
             edit(resource, null, () {}, prefill: values),
         open: open,

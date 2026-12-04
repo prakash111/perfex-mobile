@@ -66,7 +66,12 @@ class RecordForm extends StatefulWidget {
 class _FormState extends State<RecordForm> {
   late final original = schemaValues(widget.fields, widget.row ?? {});
   late final Json values = jsonDecode(
-    jsonEncode({...?widget.row, ...widget.prefill}),
+    jsonEncode({
+      if (creating && contact && session.bootstrap['staff'] != null)
+        'user_id': session.bootstrap['staff'],
+      ...?widget.row,
+      ...widget.prefill,
+    }),
   );
   late final sections = formSections();
   late final forms = [for (final _ in sections) GlobalKey<FormState>()];
@@ -564,16 +569,27 @@ class _FormState extends State<RecordForm> {
     );
   }
 
+  Object? relationValue(Json field, Json values) {
+    final attribute = field['attribute'].toString();
+    final value = values[attribute];
+    if (field['type'] != 'reference' || value is Map || !attribute.endsWith('_id')) return value;
+    final related = values[attribute.substring(0, attribute.length - 3)];
+    if (related is Map && optionValue(related)?.toString() == optionValue(value)?.toString()) return related;
+    return value;
+  }
+
   String? relationResource(Json field, List<Json> schema, Object? parent) {
     String? resource = field['related_resource']?.toString();
-    if (field['attribute'] == 'user_id' || field['attribute'] == 'owner_id')
+    if (field['attribute'] == 'user_id' || field['attribute'] == 'owner_id') {
       return 'users';
+    }
     for (final sibling in schema.where(
       (item) => item['attribute'] == field['depends_on'],
     )) {
       for (final option in sibling['options'] ?? []) {
-        if (option['value'] == parent)
+        if (option['value']?.toString() == parent?.toString()) {
           resource = option['related_resource']?.toString() ?? resource;
+        }
       }
     }
     return resource;
@@ -587,8 +603,9 @@ class _FormState extends State<RecordForm> {
         )
         .firstOrNull;
     if (match != null) return optionLabel(match);
-    if (value is Map && optionLabel(value) != optionValue(value)?.toString())
+    if (value is Map && optionLabel(value) != optionValue(value)?.toString()) {
       return optionLabel(value);
+    }
     return value is String && int.tryParse(value) == null
         ? value
         : 'Select a record';
@@ -803,7 +820,7 @@ class _FormState extends State<RecordForm> {
       if (visible(f, map) && f['read_only'] != true)
         field(
           f,
-          map[f['attribute']],
+          relationValue(f, map),
           (v) {
             map[f['attribute']] = v;
             for (final sibling in scope ?? schema) {

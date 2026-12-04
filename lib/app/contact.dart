@@ -24,7 +24,7 @@ class ContactDetail extends StatefulWidget {
   });
   final String id;
   final CrmRepository api;
-  final Future<void> Function(Json row) edit;
+  final Future<void> Function(Json row, List<Json>? fields) edit;
   final ContactCreate create;
   final void Function(String resource, Object? id) open;
   final VoidCallback deleted;
@@ -200,8 +200,9 @@ class _ContactDetailState extends State<ContactDetail> {
   }
 
   Future<void> unlinkCompany(Json row) async {
-    if (!await confirm('Unlink ${optionLabel(row)}?', 'Unlink') || !mounted)
+    if (!await confirm('Unlink ${optionLabel(row)}?', 'Unlink') || !mounted) {
       return;
+    }
     final key = optionValue(row).toString();
     setState(() => hiddenCompanies.add(key));
     await mutate('Company unlinked', () async {
@@ -236,21 +237,30 @@ class _ContactDetailState extends State<ContactDetail> {
       await activity(row: row);
       return;
     }
+    if (action == 'pin') {
+      final pinned = row['pinned'] != true;
+      await mutate(pinned ? 'Note pinned' : 'Note unpinned', () async {
+        await session.call('$path/notes/${row['id']}', method: 'PATCH', data: {'pinned': pinned});
+      });
+      return;
+    }
     if (!await confirm('Delete this note?', 'Delete') || !mounted) return;
     await mutate('Note deleted', () async {
       await session.call('$path/notes/${row['id']}', method: 'DELETE');
     });
   }
 
-  Future<void> upload() => mutate('', () async {
+  Future<void> upload(int limit) => mutate('', () async {
     final document = await _documents.invokeMapMethod<String, dynamic>('pick');
     if (document == null || !mounted) return;
+    final bytes = document['bytes'] as Uint8List;
+    if (bytes.length > limit) throw FormatException('The CRM accepts files up to ${(limit / 1024).floor()} KB.');
     await session.call(
       '$path/attachments',
       method: 'POST',
       data: {
         'uploads[]': MultipartFile.fromBytes(
-          document['bytes'] as Uint8List,
+          bytes,
           filename: document['name'] as String,
         ),
       },
@@ -279,8 +289,9 @@ class _ContactDetailState extends State<ContactDetail> {
 
   Future<void> fileAction(String action, Json row) async {
     if (action == 'delete' &&
-        (!await confirm('Delete this file?', 'Delete') || !mounted))
+        (!await confirm('Delete this file?', 'Delete') || !mounted)) {
       return;
+    }
     await mutate(
       action == 'delete' ? 'File deleted' : 'File visibility updated',
       () async {
@@ -315,14 +326,14 @@ class _ContactDetailState extends State<ContactDetail> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
           children: [
-            header(model, row, web),
+            header(model, row),
             const SizedBox(height: 10),
             ...stats(model),
             const SizedBox(height: 10),
             choiceRow(
               [
-                for (final item in _tabs)
-                  if (available.contains(item.toLowerCase())) item,
+                for (final key in available)
+                  if (_tabs.where((item) => item.toLowerCase() == key).firstOrNull case final String title) title,
               ],
               shown,
               changeTab,
@@ -331,11 +342,11 @@ class _ContactDetailState extends State<ContactDetail> {
             const SizedBox(height: 10),
             ...switch (shown) {
               'Tasks' => tasks(row),
-              'Sales' => sales(row),
-              'Billing' => billing(row, web),
+              'Sales' => sales(model, row),
+              'Billing' => billing(model, web),
               'Support' => support(row),
-              'Files' => files(update, web),
-              'Conversations' => conversations(web),
+              'Files' => files(update, (model['max_file_bytes'] as num?)?.toInt() ?? 25000000, web),
+              'Conversations' => conversations(model, web),
               _ => overview(model, row, web),
             },
           ],
@@ -344,7 +355,7 @@ class _ContactDetailState extends State<ContactDetail> {
     },
   );
 
-  Widget header(Json model, Json row, String web) {
+  Widget header(Json model, Json row) {
     final emailAddress = labelOf(row['email']);
     final permissions = model['can_update'] == true;
     return Column(
@@ -378,7 +389,7 @@ class _ContactDetailState extends State<ContactDetail> {
               onSelected: (action) async {
                 switch (action) {
                   case 'edit':
-                    await widget.edit(row);
+                    await editContact(model, row);
                     if (mounted) setState(() => revision++);
                   case 'deal':
                     await widget.create('deals', {
@@ -395,8 +406,14 @@ class _ContactDetailState extends State<ContactDetail> {
                           _PortalAccess(api: widget.api, path: '$path/portal'),
                     );
                     if (mounted) setState(() => revision++);
-                  case 'web':
-                    await mutate('', () => openLink(web), reload: false);
+                  case 'layout':
+                    await showModalBottomSheet<void>(
+                      context: context, isScrollControlled: true, showDragHandle: true, useSafeArea: true,
+                      builder: (_) => _ContactLayout(api: widget.api, path: '$path/layout'),
+                    );
+                    if (mounted) setState(() => revision++);
+                  case 'impersonate':
+                    await mutate('', () => openLink(model['impersonate_url'].toString()), reload: false);
                   case 'delete':
                     await delete();
                 }
@@ -419,9 +436,11 @@ class _ContactDetailState extends State<ContactDetail> {
                   ),
                 if (model['can_customize'] == true)
                   const PopupMenuItem(
-                    value: 'web',
-                    child: Text('Customize page in web CRM'),
+                    value: 'layout',
+                    child: Text('Customize page'),
                   ),
+                if (model['impersonate_url'] != null)
+                  const PopupMenuItem(value: 'impersonate', child: Text('Login as contact')),
                 if (model['can_delete'] == true)
                   const PopupMenuItem(
                     value: 'delete',
@@ -436,36 +455,32 @@ class _ContactDetailState extends State<ContactDetail> {
     );
   }
 
+  Future<void> editContact(Json model, Json row) async {
+    final fields = model['edit_fields'] == null ? null : rowsOf(model['edit_fields']);
+    await widget.edit(row, fields);
+  }
+
   List<Widget> stats(Json model) {
-    final currency =
-        model['currency']?.toString() ??
-        session.bootstrap['currency']?.toString();
-    final metrics = model['stats'] as Map? ?? const {};
+    final currency = model['currency']?.toString() ?? session.bootstrap['currency']?.toString();
+    final metrics = (model['stats'] as Map? ?? const {}).entries.toList();
+    const labels = {'outstanding': 'Outstanding', 'paid': 'Paid this year', 'deals': 'Open deals', 'tickets': 'Open tickets'};
     return [
-      for (final group in [
-        [('Outstanding', 'outstanding'), ('Paid this year', 'paid')],
-        [('Open deals', 'deals'), ('Open tickets', 'tickets')],
-      ])
-        if (group.any((entry) => metrics.containsKey(entry.$2)))
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Row(
-              spacing: 8,
-              children: [
-                for (final (label, key) in group)
-                  Expanded(
-                    child: metrics.containsKey(key)
-                        ? MetricCard(
-                            currency != null && key != 'tickets'
-                                ? '$label ($currency)'
-                                : label,
-                            display(metrics[key]),
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-              ],
-            ),
+      for (var index = 0; index < metrics.length; index += 2)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(
+            spacing: 8,
+            children: [
+              for (final entry in metrics.skip(index).take(2))
+                Expanded(child: MetricCard(
+                  currency != null && entry.key != 'tickets'
+                      ? '${labels[entry.key]} ($currency)' : labels[entry.key] ?? pretty(entry.key.toString()),
+                  display(entry.value),
+                )),
+              if (index == metrics.length - 1) const Expanded(child: SizedBox.shrink()),
+            ],
           ),
+        ),
     ];
   }
 
@@ -529,8 +544,8 @@ class _ContactDetailState extends State<ContactDetail> {
         ?labelOf(row[key]),
       ?labelOf(model['country'] ?? row['country']),
     ].join(', ');
-    return [
-      if (model['companies'] == true) ...[
+    final panels = <String, List<Widget>>{
+      if (model['companies'] == true) 'companies::companies': [
         heading(
           'Companies',
           label: 'Link company',
@@ -581,6 +596,7 @@ class _ContactDetailState extends State<ContactDetail> {
           ],
         ),
       ],
+      'core::activity-log': [
       heading(
         'Activity',
         label: 'Log activity',
@@ -600,6 +616,8 @@ class _ContactDetailState extends State<ContactDetail> {
             ),
         ],
       ),
+      ],
+      'core::pinned-note': [
       heading('Notes'),
       rows(
         'notes',
@@ -610,7 +628,7 @@ class _ContactDetailState extends State<ContactDetail> {
               title: recordTitle(note),
               subtitle: labelOf(note['subtitle']),
               icon: Icons.note_outlined,
-              trailing: note['can_update'] == true || note['can_delete'] == true
+              trailing: note['can_update'] == true || note['can_delete'] == true || note['can_pin'] == true
                   ? PopupMenuButton<String>(
                       tooltip: 'Note actions',
                       onSelected: (action) =>
@@ -621,6 +639,8 @@ class _ContactDetailState extends State<ContactDetail> {
                             value: 'edit',
                             child: Text('Edit note'),
                           ),
+                        if (note['can_pin'] == true)
+                          PopupMenuItem(value: 'pin', child: Text(note['pinned'] == true ? 'Unpin note' : 'Pin note')),
                         if (note['can_delete'] == true)
                           const PopupMenuItem(
                             value: 'delete',
@@ -632,14 +652,16 @@ class _ContactDetailState extends State<ContactDetail> {
             ),
         ],
       ),
+      ],
       if ((model['tabs'] as List? ?? const []).contains('conversations'))
-        ...conversations(web),
+        'messaging::conversations': conversations(model, web),
+      'core::details': [
       heading(
         'Details',
         label: 'Edit',
         action: update
             ? () async {
-                await widget.edit(row);
+                await editContact(model, row);
                 if (mounted) setState(() => revision++);
               }
             : null,
@@ -671,12 +693,17 @@ class _ContactDetailState extends State<ContactDetail> {
             cell('Locale', model['locale'] ?? 'Workspace default'),
             for (final field in rowsOf(model['detail_fields']))
               cell(field['label'].toString(), field['value']),
-            if (model['portal'] != null)
-              cell('Customer portal', model['portal']),
+
           ],
         ),
       ),
-    ];
+      ],
+      if (model['portal'] != null)
+        'frontend::portal-access': [Surface(child: cell('Customer portal', model['portal']))],
+    };
+    final order = <String>{...(model['section_order'] as List? ?? []).whereType<String>(), ...panels.keys};
+    final hidden = (model['hidden_sections'] as List? ?? []).toSet();
+    return [for (final key in order) if (!hidden.contains(key)) ...?panels[key]];
   }
 
   List<Widget> tasks(Json contact) {
@@ -687,8 +714,7 @@ class _ContactDetailState extends State<ContactDetail> {
         label: 'Add task',
         action: canCreate('tasks')
             ? () => createRelated('tasks', {
-                'taskable_type': 'contacts',
-                'taskable_id': {'id': id, 'name': recordTitle(contact)},
+                'taskable': {'type': 'contacts', 'id': {'id': id, 'name': recordTitle(contact)}},
               })
             : null,
       ),
@@ -711,21 +737,36 @@ class _ContactDetailState extends State<ContactDetail> {
     if (mounted) setState(() => revision++);
   }
 
-  List<Widget> sales(Json contact) => [
-    heading(
-      'Sales',
-      label: 'Create deal',
-      action: canCreate('deals')
-          ? () => createRelated('deals', {
-              'contact_id': {'id': id, 'name': recordTitle(contact)},
-            })
-          : null,
-    ),
-    rows('deals', 'No linked deals', (items) => related('deals', items)),
-  ];
+  List<Widget> sales(Json model, Json contact) {
+    final options = [
+      if (model['show_deals'] != false) 'Deals',
+      if (model['documents'] == true) ...['Proposals', 'Estimates'],
+    ];
+    final choice = options.contains(selection) ? selection : options.firstOrNull;
+    return [
+      heading('Sales', label: choice == 'Deals' ? 'Create deal' : 'New document',
+        action: choice == 'Deals' && canCreate('deals')
+          ? () => createRelated('deals', {'contact_id': {'id': id, 'name': recordTitle(contact)}})
+          : choice != 'Deals' && canCreate('documents')
+          ? () => createRelated('documents', {
+            'type': choice == 'Estimates' ? 'estimate' : 'proposal',
+            'billing_party': {'type': 'contact', 'id': {'id': id, 'name': model['name']}},
+          }) : null),
+      if (options.length > 1)
+        choiceRow(options, choice ?? '', (value) => setState(() => selection = value)),
+      if (choice != null)
+        rows(choice.toLowerCase(), 'No linked ${choice.toLowerCase()}',
+          (items) => related(choice == 'Deals' ? 'deals' : 'documents', items)),
+    ];
+  }
 
-  List<Widget> billing(Json contact, String web) {
-    final choice = selection.isEmpty ? 'Invoices' : selection;
+  List<Widget> billing(Json model, String web) {
+    final options = [
+      if (model['show_invoices'] != false) ...['Invoices', 'Payments'],
+      if (model['show_credit_notes'] == true) 'Credit notes',
+      if (model['recurring_invoices'] == true) 'Recurring invoices',
+    ];
+    final choice = options.contains(selection) ? selection : options.firstOrNull ?? 'Invoices';
     final resource = switch (choice) {
       'Payments' => 'payments',
       'Credit notes' => 'credit-notes',
@@ -738,22 +779,11 @@ class _ContactDetailState extends State<ContactDetail> {
         label: 'New invoice',
         action: canCreate('invoices')
             ? () => createRelated('invoices', {
-                'bill_to_party': {'type': 'contact', 'id': id},
+                'billing_party': {'type': 'contact', 'id': {'id': id, 'name': model['name']}},
               })
             : null,
       ),
-      choiceRow(
-        [
-          'Invoices',
-          'Payments',
-          if (session.menu.any((row) => row.name == 'credit_notes'))
-            'Credit notes',
-          if (session.menu.any((row) => row.name == 'recurring_invoices'))
-            'Recurring invoices',
-        ],
-        choice,
-        (value) => setState(() => selection = value),
-      ),
+      choiceRow(options, choice, (value) => setState(() => selection = value)),
       rows(
         resource,
         'No ${choice.toLowerCase()} linked to this contact',
@@ -794,8 +824,8 @@ class _ContactDetailState extends State<ContactDetail> {
     ];
   }
 
-  List<Widget> files(bool update, String web) => [
-    heading('Files', label: 'Upload', action: update ? upload : null),
+  List<Widget> files(bool update, int limit, String web) => [
+    heading('Files', label: 'Upload', action: update ? () => upload(limit) : null),
     rows(
       'files',
       'No attachments',
@@ -840,26 +870,22 @@ class _ContactDetailState extends State<ContactDetail> {
     ),
   ];
 
-  List<Widget> conversations(String web) => [
+  List<Widget> conversations(Json model, String web) => [
     heading('Conversations'),
-    rows(
-      'conversations',
-      'No linked conversations',
-      (items) => related(
-        'conversations',
-        items,
-        onOpen: (_) =>
-            mutate('', () => openLink('$web?tab=conversations'), reload: false),
-      ),
-    ),
-    Align(
-      alignment: Alignment.centerLeft,
-      child: TextButton(
-        onPressed: () =>
-            mutate('', () => openLink('/admin/inbox/channels'), reload: false),
+    rows('conversations', 'No linked conversations', (items) => related(
+      'conversations', items,
+      onOpen: (entry) => mutate('', () => openLink('/admin/inbox?conversation_id=${entry['id']}'), reload: false),
+    )),
+    if (model['noted_schedules'] == true) ...[
+      heading('Scheduled messages'),
+      rows('scheduled', 'No scheduled messages', (items) => related('scheduled', items,
+        onOpen: (_) => mutate('', () => openLink('$web?tab=conversations'), reload: false))),
+    ],
+    if (model['connect_url'] case final String url)
+      Align(alignment: Alignment.centerLeft, child: TextButton(
+        onPressed: () => mutate('', () => openLink(url), reload: false),
         child: const Text('Connect an account'),
-      ),
-    ),
+      )),
   ];
 
   List<Widget> related(
@@ -945,11 +971,12 @@ class _ContactRowsState extends State<_ContactRows> {
         error = null;
       });
     } catch (exception) {
-      if (mounted)
+      if (mounted) {
         setState(() {
           busy = false;
           error = exception;
         });
+      }
     }
   }
 
@@ -1091,11 +1118,12 @@ class _PortalState extends State<_PortalAccess> {
   }
 
   Future<void> update([String? action]) async {
-    if (!busy)
+    if (!busy) {
       setState(() {
         busy = true;
         error = null;
       });
+    }
     try {
       final result =
           await widget.api.session.call(
@@ -1127,13 +1155,14 @@ class _PortalState extends State<_PortalAccess> {
         password.clear();
         confirmation.clear();
       }
-      if (action != null)
+      if (action != null) {
         toast(
           context,
           action == 'invite'
               ? 'Portal invitation sent'
               : 'Portal access updated',
         );
+      }
     } catch (exception) {
       if (!mounted) return;
       setState(() {
@@ -1221,6 +1250,136 @@ class _PortalState extends State<_PortalAccess> {
               child: const Text('Restore defaults'),
             ),
           ],
+        ],
+      ),
+    ),
+  );
+}
+
+class _ContactLayout extends StatefulWidget {
+  const _ContactLayout({required this.api, required this.path});
+  final CrmRepository api;
+  final String path;
+
+  @override
+  State<_ContactLayout> createState() => _ContactLayoutState();
+}
+
+class _ContactLayoutState extends State<_ContactLayout> {
+  Json? layout;
+  Object? error;
+  List<String> stats = [];
+  List<String> tabs = [];
+  Map<String, List<String>> sections = {};
+  Set<String> hiddenStats = {};
+  Set<String> hiddenSections = {};
+  bool busy = true;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(load());
+  }
+
+  Future<void> load({bool save = false, bool reset = false}) async {
+    if (!busy) setState(() => busy = true);
+    try {
+      final data = await widget.api.session.call(widget.path,
+        method: save || reset ? 'POST' : 'GET',
+        data: reset ? {'reset': true} : save ? {
+          'stats': stats, 'tabs': tabs, 'sections': sections.values.expand((group) => group).toList(),
+          'hidden_stats': hiddenStats.toList(), 'hidden_sections': hiddenSections.toList(),
+        } : null) as Json;
+      if (!mounted) return;
+      setState(() {
+        layout = data;
+        stats = (data['stats'] as Map).keys.cast<String>().toList();
+        tabs = (data['tabs'] as Map).keys.cast<String>().toList();
+        sections = {
+          for (final entry in (data['sections'] as Map).entries)
+            entry.key.toString(): (entry.value['items'] as Map).keys.cast<String>().toList(),
+        };
+        hiddenStats = (data['hidden_stats'] as List).cast<String>().toSet();
+        hiddenSections = (data['hidden_sections'] as List).cast<String>().toSet();
+        error = null;
+        busy = false;
+      });
+      if (save || reset) toast(context, reset ? 'Page layout restored' : 'Page layout saved');
+    } catch (exception) {
+      if (!mounted) return;
+      setState(() { error = exception; busy = false; });
+      toast(context, errorText(exception));
+    }
+  }
+
+  void move(List<String> order, int index, int direction) => setState(() {
+    final item = order.removeAt(index);
+    order.insert(index + direction, item);
+  });
+
+  Widget group(String title, Map labels, List<String> order, {Set<String>? hidden}) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(title, style: Theme.of(context).textTheme.titleMedium),
+      for (final (index, id) in order.indexed)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(display(labels[id])),
+          leading: hidden == null ? null : Checkbox(
+            semanticLabel: 'Show ${labels[id]}',
+            value: !hidden.contains(id),
+            onChanged: busy ? null : (checked) => setState(() {
+              if (checked == true) {
+                hidden.remove(id);
+              } else {
+                hidden.add(id);
+              }
+            }),
+          ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(tooltip: 'Move up', icon: const Icon(Icons.arrow_upward), onPressed: busy || index == 0 ? null : () => move(order, index, -1)),
+              IconButton(tooltip: 'Move down', icon: const Icon(Icons.arrow_downward), onPressed: busy || index + 1 == order.length ? null : () => move(order, index, 1)),
+            ],
+          ),
+        ),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) => FractionallySizedBox(
+    heightFactor: .87,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Customize page', style: Theme.of(context).textTheme.titleLarge),
+          if (busy) const LinearProgressIndicator(),
+          if (error != null) Text(errorText(error!), style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          if (layout case final Json data)
+            Expanded(
+              child: ListView(
+                children: [
+                  group('Key figures', data['stats'] as Map, stats, hidden: hiddenStats),
+                  group('Tabs', data['tabs'] as Map, tabs),
+                  for (final entry in sections.entries)
+                    group(data['sections'][entry.key]['label'].toString(), data['sections'][entry.key]['items'] as Map,
+                      entry.value, hidden: hiddenSections),
+                ],
+              ),
+            )
+          else if (!busy)
+            TextButton(onPressed: load, child: const Text('Retry')),
+          if (layout != null)
+            Row(
+              spacing: 8,
+              children: [
+                OutlinedButton(onPressed: busy ? null : () => load(reset: true), child: const Text('Restore defaults')),
+                Expanded(child: FilledButton(onPressed: busy ? null : () => load(save: true), child: const Text('Save layout'))),
+              ],
+            ),
         ],
       ),
     ),
