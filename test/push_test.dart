@@ -24,6 +24,7 @@ class _PushSession extends Session {
     Json? query,
     bool auth = true,
     Options? options,
+    CancelToken? cancelToken,
   }) async {
     expect(path, 'flutter/v1/devices');
     expect(method, 'POST');

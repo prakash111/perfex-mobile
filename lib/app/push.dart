@@ -188,6 +188,8 @@ class MobilePush {
       open(
         '/resources/${Uri.encodeComponent(parts[1])}/${Uri.encodeComponent(parts[2])}',
       );
+    } else if (path.path == '/inventory') {
+      open(session.inventoryAvailable ? '/inventory' : '/more');
     } else if (path.path == '/notifications') {
       open('/notifications');
     }

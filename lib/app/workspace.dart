@@ -10,6 +10,7 @@ import '../shared/widgets.dart';
 import 'dashboard.dart';
 import 'contact.dart';
 import 'form.dart';
+import 'inventory.dart';
 import 'workspace_tools.dart';
 import 'theme.dart';
 
@@ -18,7 +19,9 @@ IconData sectionIcon(String key) => switch (key) {
   'leads' || 'contacts' || 'companies' => Icons.people_outline,
   'tasks' => Icons.task_alt,
   'invoices' || 'credit_notes' => Icons.receipt_long_outlined,
-  'billing-items' || 'billing_items' => Icons.inventory_2_outlined,
+  'billing-items' ||
+  'billing_items' ||
+  'inventory' => Icons.inventory_2_outlined,
   'expenses' => Icons.payments_outlined,
   'deals' => Icons.view_kanban_outlined,
   'projects' => Icons.folder_open,
@@ -168,7 +171,8 @@ class _WorkspaceState extends State<Workspace> {
   @override
   Widget build(BuildContext context) {
     final menu = session.menu;
-    final available = menu.any((entry) => entry.name == current);
+    final available =
+        current != 'inventory' && menu.any((entry) => entry.name == current);
     final width = MediaQuery.sizeOf(context).width;
     final hasMaster = available && record != null && width >= 1000;
     const navigation = ['dashboard', 'leads', 'tasks', 'invoices', 'more'];
@@ -219,6 +223,7 @@ class _WorkspaceState extends State<Workspace> {
               ),
             ),
             'more' => more(),
+            'inventory' => InventoryView(session: session),
             'leads' || 'tasks' || 'invoices' => const StatePanel(
               'Access restricted',
               message: 'Ask your administrator to give you access.',

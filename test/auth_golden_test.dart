@@ -329,6 +329,7 @@ class _PreviewSession extends Session {
     Json? query,
     bool auth = true,
     Options? options,
+    CancelToken? cancelToken,
   }) async => switch (path) {
     'me' => {'id': 1, 'name': 'Aman Kumar'},
     'flutter/v1/dashboard' => {
@@ -683,6 +684,7 @@ class _PrototypeSession extends _PreviewSession {
     Json? query,
     bool auth = true,
     Options? options,
+    CancelToken? cancelToken,
   }) async {
     if (status != null) {
       final request = RequestOptions(path: path);

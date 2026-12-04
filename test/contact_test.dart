@@ -255,6 +255,7 @@ class ContactFixture extends Session {
     Json? query,
     bool auth = true,
     Options? options,
+    CancelToken? cancelToken,
   }) async {
     calls.add('$path:${query?['search'] ?? ''}');
     if (path == 'users') {
