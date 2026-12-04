@@ -236,8 +236,9 @@ String? pushCategory(String event) {
   if (event.contains('mention')) return 'Mentions';
   if (event.startsWith('ticket-')) return 'Tickets';
   if (event.contains('payment')) return 'Payments';
-  if (event.startsWith('task-') || event.startsWith('portal-task-'))
+  if (event.startsWith('task-') || event.startsWith('portal-task-')) {
     return 'Tasks';
+  }
   return null;
 }
 
@@ -311,8 +312,9 @@ class _PushPermissionState extends State<PushPermissionScreen> {
         toast(context, 'Notifications are off for this device.');
       }
     } catch (_) {
-      if (mounted)
+      if (mounted) {
         toast(context, 'Couldn’t save notification settings. Try again.');
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
