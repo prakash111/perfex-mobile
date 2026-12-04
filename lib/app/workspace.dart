@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/session.dart';
@@ -9,12 +10,15 @@ import '../shared/widgets.dart';
 import 'dashboard.dart';
 import 'form.dart';
 import 'workspace_tools.dart';
+import 'theme.dart';
 
 IconData sectionIcon(String key) => switch (key) {
   'dashboard' => Icons.home_outlined,
   'leads' || 'contacts' || 'companies' => Icons.people_outline,
   'tasks' => Icons.task_alt,
   'invoices' || 'credit_notes' => Icons.receipt_long_outlined,
+  'billing-items' || 'billing_items' => Icons.inventory_2_outlined,
+  'expenses' => Icons.payments_outlined,
   'deals' => Icons.view_kanban_outlined,
   'projects' => Icons.folder_open,
   'notifications' => Icons.notifications_outlined,
@@ -75,8 +79,22 @@ class _WorkspaceState extends State<Workspace> {
     }
   }
 
-  void go(String name) =>
-      context.go(name == 'dashboard' ? '/' : '/${Uri.encodeComponent(name)}');
+  void go(String name) {
+    HapticFeedback.selectionClick();
+    context.go(name == 'dashboard' ? '/' : '/${Uri.encodeComponent(name)}');
+  }
+
+  String createLabel(String resource) => switch (resource) {
+    'companies' => 'Company',
+    'billing-items' || 'billing_items' => 'Billing item',
+    'credit-notes' || 'credit_notes' => 'Credit note',
+    'knowledge-base' || 'knowledge_base' => 'Article',
+    _ => pretty(
+      resource.endsWith('s')
+          ? resource.substring(0, resource.length - 1)
+          : resource,
+    ),
+  };
 
   void open(String resource, Object? id) {
     if (id == null || !session.menu.any((row) => row.name == resource)) return;
@@ -97,12 +115,7 @@ class _WorkspaceState extends State<Workspace> {
     try {
       final fields = await repository.fields(row != null);
       if (!mounted) return;
-      final label =
-          session.menu
-              .where((entry) => entry.name == resource)
-              .firstOrNull
-              ?.label ??
-          pretty(resource);
+      final label = createLabel(resource);
       final saved = await Navigator.push<bool>(
         context,
         MaterialPageRoute(
@@ -141,12 +154,8 @@ class _WorkspaceState extends State<Workspace> {
     final available = menu.any((entry) => entry.name == current);
     final width = MediaQuery.sizeOf(context).width;
     final hasMaster = available && record != null && width >= 1000;
-    final navigation = [
-      'dashboard',
-      for (final key in ['leads', 'tasks', 'invoices'])
-        if (menu.any((row) => row.name == key)) key,
-      'more',
-    ];
+    const navigation = ['dashboard', 'leads', 'tasks', 'invoices', 'more'];
+    final colors = Theme.of(context).colorScheme;
     String label(String key) => switch (key) {
       'dashboard' => 'Home',
       'notification-preferences' => 'Notification settings',
@@ -176,6 +185,8 @@ class _WorkspaceState extends State<Workspace> {
               render: (data, reload) => DashboardContent(
                 data: data as Json,
                 onReport: openReport,
+                onRefresh: reload,
+                currency: session.bootstrap['currency']?.toString(),
                 onTask: menu.any((row) => row.name == 'tasks')
                     ? (id) => open('tasks', id)
                     : null,
@@ -190,7 +201,12 @@ class _WorkspaceState extends State<Workspace> {
                 },
               ),
             ),
-            'more' => more(label),
+            'more' => more(),
+            'leads' || 'tasks' || 'invoices' => const StatePanel(
+              'Access restricted',
+              message: 'Ask your administrator to give you access.',
+              icon: Icons.lock_outline,
+            ),
             'report' => reportPage(api, record),
             _ => WorkspaceTools(
               session: session,
@@ -266,6 +282,20 @@ class _WorkspaceState extends State<Workspace> {
               )
             : Text(label(current)),
         actions: [
+          if (session.taskTimer != null &&
+              current != 'tasks' &&
+              menu.any((row) => row.name == 'tasks'))
+            SquareIcon(
+              Icons.timer_outlined,
+              'Open running task timer',
+              () => open('tasks', session.taskTimer!['task_id']),
+            ),
+          if (available && (record == null || hasMaster) && canCreate(current))
+            SquareIcon(
+              Icons.add,
+              'New ${createLabel(current).toLowerCase()}',
+              () => edit(current, null, () => setState(() => refresh++)),
+            ),
           if (current != 'search')
             SquareIcon(Icons.search, 'Search', () => context.push('/search')),
           if (current != 'notifications')
@@ -321,56 +351,57 @@ class _WorkspaceState extends State<Workspace> {
       ),
       bottomNavigationBar: width < 700
           ? SafeArea(
+              minimum: const EdgeInsets.fromLTRB(12, 0, 12, 9),
               child: Material(
-                color: Theme.of(context).colorScheme.surface,
+                color: colors.surface,
+                shape: StadiumBorder(
+                  side: BorderSide(color: colors.outlineVariant),
+                ),
+                clipBehavior: Clip.antiAlias,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 7,
-                  ),
+                  padding: const EdgeInsets.all(5),
                   child: Row(
                     children: [
-                      for (var i = 0; i < navigation.length; i++)
+                      for (final (index, destination) in navigation.indexed)
                         Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 2),
-                            child: Semantics(
-                              selected: i == navIndex,
-                              button: true,
-                              child: InkWell(
-                                onTap: () => go(navigation[i]),
-                                borderRadius: BorderRadius.circular(14),
-                                child: Ink(
-                                  decoration: BoxDecoration(
-                                    color: i == navIndex
-                                        ? Theme.of(context).colorScheme.primary
-                                              .withValues(alpha: .13)
-                                        : null,
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
+                          child: Semantics(
+                            selected: navIndex == index,
+                            button: true,
+                            child: InkWell(
+                              onTap: () => go(destination),
+                              borderRadius: BorderRadius.circular(40),
+                              child: Ink(
+                                decoration: ShapeDecoration(
+                                  color: navIndex == index
+                                      ? colors.primary
+                                      : Colors.transparent,
+                                  shape: const StadiumBorder(),
+                                ),
+                                child: Padding(
                                   padding: const EdgeInsets.symmetric(
-                                    vertical: 7,
+                                    vertical: 6,
                                   ),
                                   child: Column(
                                     mainAxisSize: MainAxisSize.min,
                                     spacing: 3,
                                     children: [
                                       Icon(
-                                        sectionIcon(navigation[i]),
+                                        sectionIcon(destination),
                                         size: 21,
-                                        color: i == navIndex
-                                            ? Theme.of(
-                                                context,
-                                              ).colorScheme.primary
-                                            : null,
+                                        color: navIndex == index
+                                            ? colors.onPrimary
+                                            : colors.onSurfaceVariant,
                                       ),
                                       Text(
-                                        label(navigation[i]),
+                                        label(destination),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
+                                        style: TextStyle(
                                           fontSize: 11,
-                                          fontWeight: FontWeight.w600,
+                                          fontWeight: FontWeight.w700,
+                                          color: navIndex == index
+                                              ? colors.onPrimary
+                                              : colors.onSurfaceVariant,
                                         ),
                                       ),
                                     ],
@@ -384,21 +415,6 @@ class _WorkspaceState extends State<Workspace> {
                   ),
                 ),
               ),
-            )
-          : null,
-      floatingActionButton:
-          available && (record == null || hasMaster) && canCreate(current)
-          ? FloatingActionButton(
-              tooltip: 'New record',
-              elevation: 0,
-              focusElevation: 0,
-              hoverElevation: 0,
-              highlightElevation: 0,
-              backgroundColor: Theme.of(context).colorScheme.primary,
-              foregroundColor: Theme.of(context).colorScheme.onPrimary,
-              onPressed: () =>
-                  edit(current, null, () => setState(() => refresh++)),
-              child: const Icon(Icons.add),
             )
           : null,
     );
@@ -492,11 +508,20 @@ class _WorkspaceState extends State<Workspace> {
                       ],
                     ),
                   ),
-                if (records.isEmpty)
+                if (records.isEmpty ||
+                    (filter != null && (groups[filter]?.isEmpty ?? true)))
                   StatePanel(
-                    'No ${pretty(current).toLowerCase()} found',
-                    message: search.isEmpty ? null : 'Try a different search.',
-                    icon: Icons.folder_open,
+                    search.isEmpty && filter == null
+                        ? 'No ${pretty(current).toLowerCase()} yet'
+                        : 'No results found',
+                    message: search.isEmpty && filter == null
+                        ? 'New ${pretty(current).toLowerCase()} will appear here.'
+                        : 'Try a different search or filter.',
+                    icon: sectionIcon(current),
+                    label: 'Add ${createLabel(current).toLowerCase()}',
+                    action: search.isEmpty && canCreate(current)
+                        ? () => edit(current, null, reload)
+                        : null,
                   ),
                 for (final row
                     in filter == null
@@ -808,7 +833,7 @@ class _WorkspaceState extends State<Workspace> {
     ),
   );
 
-  Widget more(String Function(String) label) {
+  Widget more() {
     final destinations = {
       for (final entry in session.menu) entry.name: entry.label,
       if (session.feature('calendar')) 'calendar': 'Calendar',
@@ -817,47 +842,101 @@ class _WorkspaceState extends State<Workspace> {
       'ai': 'AI Assistant',
       'settings': 'Settings',
     };
-    return GridView.extent(
-      maxCrossAxisExtent: 105,
-      mainAxisSpacing: 10,
-      crossAxisSpacing: 10,
-      padding: const EdgeInsets.all(16),
+    final groups = [
+      ('Sales', zoomViolet, ['deals', 'companies', 'contacts', 'leads']),
+      (
+        'Money',
+        zoomTeal,
+        ['invoices', 'billing-items', 'billing_items', 'expenses'],
+      ),
+      ('Work', zoomAmber, ['tasks', 'projects', 'calendar', 'tickets']),
+      ('Insights', zoomCoral, ['reports', 'ai', 'inbox', 'settings']),
+    ];
+    final grouped = groups.expand((group) => group.$3).toSet();
+    final all = [
+      ...groups,
+      (
+        'Other modules',
+        zoomViolet,
+        destinations.keys.where((key) => !grouped.contains(key)).toList(),
+      ),
+    ];
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
-        for (final (index, entry) in destinations.entries.indexed)
-          Reveal(
-            order: index,
-            child: Surface(
-              padding: EdgeInsets.zero,
-              child: Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(18),
-                  onTap: () =>
-                      context.push('/${Uri.encodeComponent(entry.key)}'),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    spacing: 6,
-                    children: [
-                      Icon(
-                        sectionIcon(entry.key),
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                      Text(
-                        entry.value,
-                        textAlign: TextAlign.center,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
+        for (final (index, (title, color, keys)) in all.indexed)
+          if (keys.any(destinations.containsKey))
+            Reveal(
+              order: index,
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 8,
+                  children: [
+                    Text(title, style: Theme.of(context).textTheme.titleMedium),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final columns = constraints.maxWidth >= 620 ? 4 : 2;
+                        final width =
+                            (constraints.maxWidth - (columns - 1) * 8) /
+                            columns;
+                        return Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final key in keys)
+                              if (destinations[key] case final String label)
+                                SizedBox(
+                                  width: width,
+                                  child: Surface(
+                                    padding: EdgeInsets.zero,
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(22),
+                                      onTap: () {
+                                        HapticFeedback.selectionClick();
+                                        context.push(
+                                          '/${Uri.encodeComponent(key)}',
+                                        );
+                                      },
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(10),
+                                        child: Row(
+                                          spacing: 8,
+                                          children: [
+                                            CircleAvatar(
+                                              radius: 17,
+                                              backgroundColor: color,
+                                              foregroundColor: zoomInk,
+                                              child: Icon(
+                                                sectionIcon(key),
+                                                size: 18,
+                                              ),
+                                            ),
+                                            Expanded(
+                                              child: Text(
+                                                label,
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                          ],
+                        );
+                      },
+                    ),
+                  ],
                 ),
               ),
             ),
-          ),
       ],
     );
   }

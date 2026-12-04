@@ -18,14 +18,22 @@ void main() {
   setUpAll(() async {
     final font = FontLoader('Inter')
       ..addFont(rootBundle.load('assets/fonts/Inter.ttf'));
+    final headings = FontLoader('Space Grotesk')
+      ..addFont(rootBundle.load('assets/fonts/SpaceGrotesk.ttf'));
     final icons = FontLoader('MaterialIcons')
       ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
-    await Future.wait([font.load(), icons.load()]);
+    await Future.wait([font.load(), headings.load(), icons.load()]);
   });
 
   prototypeScreens();
 
-  for (final variant in ['phone', 'tablet', 'dark', 'reduced-motion']) {
+  for (final variant in [
+    'phone',
+    'tablet',
+    'dark',
+    'light',
+    'reduced-motion',
+  ]) {
     testWidgets('Connect server on $variant', (tester) async {
       await render(
         tester,
@@ -58,6 +66,76 @@ void main() {
     );
   });
 
+  testWidgets(
+    'Sign in stays above the keyboard and validates missing credentials',
+    (tester) async {
+      final session = Session()
+        ..stage = Stage.login
+        ..server = 'https://crm.example.com';
+      await render(tester, AuthScreen(session));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pump();
+      final submit = find.widgetWithText(FilledButton, 'Sign in');
+      expect(tester.getBottomLeft(submit).dy, lessThan(524));
+      await tester.tap(submit);
+      await tester.pump();
+      expect(find.text('Enter your work email'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Lead wizard validates a step and keeps entries when navigating back',
+    (tester) async {
+      await render(
+        tester,
+        RecordForm(
+          GenericResourceRepository(
+            CrmRepository(_PrototypeSession()),
+            'leads',
+          ),
+          _leadFields,
+          null,
+          resourceLabel: 'Lead',
+        ),
+      );
+      await tester.tap(find.text('Next'));
+      await tester.pump();
+      expect(find.text('Required'), findsOneWidget);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Lead name'),
+        'Anita',
+      );
+      await tester.tap(find.text('Referral'));
+      await tester.tap(find.text('Next'));
+      await tester.pump();
+      expect(find.text('Step 2 of 3 · Contact details'), findsOneWidget);
+      await tester.tap(find.byType(BackButton));
+      await tester.pump();
+      expect(find.text('Anita'), findsOneWidget);
+      expect(
+        tester
+            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Referral'))
+            .selected,
+        isTrue,
+      );
+    },
+  );
+
+  testWidgets('Flutter intro keeps the monogram when the workspace is ready', (
+    tester,
+  ) async {
+    final session = Session()..server = 'https://crm.example.com';
+    await render(tester, AuthScreen(session));
+    expect(find.text('Your business, in your pocket'), findsOneWidget);
+    session.move(Stage.login);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.text('Welcome back'), findsOneWidget);
+    expect(find.text('Z'), findsOneWidget);
+  });
+
   testWidgets('Dashboard displays live metric cards and navigation', (
     tester,
   ) async {
@@ -68,7 +146,10 @@ void main() {
         clock: () => DateTime(2026, 12, 3, 9),
       ),
     );
+    await tester.pump(const Duration(milliseconds: 200));
     expect(find.text('Due today'), findsOneWidget);
+    expect(find.text('Invoice revenue'), findsOneWidget);
+    expect(find.text('USD 28,540'), findsNWidgets(2));
     expect(find.text('Review invoice'), findsOneWidget);
     expect(find.text('More'), findsOneWidget);
     await expectLater(
@@ -107,8 +188,8 @@ Future<void> render(
   await tester.pumpWidget(
     MaterialApp(
       theme: appTheme(
-        const Color(0xff4f46e5),
-        variant == 'dark' ? Brightness.dark : Brightness.light,
+        zoomViolet,
+        variant == 'light' ? Brightness.light : Brightness.dark,
       ),
       home: Builder(
         builder: (context) => MediaQuery(
@@ -125,7 +206,7 @@ Future<void> render(
 }
 
 class _PreviewSession extends Session {
-  _PreviewSession() {
+  _PreviewSession({this.hasDue = true}) {
     stage = Stage.ready;
     brand = {'name': 'Acme CRM'};
     bootstrap = {
@@ -137,10 +218,19 @@ class _PreviewSession extends Session {
           },
       ],
       'permissions': {
-        'leads': {'create': true},
+        for (final key in [
+          'leads',
+          'tasks',
+          'invoices',
+          'expenses',
+          'companies',
+        ])
+          key: {'create': true},
       },
     };
   }
+
+  final bool hasDue;
 
   @override
   Future<dynamic> call(
@@ -158,12 +248,20 @@ class _PreviewSession extends Session {
           'report_id': 1,
           'title': 'Revenue trend',
           'visualization': 'line',
-          'totals': {'revenue': 'USD 28,540', 'outstanding': 'USD 4,280'},
+          'totals': {
+            'sum:total': 'USD 28,540',
+            'sum:amount_paid': 'USD 24,260',
+          },
           'chart': {
             'series': [
-              {'field': 'v0', 'key': 'revenue', 'label': 'Revenue'},
+              {'field': 'v0', 'key': 'sum:total', 'label': 'Total billed'},
             ],
             'data': [
+              {'label': 'May', 'v0': 3500},
+              {'label': 'Jun', 'v0': 2000},
+              {'label': 'Jul', 'v0': 7200},
+              {'label': 'Aug', 'v0': 5300},
+              {'label': 'Sep', 'v0': 9100},
               {'label': 'Oct', 'v0': 8200},
               {'label': 'Nov', 'v0': 7800},
               {'label': 'Dec', 'v0': 12540},
@@ -172,7 +270,7 @@ class _PreviewSession extends Session {
         },
       ],
       'due_today': [
-        {'id': 1, 'title': 'Review invoice'},
+        if (hasDue) {'id': 1, 'title': 'Review invoice'},
       ],
     },
     'resources/leads' => {
@@ -223,6 +321,14 @@ void prototypeScreens() {
     'license-inactive-phone': () =>
         AuthScreen(_PrototypeSession()..stage = Stage.inactive),
     'loading-phone': () => samplePage('Leads', const SkeletonList()),
+    'assistant-off-phone': () =>
+        samplePage('AI Assistant', const AssistantLayout(enabled: false)),
+    'empty-companies-phone': () =>
+        _toolPage('companies', session: _PrototypeSession(empty: true)),
+    'dashboard-clear-phone': () => Workspace(
+      session: _PreviewSession(hasDue: false),
+      clock: () => DateTime(2026, 12, 3, 9),
+    ),
     'empty-phone': () =>
         _toolPage('leads', session: _PrototypeSession(empty: true)),
     'error-phone': () =>
@@ -246,6 +352,12 @@ void prototypeScreens() {
       ),
     ),
     'detail-phone': () => _toolPage('invoices', record: '1'),
+    'create-lead-phone': () => RecordForm(
+      GenericResourceRepository(CrmRepository(_PrototypeSession()), 'leads'),
+      _leadFields,
+      null,
+      resourceLabel: 'Lead',
+    ),
     'create-form-phone': () => RecordForm(
       GenericResourceRepository(CrmRepository(_PrototypeSession()), 'invoices'),
       _invoiceFields,
@@ -318,9 +430,10 @@ void prototypeScreens() {
   for (final entry in screens.entries) {
     testWidgets('Prototype layout ${entry.key}', (tester) async {
       await render(tester, entry.value());
-      if (entry.key == 'reports-phone') {
+      if (entry.key == 'reports-phone' ||
+          entry.key == 'dashboard-clear-phone') {
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 550));
+        await tester.pump(const Duration(milliseconds: 650));
       }
       expect(tester.takeException(), isNull);
       await expectLater(
@@ -359,12 +472,59 @@ void prototypeScreens() {
   });
 }
 
+const _leadFields = <Json>[
+  {
+    'attribute': 'name',
+    'label': 'Lead name',
+    'type': 'string',
+    'required': true,
+  },
+  {'attribute': 'description', 'label': 'Description', 'type': 'text'},
+  {
+    'attribute': 'status',
+    'label': 'Status',
+    'type': 'select',
+    'options': [
+      {'value': 'new', 'label': 'New'},
+      {'value': 'qualified', 'label': 'Qualified'},
+    ],
+  },
+  {
+    'attribute': 'source',
+    'label': 'Source',
+    'type': 'select',
+    'options': [
+      {'value': 'web', 'label': 'Website'},
+      {'value': 'referral', 'label': 'Referral'},
+    ],
+  },
+  {'attribute': 'value', 'label': 'Value', 'type': 'number'},
+  {'attribute': 'currency', 'label': 'Currency', 'type': 'string'},
+  {'attribute': 'email', 'label': 'Email', 'type': 'string'},
+  {'attribute': 'owner', 'label': 'Owner', 'type': 'string'},
+];
+
 const _invoiceFields = <Json>[
   {
     'attribute': 'customer',
     'label': 'Customer',
     'type': 'reference',
     'related_resource': 'companies',
+  },
+  {'attribute': 'billing_city', 'label': 'City', 'type': 'string'},
+  {
+    'attribute': 'billing_address_line_1',
+    'label': 'Address line 1',
+    'type': 'string',
+  },
+  {
+    'attribute': 'currency',
+    'label': 'Currency',
+    'type': 'select',
+    'options': [
+      {'label': 'USD', 'value': 'USD'},
+      {'label': 'EUR', 'value': 'EUR'},
+    ],
   },
   {'attribute': 'date', 'label': 'Date', 'type': 'date'},
   {'attribute': 'due_date', 'label': 'Due date', 'type': 'date'},
@@ -574,9 +734,11 @@ class _PrototypeSession extends _PreviewSession {
       'flutter/v1/reports/1' || 'flutter/v1/reports/2' => {
         'title': path.endsWith('/1') ? 'Monthly revenue' : 'Income by source',
         'visualization': path.endsWith('/1') ? 'bar' : 'donut',
+        'totals': {'total': 'USD 28,540', 'paid': 'USD 24,260'},
         'chart': {
           'series': [
-            {'field': 'v0'},
+            {'field': 'v0', 'key': 'total', 'label': 'Total billed'},
+            {'field': 'v1', 'key': 'paid', 'label': 'Amount paid'},
           ],
           'data': [
             {'label': 'Oct', 'v0': 45},

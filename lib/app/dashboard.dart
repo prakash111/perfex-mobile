@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../core/session.dart';
 import '../shared/surfaces.dart';
 import '../shared/motion.dart';
+import '../shared/orbit.dart';
+import 'theme.dart';
 import '../shared/widgets.dart';
 
 List<Json> rowsOf(Object? value) =>
@@ -17,107 +19,320 @@ class DashboardContent extends StatelessWidget {
     required this.data,
     required this.onReport,
     required this.onTask,
+    required this.onRefresh,
     this.actions = const {},
+    this.currency,
     super.key,
   });
   final Json data;
+  final String? currency;
   final ValueChanged<String> onReport;
   final ValueChanged<String>? onTask;
+  final Future<void> Function() onRefresh;
   final Map<String, VoidCallback> actions;
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final reports = rowsOf(data['widgets']);
     final tasks = rowsOf(data['due_today']);
-    final metrics = [
-      for (final report in reports)
-        if (report['totals'] is Map)
-          for (final entry in (report['totals'] as Map).entries)
-            (
-              metricLabel(report, entry.key.toString()),
-              display(entry.value),
-              report['report_id'],
-            ),
+    final revenue = reports.where((report) {
+      final totals = report['totals'] as Map?;
+      return totals?.containsKey('sum:total') == true ||
+          totals?.containsKey('revenue') == true;
+    }).toList();
+    final chartReport =
+        revenue
+            .where(
+              (report) => rowsOf((report['chart'] as Map?)?['data']).isNotEmpty,
+            )
+            .firstOrNull ??
+        revenue.firstOrNull;
+    final totals = chartReport?['totals'] as Map? ?? const {};
+    final chart = chartReport?['chart'] as Map?;
+    final currencyCode =
+        (chart?['yFormat'] as Map?)?['currency']?.toString() ?? currency;
+    final billed = _revenueLabel(
+      context,
+      totals['sum:total'] ?? totals['revenue'],
+      currencyCode,
+    );
+    final paid = _revenueLabel(
+      context,
+      totals['sum:amount_paid'],
+      currencyCode,
+    );
+    final series = rowsOf(chart?['series']);
+    final key =
+        (series.where((item) => item['key'] == 'sum:total').firstOrNull ??
+        series.firstOrNull)?['field'];
+    final buckets = rowsOf(chart?['data']);
+    final points = [
+      ...List.filled(math.max(0, 8 - buckets.length), 0.0),
+      for (final row in buckets.skip(math.max(0, buckets.length - 8)))
+        (double.tryParse(row[key].toString()) ?? 0).abs(),
     ];
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      children: [
-        if (metrics.isNotEmpty)
-          SizedBox(
-            height: 111,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: metrics.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 10),
-              itemBuilder: (context, index) {
-                final (title, value, id) = metrics[index];
-                return SizedBox(
-                  width: 157,
-                  child: InkWell(
-                    onTap: id == null ? null : () => onReport(id.toString()),
-                    borderRadius: BorderRadius.circular(18),
-                    child: MetricCard(
-                      title,
-                      value,
-                      color: [null, cyan, amber][index % 3],
+    final peak = points.fold(0.0, math.max);
+    final reportId = chartReport?['report_id']?.toString();
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [
+          if (chartReport != null) ...[
+            Reveal(
+              child: Surface(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: OrbitArtwork(
+                    alignment: const Alignment(.92, -.1),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 8,
+                        children: [
+                          Text(
+                            'Invoice revenue',
+                            style: theme.textTheme.titleMedium,
+                          ),
+                          Row(
+                            spacing: 8,
+                            children: [
+                              Expanded(
+                                flex: 5,
+                                child: FittedBox(
+                                  alignment: Alignment.centerLeft,
+                                  fit: BoxFit.scaleDown,
+                                  child: _RevenueAmount(billed),
+                                ),
+                              ),
+                              if (buckets.isNotEmpty)
+                                Expanded(
+                                  flex: 3,
+                                  child: Semantics(
+                                    label:
+                                        'Invoice revenue by period, latest on the right',
+                                    child: SizedBox(
+                                      height: 48,
+                                      child: Row(
+                                        spacing: 4,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.end,
+                                        children: [
+                                          for (final (index, value)
+                                              in points.indexed)
+                                            Expanded(
+                                              child: Container(
+                                                height: peak == 0
+                                                    ? 3
+                                                    : 3 + 45 * value / peak,
+                                                decoration: BoxDecoration(
+                                                  color: colors.primary
+                                                      .withValues(
+                                                        alpha:
+                                                            index ==
+                                                                points.length -
+                                                                    1
+                                                            ? 1
+                                                            : .48,
+                                                      ),
+                                                  borderRadius:
+                                                      BorderRadius.circular(5),
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          if (reportId != null)
+                            TextButton.icon(
+                              icon: const Icon(Icons.arrow_outward, size: 16),
+                              onPressed: () => onReport(reportId),
+                              label: const Text('Open report'),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
-                );
-              },
-            ),
-          ),
-        if (actions.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Wrap(
-              spacing: 8,
-              children: [
-                for (final action in actions.entries)
-                  ActionChip(
-                    avatar: const Icon(Icons.add, size: 15),
-                    label: Text(action.key),
-                    onPressed: action.value,
-                  ),
-              ],
-            ),
-          ),
-        for (final report in reports)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Reveal(
-              child: ReportCard(
-                report,
-                onOpen: report['report_id'] == null
-                    ? null
-                    : () => onReport(report['report_id'].toString()),
+                ),
               ),
             ),
-          ),
-        const SizedBox(height: 6),
-        Text(
-          'Due today',
-          style: Theme.of(
-            context,
-          ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 8),
-        if (tasks.isEmpty) const Surface(child: Text('No tasks due today.')),
-        for (final task in tasks)
-          RecordTile(
-            title: recordTitle(task),
-            icon: Icons.task_alt,
-            onTap: onTask == null ? null : () => onTask!(task['id'].toString()),
-          ),
-      ],
+            const SizedBox(height: 10),
+            Reveal(
+              order: 1,
+              child: Row(
+                spacing: 10,
+                children: [
+                  Expanded(child: MetricCard('Total billed', billed)),
+                  Expanded(child: MetricCard('Amount paid', paid)),
+                ],
+              ),
+            ),
+          ],
+          if (actions.isNotEmpty) ...[
+            const SizedBox(height: 15),
+            Text('Quick actions', style: theme.textTheme.titleSmall),
+            const SizedBox(height: 8),
+            Reveal(
+              order: 2,
+              child: Row(
+                spacing: 6,
+                children: [
+                  for (final (label, icon, color) in const [
+                    ('Lead', Icons.person_add_alt_outlined, zoomViolet),
+                    ('Invoice', Icons.receipt_long_outlined, zoomTeal),
+                    ('Task', Icons.task_alt, zoomAmber),
+                    ('Expense', Icons.payments_outlined, zoomCoral),
+                  ])
+                    if (actions[label] case final VoidCallback action)
+                      Expanded(
+                        child: Tooltip(
+                          message: 'New ${label.toLowerCase()}',
+                          child: Surface(
+                            padding: EdgeInsets.zero,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(22),
+                              onTap: action,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 10,
+                                ),
+                                child: Column(
+                                  spacing: 6,
+                                  children: [
+                                    CircleAvatar(
+                                      radius: 16,
+                                      backgroundColor: color,
+                                      foregroundColor: zoomInk,
+                                      child: Icon(icon, size: 17),
+                                    ),
+                                    Text(
+                                      label,
+                                      style: theme.textTheme.labelMedium,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+          Text('Due today', style: theme.textTheme.titleSmall),
+          const SizedBox(height: 8),
+          if (tasks.isEmpty)
+            Reveal(
+              order: 3,
+              child: Surface(
+                child: Row(
+                  spacing: 12,
+                  children: [
+                    OrbitArtwork(
+                      child: SizedBox.square(
+                        dimension: 54,
+                        child: Icon(Icons.done_all, color: colors.primary),
+                      ),
+                    ),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'All clear',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          Text('You have no tasks due today.'),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          for (final task in tasks)
+            RecordTile(
+              title: recordTitle(task),
+              icon: Icons.task_alt,
+              onTap: onTask == null
+                  ? null
+                  : () => onTask!(task['id'].toString()),
+            ),
+          for (final report in reports)
+            if (report != chartReport && report['report_id'] != null)
+              RecordTile(
+                title: display(report['title']),
+                icon: Icons.bar_chart_outlined,
+                onTap: () => onReport(report['report_id'].toString()),
+              ),
+        ],
+      ),
     );
   }
+}
 
-  String metricLabel(Json report, String key) {
-    final match = rowsOf(
-      (report['chart'] as Map?)?['series'],
-    ).where((row) => row['key'] == key).firstOrNull;
-    return labelOf(match?['label']) ??
-        (key == 'count' ? display(report['title']) : pretty(key));
+String _revenueLabel(BuildContext context, Object? raw, String? currency) {
+  final text = display(raw);
+  final number = num.tryParse(text);
+  if (number == null || !number.isFinite) return text;
+  final decimals = currency == 'JPY' ? 0 : 2;
+  final rounded = number.abs().toStringAsFixed(decimals).split('.');
+  final amount = MaterialLocalizations.of(
+    context,
+  ).formatDecimal(int.tryParse(rounded.first) ?? number.abs().round());
+  return [
+    ?currency,
+    '${number < 0 ? '−' : ''}$amount${rounded.length > 1 ? '.${rounded.last}' : ''}',
+  ].join(' ');
+}
+
+class _RevenueAmount extends StatelessWidget {
+  const _RevenueAmount(this.amount);
+  final String amount;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = amount;
+    final numeric = RegExp(r'[0-9][0-9,]*(?:\.[0-9]+)?').firstMatch(text);
+    final value = double.tryParse(numeric?.group(0)?.replaceAll(',', '') ?? '');
+    final style = Theme.of(context).textTheme.displaySmall?.copyWith(
+      fontSize: 40,
+      fontWeight: FontWeight.w700,
+    );
+    if (value == null ||
+        !value.isFinite ||
+        MediaQuery.disableAnimationsOf(context)) {
+      return Text(text, style: style);
+    }
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: value),
+      duration: const Duration(milliseconds: 640),
+      curve: Curves.easeOutCubic,
+      builder: (context, current, _) => Text(
+        current == value
+            ? text
+            : text.replaceRange(
+                numeric!.start,
+                numeric.end,
+                MaterialLocalizations.of(
+                  context,
+                ).formatDecimal(current.round()),
+              ),
+        style: style,
+      ),
+    );
   }
 }
 
@@ -137,11 +352,19 @@ class MetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final darkCard = theme.brightness == Brightness.dark || color != null;
+    final ink = color != null
+        ? zoomInk
+        : darkCard
+        ? zoomText
+        : theme.colorScheme.onSurface;
     return Container(
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
+        color: darkCard ? null : theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(22),
         gradient: color == null
-            ? brandGradient(context)
+            ? (darkCard ? brandGradient(context) : null)
             : LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
@@ -158,7 +381,7 @@ class MetricCard extends StatelessWidget {
             title,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white, fontSize: 12),
+            style: TextStyle(color: ink, fontSize: 12),
           ),
           FittedBox(
             fit: BoxFit.scaleDown,
@@ -166,8 +389,9 @@ class MetricCard extends StatelessWidget {
             child: Text(
               value,
               maxLines: 1,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: ink,
+                fontFamily: zoomHeading,
                 fontSize: 23,
                 fontWeight: FontWeight.w800,
               ),
@@ -182,7 +406,7 @@ class MetricCard extends StatelessWidget {
               ),
               child: Text(
                 subtitle!,
-                style: const TextStyle(color: Colors.white, fontSize: 12),
+                style: TextStyle(color: ink, fontSize: 12),
               ),
             ),
           if (progress != null)

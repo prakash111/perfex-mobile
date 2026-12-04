@@ -293,7 +293,11 @@ class Session extends ChangeNotifier {
     }
   }
 
-  Future<void> login(String email, String password) async {
+  Future<void> login(
+    String email,
+    String password, {
+    Future<void> Function()? onAccepted,
+  }) async {
     final result =
         await call(
               'flutter/v1/auth/login',
@@ -306,6 +310,7 @@ class Session extends ChangeNotifier {
               },
             )
             as Json;
+    await onAccepted?.call();
     if (result['two_factor_required'] == true) {
       challenge = result['challenge'] as String;
       move(Stage.challenge);

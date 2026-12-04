@@ -40,6 +40,7 @@ jobs:
             ${{ runner.temp }}/tests.jsonl
           retention-days: 5
           if-no-files-found: ignore
+      - run: dart run flutter_native_splash:create
       - run: flutter build apk --debug
       - name: Report debug APK size
         run: |

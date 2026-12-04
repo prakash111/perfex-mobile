@@ -35,6 +35,18 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
   String? searchGroup;
   String? selectedReport;
   late final profile = api.watch('me');
+  String? summaryKey;
+  Stream<dynamic>? reportSummary;
+
+  Stream<dynamic> summaryFor(String key) {
+    if (key != summaryKey) {
+      summaryKey = key;
+      reportSummary = api.watch(
+        'flutter/v1/reports/${Uri.encodeComponent(key)}',
+      );
+    }
+    return reportSummary!;
+  }
 
   @override
   void dispose() {
@@ -339,48 +351,89 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
       final current = sources.contains(selectedReport)
           ? selectedReport
           : sources.first;
-      final visible = reports.where((row) => (row['source'] ?? '') == current);
+      final visible = reports
+          .where((row) => (row['source'] ?? '') == current)
+          .toList();
       return ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              spacing: 8,
-              children: [
-                for (final source in sources)
-                  ChoiceChip(
-                    label: Text(source.isEmpty ? 'Reports' : pretty(source)),
-                    selected: current == source,
-                    onSelected: (_) => setState(() => selectedReport = source),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          for (final report in visible.take(2))
-            SizedBox(
-              height: 265,
-              child: ReadPanel(
-                identity: report['key'],
-                load: () => api.watch(
-                  'flutter/v1/reports/${Uri.encodeComponent(report['key'].toString())}',
-                ),
-                render: (result, _) => ListView(
-                  primary: false,
-                  children: [
-                    ReportCard(
-                      result as Json,
-                      chartLayout: true,
-                      onOpen: () => widget.openReport(report['key'].toString()),
+          Surface(
+            padding: const EdgeInsets.all(4),
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                spacing: 4,
+                children: [
+                  for (final source in sources)
+                    ChoiceChip(
+                      label: Text(
+                        source.isEmpty ? 'Reports' : pretty(source),
+                        style: TextStyle(
+                          color: current == source
+                              ? Theme.of(context).colorScheme.onPrimary
+                              : Theme.of(context).colorScheme.onSurface,
+                        ),
+                      ),
+                      selected: current == source,
+                      onSelected: (_) =>
+                          setState(() => selectedReport = source),
                     ),
-                  ],
-                ),
+                ],
               ),
             ),
-          for (final report in visible.skip(2))
+          ),
+          const SizedBox(height: 12),
+          Row(
+            spacing: 8,
+            children: [
+              Expanded(child: MetricCard('Reports', visible.length.toString())),
+              Expanded(
+                child: MetricCard('Categories', sources.length.toString()),
+              ),
+            ],
+          ),
+          if (visible.isNotEmpty)
+            StreamBuilder<dynamic>(
+              key: ValueKey(visible.first['key']),
+              stream: summaryFor(visible.first['key'].toString()),
+              builder: (context, snapshot) {
+                final report = snapshot.data;
+                final totals = report is Map ? report['totals'] as Map? : null;
+                if (totals == null || totals.isEmpty) {
+                  return const SizedBox.shrink();
+                }
+                final series = rowsOf((report['chart'] as Map?)?['series']);
+                return Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Row(
+                    spacing: 8,
+                    children: [
+                      for (final item in totals.entries.take(2))
+                        Expanded(
+                          child: MetricCard(
+                            labelOf(
+                                  series
+                                      .where(
+                                        (entry) => entry['key'] == item.key,
+                                      )
+                                      .firstOrNull?['label'],
+                                ) ??
+                                pretty(item.key.toString()),
+                            display(item.value),
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          const SizedBox(height: 8),
+          Text('Reports', style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: 8),
+          for (final report in visible)
             RecordTile(
               title: display(report['title']),
+              subtitle: labelOf(report['description']),
               icon: Icons.bar_chart_outlined,
               onTap: () => widget.openReport(report['key'].toString()),
             ),
@@ -457,11 +510,11 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
               spacing: 7,
               children: [
                 for (final (label, hex, color) in const [
-                  ('Indigo', '#4F46E5', Color(0xff4f46e5)),
-                  ('Cyan', '#0891B2', Color(0xff0891b2)),
-                  ('Green', '#16A34A', Color(0xff16a34a)),
-                  ('Rose', '#E11D48', Color(0xffe11d48)),
-                  ('Amber', '#D97706', Color(0xffd97706)),
+                  ('Violet', '#8C7BFF', Color(0xff8c7bff)),
+                  ('Iris', '#827BFF', Color(0xff827bff)),
+                  ('Lavender', '#9D7BFF', Color(0xff9d7bff)),
+                  ('Orchid', '#AC7BFF', Color(0xffac7bff)),
+                  ('Lilac', '#BA7BFF', Color(0xffba7bff)),
                 ])
                   IconButton(
                     tooltip: label,

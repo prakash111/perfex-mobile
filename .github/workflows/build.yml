@@ -54,7 +54,7 @@ jobs:
       - name: Generate launcher and splash artwork
         run: |
           dart run flutter_launcher_icons -f "$RUNNER_TEMP/branding.yaml"
-          dart run flutter_native_splash:create --path="$RUNNER_TEMP/branding.yaml"
+          dart run flutter_native_splash:create
       - name: Sign and build Android
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
