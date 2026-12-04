@@ -15,6 +15,10 @@ on:
         type: choice
         required: true
         options: [apk, aab]
+      signing_namespace:
+        description: One-time uploaded Android signing credential reference
+        type: string
+        default: ''
       split_apks:
         description: Produce an installable APK for each supported architecture
         type: boolean
@@ -31,6 +35,7 @@ env:
   VERSION: ${{ inputs.version }}
   BUILD_TYPE: ${{ inputs.build_type }}
   SPLIT_APKS: ${{ inputs.split_apks }}
+  SIGNING_NAMESPACE: ${{ inputs.signing_namespace }}
 jobs:
   android:
     runs-on: ubuntu-latest
@@ -62,10 +67,23 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          UPLOADED_KEYSTORE_B64: ${{ secrets[format('PERFEX_ANDROID_{0}_KEYSTORE', inputs.signing_namespace)] }}
+          UPLOADED_STORE_PASSWORD: ${{ secrets[format('PERFEX_ANDROID_{0}_STORE_PASSWORD', inputs.signing_namespace)] }}
+          UPLOADED_KEY_ALIAS: ${{ secrets[format('PERFEX_ANDROID_{0}_ALIAS', inputs.signing_namespace)] }}
+          UPLOADED_KEY_PASSWORD: ${{ secrets[format('PERFEX_ANDROID_{0}_KEY_PASSWORD', inputs.signing_namespace)] }}
         run: |
           set -euo pipefail
           umask 077
           export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/upload.jks"
+          if [[ -n "$SIGNING_NAMESPACE" ]]; then
+            [[ "$BUILD_ID" =~ ^perfex-[a-f0-9]{32}$ ]] || exit 1
+            key_id="${BUILD_ID#perfex-}"
+            [[ "$SIGNING_NAMESPACE" == "${key_id^^}" ]] || exit 1
+            KEYSTORE_B64="$UPLOADED_KEYSTORE_B64"
+            export ANDROID_KEYSTORE_PASSWORD="$UPLOADED_STORE_PASSWORD"
+            export ANDROID_KEY_ALIAS="$UPLOADED_KEY_ALIAS"
+            export ANDROID_KEY_PASSWORD="$UPLOADED_KEY_PASSWORD"
+          fi
           for value in "$KEYSTORE_B64" "$FIREBASE_B64" "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_ALIAS" "$ANDROID_KEY_PASSWORD"; do
             test -n "$value" || { echo 'Missing Android release secret'; exit 1; }
             printf '::add-mask::%s\n' "$value"
