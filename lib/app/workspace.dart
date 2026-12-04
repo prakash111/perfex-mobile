@@ -392,6 +392,10 @@ class _WorkspaceState extends State<Workspace> {
           available && (record == null || hasMaster) && canCreate(current)
           ? FloatingActionButton(
               tooltip: 'New record',
+              elevation: 0,
+              focusElevation: 0,
+              hoverElevation: 0,
+              highlightElevation: 0,
               backgroundColor: Theme.of(context).colorScheme.primary,
               foregroundColor: Theme.of(context).colorScheme.onPrimary,
               onPressed: () =>
@@ -445,8 +449,9 @@ class _WorkspaceState extends State<Workspace> {
               groups.putIfAbsent(label, () => []).add(row);
             }
 
-            if (board && current == 'deals' && groups.isNotEmpty)
+            if (board && current == 'deals' && groups.isNotEmpty) {
               return pipeline(groups);
+            }
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 2, 16, 80),
               children: [
@@ -522,8 +527,9 @@ class _WorkspaceState extends State<Workspace> {
 
   String? statusOf(Json row) {
     final status = row['status'] ?? row['stage'] ?? row['priority'];
-    if (status is Map)
+    if (status is Map) {
       return labelOf(status['label'] ?? status['name'] ?? status['value']);
+    }
     final label = labelOf(status);
     return label == null ? null : pretty(label);
   }

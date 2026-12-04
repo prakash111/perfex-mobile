@@ -74,8 +74,9 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
                 api.watch('flutter/v1/search', query: {'search': query}),
             render: (data, _) {
               final groups = rowsOf(data['groups']);
-              if (groups.isEmpty)
+              if (groups.isEmpty) {
                 return const StatePanel('No results', icon: Icons.search_off);
+              }
               return ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
@@ -242,11 +243,12 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
     load: () => api.watch('flutter/v1/reports'),
     render: (data, _) {
       final reports = rowsOf(data['reports']);
-      if (reports.isEmpty)
+      if (reports.isEmpty) {
         return const StatePanel(
           'No reports available',
           icon: Icons.bar_chart_outlined,
         );
+      }
       return ListView(
         padding: const EdgeInsets.all(16),
         children: [
