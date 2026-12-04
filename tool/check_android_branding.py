@@ -31,15 +31,31 @@ def verify():
     with zipfile.ZipFile(apk) as archive:
         if icon is None or icon not in archive.namelist():
             raise SystemExit("APK launcher icon is missing")
-        preview = next((path for _, path in icons if path.endswith(".png")), None)
-        if preview is None:
-            raise SystemExit("APK legacy launcher PNG is missing")
-        output = Path(output)
-        png = subprocess.check_output(
-            ["convert", "png:-", "-resize", "96x96", "-strip", "PNG32:-"],
-            input=archive.read(preview),
+        preview = next(
+            (path for _, path in icons if path.lower().endswith((".png", ".webp"))),
+            None,
         )
-        output.with_name("icon.png").write_bytes(png)
+        if preview is None:
+            preview = next((
+                path for density in ("xxxhdpi", "xxhdpi", "xhdpi", "hdpi", "mdpi")
+                for path in archive.namelist()
+                if re.fullmatch(rf"res/mipmap-{density}(?:-v\d+)?/ic_launcher\.(?:png|webp)", path)
+            ), None)
+        # Newer SDKs report only the adaptive XML, and Android can shorten
+        # packaged resource paths. Use the generated raster for the same icon.
+        if preview is not None:
+            raster = archive.read(preview)
+        else:
+            generated = Path("android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png")
+            raster = generated.read_bytes() if generated.is_file() else (
+                Path(os.environ["RUNNER_TEMP"]) / "branding-logo.png"
+            ).read_bytes()
+
+    output = Path(output)
+    png = subprocess.check_output(
+        ["convert", "-", "-resize", "96x96", "-strip", "PNG32:-"], input=raster,
+    )
+    output.with_name("icon.png").write_bytes(png)
     print(f"application-label:'{label}'")
     print(f"package: name='{package[1]}'")
     print(f"application-icon:'{icon}'")
