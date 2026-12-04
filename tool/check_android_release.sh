@@ -19,14 +19,18 @@ oversize=0
 for file in "${files[@]}"; do
   if [[ "$BUILD_TYPE" == apk ]]; then
     report=$("$signer" verify --verbose --print-certs "$file")
-    actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' <<< "$report")
+    # V3 signatures are reported by SDK range; V1/V2 use numbered signers.
+    actual=$(sed -nE 's/^Signer (#([0-9]+)|\(minSdkVersion=[^)]*\)) certificate SHA-256 digest: ([[:xdigit:]]{64})$/\3/p' <<< "$report" | tr 'A-F' 'a-f' | sort -u)
   else
     verification=$(jarsigner -verify "$file")
     grep -Fq 'jar verified.' <<< "$verification"
     cert=$(keytool -printcert -jarfile "$file")
     actual=$(sed -n 's/^[[:space:]]*SHA256: //p' <<< "$cert" | head -1 | tr -d ':' | tr 'A-F' 'a-f')
   fi
-  test "$actual" = "$expected" || { echo 'Unexpected release signing certificate'; exit 1; }
+  if [[ "$actual" != "$expected" ]]; then
+    printf 'Signing certificate mismatch for %s: expected %s, observed %s\n' "$(basename "$file")" "$expected" "${actual:-unrecognized signer report}" >&2
+    exit 1
+  fi
   bytes=$(stat --format=%s "$file")
   digest=$(sha256sum "$file" | cut -d' ' -f1)
   printf '%s | %s bytes | SHA-256 %s | signer %s\n' "$(basename "$file")" "$bytes" "$digest" "$actual" | tee -a "$GITHUB_STEP_SUMMARY"
