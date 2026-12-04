@@ -240,7 +240,11 @@ class _ContactDetailState extends State<ContactDetail> {
     if (action == 'pin') {
       final pinned = row['pinned'] != true;
       await mutate(pinned ? 'Note pinned' : 'Note unpinned', () async {
-        await session.call('$path/notes/${row['id']}', method: 'PATCH', data: {'pinned': pinned});
+        await session.call(
+          '$path/notes/${row['id']}',
+          method: 'PATCH',
+          data: {'pinned': pinned},
+        );
       });
       return;
     }
@@ -254,7 +258,10 @@ class _ContactDetailState extends State<ContactDetail> {
     final document = await _documents.invokeMapMethod<String, dynamic>('pick');
     if (document == null || !mounted) return;
     final bytes = document['bytes'] as Uint8List;
-    if (bytes.length > limit) throw FormatException('The CRM accepts files up to ${(limit / 1024).floor()} KB.');
+    if (bytes.length > limit)
+      throw FormatException(
+        'The CRM accepts files up to ${(limit / 1024).floor()} KB.',
+      );
     await session.call(
       '$path/attachments',
       method: 'POST',
@@ -333,7 +340,11 @@ class _ContactDetailState extends State<ContactDetail> {
             choiceRow(
               [
                 for (final key in available)
-                  if (_tabs.where((item) => item.toLowerCase() == key).firstOrNull case final String title) title,
+                  if (_tabs
+                          .where((item) => item.toLowerCase() == key)
+                          .firstOrNull
+                      case final String title)
+                    title,
               ],
               shown,
               changeTab,
@@ -345,7 +356,11 @@ class _ContactDetailState extends State<ContactDetail> {
               'Sales' => sales(model, row),
               'Billing' => billing(model, web),
               'Support' => support(row),
-              'Files' => files(update, (model['max_file_bytes'] as num?)?.toInt() ?? 25000000, web),
+              'Files' => files(
+                update,
+                (model['max_file_bytes'] as num?)?.toInt() ?? 25000000,
+                web,
+              ),
               'Conversations' => conversations(model, web),
               _ => overview(model, row, web),
             },
@@ -408,12 +423,20 @@ class _ContactDetailState extends State<ContactDetail> {
                     if (mounted) setState(() => revision++);
                   case 'layout':
                     await showModalBottomSheet<void>(
-                      context: context, isScrollControlled: true, showDragHandle: true, useSafeArea: true,
-                      builder: (_) => _ContactLayout(api: widget.api, path: '$path/layout'),
+                      context: context,
+                      isScrollControlled: true,
+                      showDragHandle: true,
+                      useSafeArea: true,
+                      builder: (_) =>
+                          _ContactLayout(api: widget.api, path: '$path/layout'),
                     );
                     if (mounted) setState(() => revision++);
                   case 'impersonate':
-                    await mutate('', () => openLink(model['impersonate_url'].toString()), reload: false);
+                    await mutate(
+                      '',
+                      () => openLink(model['impersonate_url'].toString()),
+                      reload: false,
+                    );
                   case 'delete':
                     await delete();
                 }
@@ -440,7 +463,10 @@ class _ContactDetailState extends State<ContactDetail> {
                     child: Text('Customize page'),
                   ),
                 if (model['impersonate_url'] != null)
-                  const PopupMenuItem(value: 'impersonate', child: Text('Login as contact')),
+                  const PopupMenuItem(
+                    value: 'impersonate',
+                    child: Text('Login as contact'),
+                  ),
                 if (model['can_delete'] == true)
                   const PopupMenuItem(
                     value: 'delete',
@@ -456,14 +482,23 @@ class _ContactDetailState extends State<ContactDetail> {
   }
 
   Future<void> editContact(Json model, Json row) async {
-    final fields = model['edit_fields'] == null ? null : rowsOf(model['edit_fields']);
+    final fields = model['edit_fields'] == null
+        ? null
+        : rowsOf(model['edit_fields']);
     await widget.edit(row, fields);
   }
 
   List<Widget> stats(Json model) {
-    final currency = model['currency']?.toString() ?? session.bootstrap['currency']?.toString();
+    final currency =
+        model['currency']?.toString() ??
+        session.bootstrap['currency']?.toString();
     final metrics = (model['stats'] as Map? ?? const {}).entries.toList();
-    const labels = {'outstanding': 'Outstanding', 'paid': 'Paid this year', 'deals': 'Open deals', 'tickets': 'Open tickets'};
+    const labels = {
+      'outstanding': 'Outstanding',
+      'paid': 'Paid this year',
+      'deals': 'Open deals',
+      'tickets': 'Open tickets',
+    };
     return [
       for (var index = 0; index < metrics.length; index += 2)
         Padding(
@@ -472,12 +507,16 @@ class _ContactDetailState extends State<ContactDetail> {
             spacing: 8,
             children: [
               for (final entry in metrics.skip(index).take(2))
-                Expanded(child: MetricCard(
-                  currency != null && entry.key != 'tickets'
-                      ? '${labels[entry.key]} ($currency)' : labels[entry.key] ?? pretty(entry.key.toString()),
-                  display(entry.value),
-                )),
-              if (index == metrics.length - 1) const Expanded(child: SizedBox.shrink()),
+                Expanded(
+                  child: MetricCard(
+                    currency != null && entry.key != 'tickets'
+                        ? '${labels[entry.key]} ($currency)'
+                        : labels[entry.key] ?? pretty(entry.key.toString()),
+                    display(entry.value),
+                  ),
+                ),
+              if (index == metrics.length - 1)
+                const Expanded(child: SizedBox.shrink()),
             ],
           ),
         ),
@@ -545,165 +584,186 @@ class _ContactDetailState extends State<ContactDetail> {
       ?labelOf(model['country'] ?? row['country']),
     ].join(', ');
     final panels = <String, List<Widget>>{
-      if (model['companies'] == true) 'companies::companies': [
-        heading(
-          'Companies',
-          label: 'Link company',
-          action: update ? linkCompany : null,
-        ),
-        if (canCreate('companies'))
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: () async {
-                await widget.create('companies', {
-                  'contacts': [
-                    {'id': id, 'name': model['name']},
-                  ],
-                });
-                if (mounted) setState(() => revision++);
-              },
-              child: const Text('Create company'),
-            ),
+      if (model['companies'] == true)
+        'companies::companies': [
+          heading(
+            'Companies',
+            label: 'Link company',
+            action: update ? linkCompany : null,
           ),
+          if (canCreate('companies'))
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                onPressed: () async {
+                  await widget.create('companies', {
+                    'contacts': [
+                      {'id': id, 'name': model['name']},
+                    ],
+                  });
+                  if (mounted) setState(() => revision++);
+                },
+                child: const Text('Create company'),
+              ),
+            ),
+          rows(
+            'companies',
+            'No linked companies',
+            (items) => [
+              for (final company in {
+                ...{
+                  for (final item in items) optionValue(item).toString(): item,
+                },
+                ...addedCompanies,
+              }.values)
+                if (!hiddenCompanies.contains(optionValue(company).toString()))
+                  RecordTile(
+                    title: optionLabel(company),
+                    subtitle: labelOf(company['email']),
+                    onTap: () => widget.open('companies', optionValue(company)),
+                    trailing: update
+                        ? PopupMenuButton<String>(
+                            tooltip: 'Company actions',
+                            enabled: !busy,
+                            onSelected: (_) =>
+                                unawaited(unlinkCompany(company)),
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(
+                                value: 'unlink',
+                                child: Text('Unlink company'),
+                              ),
+                            ],
+                          )
+                        : null,
+                  ),
+            ],
+          ),
+        ],
+      'core::activity-log': [
+        heading(
+          'Activity',
+          label: 'Log activity',
+          action: update || model['can_create_note'] == true
+              ? () => activity()
+              : null,
+        ),
         rows(
-          'companies',
-          'No linked companies',
+          'activity',
+          'No calls, meetings or activity yet',
           (items) => [
-            for (final company in {
-              ...{for (final item in items) optionValue(item).toString(): item},
-              ...addedCompanies,
-            }.values)
-              if (!hiddenCompanies.contains(optionValue(company).toString()))
-                RecordTile(
-                  title: optionLabel(company),
-                  subtitle: labelOf(company['email']),
-                  onTap: () => widget.open('companies', optionValue(company)),
-                  trailing: update
-                      ? PopupMenuButton<String>(
-                          tooltip: 'Company actions',
-                          enabled: !busy,
-                          onSelected: (_) => unawaited(unlinkCompany(company)),
-                          itemBuilder: (_) => const [
-                            PopupMenuItem(
-                              value: 'unlink',
-                              child: Text('Unlink company'),
-                            ),
-                          ],
-                        )
-                      : null,
-                ),
+            for (final item in items)
+              RecordTile(
+                title: recordTitle(item),
+                subtitle: labelOf(item['subtitle']),
+                icon: Icons.history,
+              ),
           ],
         ),
       ],
-      'core::activity-log': [
-      heading(
-        'Activity',
-        label: 'Log activity',
-        action: update || model['can_create_note'] == true
-            ? () => activity()
-            : null,
-      ),
-      rows(
-        'activity',
-        'No calls, meetings or activity yet',
-        (items) => [
-          for (final item in items)
-            RecordTile(
-              title: recordTitle(item),
-              subtitle: labelOf(item['subtitle']),
-              icon: Icons.history,
-            ),
-        ],
-      ),
-      ],
       'core::pinned-note': [
-      heading('Notes'),
-      rows(
-        'notes',
-        'No notes yet',
-        (items) => [
-          for (final note in items)
-            RecordTile(
-              title: recordTitle(note),
-              subtitle: labelOf(note['subtitle']),
-              icon: Icons.note_outlined,
-              trailing: note['can_update'] == true || note['can_delete'] == true || note['can_pin'] == true
-                  ? PopupMenuButton<String>(
-                      tooltip: 'Note actions',
-                      onSelected: (action) =>
-                          unawaited(noteAction(action, note)),
-                      itemBuilder: (_) => [
-                        if (note['can_update'] == true)
-                          const PopupMenuItem(
-                            value: 'edit',
-                            child: Text('Edit note'),
-                          ),
-                        if (note['can_pin'] == true)
-                          PopupMenuItem(value: 'pin', child: Text(note['pinned'] == true ? 'Unpin note' : 'Pin note')),
-                        if (note['can_delete'] == true)
-                          const PopupMenuItem(
-                            value: 'delete',
-                            child: Text('Delete note'),
-                          ),
-                      ],
-                    )
-                  : null,
-            ),
-        ],
-      ),
+        heading('Notes'),
+        rows(
+          'notes',
+          'No notes yet',
+          (items) => [
+            for (final note in items)
+              RecordTile(
+                title: recordTitle(note),
+                subtitle: labelOf(note['subtitle']),
+                icon: Icons.note_outlined,
+                trailing:
+                    note['can_update'] == true ||
+                        note['can_delete'] == true ||
+                        note['can_pin'] == true
+                    ? PopupMenuButton<String>(
+                        tooltip: 'Note actions',
+                        onSelected: (action) =>
+                            unawaited(noteAction(action, note)),
+                        itemBuilder: (_) => [
+                          if (note['can_update'] == true)
+                            const PopupMenuItem(
+                              value: 'edit',
+                              child: Text('Edit note'),
+                            ),
+                          if (note['can_pin'] == true)
+                            PopupMenuItem(
+                              value: 'pin',
+                              child: Text(
+                                note['pinned'] == true
+                                    ? 'Unpin note'
+                                    : 'Pin note',
+                              ),
+                            ),
+                          if (note['can_delete'] == true)
+                            const PopupMenuItem(
+                              value: 'delete',
+                              child: Text('Delete note'),
+                            ),
+                        ],
+                      )
+                    : null,
+              ),
+          ],
+        ),
       ],
       if ((model['tabs'] as List? ?? const []).contains('conversations'))
         'messaging::conversations': conversations(model, web),
       'core::details': [
-      heading(
-        'Details',
-        label: 'Edit',
-        action: update
-            ? () async {
-                await editContact(model, row);
-                if (mounted) setState(() => revision++);
-              }
-            : null,
-      ),
-      Surface(
-        child: Column(
-          children: [
-            cell('Name', model['name']),
-            cell('Email', row['email'], copy: true),
-            cell('Owner', model['owner'] ?? row['user']),
-            cell('Phone', row['phone'], copy: true),
-            cell('Job title', row['job_title']),
-            cell('Tags', row['tags']),
-            cell('Address', address.isEmpty ? null : address),
-            if (address.isNotEmpty)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton(
-                  onPressed: () => launchUrl(
-                    Uri.https('www.google.com', '/maps/search/', {
-                      'api': '1',
-                      'query': address,
-                    }),
-                    mode: LaunchMode.externalApplication,
-                  ),
-                  child: const Text('Open in maps'),
-                ),
-              ),
-            cell('Locale', model['locale'] ?? 'Workspace default'),
-            for (final field in rowsOf(model['detail_fields']))
-              cell(field['label'].toString(), field['value']),
-
-          ],
+        heading(
+          'Details',
+          label: 'Edit',
+          action: update
+              ? () async {
+                  await editContact(model, row);
+                  if (mounted) setState(() => revision++);
+                }
+              : null,
         ),
-      ),
+        Surface(
+          child: Column(
+            children: [
+              cell('Name', model['name']),
+              cell('Email', row['email'], copy: true),
+              cell('Owner', model['owner'] ?? row['user']),
+              cell('Phone', row['phone'], copy: true),
+              cell('Job title', row['job_title']),
+              cell('Tags', row['tags']),
+              cell('Address', address.isEmpty ? null : address),
+              if (address.isNotEmpty)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () => launchUrl(
+                      Uri.https('www.google.com', '/maps/search/', {
+                        'api': '1',
+                        'query': address,
+                      }),
+                      mode: LaunchMode.externalApplication,
+                    ),
+                    child: const Text('Open in maps'),
+                  ),
+                ),
+              cell('Locale', model['locale'] ?? 'Workspace default'),
+              for (final field in rowsOf(model['detail_fields']))
+                cell(field['label'].toString(), field['value']),
+            ],
+          ),
+        ),
       ],
       if (model['portal'] != null)
-        'frontend::portal-access': [Surface(child: cell('Customer portal', model['portal']))],
+        'frontend::portal-access': [
+          Surface(child: cell('Customer portal', model['portal'])),
+        ],
     };
-    final order = <String>{...(model['section_order'] as List? ?? []).whereType<String>(), ...panels.keys};
+    final order = <String>{
+      ...(model['section_order'] as List? ?? []).whereType<String>(),
+      ...panels.keys,
+    };
     final hidden = (model['hidden_sections'] as List? ?? []).toSet();
-    return [for (final key in order) if (!hidden.contains(key)) ...?panels[key]];
+    return [
+      for (final key in order)
+        if (!hidden.contains(key)) ...?panels[key],
+    ];
   }
 
   List<Widget> tasks(Json contact) {
@@ -714,7 +774,10 @@ class _ContactDetailState extends State<ContactDetail> {
         label: 'Add task',
         action: canCreate('tasks')
             ? () => createRelated('tasks', {
-                'taskable': {'type': 'contacts', 'id': {'id': id, 'name': recordTitle(contact)}},
+                'taskable': {
+                  'type': 'contacts',
+                  'id': {'id': id, 'name': recordTitle(contact)},
+                },
               })
             : null,
       ),
@@ -742,21 +805,39 @@ class _ContactDetailState extends State<ContactDetail> {
       if (model['show_deals'] != false) 'Deals',
       if (model['documents'] == true) ...['Proposals', 'Estimates'],
     ];
-    final choice = options.contains(selection) ? selection : options.firstOrNull;
+    final choice = options.contains(selection)
+        ? selection
+        : options.firstOrNull;
     return [
-      heading('Sales', label: choice == 'Deals' ? 'Create deal' : 'New document',
+      heading(
+        'Sales',
+        label: choice == 'Deals' ? 'Create deal' : 'New document',
         action: choice == 'Deals' && canCreate('deals')
-          ? () => createRelated('deals', {'contact_id': {'id': id, 'name': recordTitle(contact)}})
-          : choice != 'Deals' && canCreate('documents')
-          ? () => createRelated('documents', {
-            'type': choice == 'Estimates' ? 'estimate' : 'proposal',
-            'billing_party': {'type': 'contact', 'id': {'id': id, 'name': model['name']}},
-          }) : null),
+            ? () => createRelated('deals', {
+                'contact_id': {'id': id, 'name': recordTitle(contact)},
+              })
+            : choice != 'Deals' && canCreate('documents')
+            ? () => createRelated('documents', {
+                'type': choice == 'Estimates' ? 'estimate' : 'proposal',
+                'billing_party': {
+                  'type': 'contact',
+                  'id': {'id': id, 'name': model['name']},
+                },
+              })
+            : null,
+      ),
       if (options.length > 1)
-        choiceRow(options, choice ?? '', (value) => setState(() => selection = value)),
+        choiceRow(
+          options,
+          choice ?? '',
+          (value) => setState(() => selection = value),
+        ),
       if (choice != null)
-        rows(choice.toLowerCase(), 'No linked ${choice.toLowerCase()}',
-          (items) => related(choice == 'Deals' ? 'deals' : 'documents', items)),
+        rows(
+          choice.toLowerCase(),
+          'No linked ${choice.toLowerCase()}',
+          (items) => related(choice == 'Deals' ? 'deals' : 'documents', items),
+        ),
     ];
   }
 
@@ -766,7 +847,9 @@ class _ContactDetailState extends State<ContactDetail> {
       if (model['show_credit_notes'] == true) 'Credit notes',
       if (model['recurring_invoices'] == true) 'Recurring invoices',
     ];
-    final choice = options.contains(selection) ? selection : options.firstOrNull ?? 'Invoices';
+    final choice = options.contains(selection)
+        ? selection
+        : options.firstOrNull ?? 'Invoices';
     final resource = switch (choice) {
       'Payments' => 'payments',
       'Credit notes' => 'credit-notes',
@@ -779,7 +862,10 @@ class _ContactDetailState extends State<ContactDetail> {
         label: 'New invoice',
         action: canCreate('invoices')
             ? () => createRelated('invoices', {
-                'billing_party': {'type': 'contact', 'id': {'id': id, 'name': model['name']}},
+                'billing_party': {
+                  'type': 'contact',
+                  'id': {'id': id, 'name': model['name']},
+                },
               })
             : null,
       ),
@@ -825,7 +911,11 @@ class _ContactDetailState extends State<ContactDetail> {
   }
 
   List<Widget> files(bool update, int limit, String web) => [
-    heading('Files', label: 'Upload', action: update ? () => upload(limit) : null),
+    heading(
+      'Files',
+      label: 'Upload',
+      action: update ? () => upload(limit) : null,
+    ),
     rows(
       'files',
       'No attachments',
@@ -872,20 +962,43 @@ class _ContactDetailState extends State<ContactDetail> {
 
   List<Widget> conversations(Json model, String web) => [
     heading('Conversations'),
-    rows('conversations', 'No linked conversations', (items) => related(
-      'conversations', items,
-      onOpen: (entry) => mutate('', () => openLink('/admin/inbox?conversation_id=${entry['id']}'), reload: false),
-    )),
+    rows(
+      'conversations',
+      'No linked conversations',
+      (items) => related(
+        'conversations',
+        items,
+        onOpen: (entry) => mutate(
+          '',
+          () => openLink('/admin/inbox?conversation_id=${entry['id']}'),
+          reload: false,
+        ),
+      ),
+    ),
     if (model['noted_schedules'] == true) ...[
       heading('Scheduled messages'),
-      rows('scheduled', 'No scheduled messages', (items) => related('scheduled', items,
-        onOpen: (_) => mutate('', () => openLink('$web?tab=conversations'), reload: false))),
+      rows(
+        'scheduled',
+        'No scheduled messages',
+        (items) => related(
+          'scheduled',
+          items,
+          onOpen: (_) => mutate(
+            '',
+            () => openLink('$web?tab=conversations'),
+            reload: false,
+          ),
+        ),
+      ),
     ],
     if (model['connect_url'] case final String url)
-      Align(alignment: Alignment.centerLeft, child: TextButton(
-        onPressed: () => mutate('', () => openLink(url), reload: false),
-        child: const Text('Connect an account'),
-      )),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton(
+          onPressed: () => mutate('', () => openLink(url), reload: false),
+          child: const Text('Connect an account'),
+        ),
+      ),
   ];
 
   List<Widget> related(
@@ -1284,12 +1397,25 @@ class _ContactLayoutState extends State<_ContactLayout> {
   Future<void> load({bool save = false, bool reset = false}) async {
     if (!busy) setState(() => busy = true);
     try {
-      final data = await widget.api.session.call(widget.path,
-        method: save || reset ? 'POST' : 'GET',
-        data: reset ? {'reset': true} : save ? {
-          'stats': stats, 'tabs': tabs, 'sections': sections.values.expand((group) => group).toList(),
-          'hidden_stats': hiddenStats.toList(), 'hidden_sections': hiddenSections.toList(),
-        } : null) as Json;
+      final data =
+          await widget.api.session.call(
+                widget.path,
+                method: save || reset ? 'POST' : 'GET',
+                data: reset
+                    ? {'reset': true}
+                    : save
+                    ? {
+                        'stats': stats,
+                        'tabs': tabs,
+                        'sections': sections.values
+                            .expand((group) => group)
+                            .toList(),
+                        'hidden_stats': hiddenStats.toList(),
+                        'hidden_sections': hiddenSections.toList(),
+                      }
+                    : null,
+              )
+              as Json;
       if (!mounted) return;
       setState(() {
         layout = data;
@@ -1297,17 +1423,25 @@ class _ContactLayoutState extends State<_ContactLayout> {
         tabs = (data['tabs'] as Map).keys.cast<String>().toList();
         sections = {
           for (final entry in (data['sections'] as Map).entries)
-            entry.key.toString(): (entry.value['items'] as Map).keys.cast<String>().toList(),
+            entry.key.toString(): (entry.value['items'] as Map).keys
+                .cast<String>()
+                .toList(),
         };
         hiddenStats = (data['hidden_stats'] as List).cast<String>().toSet();
-        hiddenSections = (data['hidden_sections'] as List).cast<String>().toSet();
+        hiddenSections = (data['hidden_sections'] as List)
+            .cast<String>()
+            .toSet();
         error = null;
         busy = false;
       });
-      if (save || reset) toast(context, reset ? 'Page layout restored' : 'Page layout saved');
+      if (save || reset)
+        toast(context, reset ? 'Page layout restored' : 'Page layout saved');
     } catch (exception) {
       if (!mounted) return;
-      setState(() { error = exception; busy = false; });
+      setState(() {
+        error = exception;
+        busy = false;
+      });
       toast(context, errorText(exception));
     }
   }
@@ -1317,7 +1451,12 @@ class _ContactLayoutState extends State<_ContactLayout> {
     order.insert(index + direction, item);
   });
 
-  Widget group(String title, Map labels, List<String> order, {Set<String>? hidden}) => Column(
+  Widget group(
+    String title,
+    Map labels,
+    List<String> order, {
+    Set<String>? hidden,
+  }) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(title, style: Theme.of(context).textTheme.titleMedium),
@@ -1325,22 +1464,38 @@ class _ContactLayoutState extends State<_ContactLayout> {
         ListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(display(labels[id])),
-          leading: hidden == null ? null : Checkbox(
-            semanticLabel: 'Show ${labels[id]}',
-            value: !hidden.contains(id),
-            onChanged: busy ? null : (checked) => setState(() {
-              if (checked == true) {
-                hidden.remove(id);
-              } else {
-                hidden.add(id);
-              }
-            }),
-          ),
+          leading: hidden == null
+              ? null
+              : Checkbox(
+                  semanticLabel: 'Show ${labels[id]}',
+                  value: !hidden.contains(id),
+                  onChanged: busy
+                      ? null
+                      : (checked) => setState(() {
+                          if (checked == true) {
+                            hidden.remove(id);
+                          } else {
+                            hidden.add(id);
+                          }
+                        }),
+                ),
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              IconButton(tooltip: 'Move up', icon: const Icon(Icons.arrow_upward), onPressed: busy || index == 0 ? null : () => move(order, index, -1)),
-              IconButton(tooltip: 'Move down', icon: const Icon(Icons.arrow_downward), onPressed: busy || index + 1 == order.length ? null : () => move(order, index, 1)),
+              IconButton(
+                tooltip: 'Move up',
+                icon: const Icon(Icons.arrow_upward),
+                onPressed: busy || index == 0
+                    ? null
+                    : () => move(order, index, -1),
+              ),
+              IconButton(
+                tooltip: 'Move down',
+                icon: const Icon(Icons.arrow_downward),
+                onPressed: busy || index + 1 == order.length
+                    ? null
+                    : () => move(order, index, 1),
+              ),
             ],
           ),
         ),
@@ -1357,16 +1512,29 @@ class _ContactLayoutState extends State<_ContactLayout> {
         children: [
           Text('Customize page', style: Theme.of(context).textTheme.titleLarge),
           if (busy) const LinearProgressIndicator(),
-          if (error != null) Text(errorText(error!), style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          if (error != null)
+            Text(
+              errorText(error!),
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
           if (layout case final Json data)
             Expanded(
               child: ListView(
                 children: [
-                  group('Key figures', data['stats'] as Map, stats, hidden: hiddenStats),
+                  group(
+                    'Key figures',
+                    data['stats'] as Map,
+                    stats,
+                    hidden: hiddenStats,
+                  ),
                   group('Tabs', data['tabs'] as Map, tabs),
                   for (final entry in sections.entries)
-                    group(data['sections'][entry.key]['label'].toString(), data['sections'][entry.key]['items'] as Map,
-                      entry.value, hidden: hiddenSections),
+                    group(
+                      data['sections'][entry.key]['label'].toString(),
+                      data['sections'][entry.key]['items'] as Map,
+                      entry.value,
+                      hidden: hiddenSections,
+                    ),
                 ],
               ),
             )
@@ -1376,8 +1544,16 @@ class _ContactLayoutState extends State<_ContactLayout> {
             Row(
               spacing: 8,
               children: [
-                OutlinedButton(onPressed: busy ? null : () => load(reset: true), child: const Text('Restore defaults')),
-                Expanded(child: FilledButton(onPressed: busy ? null : () => load(save: true), child: const Text('Save layout'))),
+                OutlinedButton(
+                  onPressed: busy ? null : () => load(reset: true),
+                  child: const Text('Restore defaults'),
+                ),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: busy ? null : () => load(save: true),
+                    child: const Text('Save layout'),
+                  ),
+                ),
               ],
             ),
         ],

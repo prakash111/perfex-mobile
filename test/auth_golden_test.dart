@@ -31,37 +31,87 @@ void main() {
     final session = ContactFixture();
     session.bootstrap = {
       'features': {'contact_detail': true},
-      'menu': [{'name': 'contacts', 'label': 'Contacts'}],
+      'menu': [
+        {'name': 'contacts', 'label': 'Contacts'},
+      ],
     };
-    await render(tester, Workspace(session: session, section: 'contacts', record: '17'));
+    await render(
+      tester,
+      Workspace(session: session, section: 'contacts', record: '17'),
+    );
     await tester.pump(const Duration(milliseconds: 450));
     expect(find.byType(ContactDetail), findsOneWidget);
-    await expectLater(find.byType(Scaffold), matchesGoldenFile('goldens/contact-detail-phone.png'));
+    await expectLater(
+      find.byType(Scaffold),
+      matchesGoldenFile('goldens/contact-detail-phone.png'),
+    );
   });
 
-  testWidgets('Contact form shows the CRM field groups and sticky actions', (tester) async {
-    await render(tester, RecordForm(
-      GenericResourceRepository(CrmRepository(ContactFixture()), 'contacts'),
-      const [
-        {'attribute': 'first_name', 'label': 'First name', 'type': 'string', 'required': true},
-        {'attribute': 'last_name', 'label': 'Last name', 'type': 'string'},
-        {'attribute': 'email', 'label': 'Email', 'type': 'string'},
-        {'attribute': 'user_id', 'label': 'Owner', 'type': 'reference', 'related_resource': 'users'},
-        {'attribute': 'phone', 'label': 'Phone', 'type': 'string'},
-        {'attribute': 'job_title', 'label': 'Job title', 'type': 'string'},
-        {'attribute': 'tags', 'type': 'list', 'items': {'type': 'reference', 'options': [{'value': 7, 'label': 'VIP'}]}},
-        {'attribute': 'country', 'label': 'Country', 'type': 'string', 'format': 'country', 'options': [{'value': 'IN', 'label': 'India'}]},
-      ],
-      const {
-        'id': 17, 'first_name': 'Asha', 'last_name': 'Contact', 'email': 'asha@example.test',
-        'user_id': 3, 'user': {'id': 3, 'name': 'Asha Sharma'},
-        'phone': '+91 55555 01234', 'job_title': 'Operations Manager', 'tags': [7], 'country': 'IN',
-      },
-      resourceLabel: 'Contact',
-    ));
+  testWidgets('Contact form shows the CRM field groups and sticky actions', (
+    tester,
+  ) async {
+    await render(
+      tester,
+      RecordForm(
+        GenericResourceRepository(CrmRepository(ContactFixture()), 'contacts'),
+        const [
+          {
+            'attribute': 'first_name',
+            'label': 'First name',
+            'type': 'string',
+            'required': true,
+          },
+          {'attribute': 'last_name', 'label': 'Last name', 'type': 'string'},
+          {'attribute': 'email', 'label': 'Email', 'type': 'string'},
+          {
+            'attribute': 'user_id',
+            'label': 'Owner',
+            'type': 'reference',
+            'related_resource': 'users',
+          },
+          {'attribute': 'phone', 'label': 'Phone', 'type': 'string'},
+          {'attribute': 'job_title', 'label': 'Job title', 'type': 'string'},
+          {
+            'attribute': 'tags',
+            'type': 'list',
+            'items': {
+              'type': 'reference',
+              'options': [
+                {'value': 7, 'label': 'VIP'},
+              ],
+            },
+          },
+          {
+            'attribute': 'country',
+            'label': 'Country',
+            'type': 'string',
+            'format': 'country',
+            'options': [
+              {'value': 'IN', 'label': 'India'},
+            ],
+          },
+        ],
+        const {
+          'id': 17,
+          'first_name': 'Asha',
+          'last_name': 'Contact',
+          'email': 'asha@example.test',
+          'user_id': 3,
+          'user': {'id': 3, 'name': 'Asha Sharma'},
+          'phone': '+91 55555 01234',
+          'job_title': 'Operations Manager',
+          'tags': [7],
+          'country': 'IN',
+        },
+        resourceLabel: 'Contact',
+      ),
+    );
     expect(find.text('Cancel'), findsOneWidget);
     expect(find.text('Save'), findsOneWidget);
-    await expectLater(find.byType(Scaffold), matchesGoldenFile('goldens/contact-edit-phone.png'));
+    await expectLater(
+      find.byType(Scaffold),
+      matchesGoldenFile('goldens/contact-edit-phone.png'),
+    );
   });
 
   prototypeScreens();

@@ -572,9 +572,14 @@ class _FormState extends State<RecordForm> {
   Object? relationValue(Json field, Json values) {
     final attribute = field['attribute'].toString();
     final value = values[attribute];
-    if (field['type'] != 'reference' || value is Map || !attribute.endsWith('_id')) return value;
+    if (field['type'] != 'reference' ||
+        value is Map ||
+        !attribute.endsWith('_id'))
+      return value;
     final related = values[attribute.substring(0, attribute.length - 3)];
-    if (related is Map && optionValue(related)?.toString() == optionValue(value)?.toString()) return related;
+    if (related is Map &&
+        optionValue(related)?.toString() == optionValue(value)?.toString())
+      return related;
     return value;
   }
 

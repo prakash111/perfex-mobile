@@ -844,7 +844,8 @@ class _WorkspaceState extends State<Workspace> {
         key: ValueKey(record),
         id: record!,
         api: api,
-        edit: (row, fields) => edit('contacts', row, () {}, fieldsOverride: fields),
+        edit: (row, fields) =>
+            edit('contacts', row, () {}, fieldsOverride: fields),
         create: (resource, values) =>
             edit(resource, null, () {}, prefill: values),
         open: open,
