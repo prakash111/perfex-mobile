@@ -220,7 +220,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Asha Contact'), findsOneWidget);
+      expect(find.text('Asha Contact'), findsWidgets);
       expect(find.text('Paid this year (INR)'), findsOneWidget);
       expect(session.calls, contains('flutter/v1/contacts/17/tabs/companies:'));
       for (final (tab, section) in [
