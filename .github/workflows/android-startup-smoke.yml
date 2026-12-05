@@ -52,7 +52,10 @@ jobs:
           start() {
             adb shell am force-stop "$PACKAGE_ID"
             adb logcat -c
-            adb shell am start -W -n "$PACKAGE_ID/.MainActivity"
+            local component
+            component=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$PACKAGE_ID" | tail -n 1 | tr -d '\r')
+            [[ "$component" == "$PACKAGE_ID/"* ]]
+            adb shell am start -W -n "$component"
           }
           collect() {
             adb logcat -d -s flutter:I AndroidRuntime:E | grep -iE 'CRM startup|GoException|redirect loop|FATAL EXCEPTION' > "$RUNNER_TEMP/startup/$1.log" || true
