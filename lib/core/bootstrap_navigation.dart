@@ -23,6 +23,8 @@ const _entryPaths = {
   '/push',
 };
 
+final _unsafePath = RegExp(r'^/(?:/|%2f)|\\|%5c', caseSensitive: false);
+
 Uri? _destination(Uri location) {
   final next = _entryPaths.contains(location.path)
       ? location.queryParameters['next']
@@ -32,8 +34,7 @@ Uri? _destination(Uri location) {
       candidate.hasScheme ||
       candidate.hasAuthority ||
       !candidate.path.startsWith('/') ||
-      Uri.decodeComponent(candidate.path).startsWith('//') ||
-      candidate.pathSegments.any((segment) => segment.contains('\\')) ||
+      _unsafePath.hasMatch(candidate.path) ||
       _entryPaths.contains(candidate.path) ||
       candidate.path == '/' ||
       candidate.path == '/home') {
