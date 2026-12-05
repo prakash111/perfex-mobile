@@ -9,8 +9,17 @@ import '../shared/widgets.dart';
 import 'splash.dart';
 
 class AuthScreen extends StatefulWidget {
-  const AuthScreen(this.session, {super.key});
+  const AuthScreen(
+    this.session, {
+    this.forgotPassword = false,
+    this.openForgotPassword,
+    this.closeForgotPassword,
+    super.key,
+  });
   final Session session;
+  final bool forgotPassword;
+  final VoidCallback? openForgotPassword;
+  final VoidCallback? closeForgotPassword;
 
   @override
   State<AuthScreen> createState() => _AuthState();
@@ -65,8 +74,7 @@ class _AuthState extends State<AuthScreen> {
     checkedAddress = null;
     password.clear();
     code.clear();
-    await session.clear();
-    session.move(Stage.connect);
+    await session.changeStartupServer();
   });
 
   void signIn() {
@@ -123,9 +131,12 @@ class _AuthState extends State<AuthScreen> {
       final stage = session.stage;
       if (stage == Stage.splash) return StartupSplash(session);
 
-      if (stage == Stage.login && resetPage) {
+      if (stage == Stage.login && (widget.forgotPassword || resetPage)) {
         return ResetPasswordScreen(
-          onBack: () => setState(() => resetPage = false),
+          onBack: widget.forgotPassword
+              ? widget.closeForgotPassword ??
+                    () => Navigator.of(context).maybePop()
+              : () => setState(() => resetPage = false),
           onOpen: resetPassword,
           busy: busy,
         );
@@ -473,7 +484,10 @@ class _AuthState extends State<AuthScreen> {
           ),
         ),
         TextButton(
-          onPressed: busy ? null : () => setState(() => resetPage = true),
+          onPressed: busy
+              ? null
+              : widget.openForgotPassword ??
+                    () => setState(() => resetPage = true),
           child: const Text('Forgot password?'),
         ),
       ],

@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 import '../data/cache.dart';
 import '../data/models.dart';
+import 'bootstrap_navigation.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -136,7 +137,11 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool feature(String key) => bootstrap['features']?[key] == true;
+  bool feature(String key) {
+    final features = bootstrap['features'];
+    return features is Map && features[key] == true;
+  }
+
   bool get inventoryAvailable =>
       !offline && !_inventorySuppressed && feature('inventory');
 
@@ -185,51 +190,78 @@ class Session extends ChangeNotifier {
 
   bool hasCachedBrand = false;
 
-  Future<void> _loadCachedBrand(String base) async {
+  Json _validBrand(Object? input) {
+    if (input is! Map) return {};
+    return {
+      for (final key in [
+        'app_name',
+        'name',
+        'tagline',
+        'logo_url',
+        'primary_color',
+        'accent',
+        'forgot_password_url',
+      ])
+        if (input[key] case final String value) key: value,
+    };
+  }
+
+  Future<void> _loadCachedBrand(String base, int attempt) async {
     try {
       final raw = await vault.read(key: _brandKey(base));
-      if (raw != null && server == base) {
-        brand = jsonDecode(raw) as Json;
-        hasCachedBrand = brand['app_name'] is String || brand['name'] is String;
-        notifyListeners();
+      if (raw == null || server != base || attempt != _startupAttempt) return;
+      try {
+        brand = _validBrand(jsonDecode(raw));
+      } on FormatException {
+        brand = {};
       }
+      hasCachedBrand =
+          brand.containsKey('app_name') || brand.containsKey('name');
+      if (brand.isEmpty) await vault.delete(key: _brandKey(base));
+      notifyListeners();
     } catch (_) {
-      // An invalid or inaccessible cache can be replaced by the fresh config.
+      // Cache failures must not prevent sign-in.
     }
   }
 
   Future<void> _saveBrand(String base, Json config) async {
-    if (server != base) return;
-    brand = config;
+    if (_disposed || server != base) return;
+    brand = {...brand, ..._validBrand(config)};
     notifyListeners();
     try {
-      await vault.write(key: _brandKey(base), value: jsonEncode(config));
+      await vault.write(key: _brandKey(base), value: jsonEncode(brand));
     } catch (_) {
       // Keep the current session usable when secure storage is unavailable.
     }
   }
 
-  Future<void> _refreshBrand(String base) async {
+  Future<bool> _refreshBrand(String base) async {
+    final current = epoch;
     try {
       final result = await dio.get<Json>(
         _apiUrl(base, 'flutter/v1/mobile/config'),
       );
       final data = result.data;
-      if (data != null && data['app_name'] is String) {
-        await _saveBrand(base, {
-          ...brand,
-          ...data,
-          'accent': data['primary_color'],
-        });
+      if (current == epoch && data != null && data['app_name'] is String) {
+        unawaited(_saveBrand(base, {...data, 'accent': data['primary_color']}));
       }
+      return true;
     } on DioException catch (error) {
       if (error.response?.statusCode == 404) {
-        try {
-          await _saveBrand(base, await discover(base));
-        } catch (_) {
-          // Older servers use the legacy public discovery endpoint.
-        }
+        unawaited(_refreshLegacyBrand(base, current));
       }
+      return error.response != null;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  Future<void> _refreshLegacyBrand(String base, int current) async {
+    try {
+      final branding = await discover(base);
+      if (current == epoch) await _saveBrand(base, branding);
+    } catch (_) {
+      // Default or cached branding is sufficient on older servers.
     }
   }
 
@@ -237,6 +269,48 @@ class Session extends ChangeNotifier {
   void move(Stage next) {
     stage = next;
     notifyListeners();
+  }
+
+  final navigation = ValueNotifier<AppBootstrapState>((
+    phase: BootstrapPhase.initializing,
+    splashAnimationDone: false,
+    inventoryAvailable: false,
+    pushPrompt: false,
+  ));
+  bool _disposed = false;
+
+  @override
+  void notifyListeners() {
+    if (_disposed) return;
+    navigation.value = (
+      phase: !startupDone && startupVisible
+          ? BootstrapPhase.initializing
+          : switch (stage) {
+              Stage.connect => BootstrapPhase.needsServer,
+              Stage.ready => BootstrapPhase.authenticated,
+              Stage.failure => BootstrapPhase.offlineError,
+              _ => BootstrapPhase.unauthenticated,
+            },
+      splashAnimationDone: !startupVisible,
+      inventoryAvailable: inventoryAvailable,
+      pushPrompt:
+          askPush &&
+          feature('push') &&
+          !kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS),
+    );
+    super.notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _startupAttempt++;
+    epoch++;
+    navigation.dispose();
+    dio.close(force: true);
+    super.dispose();
   }
 
   int taskAttention = 0;
@@ -247,7 +321,8 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool startupVisible = true;
+  bool _splashAnimationDone = false;
+  bool get startupVisible => !_splashAnimationDone;
   bool startupDone = false;
   int _startupAttempt = 0;
   bool startupConfigChecked = false;
@@ -261,36 +336,49 @@ class Session extends ChangeNotifier {
       3;
 
   void finishStartup() {
-    startupVisible = false;
+    if (_splashAnimationDone) return;
+    _splashAnimationDone = true;
     notifyListeners();
+    debugPrint('CRM startup completed: ${navigation.value.phase.name}');
   }
 
   Future<void> changeStartupServer() async {
     _startupAttempt++;
-    await clear();
-    move(Stage.connect);
+    final clearing = clear();
+    startupDone = true;
+    stage = Stage.connect;
     finishStartup();
+    notifyListeners();
+    try {
+      await clearing.timeout(const Duration(seconds: 1));
+    } catch (_) {
+      // The change-server form remains available with in-memory state cleared.
+    }
   }
 
   Future<void> restartStartup() async {
-    _startupAttempt++;
+    epoch++;
     startupDone = false;
+    _splashAnimationDone = false;
     startupConfigChecked = false;
     startupSessionChecked = false;
     startupDashboardChecked = false;
-    await clear();
+    issue = '';
     move(Stage.splash);
     await restore();
   }
 
-  Future<void> _checkStartupConfig(String origin, int attempt) async {
-    await _refreshBrand(
+  // A config response is optional. Only a confirmed connection failure
+  // changes the first-launch route; a slow or absent endpoint is non-fatal.
+  Future<bool> _checkStartupConfig(String origin, int attempt) async {
+    final reachable = await _refreshBrand(
       origin,
-    ).timeout(const Duration(milliseconds: 1500), onTimeout: () {});
-    if (server == origin && startupVisible && attempt == _startupAttempt) {
+    ).timeout(const Duration(milliseconds: 1500), onTimeout: () => true);
+    if (attempt == _startupAttempt) {
       startupConfigChecked = true;
       notifyListeners();
     }
+    return reachable;
   }
 
   Future<void> _prefetchStartupDashboard(int current) async {
@@ -299,9 +387,22 @@ class Session extends ChangeNotifier {
     try {
       if (!offline && feature('dashboard')) {
         const query = {'section': 'revenue', 'period': 'month'};
-        final data = await call('flutter/v1/dashboard', query: query);
-        if (epoch == current) {
-          await cache?.put('flutter/v1/dashboard?${jsonEncode(query)}', data);
+        final cancellation = CancelToken();
+        try {
+          final data = await call(
+            'flutter/v1/dashboard',
+            query: query,
+            cancelToken: cancellation,
+          ).timeout(const Duration(milliseconds: 950));
+          if (epoch == current) {
+            unawaited(
+              cache
+                  ?.put('flutter/v1/dashboard?${jsonEncode(query)}', data)
+                  .catchError((Object _) {}),
+            );
+          }
+        } on TimeoutException {
+          cancellation.cancel();
         }
       }
     } catch (_) {
@@ -316,59 +417,20 @@ class Session extends ChangeNotifier {
 
   Future<void> restore() async {
     final attempt = ++_startupAttempt;
-    final current = epoch;
-    Future<void>? configCheck;
     try {
-      server =
-          await vault.read(key: 'server') ??
-          const String.fromEnvironment('SERVER_URL');
-      if (server.isEmpty) {
-        move(Stage.connect);
-        return;
-      }
-      server = serverUri(server).toString();
-      final origin = server;
-      await _loadCachedBrand(origin);
-      if (attempt != _startupAttempt ||
-          server != origin ||
-          stage != Stage.splash) {
-        return;
-      }
-      configCheck = _checkStartupConfig(origin, attempt);
-      final raw = await vault.read(key: 'session');
-      if (attempt != _startupAttempt ||
-          server != origin ||
-          stage != Stage.splash) {
-        return;
-      }
-      if (raw != null) {
-        final data = jsonDecode(raw) as Json;
-        if (data['server'] == server) {
-          _tokens = data['tokens'] as Json;
-          _cacheKey = data['cache_key'] as String;
-          biometric = data['biometric'] == true;
-          remember = true;
-          if (biometric) {
-            move(Stage.locked);
-            return;
-          }
-          notifyListeners();
-          await resume();
-          if (epoch == current && stage == Stage.ready) {
-            await _prefetchStartupDashboard(current);
-          }
-          return;
-        }
-      }
-      move(Stage.login);
-    } catch (e) {
-      issue = errorText(e);
-      if (attempt == _startupAttempt && stage == Stage.splash) {
-        move(Stage.failure);
-      }
+      await _restoreStartup(attempt).timeout(const Duration(seconds: 6));
+    } on TimeoutException {
+      if (attempt != _startupAttempt) return;
+      epoch++;
+      issue = 'The workspace did not respond. Try again or change server.';
+      if (stage == Stage.splash) stage = Stage.failure;
+    } catch (error) {
+      if (attempt != _startupAttempt) return;
+      issue = errorText(error);
+      if (stage == Stage.splash) stage = Stage.failure;
     } finally {
-      await configCheck;
-      if (attempt == _startupAttempt && startupVisible) {
+      if (attempt == _startupAttempt) {
+        _startupAttempt++;
         startupConfigChecked = true;
         startupSessionChecked = true;
         startupDashboardChecked = true;
@@ -376,6 +438,90 @@ class Session extends ChangeNotifier {
         notifyListeners();
       }
     }
+  }
+
+  Json? _storedSession(String raw, String origin) {
+    try {
+      final data = jsonDecode(raw);
+      if (data is! Json ||
+          data['server'] is! String ||
+          serverUri(data['server'] as String).toString() != origin ||
+          data['tokens'] is! Json ||
+          data['cache_key'] is! String ||
+          base64Decode(data['cache_key'] as String).length != 32) {
+        return null;
+      }
+      final tokens = data['tokens'] as Json;
+      final access = tokens['access_token'];
+      final refresh = tokens['refresh_token'];
+      if (access is! String ||
+          access.trim().isEmpty ||
+          refresh is! String ||
+          refresh.trim().isEmpty) {
+        return null;
+      }
+      return data;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  Future<void> _restoreStartup(int attempt) async {
+    final storedServer = await vault.read(key: 'server');
+    if (attempt != _startupAttempt) return;
+    final address = storedServer ?? const String.fromEnvironment('SERVER_URL');
+    try {
+      server = address.trim().isEmpty ? '' : serverUri(address).toString();
+    } on FormatException {
+      server = '';
+    }
+    if (server.isEmpty) {
+      await clear();
+      if (storedServer != null) await vault.delete(key: 'server');
+      if (attempt == _startupAttempt) stage = Stage.connect;
+      return;
+    }
+    final origin = server;
+    await _loadCachedBrand(origin, attempt);
+    if (attempt != _startupAttempt) return;
+    final configCheck = _checkStartupConfig(origin, attempt);
+    final raw = await vault.read(key: 'session');
+    if (attempt != _startupAttempt) return;
+    final data = raw == null ? null : _storedSession(raw, origin);
+    if (data == null) {
+      if (raw != null || _tokens.isNotEmpty) await clear();
+      final reachable = await configCheck;
+      if (attempt == _startupAttempt) {
+        if (!reachable) issue = 'The workspace could not be reached.';
+        stage = reachable ? Stage.login : Stage.connect;
+      }
+      return;
+    }
+
+    _tokens = data['tokens'] as Json;
+    _cacheKey = data['cache_key'] as String;
+    biometric = data['biometric'] == true;
+    remember = true;
+    if (biometric) {
+      stage = Stage.locked;
+    } else {
+      final current = epoch;
+      notifyListeners();
+      try {
+        await resume(starting: true);
+        if (attempt == _startupAttempt && stage == Stage.ready) {
+          await _prefetchStartupDashboard(current);
+        }
+      } on DioException catch (error) {
+        if (attempt != _startupAttempt) return;
+        if (error.response?.statusCode != 401) rethrow;
+        if (stage != Stage.login) {
+          await clear();
+          if (attempt == _startupAttempt) stage = Stage.login;
+        }
+      }
+    }
+    await configCheck;
   }
 
   Future<void> unlock() async {
@@ -425,7 +571,7 @@ class Session extends ChangeNotifier {
     await _saveBrand(base, branding);
     await vault.write(key: 'server', value: server);
     await providers();
-    unawaited(_refreshBrand(base));
+    unawaited(_refreshBrand(base).then<void>((_) {}));
   }
 
   Future<void> providers() async {
@@ -575,6 +721,11 @@ class Session extends ChangeNotifier {
   }
 
   Future<void> _persist() async {
+    final ttl = _tokens['expires_in'];
+    if (ttl is int && ttl > 0 && !_tokens.containsKey('access_expires_at')) {
+      _tokens['access_expires_at'] =
+          DateTime.now().millisecondsSinceEpoch + ttl * 1000;
+    }
     if (remember) {
       await vault.write(
         key: 'session',
@@ -590,21 +741,65 @@ class Session extends ChangeNotifier {
     }
   }
 
-  Future<void> resume() async {
-    cache ??= await openCache(_cacheKey);
+  int? _accessExpiry() {
+    final stored = _tokens['access_expires_at'];
+    if (stored is int) return stored;
+    final token = _tokens['access_token'];
+    if (token is! String) return null;
+    final parts = token.split('.');
+    if (parts.length != 3) return null;
     try {
-      bootstrap = await call('flutter/v1/bootstrap') as Json;
-      _inventorySuppressed = false;
-      offline = false;
-      await cache!.put('bootstrap', bootstrap);
+      // Older installs did not persist expires_in. Read the JWT timestamp
+      // only to rule out an expired token during offline restore.
+      final payload = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+      );
+      final expires = payload is Map ? payload['exp'] : null;
+      return expires is int ? expires * 1000 : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
+  Future<void> resume({bool starting = false}) async {
+    final current = epoch;
+    final activeCache = cache ?? await openCache(_cacheKey);
+    if (current != epoch) return;
+    cache = activeCache;
+    final cancel = starting ? CancelToken() : null;
+    Json? fresh;
+    try {
+      final request = call('flutter/v1/bootstrap', cancelToken: cancel);
+      fresh =
+          (starting
+                  ? await request.timeout(const Duration(seconds: 4))
+                  : await request)
+              as Json;
     } catch (e) {
-      if (!isOffline(e)) rethrow;
-      final previous = await cache!.read('bootstrap');
-      if (previous == null) rethrow;
-      bootstrap = previous as Json;
+      if (e is TimeoutException) cancel?.cancel();
+      if (current != epoch) return;
+      if (!isOffline(e) && e is! TimeoutException) rethrow;
+      final expiresAt = _accessExpiry();
+      if (expiresAt != null &&
+          DateTime.now().millisecondsSinceEpoch >= expiresAt) {
+        await clear();
+        move(Stage.login);
+        return;
+      }
+      final previous = await activeCache.read('bootstrap');
+      if (current != epoch) return;
+      if (previous is! Json) rethrow;
+      bootstrap = previous;
       offline = true;
     }
-    brand = {...bootstrap, ...brand};
+    if (current != epoch) return;
+    if (fresh != null) {
+      bootstrap = fresh;
+      _inventorySuppressed = false;
+      offline = false;
+      unawaited(activeCache.put('bootstrap', fresh).catchError((Object _) {}));
+    }
+    brand = {..._validBrand(bootstrap), ...brand};
     move(Stage.ready);
   }
 
@@ -642,9 +837,10 @@ class Session extends ChangeNotifier {
     askPush = false;
     biometric = false;
     offline = false;
-    await vault.delete(key: 'session');
-    await cache?.clear();
+    final previousCache = cache;
     cache = null;
     _cacheKey = '';
+    await vault.delete(key: 'session');
+    await previousCache?.clear();
   }
 }
