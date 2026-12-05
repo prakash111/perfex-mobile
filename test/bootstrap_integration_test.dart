@@ -96,7 +96,7 @@ void main() {
               type: DioExceptionType.connectionError,
             ),
           );
-          if (unreachable) {
+          if (unreachable || offline) {
             disconnected();
           } else if (path.endsWith('/mobile/config')) {
             if (slowConfig) {
@@ -110,8 +110,6 @@ void main() {
             }
           } else if (path.endsWith('/bootstrap/public')) {
             reject(404);
-          } else if (path.endsWith('/bootstrap') && offline) {
-            disconnected();
           } else if (path.endsWith('/bootstrap') && expired ||
               path.endsWith('/auth/refresh')) {
             reject(401);

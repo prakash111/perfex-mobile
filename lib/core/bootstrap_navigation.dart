@@ -32,8 +32,8 @@ Uri? _destination(Uri location) {
       candidate.hasScheme ||
       candidate.hasAuthority ||
       !candidate.path.startsWith('/') ||
-      candidate.path.startsWith('//') ||
-      candidate.path.contains('\\') ||
+      Uri.decodeComponent(candidate.path).startsWith('//') ||
+      candidate.pathSegments.any((segment) => segment.contains('\\')) ||
       _entryPaths.contains(candidate.path) ||
       candidate.path == '/' ||
       candidate.path == '/home') {
