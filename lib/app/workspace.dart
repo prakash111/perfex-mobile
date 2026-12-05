@@ -13,6 +13,7 @@ import 'quick_create.dart';
 import 'contact.dart';
 import 'form.dart';
 import 'inventory.dart';
+import 'invoice_actions.dart';
 import 'workspace_tools.dart';
 import 'theme.dart';
 
@@ -791,13 +792,28 @@ class _WorkspaceState extends State<Workspace> {
     return ReadPanel(
       identity: (current, record, refresh),
       load: () => repo.detail(record!),
-      render: (data, reload) => RecordDetail(
-        resource: current,
-        row: data as Json,
-        onEdit: () => edit(current, data, reload),
-        onReload: reload,
-        session: session,
-      ),
+      render: (data, reload) {
+        final row = data as Json;
+        void openEdit() => edit(current, row, reload);
+        Widget recordView([InvoicePanels? invoice]) => RecordDetail(
+          resource: current,
+          row: row,
+          onEdit: openEdit,
+          onReload: reload,
+          session: session,
+          invoice: invoice,
+        );
+        return current == 'invoices' && session.feature('invoice_actions')
+            ? InvoiceActions(
+                key: ValueKey(record),
+                session: session,
+                id: record!,
+                edit: openEdit,
+                reload: reload,
+                builder: recordView,
+              )
+            : recordView();
+      },
     );
   }
 
@@ -917,12 +933,14 @@ class RecordDetail extends StatelessWidget {
     required this.onEdit,
     required this.onReload,
     required this.session,
+    this.invoice,
     super.key,
   });
   final String resource;
   final Json row;
   final VoidCallback onEdit, onReload;
   final Session session;
+  final InvoicePanels? invoice;
 
   Future<void> openInvoice(BuildContext context, {bool pdf = false}) async {
     final id = row['id']?.toString() ?? '';
@@ -1002,6 +1020,13 @@ class RecordDetail extends StatelessWidget {
           if (entry.value is List && (entry.value as List).isNotEmpty)
             pretty(entry.key): listEntries(entry.value),
     };
+    final invoicePanels = invoice;
+    if (invoicePanels != null) {
+      sections['Overview']!.addAll(invoicePanels.overview.entries);
+      for (final name in invoicePanels.tabs.keys) {
+        sections.putIfAbsent(name, () => []);
+      }
+    }
     final amount = bill
         ? labelOf(row['formatted_total'] ?? row['total'])
         : null;
@@ -1056,16 +1081,16 @@ class RecordDetail extends StatelessWidget {
                     ? null
                     : const NeverScrollableScrollPhysics(),
                 children: [
-                  for (final entries in sections.values)
-                    ListView(
+                  for (final section in sections.entries)
+                    invoicePanels?.tabs[section.key] ?? ListView(
                       children: [
                         Surface(
                           child: Column(
                             spacing: 12,
                             children: [
-                              if (entries.isEmpty)
+                              if (section.value.isEmpty)
                                 const Text('No additional details.'),
-                              for (final entry in entries)
+                              for (final entry in section.value)
                                 Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   spacing: 8,
@@ -1099,8 +1124,11 @@ class RecordDetail extends StatelessWidget {
                 ],
               ),
             ),
-            Row(
-              children: [
+            if (invoicePanels != null)
+              invoicePanels.footer
+            else
+              Row(
+                children: [
                 if (resource == 'invoices')
                   SquareIcon(
                     Icons.picture_as_pdf_outlined,

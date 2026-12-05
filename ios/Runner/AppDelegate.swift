@@ -1,11 +1,13 @@
 import Flutter
+import QuickLook
 import UIKit
 import UniformTypeIdentifiers
 
 @main
-@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate, UIDocumentPickerDelegate {
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate, UIDocumentPickerDelegate, QLPreviewControllerDataSource, QLPreviewControllerDelegate {
   private var documentResult: FlutterResult?
   private var exportDirectory: URL?
+  private var previewURL: URL?
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
@@ -37,10 +39,10 @@ import UniformTypeIdentifiers
     switch call.method {
     case "pick":
       picker = UIDocumentPickerViewController(forOpeningContentTypes: [.item], asCopy: true)
-    case "save":
+    case "save", "preview":
       guard let args = call.arguments as? [String: Any],
-        let bytes = args["bytes"] as? FlutterStandardTypedData else {
-        result(FlutterError(code: "document", message: "Missing document data.", details: nil))
+        let bytes = args["bytes"] as? FlutterStandardTypedData, bytes.data.count <= 25_000_000 else {
+        result(FlutterError(code: "document", message: "The file is unavailable or exceeds 25 MB.", details: nil))
         return
       }
       let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -52,6 +54,15 @@ import UniformTypeIdentifiers
       } catch {
         try? FileManager.default.removeItem(at: directory)
         result(FlutterError(code: "document", message: "Couldn’t prepare the document.", details: nil))
+        return
+      }
+      if call.method == "preview" {
+        let controller = QLPreviewController()
+        previewURL = file
+        documentResult = result
+        controller.dataSource = self
+        controller.delegate = self
+        presenter.present(controller, animated: true)
         return
       }
       exportDirectory = directory
@@ -99,5 +110,23 @@ import UniformTypeIdentifiers
     let result = documentResult
     documentResult = nil
     result?(nil)
+  }
+
+  func numberOfPreviewItems(in controller: QLPreviewController) -> Int {
+    previewURL == nil ? 0 : 1
+  }
+
+  func previewController(_ controller: QLPreviewController, previewItemAt index: Int) -> QLPreviewItem {
+    (previewURL ?? FileManager.default.temporaryDirectory) as NSURL
+  }
+
+  func previewControllerDidDismiss(_ controller: QLPreviewController) {
+    if let file = previewURL {
+      try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
+    }
+    previewURL = nil
+    let result = documentResult
+    documentResult = nil
+    result?(true)
   }
 }

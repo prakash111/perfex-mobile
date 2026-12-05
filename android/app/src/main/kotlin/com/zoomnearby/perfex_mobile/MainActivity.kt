@@ -3,19 +3,48 @@ package com.zoomnearby.perfex_mobile
 import android.app.Activity
 import android.content.Intent
 import android.provider.OpenableColumns
+import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 
 class MainActivity : FlutterFragmentActivity() {
     private var documentResult: MethodChannel.Result? = null
     private var exportBytes: ByteArray? = null
+    private var previewFile: File? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "zoomcrm/documents").setMethodCallHandler { call, result ->
             if (documentResult != null) {
                 result.error("busy", "A document picker is already open.", null)
+                return@setMethodCallHandler
+            }
+            if (call.method == "preview") {
+                val bytes = call.argument<ByteArray>("bytes")
+                if (bytes == null || bytes.size > MAX_BYTES) {
+                    result.error("document", "The PDF is unavailable or exceeds 25 MB.", null)
+                    return@setMethodCallHandler
+                }
+                val directory = File(cacheDir, "document-preview").apply { mkdirs() }
+                directory.listFiles()?.forEach { it.delete() }
+                val file = File.createTempFile("invoice-", ".pdf", directory)
+                try {
+                    file.writeBytes(bytes)
+                    val uri = FileProvider.getUriForFile(this, "$packageName.documents", file)
+                    val intent = Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(uri, "application/pdf")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    previewFile = file
+                    documentResult = result
+                    startActivityForResult(intent, PREVIEW_REQUEST)
+                } catch (_: Exception) {
+                    file.delete()
+                    previewFile = null
+                    documentResult = null
+                    result.error("preview", "Couldn’t open the PDF. Use Download PDF to save it.", null)
+                }
                 return@setMethodCallHandler
             }
             val intent = when (call.method) {
@@ -43,6 +72,14 @@ class MainActivity : FlutterFragmentActivity() {
     @Suppress("DEPRECATION")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == PREVIEW_REQUEST) {
+            previewFile?.delete()
+            previewFile = null
+            val callback = documentResult
+            documentResult = null
+            callback?.success(true)
+            return
+        }
         if (requestCode != DOCUMENT_REQUEST) return
         val result = documentResult ?: return
         val bytes = exportBytes
@@ -87,6 +124,7 @@ class MainActivity : FlutterFragmentActivity() {
 
     companion object {
         private const val DOCUMENT_REQUEST = 8107
+        private const val PREVIEW_REQUEST = 8108
         private const val MAX_BYTES = 25_000_000
     }
 }
