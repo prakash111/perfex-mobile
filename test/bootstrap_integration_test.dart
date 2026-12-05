@@ -284,11 +284,12 @@ void main() {
   ) async {
     final session = await launch(tester, saved: true);
     await settle(tester);
-    await session.logout();
+    await tester.runAsync(session.logout);
     await settle(tester);
     expect(location(tester), '/auth');
-    final signingIn = session.login('staff@example.test', 'test-only-password');
-    await signingIn;
+    await tester.runAsync(
+      () => session.login('staff@example.test', 'test-only-password'),
+    );
     await settle(tester);
     expect(location(tester), '/');
   });
