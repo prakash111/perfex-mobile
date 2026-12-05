@@ -246,28 +246,29 @@ class DashboardContent extends StatelessWidget {
               Padding(
                 padding: EdgeInsets.only(bottom: showKpis ? kpiHeight - 34 : 0),
                 child: enter(
-            0,
-            DashboardHero(
-              staff: staff,
-              hour: hour,
-              period: period,
-              avatar: avatar,
-              onPeriod: onPeriod ?? (_) {},
-              onSearch: onSearch ?? () {},
-              onNotifications: onNotifications ?? () {},
-              unread:
-                  (agenda?['unread_count'] ?? data['unread_count']) as int? ??
                   0,
-              payload: revenueData,
-              pending: pending.contains('revenue'),
-              failed: errors.contains('revenue'),
-              onRetry: () => onRetry?.call('revenue'),
-              onReport: report,
-              onCreate: actions['Invoice'],
-              onTimer: onTimer,
-              locale: locale,
-            ),
-          ),
+                  DashboardHero(
+                    staff: staff,
+                    hour: hour,
+                    period: period,
+                    avatar: avatar,
+                    onPeriod: onPeriod ?? (_) {},
+                    onSearch: onSearch ?? () {},
+                    onNotifications: onNotifications ?? () {},
+                    unread:
+                        (agenda?['unread_count'] ?? data['unread_count'])
+                            as int? ??
+                        0,
+                    payload: revenueData,
+                    pending: pending.contains('revenue'),
+                    failed: errors.contains('revenue'),
+                    onRetry: () => onRetry?.call('revenue'),
+                    onReport: report,
+                    onCreate: actions['Invoice'],
+                    onTimer: onTimer,
+                    locale: locale,
+                  ),
+                ),
               ),
               if (showKpis)
                 Positioned(
@@ -275,31 +276,31 @@ class DashboardContent extends StatelessWidget {
                   left: 0,
                   right: 0,
                   height: kpiHeight,
-                child: enter(
-                1,
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    spacing: 8,
-                    children: [
-                      for (final (key, label) in [
-                        ('billed', 'Total billed'),
-                        ('paid', 'Amount paid'),
-                        ('outstanding', 'Outstanding'),
-                        ('overdue', 'Overdue'),
-                      ])
-                        if (number(kpis[key]) case final num value)
-                          KpiCard(
-                            label,
-                            dashboardAmount(value, account, locale),
-                            overdue: key == 'overdue',
-                            onTap: report,
-                          ),
-                    ],
+                  child: enter(
+                    1,
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Row(
+                        spacing: 8,
+                        children: [
+                          for (final (key, label) in [
+                            ('billed', 'Total billed'),
+                            ('paid', 'Amount paid'),
+                            ('outstanding', 'Outstanding'),
+                            ('overdue', 'Overdue'),
+                          ])
+                            if (number(kpis[key]) case final num value)
+                              KpiCard(
+                                label,
+                                dashboardAmount(value, account, locale),
+                                overdue: key == 'overdue',
+                                onTap: report,
+                              ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
-              ),
                 ),
             ],
           ),
