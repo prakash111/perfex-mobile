@@ -1,0 +1,219 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
+import '../core/session.dart';
+import '../data/repository.dart';
+import 'theme.dart';
+
+const workspaceTabs = [
+  ('/', 'Home', Icons.home_outlined),
+  ('/leads', 'Leads', Icons.people_outline),
+  ('/tasks', 'Tasks', Icons.task_alt),
+  ('/invoices', 'Invoices', Icons.receipt_long_outlined),
+  ('/more', 'More', Icons.grid_view_rounded),
+];
+
+class WorkspaceShell extends StatefulWidget {
+  const WorkspaceShell({required this.session, required this.shell, super.key});
+  final Session session;
+  final StatefulNavigationShell shell;
+
+  @override
+  State<WorkspaceShell> createState() => _WorkspaceShellState();
+}
+
+class _WorkspaceShellState extends State<WorkspaceShell> {
+  late Stream<dynamic> dashboard =
+      CrmRepository(widget.session).watch('flutter/v1/dashboard');
+  int epoch = -1;
+
+  @override
+  Widget build(BuildContext context) {
+    if (epoch != widget.session.epoch) {
+      epoch = widget.session.epoch;
+      dashboard = CrmRepository(widget.session).watch('flutter/v1/dashboard');
+    }
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        widget.shell,
+        if (MediaQuery.viewInsetsOf(context).bottom == 0)
+          Positioned(
+            left: 12,
+            right: 12,
+            bottom: 14 + MediaQuery.viewPaddingOf(context).bottom,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: StreamBuilder<dynamic>(
+                  stream: dashboard,
+                  builder: (context, snapshot) => FloatingWorkspaceNav(
+                    selected: widget.shell.currentIndex,
+                    taskCount: (snapshot.data is Map
+                        ? snapshot.data['task_attention_count'] as int?
+                        : null) ?? 0,
+                    onTap: (index) => widget.shell.goBranch(index),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class FloatingWorkspaceNav extends StatelessWidget {
+  const FloatingWorkspaceNav({
+    required this.selected,
+    required this.taskCount,
+    required this.onTap,
+    super.key,
+  });
+  final int selected, taskCount;
+  final ValueChanged<int> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final palette = theme.extension<AppColors>()!;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    final duration = reduced ? Duration.zero : const Duration(milliseconds: 500);
+    const curve = Cubic(.34, 1.25, .5, 1);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border.all(color: colors.outline),
+        borderRadius: BorderRadius.circular(30),
+        boxShadow: [BoxShadow(color: colors.shadow.withValues(alpha: .20), blurRadius: 30, offset: const Offset(0, 10))],
+      ),
+      child: SizedBox(
+        height: 68,
+        child: LayoutBuilder(
+          builder: (context, size) {
+            final inactive = ((size.maxWidth - 104) / 4).clamp(48.0, 56.0);
+            final active = size.maxWidth - 28 - 4 * inactive;
+            double offset(int index) =>
+                6 + index * (inactive + 4) + (index > selected ? active - inactive : 0);
+            return Stack(
+              children: [
+                AnimatedPositionedDirectional(
+                  key: const ValueKey('nav-pill'),
+                  duration: duration,
+                  curve: curve,
+                  start: offset(selected),
+                  top: 7,
+                  width: active,
+                  height: 54,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(color: colors.primary, borderRadius: BorderRadius.circular(24)),
+                  ),
+                ),
+                for (final (index, tab) in workspaceTabs.indexed)
+                  AnimatedPositionedDirectional(
+                    duration: duration,
+                    curve: curve,
+                    start: offset(index),
+                    top: 7,
+                    width: index == selected ? active : inactive,
+                    height: 54,
+                    child: Semantics(
+                      button: true,
+                      selected: index == selected,
+                      label: index == 2 && taskCount > 0 ? '${tab.$2}, $taskCount due or overdue' : tab.$2,
+                      child: ExcludeSemantics(
+                        child: PressScale(
+                          scale: .94,
+                          child: Material(
+                            color: colors.surface.withValues(alpha: 0),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(24),
+                              onTap: () {
+                                if (index == selected) return;
+                                HapticFeedback.selectionClick();
+                                onTap(index);
+                              },
+                              child: LayoutBuilder(
+                                builder: (context, constraints) => Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Stack(
+                                      clipBehavior: Clip.none,
+                                      children: [
+                                        Icon(tab.$3, size: 24, color: index == selected ? colors.onPrimary : colors.onSurfaceVariant),
+                                        if (index == 2 && taskCount > 0)
+                                          PositionedDirectional(
+                                            top: -7,
+                                            end: -9,
+                                            child: Container(
+                                              constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                                              alignment: Alignment.center,
+                                              padding: const EdgeInsets.symmetric(horizontal: 2),
+                                              decoration: BoxDecoration(
+                                                color: palette.coral,
+                                                border: Border.all(color: colors.surface, width: 2),
+                                                borderRadius: BorderRadius.circular(99),
+                                              ),
+                                              child: Text(taskCount > 9 ? '9+' : '$taskCount', style: TextStyle(color: zoomInk, fontSize: 10, fontWeight: FontWeight.w700)),
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                    AnimatedOpacity(
+                                      duration: reduced ? Duration.zero : const Duration(milliseconds: 300),
+                                      opacity: index == selected ? 1 : 0,
+                                      child: SizedBox(
+                                        width: index == selected ? (constraints.maxWidth - 28).clamp(0.0, 90.0) : 0,
+                                        child: Padding(
+                                          padding: const EdgeInsetsDirectional.only(start: 4),
+                                          child: Text(tab.$2, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(color: colors.onPrimary, fontSize: 13, fontWeight: FontWeight.w600)),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class PressScale extends StatefulWidget {
+  const PressScale({required this.child, this.scale = .96, super.key});
+  final Widget child;
+  final double scale;
+
+  @override
+  State<PressScale> createState() => _PressScaleState();
+}
+
+class _PressScaleState extends State<PressScale> {
+  bool down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return widget.child;
+    return Listener(
+      onPointerDown: (_) => setState(() => down = true),
+      onPointerUp: (_) => setState(() => down = false),
+      onPointerCancel: (_) => setState(() => down = false),
+      child: AnimatedScale(
+        scale: down ? widget.scale : 1,
+        duration: const Duration(milliseconds: 150),
+        child: widget.child,
+      ),
+    );
+  }
+}

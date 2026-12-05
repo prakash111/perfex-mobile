@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'app/theme.dart';
 import 'app/splash.dart';
+import 'app/navigation.dart';
 import 'app/auth.dart';
 import 'app/workspace.dart';
 import 'app/push.dart';
@@ -127,9 +128,27 @@ class _MobileAppState extends ConsumerState<MobileApp> {
           ),
         ),
       ),
-      GoRoute(
-        path: '/',
-        pageBuilder: (c, s) => _workspacePage(s, Workspace(session: session)),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, shell) =>
+            WorkspaceShell(session: session, shell: shell),
+        branches: [
+          for (final tab in workspaceTabs)
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: tab.$1,
+                  pageBuilder: (context, state) => NoTransitionPage<void>(
+                    key: state.pageKey,
+                    child: Workspace(
+                      session: session,
+                      section: tab.$1 == '/' ? null : tab.$1.substring(1),
+                      inTab: true,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+        ],
       ),
       GoRoute(
         path: '/resources/:resource/:id',

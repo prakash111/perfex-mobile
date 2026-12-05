@@ -44,11 +44,12 @@ class Workspace extends StatefulWidget {
     this.record,
     this.clock = DateTime.now,
     this.startInBoard = false,
+    this.inTab = false,
     super.key,
   });
   final Session session;
   final DateTime Function() clock;
-  final bool startInBoard;
+  final bool startInBoard, inTab;
   final String? section, record;
 
   @override
@@ -81,11 +82,6 @@ class _WorkspaceState extends State<Workspace> {
       filter = null;
       board = widget.startInBoard;
     }
-  }
-
-  void go(String name) {
-    HapticFeedback.selectionClick();
-    context.go(name == 'dashboard' ? '/' : '/${Uri.encodeComponent(name)}');
   }
 
   String createLabel(String resource) => switch (resource) {
@@ -175,8 +171,6 @@ class _WorkspaceState extends State<Workspace> {
         current != 'inventory' && menu.any((entry) => entry.name == current);
     final width = MediaQuery.sizeOf(context).width;
     final hasMaster = available && record != null && width >= 1000;
-    const navigation = ['dashboard', 'leads', 'tasks', 'invoices', 'more'];
-    final colors = Theme.of(context).colorScheme;
     String label(String key) => switch (key) {
       'dashboard' => 'Home',
       'notification-preferences' => 'Notification settings',
@@ -184,9 +178,6 @@ class _WorkspaceState extends State<Workspace> {
       _ =>
         menu.where((row) => row.name == key).firstOrNull?.label ?? pretty(key),
     };
-    final navIndex = navigation.contains(current)
-        ? navigation.indexOf(current)
-        : navigation.indexOf('more');
     final body = available
         ? record == null
               ? listing()
@@ -361,97 +352,18 @@ class _WorkspaceState extends State<Workspace> {
               ),
             ),
           Expanded(
-            child: width >= 700
-                ? Row(
-                    children: [
-                      NavigationRail(
-                        selectedIndex: navIndex,
-                        labelType: NavigationRailLabelType.all,
-                        onDestinationSelected: (i) => go(navigation[i]),
-                        destinations: [
-                          for (final key in navigation)
-                            NavigationRailDestination(
-                              icon: Icon(sectionIcon(key)),
-                              label: Text(label(key)),
-                            ),
-                        ],
-                      ),
-                      const VerticalDivider(width: 1),
-                      Expanded(child: body),
-                    ],
-                  )
-                : body,
+            child: Padding(
+              padding: EdgeInsets.only(
+                bottom: widget.inTab && current != 'dashboard' &&
+                    MediaQuery.viewInsetsOf(context).bottom == 0
+                    ? 100 + MediaQuery.viewPaddingOf(context).bottom
+                    : 0,
+              ),
+              child: body,
+            ),
           ),
         ],
       ),
-      bottomNavigationBar: width < 700
-          ? SafeArea(
-              minimum: const EdgeInsets.fromLTRB(12, 0, 12, 9),
-              child: Material(
-                color: colors.surface,
-                shape: StadiumBorder(
-                  side: BorderSide(color: colors.outlineVariant),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Padding(
-                  padding: const EdgeInsets.all(5),
-                  child: Row(
-                    children: [
-                      for (final (index, destination) in navigation.indexed)
-                        Expanded(
-                          child: Semantics(
-                            selected: navIndex == index,
-                            button: true,
-                            child: InkWell(
-                              onTap: () => go(destination),
-                              borderRadius: BorderRadius.circular(40),
-                              child: Ink(
-                                decoration: ShapeDecoration(
-                                  color: navIndex == index
-                                      ? colors.primary
-                                      : Colors.transparent,
-                                  shape: const StadiumBorder(),
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 6,
-                                  ),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    spacing: 3,
-                                    children: [
-                                      Icon(
-                                        sectionIcon(destination),
-                                        size: 21,
-                                        color: navIndex == index
-                                            ? colors.onPrimary
-                                            : colors.onSurfaceVariant,
-                                      ),
-                                      Text(
-                                        label(destination),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: navIndex == index
-                                              ? colors.onPrimary
-                                              : colors.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            )
-          : null,
     );
   }
 
