@@ -141,6 +141,7 @@ class Session extends ChangeNotifier {
     final features = bootstrap['features'];
     return features is Map && features[key] == true;
   }
+
   bool get inventoryAvailable =>
       !offline && !_inventorySuppressed && feature('inventory');
 
@@ -192,8 +193,15 @@ class Session extends ChangeNotifier {
   Json _validBrand(Object? input) {
     if (input is! Map) return {};
     return {
-      for (final key in ['app_name', 'name', 'tagline', 'logo_url',
-        'primary_color', 'accent', 'forgot_password_url'])
+      for (final key in [
+        'app_name',
+        'name',
+        'tagline',
+        'logo_url',
+        'primary_color',
+        'accent',
+        'forgot_password_url',
+      ])
         if (input[key] case final String value) key: value,
     };
   }
@@ -207,7 +215,8 @@ class Session extends ChangeNotifier {
       } on FormatException {
         brand = {};
       }
-      hasCachedBrand = brand.containsKey('app_name') || brand.containsKey('name');
+      hasCachedBrand =
+          brand.containsKey('app_name') || brand.containsKey('name');
       if (brand.isEmpty) await vault.delete(key: _brandKey(base));
       notifyListeners();
     } catch (_) {
@@ -284,7 +293,8 @@ class Session extends ChangeNotifier {
             },
       splashAnimationDone: !startupVisible,
       inventoryAvailable: inventoryAvailable,
-      pushPrompt: askPush &&
+      pushPrompt:
+          askPush &&
           feature('push') &&
           !kIsWeb &&
           (defaultTargetPlatform == TargetPlatform.android ||
@@ -361,10 +371,9 @@ class Session extends ChangeNotifier {
   // A config response is optional. Only a confirmed connection failure
   // changes the first-launch route; a slow or absent endpoint is non-fatal.
   Future<bool> _checkStartupConfig(String origin, int attempt) async {
-    final reachable = await _refreshBrand(origin).timeout(
-      const Duration(milliseconds: 1500),
-      onTimeout: () => true,
-    );
+    final reachable = await _refreshBrand(
+      origin,
+    ).timeout(const Duration(milliseconds: 1500), onTimeout: () => true);
     if (attempt == _startupAttempt) {
       startupConfigChecked = true;
       notifyListeners();
@@ -381,12 +390,16 @@ class Session extends ChangeNotifier {
         final cancellation = CancelToken();
         try {
           final data = await call(
-            'flutter/v1/dashboard', query: query, cancelToken: cancellation,
+            'flutter/v1/dashboard',
+            query: query,
+            cancelToken: cancellation,
           ).timeout(const Duration(milliseconds: 950));
           if (epoch == current) {
-            unawaited(cache
-                ?.put('flutter/v1/dashboard?${jsonEncode(query)}', data)
-                .catchError((Object _) {}));
+            unawaited(
+              cache
+                  ?.put('flutter/v1/dashboard?${jsonEncode(query)}', data)
+                  .catchError((Object _) {}),
+            );
           }
         } on TimeoutException {
           cancellation.cancel();
@@ -441,8 +454,11 @@ class Session extends ChangeNotifier {
       final tokens = data['tokens'] as Json;
       final access = tokens['access_token'];
       final refresh = tokens['refresh_token'];
-      if (access is! String || access.trim().isEmpty ||
-          refresh is! String || refresh.trim().isEmpty) return null;
+      if (access is! String ||
+          access.trim().isEmpty ||
+          refresh is! String ||
+          refresh.trim().isEmpty)
+        return null;
       return data;
     } on FormatException {
       return null;
@@ -733,9 +749,11 @@ class Session extends ChangeNotifier {
     Json? fresh;
     try {
       final request = call('flutter/v1/bootstrap', cancelToken: cancel);
-      fresh = (starting
-          ? await request.timeout(const Duration(seconds: 4))
-          : await request) as Json;
+      fresh =
+          (starting
+                  ? await request.timeout(const Duration(seconds: 4))
+                  : await request)
+              as Json;
     } catch (e) {
       if (e is TimeoutException) cancel?.cancel();
       if (current != epoch) return;

@@ -9,7 +9,13 @@ import '../shared/widgets.dart';
 import 'splash.dart';
 
 class AuthScreen extends StatefulWidget {
-  const AuthScreen(this.session, {this.forgotPassword = false, this.openForgotPassword, this.closeForgotPassword, super.key});
+  const AuthScreen(
+    this.session, {
+    this.forgotPassword = false,
+    this.openForgotPassword,
+    this.closeForgotPassword,
+    super.key,
+  });
   final Session session;
   final bool forgotPassword;
   final VoidCallback? openForgotPassword;
@@ -128,7 +134,8 @@ class _AuthState extends State<AuthScreen> {
       if (stage == Stage.login && (widget.forgotPassword || resetPage)) {
         return ResetPasswordScreen(
           onBack: widget.forgotPassword
-              ? widget.closeForgotPassword ?? () => Navigator.of(context).maybePop()
+              ? widget.closeForgotPassword ??
+                    () => Navigator.of(context).maybePop()
               : () => setState(() => resetPage = false),
           onOpen: resetPassword,
           busy: busy,
@@ -477,7 +484,10 @@ class _AuthState extends State<AuthScreen> {
           ),
         ),
         TextButton(
-          onPressed: busy ? null : widget.openForgotPassword ?? () => setState(() => resetPage = true),
+          onPressed: busy
+              ? null
+              : widget.openForgotPassword ??
+                    () => setState(() => resetPage = true),
           child: const Text('Forgot password?'),
         ),
       ],

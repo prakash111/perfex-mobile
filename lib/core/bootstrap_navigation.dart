@@ -15,7 +15,13 @@ typedef AppBootstrapState = ({
   bool pushPrompt,
 });
 
-const _entryPaths = {'/splash', '/server', '/auth', '/forgot-password', '/push'};
+const _entryPaths = {
+  '/splash',
+  '/server',
+  '/auth',
+  '/forgot-password',
+  '/push',
+};
 
 Uri? _destination(Uri location) {
   final next = _entryPaths.contains(location.path)
@@ -38,13 +44,16 @@ Uri? _destination(Uri location) {
 
 String _entry(String path, Uri? destination) => destination == null
     ? path
-    : Uri(path: path, queryParameters: {'next': destination.toString()})
-          .toString();
+    : Uri(
+        path: path,
+        queryParameters: {'next': destination.toString()},
+      ).toString();
 
 String? bootstrapRedirect(Uri location, AppBootstrapState state) {
   final path = location.path;
   final destination = _destination(location);
-  if (state.phase == BootstrapPhase.initializing || !state.splashAnimationDone) {
+  if (state.phase == BootstrapPhase.initializing ||
+      !state.splashAnimationDone) {
     return path == '/splash' ? null : _entry('/splash', destination);
   }
   switch (state.phase) {

@@ -69,7 +69,8 @@ class _StartupSplashState extends State<StartupSplash>
     startRecoveryTimer();
   }
 
-  bool get needsRecovery => !session.startupDone || session.stage == Stage.failure;
+  bool get needsRecovery =>
+      !session.startupDone || session.stage == Stage.failure;
 
   void startRecoveryTimer() {
     slow?.cancel();

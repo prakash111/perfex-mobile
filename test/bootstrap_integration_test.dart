@@ -52,65 +52,87 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({
       if (server) 'server': oldServer ? 'http://workspace.example' : _host,
       if (saved)
-        'session': invalid ? '{bad' : jsonEncode({
-          'server': _host,
-          'cache_key': base64Encode(List.filled(32, 0)),
-          'tokens': {'access_token': 'access', 'refresh_token': 'refresh'},
-        }),
+        'session': invalid
+            ? '{bad'
+            : jsonEncode({
+                'server': _host,
+                'cache_key': base64Encode(List.filled(32, 0)),
+                'tokens': {
+                  'access_token': 'access',
+                  'refresh_token': 'refresh',
+                },
+              }),
       if (saved) 'mobile_brand:$_host': jsonEncode(_identity),
     });
     final memory = _Cache();
     var cacheOpens = 0;
-    final session = Session(openCache: (_) {
-      if (slowStorage && cacheOpens++ == 0) {
-        return Future.delayed(const Duration(seconds: 7), () => memory);
-      }
-      return Future.value(memory);
-    });
-    session.dio.interceptors.add(
-      InterceptorsWrapper(onRequest: (request, handler) {
-        final path = request.uri.path;
-        Response<Object?> reply(Object? data, [int status = 200]) =>
-            Response(requestOptions: request, statusCode: status, data: data);
-        void reject(int status) => handler.reject(DioException(
-          requestOptions: request,
-          response: reply({}, status),
-          type: DioExceptionType.badResponse,
-        ));
-        void disconnected() => handler.reject(DioException(
-          requestOptions: request, type: DioExceptionType.connectionError,
-        ));
-        if (unreachable) {
-          disconnected();
-        } else if (path.endsWith('/mobile/config')) {
-          if (slowConfig) {
-            Future<void>.delayed(const Duration(seconds: 2), () {
-              handler.resolve(reply(_identity));
-            });
-          } else if (configStatus == 404) {
-            reject(404);
-          } else {
-            handler.resolve(reply(_identity));
-          }
-        } else if (path.endsWith('/bootstrap/public')) {
-          reject(404);
-        } else if (path.endsWith('/bootstrap') && offline) {
-          disconnected();
-        } else if (path.endsWith('/bootstrap') && expired ||
-            path.endsWith('/auth/refresh')) {
-          reject(401);
-        } else if (path.endsWith('/bootstrap')) {
-          handler.resolve(reply(_staff));
-        } else if (path.endsWith('/auth/login')) {
-          handler.resolve(reply({'access_token': 'new access', 'refresh_token': 'new refresh'}));
-        } else {
-          handler.resolve(reply({'data': <Object>[]}));
+    final session = Session(
+      openCache: (_) {
+        if (slowStorage && cacheOpens++ == 0) {
+          return Future.delayed(const Duration(seconds: 7), () => memory);
         }
-      }),
+        return Future.value(memory);
+      },
+    );
+    session.dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (request, handler) {
+          final path = request.uri.path;
+          Response<Object?> reply(Object? data, [int status = 200]) =>
+              Response(requestOptions: request, statusCode: status, data: data);
+          void reject(int status) => handler.reject(
+            DioException(
+              requestOptions: request,
+              response: reply({}, status),
+              type: DioExceptionType.badResponse,
+            ),
+          );
+          void disconnected() => handler.reject(
+            DioException(
+              requestOptions: request,
+              type: DioExceptionType.connectionError,
+            ),
+          );
+          if (unreachable) {
+            disconnected();
+          } else if (path.endsWith('/mobile/config')) {
+            if (slowConfig) {
+              Future<void>.delayed(const Duration(seconds: 2), () {
+                handler.resolve(reply(_identity));
+              });
+            } else if (configStatus == 404) {
+              reject(404);
+            } else {
+              handler.resolve(reply(_identity));
+            }
+          } else if (path.endsWith('/bootstrap/public')) {
+            reject(404);
+          } else if (path.endsWith('/bootstrap') && offline) {
+            disconnected();
+          } else if (path.endsWith('/bootstrap') && expired ||
+              path.endsWith('/auth/refresh')) {
+            reject(401);
+          } else if (path.endsWith('/bootstrap')) {
+            handler.resolve(reply(_staff));
+          } else if (path.endsWith('/auth/login')) {
+            handler.resolve(
+              reply({
+                'access_token': 'new access',
+                'refresh_token': 'new refresh',
+              }),
+            );
+          } else {
+            handler.resolve(reply({'data': <Object>[]}));
+          }
+        },
+      ),
     );
     addTearDown(session.dispose);
     await tester.pumpWidget(
-      ProviderScope(overrides: [mobileSessionProvider.overrideWithValue(session)], child: const MobileApp()),
+      ProviderScope(
+        overrides: [mobileSessionProvider.overrideWithValue(session)],
+        child: const MobileApp(),
+      ),
     );
     return session;
   }
@@ -128,7 +150,9 @@ void main() {
     return router.routeInformationProvider.value.uri.path;
   }
 
-  testWidgets('cold start mounts the splash and opens server setup', (tester) async {
+  testWidgets('cold start mounts the splash and opens server setup', (
+    tester,
+  ) async {
     await launch(tester, server: false);
     expect(find.byType(StartupSplash), findsOneWidget);
     await settle(tester);
@@ -136,19 +160,25 @@ void main() {
     expect(find.text('Connect your CRM'), findsOneWidget);
   });
 
-  testWidgets('cold start restores a saved session and opens Home', (tester) async {
+  testWidgets('cold start restores a saved session and opens Home', (
+    tester,
+  ) async {
     await launch(tester, saved: true);
     await settle(tester);
     expect(location(tester), '/');
   });
 
-  testWidgets('cold-start notification route survives bootstrap', (tester) async {
+  testWidgets('cold-start notification route survives bootstrap', (
+    tester,
+  ) async {
     await launch(tester, saved: true, initialPath: '/resources/contacts/42');
     await settle(tester);
     expect(location(tester), '/resources/contacts/42');
   });
 
-  testWidgets('expired or rejected credentials return to sign-in', (tester) async {
+  testWidgets('expired or rejected credentials return to sign-in', (
+    tester,
+  ) async {
     final session = await launch(tester, saved: true, expired: true);
     await settle(tester);
     expect(location(tester), '/auth');
@@ -162,7 +192,9 @@ void main() {
     expect(session.offline, isTrue);
   });
 
-  testWidgets('an unreachable first workspace opens server setup', (tester) async {
+  testWidgets('an unreachable first workspace opens server setup', (
+    tester,
+  ) async {
     await launch(tester, unreachable: true);
     await settle(tester);
     expect(location(tester), '/server');
@@ -175,7 +207,9 @@ void main() {
     expect(await session.vault.read(key: 'session'), isNull);
   });
 
-  testWidgets('invalid legacy server is cleared and setup opens', (tester) async {
+  testWidgets('invalid legacy server is cleared and setup opens', (
+    tester,
+  ) async {
     final session = await launch(tester, saved: true, oldServer: true);
     await settle(tester);
     expect(location(tester), '/server');
@@ -188,7 +222,9 @@ void main() {
     expect(location(tester), '/auth');
   });
 
-  testWidgets('slow config releases startup and refreshes in the background', (tester) async {
+  testWidgets('slow config releases startup and refreshes in the background', (
+    tester,
+  ) async {
     final session = await launch(tester, slowConfig: true);
     await tester.pump(const Duration(milliseconds: 1510));
     await settle(tester);
@@ -196,7 +232,9 @@ void main() {
     expect(session.name, 'Test workspace');
   });
 
-  testWidgets('six-second recovery ends initialization and Retry works', (tester) async {
+  testWidgets('six-second recovery ends initialization and Retry works', (
+    tester,
+  ) async {
     final session = await launch(tester, saved: true, slowStorage: true);
     await tester.pump(const Duration(seconds: 6));
     await tester.pump();
@@ -209,7 +247,9 @@ void main() {
     expect(location(tester), '/');
   });
 
-  testWidgets('back during splash and sign-in introduces no redirect cycle', (tester) async {
+  testWidgets('back during splash and sign-in introduces no redirect cycle', (
+    tester,
+  ) async {
     await launch(tester, slowConfig: true);
     await tester.binding.handlePopRoute();
     await tester.pump();
@@ -222,7 +262,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('logout then sign-in goes through the same router guard', (tester) async {
+  testWidgets('logout then sign-in goes through the same router guard', (
+    tester,
+  ) async {
     final session = await launch(tester, saved: true);
     await settle(tester);
     await session.logout();

@@ -72,7 +72,8 @@ class _MobileAppState extends ConsumerState<MobileApp> {
 
   void sessionChanged() {
     if (session.navigation.value.phase == BootstrapPhase.authenticated &&
-        session.navigation.value.splashAnimationDone && session.feature('push')) {
+        session.navigation.value.splashAnimationDone &&
+        session.feature('push')) {
       unawaited(push.restore().catchError((Object _) {}));
     } else {
       unawaited(push.stop());
@@ -82,7 +83,8 @@ class _MobileAppState extends ConsumerState<MobileApp> {
   late final GoRouter router = GoRouter(
     initialLocation: '/splash',
     refreshListenable: session.navigation,
-    redirect: (_, state) => bootstrapRedirect(state.uri, session.navigation.value),
+    redirect: (_, state) =>
+        bootstrapRedirect(state.uri, session.navigation.value),
     errorBuilder: (context, state) => _NavigationError(
       session: session,
       path: state.uri.toString(),
@@ -97,10 +99,18 @@ class _MobileAppState extends ConsumerState<MobileApp> {
         path: '/auth',
         pageBuilder: (c, s) => _workspacePage(
           s,
-          AuthScreen(session, openForgotPassword: () {
-            final next = s.uri.queryParameters['next'];
-            c.push(Uri(path: '/forgot-password', queryParameters: {if (next != null) 'next': next}).toString());
-          }),
+          AuthScreen(
+            session,
+            openForgotPassword: () {
+              final next = s.uri.queryParameters['next'];
+              c.push(
+                Uri(
+                  path: '/forgot-password',
+                  queryParameters: {if (next != null) 'next': next},
+                ).toString(),
+              );
+            },
+          ),
         ),
       ),
       GoRoute(
@@ -112,7 +122,8 @@ class _MobileAppState extends ConsumerState<MobileApp> {
         pageBuilder: (c, s) => _workspacePage(
           s,
           AuthScreen(
-            session, forgotPassword: true,
+            session,
+            forgotPassword: true,
             closeForgotPassword: () {
               if (c.canPop()) {
                 c.pop();
@@ -250,7 +261,9 @@ class _MobileAppState extends ConsumerState<MobileApp> {
 
 class _NavigationError extends StatefulWidget {
   const _NavigationError({
-    required this.session, required this.path, required this.errorType,
+    required this.session,
+    required this.path,
+    required this.errorType,
   });
   final Session session;
   final String path, errorType;
@@ -264,7 +277,11 @@ class _NavigationErrorState extends State<_NavigationError> {
   void initState() {
     super.initState();
     // Only log the error type. URLs and redirect parameters can contain data.
-    developer.log('Workspace navigation failed: ${widget.errorType}', name: 'crm.navigation', level: 1000);
+    developer.log(
+      'Workspace navigation failed: ${widget.errorType}',
+      name: 'crm.navigation',
+      level: 1000,
+    );
   }
 
   @override
@@ -280,10 +297,22 @@ class _NavigationErrorState extends State<_NavigationError> {
               mainAxisSize: MainAxisSize.min,
               spacing: 12,
               children: [
-                Icon(Icons.link_off, color: Theme.of(context).colorScheme.primary),
-                Text('Could not open this page', style: Theme.of(context).textTheme.titleLarge),
-                const Text('Try the link again or return to your workspace.', textAlign: TextAlign.center),
-                FilledButton(onPressed: () => context.go(widget.path), child: const Text('Retry')),
+                Icon(
+                  Icons.link_off,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                Text(
+                  'Could not open this page',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const Text(
+                  'Try the link again or return to your workspace.',
+                  textAlign: TextAlign.center,
+                ),
+                FilledButton(
+                  onPressed: () => context.go(widget.path),
+                  child: const Text('Retry'),
+                ),
                 TextButton(
                   onPressed: () => context.go(signedIn ? '/' : '/auth'),
                   child: Text(signedIn ? 'Go to home' : 'Go to sign in'),
