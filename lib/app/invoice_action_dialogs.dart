@@ -19,9 +19,7 @@ class _SendInvoiceDialog extends StatefulWidget {
 
 class _SendInvoiceDialogState extends State<_SendInvoiceDialog> {
   late final recipients = _rows(widget.config['recipients']);
-  late final selected = {
-    for (final row in recipients) row['email'].toString(),
-  };
+  late final selected = {for (final row in recipients) row['email'].toString()};
   final attachments = <Object>{};
   late bool attachPdf = widget.config['attach_pdf'] != false;
   late bool attachEInvoice = widget.config['e_invoice']?['default'] == true;
@@ -68,41 +66,53 @@ class _SendInvoiceDialogState extends State<_SendInvoiceDialog> {
               title: Text((row['label'] ?? row['email']).toString()),
               subtitle: Text(row['email'].toString()),
               value: selected.contains(row['email']),
-              onChanged: submitting ? null : (checked) => setState(() {
-                final email = row['email'].toString();
-                if (checked == true) {
-                  selected.add(email);
-                } else {
-                  selected.remove(email);
-                }
-              }),
+              onChanged: submitting
+                  ? null
+                  : (checked) => setState(() {
+                      final email = row['email'].toString();
+                      if (checked == true) {
+                        selected.add(email);
+                      } else {
+                        selected.remove(email);
+                      }
+                    }),
             ),
           if (widget.invoice) ...[
             if (languages.length > 1)
               ListTile(
                 title: const Text('Language'),
-                subtitle: Text(optionLabel(languages.where(
-                  (row) => optionValue(row) == language,
-                ).firstOrNull ?? language)),
+                subtitle: Text(
+                  optionLabel(
+                    languages
+                            .where((row) => optionValue(row) == language)
+                            .firstOrNull ??
+                        language,
+                  ),
+                ),
                 trailing: const Icon(Icons.expand_more),
-                onTap: submitting ? null : () async {
-                  final chosen = await pickRecord(
-                    context,
-                    title: 'Email language',
-                    allowClear: false,
-                    selected: language,
-                    load: (term) async => languages
-                        .where((row) => matchesOption(row, term)).toList(),
-                  );
-                  if (chosen != null && mounted) {
-                    setState(() => language = optionValue(chosen));
-                  }
-                },
+                onTap: submitting
+                    ? null
+                    : () async {
+                        final chosen = await pickRecord(
+                          context,
+                          title: 'Email language',
+                          allowClear: false,
+                          selected: language,
+                          load: (term) async => languages
+                              .where((row) => matchesOption(row, term))
+                              .toList(),
+                        );
+                        if (chosen != null && mounted) {
+                          setState(() => language = optionValue(chosen));
+                        }
+                      },
               ),
             SwitchListTile(
               title: const Text('Attach PDF'),
               value: attachPdf,
-              onChanged: submitting ? null : (value) => setState(() => attachPdf = value),
+              onChanged: submitting
+                  ? null
+                  : (value) => setState(() => attachPdf = value),
             ),
             if (electronic != null)
               SwitchListTile(
@@ -110,20 +120,23 @@ class _SendInvoiceDialogState extends State<_SendInvoiceDialog> {
                 subtitle: blocked.isEmpty ? null : Text(blocked.join(' ')),
                 value: attachEInvoice,
                 onChanged: submitting || blocked.isNotEmpty
-                    ? null : (value) => setState(() => attachEInvoice = value),
+                    ? null
+                    : (value) => setState(() => attachEInvoice = value),
               ),
             for (final row in _rows(widget.config['attachments']))
               if (row['id'] case final Object id)
                 CheckboxListTile(
                   title: Text(row['name'].toString()),
                   value: attachments.contains(id),
-                  onChanged: submitting ? null : (checked) => setState(() {
-                    if (checked == true) {
-                      attachments.add(id);
-                    } else {
-                      attachments.remove(id);
-                    }
-                  }),
+                  onChanged: submitting
+                      ? null
+                      : (checked) => setState(() {
+                          if (checked == true) {
+                            attachments.add(id);
+                          } else {
+                            attachments.remove(id);
+                          }
+                        }),
                 ),
           ],
           if (failure case final String message) _ActionError(message),
@@ -167,20 +180,30 @@ class _PaymentDialog extends StatefulWidget {
 class _PaymentDialogState extends State<_PaymentDialog> {
   final form = GlobalKey<FormState>();
   late final amount = TextEditingController(
-    text: (widget.refund
-        ? (widget.existing?['remaining_refund'])
-        : widget.existing?['amount'] ?? widget.facts['amount_due'])?.toString(),
+    text:
+        (widget.refund
+                ? (widget.existing?['remaining_refund'])
+                : widget.existing?['amount'] ?? widget.facts['amount_due'])
+            ?.toString(),
   );
-  late final reference = TextEditingController(text: widget.existing?['reference']?.toString());
-  late final notes = TextEditingController(text: widget.existing?['notes']?.toString());
-  late String date = (widget.refund
-      ? widget.facts['today']
-      : widget.existing?['date'] ?? widget.facts['today'])?.toString() ?? '';
+  late final reference = TextEditingController(
+    text: widget.existing?['reference']?.toString(),
+  );
+  late final notes = TextEditingController(
+    text: widget.existing?['notes']?.toString(),
+  );
+  late String date =
+      (widget.refund
+              ? widget.facts['today']
+              : widget.existing?['date'] ?? widget.facts['today'])
+          ?.toString() ??
+      '';
   late final methods = {
     ...?((widget.facts['payment_methods'] as List?)?.whereType<String>()),
     if (widget.existing?['method'] case final String method) method,
   };
-  late String? method = widget.existing?['method']?.toString() ??
+  late String? method =
+      widget.existing?['method']?.toString() ??
       (methods.length == 1 ? methods.single : null);
   late bool receipt = widget.facts['receipt_enabled'] == true;
   bool busy = false;
@@ -190,7 +213,8 @@ class _PaymentDialogState extends State<_PaymentDialog> {
   num get limit {
     num amountOf(Object? input) => num.tryParse(input?.toString() ?? '') ?? 0;
     if (widget.refund) return amountOf(widget.existing?['remaining_refund']);
-    return amountOf(widget.facts['amount_due']) + amountOf(widget.existing?['amount']);
+    return amountOf(widget.facts['amount_due']) +
+        amountOf(widget.existing?['amount']);
   }
 
   @override
@@ -221,7 +245,9 @@ class _PaymentDialogState extends State<_PaymentDialog> {
     try {
       await widget.submit({
         'amount': amount.text.trim().replaceAll(',', '.'),
-        if (widget.refund) 'refund_date': date else ...{
+        if (widget.refund)
+          'refund_date': date
+        else ...{
           'payment_date': date,
           'payment_method': method,
           'reference': reference.text.trim(),
@@ -249,8 +275,10 @@ class _PaymentDialogState extends State<_PaymentDialog> {
     final currency = widget.facts['currency']?.toString() ?? '';
     final formattedLimit = currency.isEmpty
         ? NumberFormat.decimalPattern().format(limit)
-        : NumberFormat.simpleCurrency(name: currency,
-            locale: currency == 'INR' ? 'en_IN' : null).format(limit);
+        : NumberFormat.simpleCurrency(
+            name: currency,
+            locale: currency == 'INR' ? 'en_IN' : null,
+          ).format(limit);
     final dateLabel = widget.refund ? 'Refund date' : 'Payment date';
     return AlertDialog(
       title: Text(widget.label),
@@ -263,8 +291,13 @@ class _PaymentDialogState extends State<_PaymentDialog> {
           children: [
             TextFormField(
               controller: amount,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              enabled: !busy && (widget.refund || widget.existing?['amount_editable'] != false),
+              keyboardType: const TextInputType.numberWithOptions(
+                decimal: true,
+              ),
+              enabled:
+                  !busy &&
+                  (widget.refund ||
+                      widget.existing?['amount_editable'] != false),
               decoration: InputDecoration(
                 labelText: 'Amount',
                 prefixText: currency.isEmpty ? null : '$currency ',
@@ -284,70 +317,95 @@ class _PaymentDialogState extends State<_PaymentDialog> {
               validator: (_) => date.isEmpty ? 'Choose a date.' : null,
               builder: (field) => ListTile(
                 title: Text(dateLabel),
-                subtitle: Text(field.errorText ?? (date.isEmpty ? 'Choose a date' : formatRecordDate(date, false, widget.zone))),
+                subtitle: Text(
+                  field.errorText ??
+                      (date.isEmpty
+                          ? 'Choose a date'
+                          : formatRecordDate(date, false, widget.zone)),
+                ),
                 trailing: const Icon(Icons.calendar_month_outlined),
-                onTap: busy ? null : () async {
-                  final selected = await pickRecordDate(
-                    context,
-                    title: dateLabel,
-                    time: false,
-                    value: date,
-                    zone: widget.zone,
-                  );
-                  if (selected != null && mounted && field.mounted) {
-                    field.didChange(selected);
-                    setState(() => date = selected);
-                  }
-                },
+                onTap: busy
+                    ? null
+                    : () async {
+                        final selected = await pickRecordDate(
+                          context,
+                          title: dateLabel,
+                          time: false,
+                          value: date,
+                          zone: widget.zone,
+                        );
+                        if (selected != null && mounted && field.mounted) {
+                          field.didChange(selected);
+                          setState(() => date = selected);
+                        }
+                      },
               ),
             ),
-            if (issue(widget.refund ? 'refund_date' : 'payment_date') case final String message)
+            if (issue(widget.refund ? 'refund_date' : 'payment_date')
+                case final String message)
               _ActionError(message),
             if (!widget.refund) ...[
               FormField<String>(
                 initialValue: method,
-                validator: (_) => method == null ? 'Choose a payment method.' : null,
+                validator: (_) =>
+                    method == null ? 'Choose a payment method.' : null,
                 builder: (field) => ListTile(
                   title: const Text('Payment method'),
-                  subtitle: Text(field.errorText ?? method ?? 'Choose a method'),
+                  subtitle: Text(
+                    field.errorText ?? method ?? 'Choose a method',
+                  ),
                   trailing: const Icon(Icons.expand_more),
-                  onTap: busy || widget.existing?['method_editable'] == false ? null : () async {
-                    final selected = await pickRecord(
-                      context,
-                      title: 'Payment method',
-                      selected: method,
-                      allowClear: false,
-                      load: (term) async => [
-                        for (final name in methods)
-                          if (name.toLowerCase().contains(term.toLowerCase()))
-                            {'value': name, 'label': name},
-                      ],
-                    );
-                    if (selected != null && mounted && field.mounted) {
-                      final value = optionValue(selected).toString();
-                      field.didChange(value);
-                      setState(() => method = value);
-                    }
-                  },
+                  onTap: busy || widget.existing?['method_editable'] == false
+                      ? null
+                      : () async {
+                          final selected = await pickRecord(
+                            context,
+                            title: 'Payment method',
+                            selected: method,
+                            allowClear: false,
+                            load: (term) async => [
+                              for (final name in methods)
+                                if (name.toLowerCase().contains(
+                                  term.toLowerCase(),
+                                ))
+                                  {'value': name, 'label': name},
+                            ],
+                          );
+                          if (selected != null && mounted && field.mounted) {
+                            final value = optionValue(selected).toString();
+                            field.didChange(value);
+                            setState(() => method = value);
+                          }
+                        },
                 ),
               ),
-              if (issue('payment_method') case final String message) _ActionError(message),
+              if (issue('payment_method') case final String message)
+                _ActionError(message),
               TextFormField(
                 controller: reference,
                 enabled: !busy,
-                decoration: InputDecoration(labelText: 'Reference', errorText: issue('reference')),
+                decoration: InputDecoration(
+                  labelText: 'Reference',
+                  errorText: issue('reference'),
+                ),
               ),
               TextFormField(
                 controller: notes,
                 enabled: !busy,
                 maxLines: 2,
-                decoration: InputDecoration(labelText: 'Notes', errorText: issue('notes')),
+                decoration: InputDecoration(
+                  labelText: 'Notes',
+                  errorText: issue('notes'),
+                ),
               ),
-              if (widget.existing == null && widget.facts['receipt_enabled'] == true)
+              if (widget.existing == null &&
+                  widget.facts['receipt_enabled'] == true)
                 SwitchListTile(
                   title: const Text('Email payment receipt'),
                   value: receipt,
-                  onChanged: busy ? null : (value) => setState(() => receipt = value),
+                  onChanged: busy
+                      ? null
+                      : (value) => setState(() => receipt = value),
                 ),
             ],
             if (failure case final String message) _ActionError(message),
@@ -378,7 +436,9 @@ class _NoteDialog extends StatefulWidget {
 }
 
 class _NoteDialogState extends State<_NoteDialog> {
-  late final body = TextEditingController(text: widget.row?['body']?.toString());
+  late final body = TextEditingController(
+    text: widget.row?['body']?.toString(),
+  );
   late bool private = widget.row?['private'] == true;
 
   @override
@@ -416,10 +476,12 @@ class _NoteDialogState extends State<_NoteDialog> {
         child: const Text('Cancel'),
       ),
       FilledButton(
-        onPressed: body.text.trim().isEmpty ? null : () => Navigator.pop(context, {
-          'body': body.text.trim(),
-          'private': private,
-        }),
+        onPressed: body.text.trim().isEmpty
+            ? null
+            : () => Navigator.pop(context, {
+                'body': body.text.trim(),
+                'private': private,
+              }),
         child: const Text('Save note'),
       ),
     ],

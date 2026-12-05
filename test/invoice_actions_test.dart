@@ -23,7 +23,11 @@ class _InvoiceSession extends Session {
   }) async {
     if (path.endsWith('/actions')) {
       return {
-        'actions': {'send': mayUpdate, 'record-payment': mayUpdate, 'pdf': true},
+        'actions': {
+          'send': mayUpdate,
+          'record-payment': mayUpdate,
+          'pdf': true,
+        },
         'amount_due': 125,
         'currency': 'INR',
         'today': '2026-12-05',
@@ -34,16 +38,23 @@ class _InvoiceSession extends Session {
     }
     if (path.endsWith('/recipients')) {
       return {
-        'recipients': [{'label': 'Billing', 'email': 'billing@example.test'}],
+        'recipients': [
+          {'label': 'Billing', 'email': 'billing@example.test'},
+        ],
         'attach_pdf': true,
-        'attachments': [{'id': 8, 'name': 'Statement.pdf'}],
+        'attachments': [
+          {'id': 8, 'name': 'Statement.pdf'},
+        ],
       };
     }
     if (path.endsWith('/record-payment')) {
       submissions.add(options!.headers!['Idempotency-Key'] as String);
       if (!paymentFailed) {
         paymentFailed = true;
-        throw DioException.connectionError(requestOptions: RequestOptions(path: path), reason: 'Connection lost');
+        throw DioException.connectionError(
+          requestOptions: RequestOptions(path: path),
+          reason: 'Connection lost',
+        );
       }
       return {'payment_id': 1};
     }
@@ -69,7 +80,9 @@ Widget _host(Session session) => MaterialApp(
 );
 
 void main() {
-  testWidgets('invoice email submits recipients and selected attachments', (tester) async {
+  testWidgets('invoice email submits recipients and selected attachments', (
+    tester,
+  ) async {
     final session = _InvoiceSession();
     addTearDown(session.dispose);
     await tester.pumpWidget(_host(session));
@@ -97,33 +110,40 @@ void main() {
     final submit = find.widgetWithText(FilledButton, 'Record payment').last;
     await tester.tap(submit);
     await tester.pumpAndSettle();
-    expect(find.text('Cannot reach the server. Check your connection.'), findsOneWidget);
+    expect(
+      find.text('Cannot reach the server. Check your connection.'),
+      findsOneWidget,
+    );
     await tester.tap(submit);
     await tester.pumpAndSettle();
     expect(session.submissions, hasLength(2));
     expect(session.submissions.first, session.submissions.last);
   });
 
-  testWidgets('read-only staff can preview a PDF without seeing write actions', (tester) async {
-    final session = _InvoiceSession()..mayUpdate = false;
-    addTearDown(session.dispose);
-    const channel = MethodChannel('zoomcrm/documents');
-    MethodCall? opened;
-    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(channel, (call) async {
-      opened = call;
-      return true;
-    });
-    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
-    await tester.pumpWidget(_host(session));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Invoice actions'));
-    await tester.pumpAndSettle();
-    expect(find.text('Record payment'), findsNothing);
-    expect(find.text('Send invoice'), findsNothing);
-    await tester.tap(find.text('View PDF'));
-    await tester.pumpAndSettle();
-    expect(opened?.method, 'preview');
-    expect(opened?.arguments['bytes'], [37, 80, 68, 70]);
-  });
+  testWidgets(
+    'read-only staff can preview a PDF without seeing write actions',
+    (tester) async {
+      final session = _InvoiceSession()..mayUpdate = false;
+      addTearDown(session.dispose);
+      const channel = MethodChannel('zoomcrm/documents');
+      MethodCall? opened;
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(channel, (call) async {
+        opened = call;
+        return true;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+      await tester.pumpWidget(_host(session));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Invoice actions'));
+      await tester.pumpAndSettle();
+      expect(find.text('Record payment'), findsNothing);
+      expect(find.text('Send invoice'), findsNothing);
+      await tester.tap(find.text('View PDF'));
+      await tester.pumpAndSettle();
+      expect(opened?.method, 'preview');
+      expect(opened?.arguments['bytes'], [37, 80, 68, 70]);
+    },
+  );
 }

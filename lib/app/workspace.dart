@@ -1090,45 +1090,47 @@ class RecordDetail extends StatelessWidget {
                     : const NeverScrollableScrollPhysics(),
                 children: [
                   for (final section in sections.entries)
-                    invoicePanels?.tabs[section.key] ?? ListView(
-                      children: [
-                        Surface(
-                          child: Column(
-                            spacing: 12,
-                            children: [
-                              if (section.value.isEmpty)
-                                const Text('No additional details.'),
-                              for (final entry in section.value)
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  spacing: 8,
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        pretty(entry.key),
-                                        style: TextStyle(
-                                          color: Theme.of(
-                                            context,
-                                          ).colorScheme.onSurfaceVariant,
+                    invoicePanels?.tabs[section.key] ??
+                        ListView(
+                          children: [
+                            Surface(
+                              child: Column(
+                                spacing: 12,
+                                children: [
+                                  if (section.value.isEmpty)
+                                    const Text('No additional details.'),
+                                  for (final entry in section.value)
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      spacing: 8,
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            pretty(entry.key),
+                                            style: TextStyle(
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.onSurfaceVariant,
+                                            ),
+                                          ),
                                         ),
-                                      ),
-                                    ),
-                                    Expanded(
-                                      child: Text(
-                                        display(entry.value),
-                                        textAlign: TextAlign.end,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w600,
+                                        Expanded(
+                                          child: Text(
+                                            display(entry.value),
+                                            textAlign: TextAlign.end,
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
                                         ),
-                                      ),
+                                      ],
                                     ),
-                                  ],
-                                ),
-                            ],
-                          ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
                 ],
               ),
             ),
@@ -1137,24 +1139,24 @@ class RecordDetail extends StatelessWidget {
             else
               Row(
                 children: [
-                if (resource == 'invoices')
-                  SquareIcon(
-                    Icons.picture_as_pdf_outlined,
-                    'Open invoice PDF in browser',
-                    () => openInvoice(context, pdf: true),
-                  )
-                else
-                  SquareIcon(Icons.refresh, 'Reload', onReload),
-                const SizedBox(width: 6),
-                Expanded(child: GradientButton('Edit record', onEdit)),
-                if (resource == 'invoices')
-                  SquareIcon(
-                    Icons.open_in_new,
-                    'Open invoice actions in browser',
-                    () => openInvoice(context),
-                  ),
-              ],
-            ),
+                  if (resource == 'invoices')
+                    SquareIcon(
+                      Icons.picture_as_pdf_outlined,
+                      'Open invoice PDF in browser',
+                      () => openInvoice(context, pdf: true),
+                    )
+                  else
+                    SquareIcon(Icons.refresh, 'Reload', onReload),
+                  const SizedBox(width: 6),
+                  Expanded(child: GradientButton('Edit record', onEdit)),
+                  if (resource == 'invoices')
+                    SquareIcon(
+                      Icons.open_in_new,
+                      'Open invoice actions in browser',
+                      () => openInvoice(context),
+                    ),
+                ],
+              ),
           ],
         ),
       ),

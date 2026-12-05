@@ -220,7 +220,8 @@ class _InvoiceActionsState extends State<InvoiceActions> {
     final previous = saved is Map && saved['payload'] == payload
         ? saved['id'] as String?
         : null;
-    final request = previous ??
+    final request =
+        previous ??
         (pendingPayload == payload ? pendingRequest : null) ??
         newRequestId();
     pendingPayload = payload;
@@ -252,14 +253,12 @@ class _InvoiceActionsState extends State<InvoiceActions> {
       options: Options(responseType: ResponseType.bytes),
     );
     if (!mounted) return;
-    final opened = await _documents.invokeMethod<bool>(
-      preview ? 'preview' : 'save',
-      {
-        'name': name,
-        'mime': mime,
-        'bytes': Uint8List.fromList((result as List).cast<int>()),
-      },
-    );
+    final opened = await _documents
+        .invokeMethod<bool>(preview ? 'preview' : 'save', {
+          'name': name,
+          'mime': mime,
+          'bytes': Uint8List.fromList((result as List).cast<int>()),
+        });
     if (opened == true && mounted && !preview) toast(context, 'File saved');
   }, refresh: false);
 
@@ -269,13 +268,16 @@ class _InvoiceActionsState extends State<InvoiceActions> {
       title: 'PDF language',
       selected: details?['staff_locale'],
       allowClear: false,
-      load: (term) async => _rows(details?['locales'])
-          .where((row) => matchesOption(row, term))
-          .toList(),
+      load: (term) async => _rows(
+        details?['locales'],
+      ).where((row) => matchesOption(row, term)).toList(),
     );
     if (locale != null && mounted) {
-      await document('$path/pdf', 'invoice-${widget.id}.pdf',
-          language: optionValue(locale).toString());
+      await document(
+        '$path/pdf',
+        'invoice-${widget.id}.pdf',
+        language: optionValue(locale).toString(),
+      );
     }
   }
 
@@ -288,8 +290,11 @@ class _InvoiceActionsState extends State<InvoiceActions> {
     };
     if (warning != null && (!await confirm(warning) || !mounted)) return;
     await run(() async {
-      final result = await session.call('$path/actions/$action',
-          method: 'POST', data: data);
+      final result = await session.call(
+        '$path/actions/$action',
+        method: 'POST',
+        data: data,
+      );
       if (!mounted) return;
       if (action == 'copy' && result is Map) {
         final id = Uri.encodeComponent(result['id'].toString());
@@ -304,7 +309,8 @@ class _InvoiceActionsState extends State<InvoiceActions> {
   Future<void> publicLink({bool copy = false}) => run(() async {
     final fresh = await session.call('$path/actions') as Json;
     final url = Uri.tryParse(fresh['public_url']?.toString() ?? '');
-    if (url == null || url.scheme != 'https' ||
+    if (url == null ||
+        url.scheme != 'https' ||
         url.origin != Uri.parse(session.server).origin) {
       throw const FormatException('This invoice has no public link.');
     }
@@ -328,11 +334,14 @@ class _InvoiceActionsState extends State<InvoiceActions> {
       ListTile(
         leading: const Icon(Icons.payments_outlined),
         title: Text('${row['formatted_amount']} · ${row['status']}'),
-        subtitle: Text([
-          if (row['date'] is String) formatRecordDate(row['date'] as String, false, zone),
-          if (row['method_label'] != null) row['method_label'],
-          if (row['reference'] != null) row['reference'],
-        ].join(' · ')),
+        subtitle: Text(
+          [
+            if (row['date'] is String)
+              formatRecordDate(row['date'] as String, false, zone),
+            if (row['method_label'] != null) row['method_label'],
+            if (row['reference'] != null) row['reference'],
+          ].join(' · '),
+        ),
         onTap: busy ? null : () => paymentDetails(row),
         trailing: const Icon(Icons.chevron_right),
       ),
@@ -372,7 +381,10 @@ class _InvoiceActionsState extends State<InvoiceActions> {
                 ('Notes', 'notes'),
               ])
                 if (row[field] case final Object value)
-                  ListTile(title: Text(label), subtitle: Text(value.toString())),
+                  ListTile(
+                    title: Text(label),
+                    subtitle: Text(value.toString()),
+                  ),
               for (final refund in _rows(row['refunds']))
                 ListTile(
                   title: Text('Refund · ${refund['amount']}'),
@@ -408,19 +420,29 @@ class _InvoiceActionsState extends State<InvoiceActions> {
         await send(payment: row);
       case 'preview':
       case 'pdf':
-        await document('$paymentPath/receipt', 'payment-${row['id']}.pdf',
-            preview: action == 'preview');
+        await document(
+          '$paymentPath/receipt',
+          'payment-${row['id']}.pdf',
+          preview: action == 'preview',
+        );
       case 'refund':
       case 'delete':
-        if (!await confirm(action == 'refund'
-                ? 'Refund this payment through the gateway?'
-                : 'Delete this payment?') ||
+        if (!await confirm(
+              action == 'refund'
+                  ? 'Refund this payment through the gateway?'
+                  : 'Delete this payment?',
+            ) ||
             !mounted) {
           return;
         }
-        await run(() async {
-          await session.call('$paymentPath/$action', method: 'POST');
-        }, success: action == 'refund' ? 'Refund request submitted' : 'Payment deleted');
+        await run(
+          () async {
+            await session.call('$paymentPath/$action', method: 'POST');
+          },
+          success: action == 'refund'
+              ? 'Refund request submitted'
+              : 'Payment deleted',
+        );
     }
   }
 
@@ -431,8 +453,10 @@ class _InvoiceActionsState extends State<InvoiceActions> {
       '$path/attachments',
       method: 'POST',
       data: {
-        'uploads[]': MultipartFile.fromBytes(file['bytes'] as Uint8List,
-            filename: file['name'] as String),
+        'uploads[]': MultipartFile.fromBytes(
+          file['bytes'] as Uint8List,
+          filename: file['name'] as String,
+        ),
       },
       options: Options(contentType: 'multipart/form-data'),
     );
@@ -451,7 +475,9 @@ class _InvoiceActionsState extends State<InvoiceActions> {
     for (final row in _rows(details?['files']))
       ListTile(
         title: Text(row['name'].toString()),
-        subtitle: Text(row['visible'] == true ? 'Visible to customer' : 'Staff only'),
+        subtitle: Text(
+          row['visible'] == true ? 'Visible to customer' : 'Staff only',
+        ),
         trailing: PopupMenuButton<String>(
           enabled: !busy,
           tooltip: 'Attachment options',
@@ -460,8 +486,14 @@ class _InvoiceActionsState extends State<InvoiceActions> {
             if (row['download'] == true)
               const PopupMenuItem(value: 'download', child: Text('Download')),
             if (row['change-visibility'] == true)
-              PopupMenuItem(value: 'visibility', child: Text(row['visible'] == true
-                  ? 'Hide from customer' : 'Show to customer')),
+              PopupMenuItem(
+                value: 'visibility',
+                child: Text(
+                  row['visible'] == true
+                      ? 'Hide from customer'
+                      : 'Show to customer',
+                ),
+              ),
             if (row['delete'] == true)
               const PopupMenuItem(value: 'delete', child: Text('Delete')),
           ],
@@ -471,18 +503,26 @@ class _InvoiceActionsState extends State<InvoiceActions> {
 
   Future<void> fileAction(Json row, String action) async {
     if (action == 'download') {
-      await document('flutter/v1/files/${row['id']}', row['name'].toString(),
-          mime: row['mime']?.toString() ?? 'application/octet-stream');
+      await document(
+        'flutter/v1/files/${row['id']}',
+        row['name'].toString(),
+        mime: row['mime']?.toString() ?? 'application/octet-stream',
+      );
       return;
     }
-    if (action == 'delete' && (!await confirm('Delete this attachment?') || !mounted)) return;
-    await run(() async {
-      await session.call(
-        '$path/attachments/${row['id']}',
-        method: action == 'delete' ? 'DELETE' : 'PATCH',
-        data: action == 'delete' ? null : {'visible': row['visible'] != true},
-      );
-    }, success: action == 'delete' ? 'File deleted' : 'File visibility updated');
+    if (action == 'delete' &&
+        (!await confirm('Delete this attachment?') || !mounted))
+      return;
+    await run(
+      () async {
+        await session.call(
+          '$path/attachments/${row['id']}',
+          method: action == 'delete' ? 'DELETE' : 'PATCH',
+          data: action == 'delete' ? null : {'visible': row['visible'] != true},
+        );
+      },
+      success: action == 'delete' ? 'File deleted' : 'File visibility updated',
+    );
   }
 
   Widget notes() => gaps([
@@ -496,7 +536,9 @@ class _InvoiceActionsState extends State<InvoiceActions> {
       const ListTile(title: Text('No notes')),
     for (final row in _rows(details?['notes']))
       ListTile(
-        leading: row['pinned'] == true ? const Icon(Icons.push_pin_outlined) : null,
+        leading: row['pinned'] == true
+            ? const Icon(Icons.push_pin_outlined)
+            : null,
         title: Text(row['body'].toString()),
         subtitle: row['private'] == true ? const Text('Private note') : null,
         trailing: PopupMenuButton<String>(
@@ -507,7 +549,10 @@ class _InvoiceActionsState extends State<InvoiceActions> {
             if (row['edit'] == true)
               const PopupMenuItem(value: 'edit', child: Text('Edit')),
             if (row['pin'] == true)
-              PopupMenuItem(value: 'pin', child: Text(row['pinned'] == true ? 'Unpin' : 'Pin')),
+              PopupMenuItem(
+                value: 'pin',
+                child: Text(row['pinned'] == true ? 'Unpin' : 'Pin'),
+              ),
             if (row['delete'] == true)
               const PopupMenuItem(value: 'delete', child: Text('Delete')),
           ],
@@ -535,7 +580,8 @@ class _InvoiceActionsState extends State<InvoiceActions> {
       await editNote(row);
       return;
     }
-    if (action == 'delete' && (!await confirm('Delete this note?') || !mounted)) return;
+    if (action == 'delete' && (!await confirm('Delete this note?') || !mounted))
+      return;
     await run(() async {
       await session.call(
         '$path/notes/${row['id']}',
@@ -550,16 +596,29 @@ class _InvoiceActionsState extends State<InvoiceActions> {
     final controls = <(String, VoidCallback)>[
       if (_allowed(details, 'send')) ('Send invoice', send),
       if (_allowed(details, 'mark-as-sent'))
-        ('Mark as sent', () => execute('mark-as-sent', 'Invoice marked as sent')),
+        (
+          'Mark as sent',
+          () => execute('mark-as-sent', 'Invoice marked as sent'),
+        ),
       if (_allowed(details, 'send-overdue-notice'))
-        ('Send overdue notice', () => execute('send-overdue-notice', 'Overdue notice sent')),
+        (
+          'Send overdue notice',
+          () => execute('send-overdue-notice', 'Overdue notice sent'),
+        ),
       if (_allowed(details, 'cancel'))
         ('Cancel invoice', () => execute('cancel', 'Invoice cancelled')),
       if (_allowed(details, 'copy'))
         ('Copy invoice', () => execute('copy', 'Invoice copied')),
       if (_allowed(details, 'pdf')) ...[
-        ('View PDF', () => document('$path/pdf', 'invoice-${widget.id}.pdf', preview: true)),
-        ('Download PDF', () => document('$path/pdf', 'invoice-${widget.id}.pdf')),
+        (
+          'View PDF',
+          () =>
+              document('$path/pdf', 'invoice-${widget.id}.pdf', preview: true),
+        ),
+        (
+          'Download PDF',
+          () => document('$path/pdf', 'invoice-${widget.id}.pdf'),
+        ),
       ],
       if (_allowed(details, 'pdf-in')) ('Download PDF in…', pdfIn),
       if (details?['public_url'] is String) ...[
@@ -567,9 +626,16 @@ class _InvoiceActionsState extends State<InvoiceActions> {
         ('Copy public link', () => publicLink(copy: true)),
       ],
       if (_allowed(details, 'reminders'))
-        (details?['reminders'] == true ? 'Disable reminders' : 'Enable reminders',
-          () => execute('reminders', 'Invoice reminders updated',
-              data: {'enabled': details?['reminders'] != true})),
+        (
+          details?['reminders'] == true
+              ? 'Disable reminders'
+              : 'Enable reminders',
+          () => execute(
+            'reminders',
+            'Invoice reminders updated',
+            data: {'enabled': details?['reminders'] != true},
+          ),
+        ),
       if (_allowed(details, 'delete'))
         ('Delete invoice', () => execute('delete', 'Invoice deleted')),
     ];
@@ -622,16 +688,17 @@ class _InvoiceActionsState extends State<InvoiceActions> {
           'Payments': payments(),
           'Files': files(),
           'Notes': notes(),
-          if (details?['tasks'] is List ||
-              details?['task_link_type'] is String)
+          if (details?['tasks'] is List || details?['task_link_type'] is String)
             'Tasks': gaps([
               if (details?['task_link_type'] case final String type)
                 ListTile(
                   title: const Text('Add linked task'),
                   leading: const Icon(Icons.add_task),
-                  onTap: busy ? null : () => widget.createTask?.call(type, () {
-                    unawaited(load());
-                  }),
+                  onTap: busy
+                      ? null
+                      : () => widget.createTask?.call(type, () {
+                          unawaited(load());
+                        }),
                 ),
               if (_rows(details?['tasks']).isEmpty)
                 const ListTile(title: Text('No linked tasks')),
@@ -651,7 +718,8 @@ class _InvoiceActionsState extends State<InvoiceActions> {
           'Payment notice': 'A payment was received on this cancelled invoice.',
         if (details?['allowed_payment_methods'] case final List methods)
           if (methods.isNotEmpty) 'Payment methods': methods.join(', '),
-        if (details?['customer_notes'] case final String value) 'Customer notes': value,
+        if (details?['customer_notes'] case final String value)
+          'Customer notes': value,
         if (details?['terms'] case final String value) 'Terms': value,
       },
     ));
