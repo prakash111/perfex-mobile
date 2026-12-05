@@ -32,6 +32,10 @@ class _AssistantSession extends Session {
 }
 
 Widget _screen(Session session) => MaterialApp(
+  builder: (context, child) => MediaQuery(
+    data: MediaQuery.of(context).copyWith(disableAnimations: true),
+    child: child!,
+  ),
   home: Scaffold(body: WorkspaceAssistant(session: session)),
 );
 
