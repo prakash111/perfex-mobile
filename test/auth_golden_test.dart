@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:perfex_mobile/app/auth.dart';
 import 'package:perfex_mobile/app/dashboard.dart';
 import 'package:perfex_mobile/app/dashboard_widgets.dart';
@@ -304,6 +305,68 @@ void main() {
     expect(selected, 2);
     await tester.pumpAndSettle();
     await expectLater(find.byType(Scaffold), matchesGoldenFile('goldens/floating-nav-phone.png'));
+  });
+
+  testWidgets('Floating navigation hides when the keyboard covers the viewport', (tester) async {
+    await render(tester, Scaffold(body: FloatingWorkspaceNav(selected: 0, taskCount: 0, onTap: (_) {})));
+    expect(find.text('Home'), findsOneWidget);
+    tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pump();
+    expect(find.text('Home'), findsNothing);
+  });
+
+  testWidgets('A pushed detail reverses back to the dashboard route', (tester) async {
+    final router = GoRouter(routes: [
+      GoRoute(path: '/', pageBuilder: (context, state) => SoftPushRoute(
+        key: state.pageKey,
+        child: Scaffold(body: TextButton(onPressed: () => context.push('/sample-detail'), child: const Text('Open detail'))),
+      )),
+      GoRoute(path: '/sample-detail', pageBuilder: (context, state) => SoftPushRoute(
+        key: state.pageKey,
+        child: Scaffold(body: TextButton(onPressed: context.pop, child: const Text('Close detail'))),
+      )),
+    ]);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.tap(find.text('Open detail'));
+    await tester.pumpAndSettle();
+    expect(find.text('Close detail'), findsOneWidget);
+    await tester.tap(find.text('Close detail'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open detail'), findsOneWidget);
+  });
+
+  testWidgets('Invoice edit opens with customer data and moves to date settings', (tester) async {
+    final session = _PrototypeSession();
+    await render(tester, RecordForm(
+      GenericResourceRepository(CrmRepository(session), 'invoices'),
+      [
+        ..._invoiceFields,
+        {'attribute': 'invoice_date', 'label': 'Invoice date', 'type': 'date'},
+      ],
+      {'id': 4, 'billing_city': 'Mumbai', 'invoice_date': '2026-12-11'},
+      resourceLabel: 'Invoice',
+    ));
+    expect(find.text('Mumbai'), findsOneWidget);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Step 2 of 4 · Dates and settings'), findsOneWidget);
+    expect(find.text('11 Dec 2026'), findsOneWidget);
+  });
+
+  testWidgets('Dashboard isolates a loading agenda from a revenue error', (tester) async {
+    var retry = '';
+    await render(tester, Scaffold(body: DashboardContent(
+      data: const {},
+      pending: const {'agenda'},
+      errors: const {'revenue'},
+      onReport: (_) {}, onTask: null, onRefresh: () async {},
+      onRetry: (section) => retry = section,
+    )), variant: 'reduced-motion');
+    expect(find.byType(DashboardSkeleton), findsOneWidget);
+    await tester.tap(find.text('Retry'));
+    expect(retry, 'revenue');
   });
 
   testWidgets('A dashboard count-up displays Indian currency in reduced motion', (tester) async {

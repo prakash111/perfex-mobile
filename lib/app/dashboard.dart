@@ -213,7 +213,7 @@ class DashboardContent extends StatelessWidget {
             onPeriod: onPeriod ?? (_) {},
             onSearch: onSearch ?? () {}, onNotifications: onNotifications ?? () {},
             unread: (agenda?['unread_count'] ?? data['unread_count']) as int? ?? 0,
-            payload: revenueData, pending: pending.contains('revenue'),
+            payload: revenueData, pending: pending.contains('revenue'), failed: errors.contains('revenue'),
             onRetry: () => onRetry?.call('revenue'), onReport: report,
             onCreate: actions['Invoice'], onTimer: onTimer, locale: locale,
           )),

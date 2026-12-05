@@ -19,6 +19,7 @@ class DashboardHero extends StatelessWidget {
     required this.onPeriod, required this.onSearch, required this.onNotifications,
     required this.unread, required this.payload, required this.pending,
     required this.onRetry, required this.onReport, required this.onCreate,
+    this.failed = false,
     this.avatar,
     this.locale, this.onTimer, super.key,
   });
@@ -30,7 +31,7 @@ class DashboardHero extends StatelessWidget {
   final VoidCallback onSearch, onNotifications, onRetry;
   final VoidCallback? onReport, onCreate, onTimer;
   final Json? payload;
-  final bool pending;
+  final bool pending, failed;
 
   @override
   Widget build(BuildContext context) {
@@ -125,7 +126,7 @@ class DashboardHero extends StatelessWidget {
                         const Text('No invoices yet'),
                         if (onCreate != null)
                           _HeroLink('Create invoice', onCreate!),
-                      ] else if (revenue != null) ...[
+                      ] else if (revenue != null && (revenue != 0 || payload?['period_invoice_count'] != 0)) ...[
                         CountUpAmount(revenue, currency: currency, locale: locale),
                         if (change != null)
                           DecoratedBox(
@@ -139,6 +140,10 @@ class DashboardHero extends StatelessWidget {
                           SparklineChart(points, color: colors.onPrimary),
                       ] else
                         const Text('No revenue for this period.'),
+                      if (pending && payload != null)
+                        LinearProgressIndicator(color: colors.onPrimary, backgroundColor: tint)
+                      else if (failed && payload != null)
+                        TextButton(onPressed: onRetry, style: TextButton.styleFrom(foregroundColor: colors.onPrimary), child: const Text('Retry revenue refresh')),
                       if (onReport != null) _HeroLink('Open report', onReport!),
                     ],
                   ),
@@ -514,28 +519,68 @@ class StaggeredEntrance extends StatelessWidget {
   }
 }
 
-class DashboardSkeleton extends StatelessWidget {
+class DashboardSkeleton extends StatefulWidget {
   const DashboardSkeleton({super.key});
+
+  @override
+  State<DashboardSkeleton> createState() => _DashboardSkeletonState();
+}
+
+class _DashboardSkeletonState extends State<DashboardSkeleton>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController shimmer = AnimationController(
+    vsync: this, duration: const Duration(milliseconds: 1350),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      shimmer.stop();
+    } else if (!shimmer.isAnimating) {
+      shimmer.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    shimmer.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Semantics(label: 'Loading dashboard', child: TweenAnimationBuilder<double>(
-      tween: Tween(begin: .35, end: 1),
-      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 650),
-      builder: (context, progress, _) => Column(
-        spacing: 8,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final width in [112.0, 158.0, 208.0])
-            Container(
-              height: 11, width: width,
-              decoration: BoxDecoration(
-                color: colors.outline.withValues(alpha: progress),
-                borderRadius: BorderRadius.circular(8),
-              ),
+    final bars = Column(
+      spacing: 8,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final width in [112.0, 158.0, 208.0])
+          Container(
+            height: 11, width: width,
+            decoration: BoxDecoration(
+              color: colors.outline,
+              borderRadius: BorderRadius.circular(8),
             ),
-        ],
+          ),
+      ],
+    );
+    return Semantics(label: 'Loading dashboard', child: RepaintBoundary(
+      child: MediaQuery.disableAnimationsOf(context) ? bars : AnimatedBuilder(
+        animation: shimmer,
+        child: bars,
+        builder: (context, child) => ShaderMask(
+          blendMode: BlendMode.srcATop,
+          shaderCallback: (bounds) {
+            final center = shimmer.value * 4 - 2;
+            return LinearGradient(
+              begin: Alignment(center - 1, 0),
+              end: Alignment(center + 1, 0),
+              colors: [colors.outline, colors.surfaceContainerHighest, colors.outline],
+            ).createShader(bounds);
+          },
+          child: child,
+        ),
       ),
     ));
   }
