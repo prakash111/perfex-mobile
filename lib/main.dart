@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'app/theme.dart';
+import 'app/splash.dart';
 import 'app/auth.dart';
 import 'app/workspace.dart';
 import 'app/push.dart';
@@ -74,9 +75,22 @@ class _MobileAppState extends ConsumerState<MobileApp> {
     }
   }
 
+  String? startupDestination;
   late final GoRouter router = GoRouter(
     refreshListenable: session,
     redirect: (c, state) {
+      if (session.startupVisible && state.uri.path != '/splash') {
+        if (!['/', '/auth', '/push'].contains(state.uri.path)) {
+          startupDestination = state.uri.toString();
+        }
+        return '/splash';
+      }
+      if (state.uri.path == '/splash' && !session.startupVisible) {
+        if (session.stage != Stage.ready) return '/auth';
+        final destination = startupDestination;
+        startupDestination = null;
+        return destination ?? '/';
+      }
       if (session.stage != Stage.ready) {
         return state.uri.path == '/auth' ? null : '/auth';
       }
@@ -93,6 +107,10 @@ class _MobileAppState extends ConsumerState<MobileApp> {
       return null;
     },
     routes: [
+      GoRoute(
+        path: '/splash',
+        pageBuilder: (c, s) => _workspacePage(s, StartupSplash(session)),
+      ),
       GoRoute(
         path: '/auth',
         pageBuilder: (c, s) => _workspacePage(s, AuthScreen(session)),
@@ -183,7 +201,7 @@ class _MobileAppState extends ConsumerState<MobileApp> {
         themeMode: switch (session.brightness) {
           Brightness.dark => ThemeMode.dark,
           Brightness.light => ThemeMode.light,
-          null => ThemeMode.dark,
+          null => ThemeMode.system,
         },
         routerConfig: router,
       );

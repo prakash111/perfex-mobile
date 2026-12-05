@@ -19,7 +19,10 @@ class AppRadius extends ThemeExtension<AppRadius> {
   const AppRadius();
   double get small => 12;
   double get medium => 18;
-  double get large => 22;
+  double get large => 24;
+  double get kpi => 20;
+  double get hero => 38;
+  double get pill => 99;
   @override
   AppRadius copyWith() => this;
   @override
@@ -41,10 +44,14 @@ class AppMotion extends ThemeExtension<AppMotion> {
 
 @immutable
 class AppColors extends ThemeExtension<AppColors> {
-  const AppColors();
-  Color get ok => zoomTeal;
-  Color get warn => zoomAmber;
-  Color get bad => zoomCoral;
+  const AppColors({this.dark = true});
+  final bool dark;
+  Color get teal => dark ? zoomTeal : const Color(0xff0e9fb3);
+  Color get amber => dark ? zoomAmber : const Color(0xffe89a1e);
+  Color get coral => dark ? zoomCoral : const Color(0xffe5484d);
+  Color get ok => teal;
+  Color get warn => amber;
+  Color get bad => coral;
   @override
   AppColors copyWith() => this;
   @override
@@ -60,6 +67,10 @@ const zoomViolet = Color(0xff8c7bff);
 const zoomTeal = Color(0xff22c3d6);
 const zoomAmber = Color(0xffffb347);
 const zoomCoral = Color(0xffff8a8a);
+const zoomLightBg = Color(0xfff4f2ff);
+const zoomLightRings = Color(0xffd3cdf5);
+const zoomLightPrimary = Color(0xff6a55f0);
+const zoomTransition = Cubic(.2, .8, .2, 1);
 const zoomHeading = 'Space Grotesk';
 
 Color accentOf(Object? value) {
@@ -75,12 +86,12 @@ ThemeData appTheme(Color seed, Brightness brightness) {
   final fill = dark ? const Color(0xff0f1428) : Colors.white;
   final primary = dark
       ? seed
-      : HSLColor.fromColor(
-          seed,
-        ).withLightness(.47).withSaturation(.67).toColor();
-  final text = dark ? zoomText : const Color(0xff151834);
-  final muted = dark ? zoomMuted : const Color(0xff535b7a);
-  final border = dark ? zoomOutline : const Color(0xffd4d9ed);
+      : seed == zoomViolet
+      ? zoomLightPrimary
+      : HSLColor.fromColor(seed).withLightness(.45).toColor();
+  final text = dark ? zoomText : const Color(0xff12142b);
+  final muted = dark ? zoomMuted : const Color(0xff555c80);
+  final border = dark ? zoomOutline : const Color(0xffdad5f6);
   final base = ThemeData(
     brightness: brightness,
     useMaterial3: true,
@@ -117,7 +128,7 @@ ThemeData appTheme(Color seed, Brightness brightness) {
       );
   return base.copyWith(
     colorScheme: colors,
-    scaffoldBackgroundColor: dark ? zoomInk : const Color(0xfff5f5fd),
+    scaffoldBackgroundColor: dark ? zoomInk : zoomLightBg,
     appBarTheme: AppBarTheme(
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
@@ -167,7 +178,7 @@ ThemeData appTheme(Color seed, Brightness brightness) {
         color: text,
       ),
     ),
-    extensions: const [AppSpacing(), AppRadius(), AppColors(), AppMotion()],
+    extensions: [const AppSpacing(), const AppRadius(), AppColors(dark: dark), const AppMotion()],
     inputDecorationTheme: InputDecorationThemeData(
       filled: true,
       fillColor: fill,
@@ -193,7 +204,7 @@ ThemeData appTheme(Color seed, Brightness brightness) {
     cardTheme: CardThemeData(
       elevation: 0,
       color: colors.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(

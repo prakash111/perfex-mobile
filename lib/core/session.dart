@@ -239,7 +239,63 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool startupVisible = true;
+  bool startupDone = false;
+  bool startupConfigChecked = false;
+  bool startupSessionChecked = false;
+  bool startupDashboardChecked = false;
+  bool get warmStartup => hasCachedBrand && _tokens.isNotEmpty && !biometric;
+  double get startupProgress =>
+      ((startupConfigChecked ? 1 : 0) +
+          (startupSessionChecked ? 1 : 0) +
+          (startupDashboardChecked ? 1 : 0)) /
+      3;
+
+  void finishStartup() {
+    startupVisible = false;
+    notifyListeners();
+  }
+
+  Future<void> changeStartupServer() async {
+    await clear();
+    move(Stage.connect);
+    finishStartup();
+  }
+
+  Future<void> _checkStartupConfig(String origin) async {
+    await _refreshBrand(origin).timeout(
+      const Duration(milliseconds: 1500),
+      onTimeout: () {},
+    );
+    if (server == origin && startupVisible) {
+      startupConfigChecked = true;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _prefetchStartupDashboard(int current) async {
+    startupSessionChecked = true;
+    notifyListeners();
+    try {
+      if (!offline && feature('dashboard')) {
+        final data = await call('flutter/v1/dashboard');
+        if (epoch == current) {
+          await cache?.put('flutter/v1/dashboard?{}', data);
+        }
+      }
+    } catch (_) {
+      // The dashboard owns retries and can render its last good response.
+    } finally {
+      if (epoch == current) {
+        startupDashboardChecked = true;
+        notifyListeners();
+      }
+    }
+  }
+
   Future<void> restore() async {
+    final current = epoch;
+    Future<void>? configCheck;
     try {
       server =
           await vault.read(key: 'server') ??
@@ -251,10 +307,10 @@ class Session extends ChangeNotifier {
       server = serverUri(server).toString();
       final origin = server;
       await _loadCachedBrand(origin);
-      if (server != origin || stage != Stage.splash) return;
-      unawaited(_refreshBrand(origin));
+      if (epoch != current || server != origin || stage != Stage.splash) return;
+      configCheck = _checkStartupConfig(origin);
       final raw = await vault.read(key: 'session');
-      if (server != origin || stage != Stage.splash) return;
+      if (epoch != current || server != origin || stage != Stage.splash) return;
       if (raw != null) {
         final data = jsonDecode(raw) as Json;
         if (data['server'] == server) {
@@ -266,14 +322,27 @@ class Session extends ChangeNotifier {
             move(Stage.locked);
             return;
           }
+          notifyListeners();
           await resume();
+          if (epoch == current && stage == Stage.ready) {
+            await _prefetchStartupDashboard(current);
+          }
           return;
         }
       }
       move(Stage.login);
     } catch (e) {
       issue = errorText(e);
-      if (stage == Stage.splash) move(Stage.failure);
+      if (epoch == current && stage == Stage.splash) move(Stage.failure);
+    } finally {
+      await configCheck;
+      if (epoch == current) {
+        startupConfigChecked = true;
+        startupSessionChecked = true;
+        startupDashboardChecked = true;
+        startupDone = true;
+        notifyListeners();
+      }
     }
   }
 
