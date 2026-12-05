@@ -153,6 +153,19 @@ class _DashboardWorkspaceState extends State<DashboardWorkspace> {
         for (final ext in AppExtensionRegistry.instance.quickActions(session))
           (ext.label, ext.icon, () => ext.onTap(context, session)),
       ],
+      topSlots: AppExtensionRegistry.instance.widgetSlots(
+        'dashboard_top',
+        context,
+        session,
+      ),
+      heroActionSlots: AppExtensionRegistry.instance.widgetSlots(
+        'dashboard_header_action',
+        context,
+        session,
+      ),
+      workspaceSwitcherSlot: AppExtensionRegistry.instance
+          .widgetSlots('dashboard_header_title', context, session)
+          .firstOrNull,
       currency: session.bootstrap['currency']?.toString(),
     );
   }
@@ -166,6 +179,9 @@ class DashboardContent extends StatelessWidget {
     required this.onRefresh,
     this.actions = const {},
     this.extraActions = const [],
+    this.topSlots = const [],
+    this.heroActionSlots = const [],
+    this.workspaceSwitcherSlot,
     this.onAddDeal,
     this.currency,
     this.agenda,
@@ -197,6 +213,9 @@ class DashboardContent extends StatelessWidget {
   final Future<void> Function() onRefresh;
   final Map<String, VoidCallback> actions;
   final List<(String, IconData, VoidCallback)> extraActions;
+  final List<Widget> topSlots;
+  final List<Widget> heroActionSlots;
+  final Widget? workspaceSwitcherSlot;
   final VoidCallback? onAddDeal, onSearch, onNotifications, onTimer;
   final Set<String> pending, errors;
   final bool updated;
@@ -290,6 +309,8 @@ class DashboardContent extends StatelessWidget {
                     onCreate: actions['Invoice'],
                     onTimer: onTimer,
                     locale: locale,
+                    extraHeaderActions: heroActionSlots,
+                    workspaceSwitcher: workspaceSwitcherSlot,
                   ),
                 ),
               ),
@@ -333,6 +354,7 @@ class DashboardContent extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 8,
               children: [
+                ...topSlots,
                 if (actions.isNotEmpty)
                   enter(
                     2,

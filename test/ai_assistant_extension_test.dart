@@ -83,6 +83,30 @@ class _TestSession extends Session {
       );
     }
 
+    if (path == 'mobile/capabilities') {
+      return {
+        'connector_version': '1.0.0',
+        'active_extensions': missingRoutes
+            ? <Json>[]
+            : <Json>[
+                {
+                  'key': 'ai_assistant',
+                  'name': 'AI Assistant',
+                  'version': '1.0.0',
+                  'capabilities': ['ai_assistant', 'ai.chat', 'ai.history'],
+                },
+              ],
+        'capabilities': missingRoutes
+            ? <String, dynamic>{}
+            : {
+                'ai_assistant': {
+                  'version': '1.0.0',
+                  'capabilities': ['ai_assistant', 'ai.chat', 'ai.history'],
+                },
+              },
+      };
+    }
+
     if (path == 'flutter/v1/assistant') {
       return {'status': 'disabled'};
     }
@@ -693,6 +717,46 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('AI Assistant is off'), findsOneWidget);
+
+      // Case 2: Extension disabled via /mobile/capabilities & kill switch
+      AppExtensionRegistry.instance.enabled = true;
+      AiExtensionState.instance.reset();
+      final inactiveByCapSession = _TestSession(
+        extensionEnabled: true,
+        missingRoutes: true,
+      );
+      final capDisabledStatus = await AiAssistantClient(
+        inactiveByCapSession,
+      ).fetchStatus(refresh: true);
+      expect(capDisabledStatus.extensionEnabled, isFalse);
+      expect(AiExtensionState.instance.isActive(inactiveByCapSession), isFalse);
+
+      AiExtensionState.instance.reset();
+      final killSwitchSession = _TestSession(
+        extensionEnabled: false,
+        missingRoutes: false,
+      );
+      final killedStatus = await AiAssistantClient(
+        killSwitchSession,
+      ).fetchStatus(refresh: true);
+      expect(killedStatus.extensionEnabled, isFalse);
+      expect(AiExtensionState.instance.isActive(killSwitchSession), isFalse);
+
+      // When active, /mobile/capabilities lists ai_assistant
+      AiExtensionState.instance.reset();
+      final activeSession = _TestSession(
+        extensionEnabled: true,
+        missingRoutes: false,
+      );
+      final readyStatus = await AiAssistantClient(
+        activeSession,
+      ).fetchStatus(refresh: true);
+      expect(readyStatus.extensionEnabled, isTrue);
+      expect(
+        activeSession.calls.any((c) => c.path == 'mobile/capabilities'),
+        isTrue,
+      );
+      expect(AiExtensionState.instance.isActive(activeSession), isTrue);
     },
   );
 }

@@ -167,6 +167,22 @@ class ExtensionSectionOverride {
   final Widget Function(BuildContext context, Session session) builder;
 }
 
+class ExtensionWidgetSlot {
+  const ExtensionWidgetSlot({
+    required this.id,
+    required this.location,
+    required this.builder,
+    this.priority = 100,
+    this.supports,
+  });
+
+  final String id;
+  final String location;
+  final int priority;
+  final bool Function(Session session)? supports;
+  final Widget Function(BuildContext context, Session session) builder;
+}
+
 class AppExtension {
   const AppExtension({
     required this.id,
@@ -179,6 +195,7 @@ class AppExtension {
     this.recordSlots = const [],
     this.fieldHelpers = const [],
     this.sectionOverrides = const [],
+    this.widgetSlots = const [],
   });
 
   final String id;
@@ -191,6 +208,7 @@ class AppExtension {
   final List<ExtensionRecordSlot> recordSlots;
   final List<ExtensionFieldHelper> fieldHelpers;
   final List<ExtensionSectionOverride> sectionOverrides;
+  final List<ExtensionWidgetSlot> widgetSlots;
 }
 
 /// Generic lazy extension registry so core screens remain isolated from
@@ -438,6 +456,34 @@ class AppExtensionRegistry extends ChangeNotifier {
       }
     }
     return null;
+  }
+
+  List<Widget> widgetSlots(
+    String location,
+    BuildContext context,
+    Session session,
+  ) {
+    if (!enabled) return const [];
+    final matched = <ExtensionWidgetSlot>[];
+    for (final ext in _extensions.values) {
+      if (!_isExtensionActive(ext, session)) continue;
+      for (final slot in ext.widgetSlots) {
+        if (slot.location != location) continue;
+        try {
+          if (slot.supports?.call(session) ?? true) {
+            matched.add(slot);
+          }
+        } catch (_) {}
+      }
+    }
+    matched.sort((a, b) => a.priority.compareTo(b.priority));
+    return [
+      for (final slot in matched)
+        _SafeExtensionBoundary(
+          fallback: const SizedBox.shrink(),
+          builder: (ctx) => slot.builder(ctx, session),
+        ),
+    ];
   }
 
   Widget? resolveExtensionRoute(

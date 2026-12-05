@@ -38,6 +38,8 @@ class DashboardHero extends StatelessWidget {
     this.avatar,
     this.locale,
     this.onTimer,
+    this.extraHeaderActions = const [],
+    this.workspaceSwitcher,
     super.key,
   });
 
@@ -49,6 +51,8 @@ class DashboardHero extends StatelessWidget {
   final VoidCallback? onReport, onCreate, onTimer;
   final Json? payload;
   final bool pending, failed, updated;
+  final List<Widget> extraHeaderActions;
+  final Widget? workspaceSwitcher;
 
   @override
   Widget build(BuildContext context) {
@@ -173,9 +177,11 @@ class DashboardHero extends StatelessWidget {
                                     color: colors.onPrimary,
                                   ),
                                 ),
+                                ?workspaceSwitcher,
                               ],
                             ),
                           ),
+                          ...extraHeaderActions,
                           if (onTimer != null)
                             _HeroButton(
                               Icons.timer_outlined,

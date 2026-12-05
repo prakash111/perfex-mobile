@@ -375,6 +375,11 @@ class _WorkspaceState extends State<Workspace> {
                       'Notifications',
                       () => context.push('/notifications'),
                     ),
+                  ...AppExtensionRegistry.instance.widgetSlots(
+                    'appbar_action',
+                    context,
+                    session,
+                  ),
                   if (current == 'deals' && record == null)
                     SquareIcon(
                       board
@@ -890,6 +895,12 @@ class _WorkspaceState extends State<Workspace> {
   }
 
   Widget more() {
+    final override = AppExtensionRegistry.instance.sectionOverride(
+      'more',
+      context,
+      session,
+    );
+    if (override != null) return override;
     final extEntries = AppExtensionRegistry.instance.menuEntries(session);
     final destinations = {
       for (final entry in session.menu) entry.name: entry.label,

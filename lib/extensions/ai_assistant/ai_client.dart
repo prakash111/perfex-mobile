@@ -64,6 +64,33 @@ class AiAssistantClient {
     }
 
     try {
+      final capRaw = await session.call('mobile/capabilities');
+      if (capRaw is Map &&
+          (capRaw.containsKey('active_extensions') ||
+              capRaw.containsKey('capabilities'))) {
+        final caps = capRaw['capabilities'];
+        final activeList = capRaw['active_extensions'];
+        final listedInMap = caps is Map && caps.containsKey('ai_assistant');
+        final listedInArray =
+            activeList is List &&
+            activeList.any(
+              (item) => item is Map && item['key'] == 'ai_assistant',
+            );
+        if (!listedInMap && !listedInArray) {
+          const disabled = AiStatusInfo(
+            extensionEnabled: false,
+            status: 'extension_disabled',
+            requireReview: true,
+          );
+          AiExtensionState.instance.update(session, disabled);
+          return disabled;
+        }
+      }
+    } catch (_) {
+      // Older connector servers may not expose /mobile/capabilities yet.
+    }
+
+    try {
       final raw = await session.call('mobile/ai/status');
       if (raw is Map) {
         final map = AiJson.from(raw);
@@ -73,6 +100,17 @@ class AiAssistantClient {
         return info;
       }
     } catch (error) {
+      if (error is DioException &&
+          (error.response?.statusCode == 404 ||
+              error.response?.statusCode == 410)) {
+        const disabled = AiStatusInfo(
+          extensionEnabled: false,
+          status: 'extension_disabled',
+          requireReview: true,
+        );
+        AiExtensionState.instance.update(session, disabled);
+        return disabled;
+      }
       final rawCached = await session.cache?.read(cacheKey);
       if (rawCached is Map) {
         final info = AiStatusInfo.fromJson(AiJson.from(rawCached));
