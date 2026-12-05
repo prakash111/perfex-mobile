@@ -171,7 +171,7 @@ class Session extends ChangeNotifier {
   String get name =>
       (brand['app_name'] as String?) ??
       (brand['name'] as String?) ??
-      const String.fromEnvironment('APP_NAME', defaultValue: 'Perfex CRM');
+      'Workspace';
   String get tagline =>
       (brand['tagline'] as String?)?.trim() ?? 'Connect to your workspace';
   Uri? get logo {
@@ -183,11 +183,14 @@ class Session extends ChangeNotifier {
 
   String _brandKey(String base) => 'mobile_brand:$base';
 
+  bool hasCachedBrand = false;
+
   Future<void> _loadCachedBrand(String base) async {
     try {
       final raw = await vault.read(key: _brandKey(base));
       if (raw != null && server == base) {
         brand = jsonDecode(raw) as Json;
+        hasCachedBrand = brand['app_name'] is String || brand['name'] is String;
         notifyListeners();
       }
     } catch (_) {
@@ -312,6 +315,10 @@ class Session extends ChangeNotifier {
   Future<void> connect(String address) async {
     final base = serverUri(address).toString();
     final branding = await discover(base);
+    if (base != server) {
+      brand = {};
+      hasCachedBrand = false;
+    }
     if (base != server || _tokens.isNotEmpty) await clear();
     server = base;
     await _saveBrand(base, branding);

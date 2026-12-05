@@ -201,7 +201,7 @@ class _AuthState extends State<AuthScreen> {
                                   ).textTheme.headlineSmall,
                                 ),
                                 const Text(
-                                  'Enter your Perfex CRM Next address',
+                                  'Enter your CRM address',
                                 ),
                               ],
                             ),
@@ -259,7 +259,7 @@ class _AuthState extends State<AuthScreen> {
                                                 'Workspace',
                                                 discovery!['name']
                                                         ?.toString() ??
-                                                    'Perfex CRM',
+                                                    'Workspace',
                                               ),
                                               _ServerLine(
                                                 'REST API',
