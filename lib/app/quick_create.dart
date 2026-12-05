@@ -9,13 +9,13 @@ class QuickCreateSheet extends StatelessWidget {
   final List<Json> fields;
   final String label;
 
-  static Future<bool?> show(
+  static Future<Object?> show(
     BuildContext context, GenericResourceRepository repo, List<Json> fields,
     String label,
   ) async {
     final focused = FocusManager.instance.primaryFocus;
     final reduced = MediaQuery.disableAnimationsOf(context);
-    final result = await showModalBottomSheet<bool>(
+    final result = await showModalBottomSheet<Object?>(
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,

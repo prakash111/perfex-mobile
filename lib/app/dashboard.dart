@@ -111,6 +111,7 @@ class _DashboardWorkspaceState extends State<DashboardWorkspace> {
       onTimer: widget.onTimer,
       staff: (session.bootstrap['staff'] as Map?)?['name']?.toString() ?? session.name,
       locale: session.bootstrap['locale']?.toString(),
+      avatar: (session.bootstrap['staff'] as Map?)?['avatar_url']?.toString(),
       hour: widget.clock().hour,
       period: period,
       onPeriod: (next) {
@@ -133,7 +134,7 @@ class DashboardContent extends StatelessWidget {
     required this.onTask,
     required this.onRefresh,
     this.actions = const {},
-    this.currency, this.agenda, this.insights, this.locale,
+    this.currency, this.agenda, this.insights, this.locale, this.avatar,
     this.staff = 'Workspace', this.hour = 12,
     this.period = 'month', this.onPeriod, this.onRecord, this.onSearch,
     this.onNotifications, this.onTimer, this.onRetry,
@@ -142,7 +143,7 @@ class DashboardContent extends StatelessWidget {
   });
   final Json data;
   final Json? agenda, insights;
-  final String? currency, locale;
+  final String? currency, locale, avatar;
   final String staff, period;
   final int hour;
   final ValueChanged<String> onReport;
@@ -208,7 +209,7 @@ class DashboardContent extends StatelessWidget {
         padding: EdgeInsets.only(bottom: 130 + MediaQuery.viewPaddingOf(context).bottom),
         children: [
           enter(0, DashboardHero(
-            staff: staff, hour: hour, period: period,
+            staff: staff, hour: hour, period: period, avatar: avatar,
             onPeriod: onPeriod ?? (_) {},
             onSearch: onSearch ?? () {}, onNotifications: onNotifications ?? () {},
             unread: (agenda?['unread_count'] ?? data['unread_count']) as int? ?? 0,

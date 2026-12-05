@@ -156,6 +156,9 @@ class _StartupSplashState extends State<StartupSplash>
                     final t = seconds(reduced);
                     final pop = phase(t, 1, 1.9, const Cubic(.34, 1.56, .64, 1));
                     final pulse = math.sin(finishPhase * math.pi) * .20;
+                    if (t < 1) {
+                      return Opacity(opacity: 1 - phase(t, .85, 1), child: child);
+                    }
                     return Transform.rotate(
                       angle: (1 - pop) * -.42,
                       child: Transform.scale(

@@ -129,6 +129,10 @@ class FloatingWorkspaceNav extends StatelessWidget {
                     height: 54,
                     child: Semantics(
                       button: true,
+                      onTap: index == selected ? null : () {
+                        HapticFeedback.selectionClick();
+                        onTap(index);
+                      },
                       selected: index == selected,
                       label: index == 2 && taskCount > 0 ? '${tab.$2}, $taskCount due or overdue' : tab.$2,
                       child: ExcludeSemantics(

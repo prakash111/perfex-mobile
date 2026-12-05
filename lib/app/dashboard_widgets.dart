@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../core/session.dart';
 import 'navigation.dart';
-import 'splash.dart';
 import 'theme.dart';
 
 String dashboardAmount(num amount, String? currency, String? locale) =>
@@ -20,12 +19,13 @@ class DashboardHero extends StatelessWidget {
     required this.onPeriod, required this.onSearch, required this.onNotifications,
     required this.unread, required this.payload, required this.pending,
     required this.onRetry, required this.onReport, required this.onCreate,
+    this.avatar,
     this.locale, this.onTimer, super.key,
   });
 
   final String staff, period;
   final int hour, unread;
-  final String? locale;
+  final String? locale, avatar;
   final ValueChanged<String> onPeriod;
   final VoidCallback onSearch, onNotifications, onRetry;
   final VoidCallback? onReport, onCreate, onTimer;
@@ -67,7 +67,22 @@ class DashboardHero extends StatelessWidget {
                       Row(
                         spacing: 8,
                         children: [
-                          const StartupMark(size: 46, avatar: true),
+                          Hero(
+                            tag: 'startup-z',
+                            child: CircleAvatar(
+                              radius: 23,
+                              backgroundColor: colors.onPrimary,
+                              foregroundColor: colors.primary,
+                              foregroundImage: avatar == null ? null : NetworkImage(avatar!),
+                              onForegroundImageError: avatar == null ? null : (_, _) {},
+                              child: Text(
+                                staff.trim().split(RegExp(r'\s+')).take(2)
+                                    .where((part) => part.isNotEmpty)
+                                    .map((part) => part.characters.first.toUpperCase()).join(),
+                                style: const TextStyle(fontFamily: zoomHeading, fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                          ),
                           Expanded(child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [

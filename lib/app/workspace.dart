@@ -118,7 +118,13 @@ class _WorkspaceState extends State<Workspace> {
       final fields = await repository.fields(false);
       if (!mounted) return;
       final saved = await QuickCreateSheet.show(context, repository, fields, createLabel(resource));
-      if (saved == true && mounted) setState(() => refresh++);
+      if (!mounted) return;
+      if (saved is Json && resource == 'invoices') {
+        await edit(resource, null, () => setState(() => refresh++),
+          prefill: saved, fieldsOverride: fields, initialStep: 1);
+      } else if (saved == true) {
+        setState(() => refresh++);
+      }
     } catch (error) {
       if (mounted) toast(context, errorText(error));
     }
@@ -130,6 +136,7 @@ class _WorkspaceState extends State<Workspace> {
     VoidCallback reload, {
     Json prefill = const {},
     List<Json>? fieldsOverride,
+    int initialStep = 0,
   }) async {
     final repository = GenericResourceRepository(api, resource);
     try {
@@ -145,6 +152,7 @@ class _WorkspaceState extends State<Workspace> {
             row,
             resourceLabel: label,
             prefill: prefill,
+            initialStep: initialStep,
           ),
         ),
       );

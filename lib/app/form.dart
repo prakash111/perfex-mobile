@@ -60,10 +60,12 @@ class RecordForm extends StatefulWidget {
     this.resourceLabel,
     this.prefill = const {},
     this.embedded = false,
+    this.initialStep = 0,
     super.key,
   });
   final String? resourceLabel;
   final bool embedded;
+  final int initialStep;
   final Json prefill;
   final GenericResourceRepository repo;
   final List<Json> fields;
@@ -99,7 +101,7 @@ class _FormState extends State<RecordForm> {
   bool draftFailed = false;
   bool busy = false;
   int revision = 0;
-  int step = 0;
+  late int step = widget.initialStep.clamp(0, sections.length - 1);
   Timer? autosave;
   final scroll = ScrollController();
   Json errors = {};
@@ -168,7 +170,7 @@ class _FormState extends State<RecordForm> {
     if (scroll.hasClients) scroll.jumpTo(0);
   }
 
-  void finish(bool result) {
+  void finish(Object result) {
     setState(() => closing = true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) Navigator.of(context).pop(result);
@@ -307,7 +309,7 @@ class _FormState extends State<RecordForm> {
               children: [
                 for (final row in rows)
                   CheckboxListTile(
-                    title: Text((row['name'] ?? row['email']).toString()),
+                    title: Text((row['label'] ?? row['email']).toString()),
                     subtitle: Text(row['email'].toString()),
                     value: selected.contains(row['email']),
                     onChanged: (checked) => update(() {
@@ -352,7 +354,17 @@ class _FormState extends State<RecordForm> {
 
   void nextStep() {
     if (busy || forms[step].currentState?.validate() != true) return;
-    if (step + 1 < sections.length) showStep(step + 1);
+    if (widget.embedded && invoice && step == 0) {
+      unawaited(promoteInvoice());
+    } else if (step + 1 < sections.length) {
+      showStep(step + 1);
+    }
+  }
+
+  Future<void> promoteInvoice() async {
+    setState(() => busy = true);
+    await writeDraft();
+    if (mounted) finish(Json.from(values));
   }
 
   Widget repeatedField(Json schema, List<dynamic> items, int index, ValueChanged<dynamic> change, String path) =>
@@ -1208,7 +1220,7 @@ class _FormState extends State<RecordForm> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope<bool>(
+  Widget build(BuildContext context) => PopScope<Object?>(
     canPop: closing,
     onPopInvokedWithResult: (didPop, _) {
       if (!didPop) unawaited(leave());
