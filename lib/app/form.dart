@@ -439,8 +439,9 @@ class _FormState extends State<RecordForm> {
                 as Json;
         if (!mounted ||
             request != totalsRequestVersion ||
-            session.epoch != epoch)
+            session.epoch != epoch) {
           return;
+        }
         setState(() => confirmedTotals = result);
       } catch (_) {
         // The local estimate remains visible if the preview request fails.
@@ -1518,32 +1519,6 @@ class _FormState extends State<RecordForm> {
           index: step,
           onBack: busy || step == 0 ? null : () => showStep(step - 1),
           onNext: step + 1 == sections.length ? null : nextStep,
-          child: SingleChildScrollView(
-            controller: scroll,
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              children: [
-                for (final (index, section) in sections.indexed)
-                  Offstage(
-                    offstage: index != step,
-                    child: ExcludeFocus(
-                      excluding: index != step || busy,
-                      child: AbsorbPointer(
-                        absorbing: busy,
-                        child: Form(
-                          key: forms[index],
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            spacing: 4,
-                            children: formLayout(section.$2, index),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
           actions: Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
             child: Surface(
@@ -1613,6 +1588,32 @@ class _FormState extends State<RecordForm> {
                     ),
                 ],
               ),
+            ),
+          ),
+          child: SingleChildScrollView(
+            controller: scroll,
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                for (final (index, section) in sections.indexed)
+                  Offstage(
+                    offstage: index != step,
+                    child: ExcludeFocus(
+                      excluding: index != step || busy,
+                      child: AbsorbPointer(
+                        absorbing: busy,
+                        child: Form(
+                          key: forms[index],
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 4,
+                            children: formLayout(section.$2, index),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         ),

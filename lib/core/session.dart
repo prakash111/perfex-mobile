@@ -331,14 +331,16 @@ class Session extends ChangeNotifier {
       await _loadCachedBrand(origin);
       if (attempt != _startupAttempt ||
           server != origin ||
-          stage != Stage.splash)
+          stage != Stage.splash) {
         return;
+      }
       configCheck = _checkStartupConfig(origin, attempt);
       final raw = await vault.read(key: 'session');
       if (attempt != _startupAttempt ||
           server != origin ||
-          stage != Stage.splash)
+          stage != Stage.splash) {
         return;
+      }
       if (raw != null) {
         final data = jsonDecode(raw) as Json;
         if (data['server'] == server) {
@@ -361,8 +363,9 @@ class Session extends ChangeNotifier {
       move(Stage.login);
     } catch (e) {
       issue = errorText(e);
-      if (attempt == _startupAttempt && stage == Stage.splash)
+      if (attempt == _startupAttempt && stage == Stage.splash) {
         move(Stage.failure);
+      }
     } finally {
       await configCheck;
       if (attempt == _startupAttempt && startupVisible) {

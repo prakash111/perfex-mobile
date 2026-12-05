@@ -465,6 +465,30 @@ void main() {
     },
   );
 
+  testWidgets('Changing the revenue period counts to the new amount', (
+    tester,
+  ) async {
+    var amount = 100;
+    late StateSetter update;
+    await render(
+      tester,
+      StatefulBuilder(
+        builder: (context, setState) {
+          update = setState;
+          return Scaffold(body: CountUpAmount(amount, currency: 'INR'));
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('100.00'), findsOneWidget);
+    update(() => amount = 500);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.textContaining('500.00'), findsNothing);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('500.00'), findsOneWidget);
+  });
+
   testWidgets('Dashboard displays live metric cards and navigation', (
     tester,
   ) async {
