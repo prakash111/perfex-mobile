@@ -13,6 +13,7 @@ import 'quick_create.dart';
 import 'contact.dart';
 import 'form.dart';
 import 'inventory.dart';
+import 'invoice_actions.dart';
 import 'workspace_tools.dart';
 import 'theme.dart';
 
@@ -791,13 +792,36 @@ class _WorkspaceState extends State<Workspace> {
     return ReadPanel(
       identity: (current, record, refresh),
       load: () => repo.detail(record!),
-      render: (data, reload) => RecordDetail(
-        resource: current,
-        row: data as Json,
-        onEdit: () => edit(current, data, reload),
-        onReload: reload,
-        session: session,
-      ),
+      render: (data, reload) {
+        final row = data as Json;
+        void openEdit() => edit(current, row, reload);
+        Widget recordView([InvoicePanels? invoice]) => RecordDetail(
+          resource: current,
+          row: row,
+          onEdit: openEdit,
+          onReload: reload,
+          session: session,
+          invoice: invoice,
+        );
+        return current == 'invoices' && session.feature('invoice_actions')
+            ? InvoiceActions(
+                key: ValueKey(record),
+                session: session,
+                id: record!,
+                edit: openEdit,
+                reload: reload,
+                createTask: (type, refresh) => edit(
+                  'tasks',
+                  null,
+                  refresh,
+                  prefill: {
+                    'taskable': {'type': type, 'id': record},
+                  },
+                ),
+                builder: recordView,
+              )
+            : recordView();
+      },
     );
   }
 
@@ -917,12 +941,14 @@ class RecordDetail extends StatelessWidget {
     required this.onEdit,
     required this.onReload,
     required this.session,
+    this.invoice,
     super.key,
   });
   final String resource;
   final Json row;
   final VoidCallback onEdit, onReload;
   final Session session;
+  final InvoicePanels? invoice;
 
   Future<void> openInvoice(BuildContext context, {bool pdf = false}) async {
     final id = row['id']?.toString() ?? '';
@@ -1002,6 +1028,13 @@ class RecordDetail extends StatelessWidget {
           if (entry.value is List && (entry.value as List).isNotEmpty)
             pretty(entry.key): listEntries(entry.value),
     };
+    final invoicePanels = invoice;
+    if (invoicePanels != null) {
+      sections['Overview']!.addAll(invoicePanels.overview.entries);
+      for (final name in invoicePanels.tabs.keys) {
+        sections.putIfAbsent(name, () => []);
+      }
+    }
     final amount = bill
         ? labelOf(row['formatted_total'] ?? row['total'])
         : null;
@@ -1056,69 +1089,74 @@ class RecordDetail extends StatelessWidget {
                     ? null
                     : const NeverScrollableScrollPhysics(),
                 children: [
-                  for (final entries in sections.values)
-                    ListView(
-                      children: [
-                        Surface(
-                          child: Column(
-                            spacing: 12,
-                            children: [
-                              if (entries.isEmpty)
-                                const Text('No additional details.'),
-                              for (final entry in entries)
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  spacing: 8,
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        pretty(entry.key),
-                                        style: TextStyle(
-                                          color: Theme.of(
-                                            context,
-                                          ).colorScheme.onSurfaceVariant,
+                  for (final section in sections.entries)
+                    invoicePanels?.tabs[section.key] ??
+                        ListView(
+                          children: [
+                            Surface(
+                              child: Column(
+                                spacing: 12,
+                                children: [
+                                  if (section.value.isEmpty)
+                                    const Text('No additional details.'),
+                                  for (final entry in section.value)
+                                    Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      spacing: 8,
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            pretty(entry.key),
+                                            style: TextStyle(
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.onSurfaceVariant,
+                                            ),
+                                          ),
                                         ),
-                                      ),
-                                    ),
-                                    Expanded(
-                                      child: Text(
-                                        display(entry.value),
-                                        textAlign: TextAlign.end,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w600,
+                                        Expanded(
+                                          child: Text(
+                                            display(entry.value),
+                                            textAlign: TextAlign.end,
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
                                         ),
-                                      ),
+                                      ],
                                     ),
-                                  ],
-                                ),
-                            ],
-                          ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
                 ],
               ),
             ),
-            Row(
-              children: [
-                if (resource == 'invoices')
-                  SquareIcon(
-                    Icons.picture_as_pdf_outlined,
-                    'Open invoice PDF in browser',
-                    () => openInvoice(context, pdf: true),
-                  )
-                else
-                  SquareIcon(Icons.refresh, 'Reload', onReload),
-                const SizedBox(width: 6),
-                Expanded(child: GradientButton('Edit record', onEdit)),
-                if (resource == 'invoices')
-                  SquareIcon(
-                    Icons.open_in_new,
-                    'Open invoice actions in browser',
-                    () => openInvoice(context),
-                  ),
-              ],
-            ),
+            if (invoicePanels != null)
+              invoicePanels.footer
+            else
+              Row(
+                children: [
+                  if (resource == 'invoices')
+                    SquareIcon(
+                      Icons.picture_as_pdf_outlined,
+                      'Open invoice PDF in browser',
+                      () => openInvoice(context, pdf: true),
+                    )
+                  else
+                    SquareIcon(Icons.refresh, 'Reload', onReload),
+                  const SizedBox(width: 6),
+                  Expanded(child: GradientButton('Edit record', onEdit)),
+                  if (resource == 'invoices')
+                    SquareIcon(
+                      Icons.open_in_new,
+                      'Open invoice actions in browser',
+                      () => openInvoice(context),
+                    ),
+                ],
+              ),
           ],
         ),
       ),
