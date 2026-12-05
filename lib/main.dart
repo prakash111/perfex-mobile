@@ -11,6 +11,8 @@ import 'app/workspace.dart';
 import 'app/push.dart';
 import 'core/session.dart';
 import 'core/bootstrap_navigation.dart';
+import 'core/extension_registry.dart';
+import 'extensions/extensions_loader.dart';
 import 'data/repository.dart';
 
 void main() {
@@ -70,6 +72,10 @@ class _MobileAppState extends ConsumerState<MobileApp> {
     },
   );
 
+  Future<void> _syncExtensions() async {
+    await registerAppExtensions(session: session);
+  }
+
   void sessionChanged() {
     if (session.navigation.value.phase == BootstrapPhase.authenticated &&
         session.navigation.value.splashAnimationDone &&
@@ -77,6 +83,9 @@ class _MobileAppState extends ConsumerState<MobileApp> {
       unawaited(push.restore().catchError((Object _) {}));
     } else {
       unawaited(push.stop());
+    }
+    if (session.stage == Stage.ready) {
+      unawaited(_syncExtensions());
     }
   }
 
@@ -160,6 +169,22 @@ class _MobileAppState extends ConsumerState<MobileApp> {
                       inTab: true,
                     ),
                   ),
+                  routes: [
+                    if (tab.$1 == '/more')
+                      GoRoute(
+                        path: ':section',
+                        pageBuilder: (c, s) => SoftPushRoute(
+                          key: s.pageKey,
+                          child: EdgeBack(
+                            child: Workspace(
+                              session: session,
+                              section: s.pathParameters['section'],
+                              inTab: true,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ],
             ),
@@ -192,6 +217,45 @@ class _MobileAppState extends ConsumerState<MobileApp> {
         ),
       ),
       GoRoute(
+        path: '/ext/:id',
+        pageBuilder: (c, s) => SoftPushRoute(
+          key: s.pageKey,
+          child: EdgeBack(
+            child:
+                AppExtensionRegistry.instance.resolveExtensionRoute(
+                  c,
+                  session,
+                  s.uri,
+                  s.pathParameters,
+                ) ??
+                const Scaffold(body: SizedBox.shrink()),
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/ext/:id/:sub',
+        pageBuilder: (c, s) => SoftPushRoute(
+          key: s.pageKey,
+          child: EdgeBack(
+            child:
+                AppExtensionRegistry.instance.resolveExtensionRoute(
+                  c,
+                  session,
+                  s.uri,
+                  s.pathParameters,
+                ) ??
+                const Scaffold(body: SizedBox.shrink()),
+          ),
+        ),
+      ),
+      ...AppExtensionRegistry.instance.routes(
+        session,
+        (s, child) => SoftPushRoute(
+          key: s.pageKey,
+          child: EdgeBack(child: child),
+        ),
+      ),
+      GoRoute(
         path: '/:section',
         pageBuilder: (c, s) => SoftPushRoute(
           key: s.pageKey,
@@ -209,6 +273,7 @@ class _MobileAppState extends ConsumerState<MobileApp> {
   void initState() {
     super.initState();
     session.addListener(sessionChanged);
+    unawaited(registerAppExtensions());
     lifecycle = AppLifecycleListener(
       onResume: () {
         sessionChanged();

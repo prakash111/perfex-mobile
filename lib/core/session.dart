@@ -108,6 +108,12 @@ class Session extends ChangeNotifier {
   Future<void>? _inventoryRefresh;
   bool _inventorySuppressed = false;
   int epoch = 0;
+  final ValueNotifier<int> reportRevision = ValueNotifier<int>(0);
+
+  void invalidateReports() {
+    reportRevision.value++;
+  }
+
   List<MenuEntry> get menu => (bootstrap['menu'] as List? ?? [])
       .map((x) => MenuEntry.fromJson(x as Json))
       .where((entry) => entry.name != 'inventory' || inventoryAvailable)
@@ -121,10 +127,76 @@ class Session extends ChangeNotifier {
   Brightness? brightness;
   String? accentOverride;
 
-  void appearance({Brightness? mode, String? accent}) {
-    if (mode != null) brightness = mode;
+  void appearance({Brightness? mode, String? accent, bool clearMode = false}) {
+    if (clearMode) {
+      brightness = null;
+    } else if (mode != null) {
+      brightness = mode;
+    }
     if (accent != null) accentOverride = accent.isEmpty ? null : accent;
     notifyListeners();
+    unawaited(
+      vault
+          .write(
+            key: 'appearance',
+            value: jsonEncode({
+              'mode': brightness == Brightness.dark
+                  ? 'dark'
+                  : brightness == Brightness.light
+                  ? 'light'
+                  : 'system',
+              'accent': accentOverride ?? '',
+            }),
+          )
+          .catchError((Object _) {}),
+    );
+  }
+
+  Future<void> _restoreAppearance() async {
+    try {
+      final raw = await vault.read(key: 'appearance');
+      if (raw == null || raw.isEmpty) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return;
+      final mode = decoded['mode']?.toString();
+      brightness = switch (mode) {
+        'dark' => Brightness.dark,
+        'light' => Brightness.light,
+        _ => null,
+      };
+      final accent = decoded['accent']?.toString() ?? '';
+      accentOverride = accent.isEmpty ? null : accent;
+    } catch (_) {}
+  }
+
+  Future<void> switchWorkspace({
+    required String nextServer,
+    Json? nextTokens,
+    Json? nextBrand,
+    String? nextCacheKey,
+  }) async {
+    epoch++;
+    server = serverUri(nextServer).toString();
+    await vault.write(key: 'server', value: server);
+    if (nextBrand != null) {
+      brand = _validBrand(nextBrand);
+      await vault
+          .write(key: _brandKey(server), value: jsonEncode(brand))
+          .catchError((Object _) {});
+    }
+    if (nextTokens != null && nextTokens.isNotEmpty) {
+      _tokens = Map<String, dynamic>.from(nextTokens);
+      _cacheKey = nextCacheKey ?? _cacheKey;
+      remember = true;
+      await _persist();
+      await resume();
+      return;
+    }
+    _tokens = {};
+    bootstrap = {};
+    cache = null;
+    await vault.delete(key: 'session');
+    await connect(server);
   }
 
   void showPushPrompt() {
@@ -309,6 +381,7 @@ class Session extends ChangeNotifier {
     _startupAttempt++;
     epoch++;
     navigation.dispose();
+    reportRevision.dispose();
     dio.close(force: true);
     super.dispose();
   }
@@ -467,6 +540,8 @@ class Session extends ChangeNotifier {
   }
 
   Future<void> _restoreStartup(int attempt) async {
+    await _restoreAppearance();
+    if (attempt != _startupAttempt) return;
     final storedServer = await vault.read(key: 'server');
     if (attempt != _startupAttempt) return;
     final address = storedServer ?? const String.fromEnvironment('SERVER_URL');
@@ -818,6 +893,10 @@ class Session extends ChangeNotifier {
   Future<void> logout() async {
     try {
       if (_tokens.isNotEmpty) {
+        await call(
+          'flutter/v1/devices',
+          method: 'DELETE',
+        ).catchError((Object _) {});
         await call('flutter/v1/auth/logout', method: 'POST');
       }
     } finally {

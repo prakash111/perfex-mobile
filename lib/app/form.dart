@@ -5,11 +5,13 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
+import '../core/extension_registry.dart';
 import '../core/session.dart';
 import '../data/repository.dart';
 import '../shared/widgets.dart';
 import '../shared/form_wizard.dart';
 import '../shared/record_inputs.dart';
+import '../shared/rich_text_field.dart';
 import '../shared/surfaces.dart';
 
 bool visible(Json field, Map values) {
@@ -22,19 +24,309 @@ bool visible(Json field, Map values) {
 }
 
 List<Json> childrenOf(Json f) => (f['properties'] as List? ?? []).cast<Json>();
-dynamic inputValue(Json f, dynamic v) {
+
+Json jsonObjectValue(Object? value) {
+  if (value is Map) return Json.from(value);
+  if (value is String && value.trim().isNotEmpty) {
+    try {
+      final decoded = jsonDecode(value);
+      if (decoded is Map) return Json.from(decoded);
+    } catch (_) {}
+  }
+  return <String, dynamic>{};
+}
+
+int? intValue(Object? value) {
+  final raw = optionValue(value);
+  if (raw is int) return raw;
+  if (raw is num) return raw.toInt();
+  return int.tryParse(raw?.toString() ?? '');
+}
+
+List<int> paymentMethodIds(Object? value) {
+  if (value is! List) return const [];
+  final ids = <int>{};
+  for (final item in value) {
+    final id = intValue(item);
+    if (id != null) ids.add(id);
+  }
+  return ids.toList();
+}
+
+num taxRateNumber(double rate) =>
+    rate == rate.truncateToDouble() ? rate.toInt() : rate;
+
+Json normalizedTaxRow(Map tax, int order) {
+  final rate = double.tryParse(tax['rate']?.toString() ?? '') ?? 0;
+  final type = optionValue(tax['type'])?.toString();
+  final role = optionValue(tax['role'])?.toString();
+  return <String, dynamic>{
+    'name': (tax['name'] ?? '').toString(),
+    'rate': taxRateNumber(rate),
+    'type': type == 'fixed' ? 'fixed' : 'percentage',
+    'is_compound': tax['is_compound'] == true,
+    'order': order,
+    'role': role == 'withheld' ? 'withheld' : 'charged',
+    'classification': jsonObjectValue(tax['classification']),
+  };
+}
+
+String formatTaxRate(Object? value) {
+  final rate = double.tryParse(value?.toString() ?? '') ?? 0;
+  if (rate == rate.truncateToDouble()) return rate.toInt().toString();
+  return rate.toString();
+}
+
+String formatTaxLabel(Map tax, {NumberFormat? currencyFormatter}) {
+  final name = (tax['name'] ?? 'Tax').toString();
+  final rate = double.tryParse(tax['rate']?.toString() ?? '') ?? 0;
+  if (optionValue(tax['type']) == 'fixed') {
+    final amount = currencyFormatter != null
+        ? currencyFormatter.format(rate)
+        : formatTaxRate(rate);
+    return '$name — $amount';
+  }
+  return '$name — ${formatTaxRate(rate)}%';
+}
+
+double roundMoney(double value, [int precision = 2]) {
+  final clean = (value * 100000000).roundToDouble() / 100000000;
+  final factor = math.pow(10, precision).toDouble();
+  if (clean < 0) return -((-clean * factor).roundToDouble() / factor);
+  return (clean * factor).roundToDouble() / factor;
+}
+
+({
+  double subtotal,
+  double discount,
+  double taxable,
+  double taxTotal,
+  double withholdingTotal,
+  double total,
+  List<double> taxAmounts,
+})
+calculateInvoiceLine(
+  Map line,
+  String taxType,
+  String discountType,
+  int precision,
+) {
+  double number(Object? value) => double.tryParse(value?.toString() ?? '') ?? 0;
+  final quantity = number(line['quantity']);
+  final unitPrice = number(line['unit_price']);
+  final lineDiscountType = discountType == 'no_discount'
+      ? null
+      : optionValue(line['discount_type'])?.toString();
+  final lineDiscountValue = discountType == 'no_discount'
+      ? 0.0
+      : number(line['discount_value']);
+  final rawTaxes = (line['taxes'] as List? ?? const [])
+      .whereType<Map>()
+      .toList();
+
+  double calcDiscount(double subtotal) {
+    if (lineDiscountType == null || lineDiscountValue <= 0) return 0.0;
+    if (lineDiscountType == 'percentage') {
+      return roundMoney(subtotal * (lineDiscountValue / 100), precision);
+    }
+    if (lineDiscountType == 'fixed') {
+      return roundMoney(
+        math.min(lineDiscountValue, subtotal.abs()) * (subtotal < 0 ? -1 : 1),
+        precision,
+      );
+    }
+    return 0.0;
+  }
+
+  final indexedTaxes = [
+    for (var i = 0; i < rawTaxes.length; i++) (index: i, tax: rawTaxes[i]),
+  ]..sort((a, b) => number(a.tax['order']).compareTo(number(b.tax['order'])));
+
+  final taxAmounts = List<double>.filled(rawTaxes.length, 0.0);
+
+  if (taxType == 'no_tax') {
+    final subtotal = roundMoney(quantity * unitPrice, precision);
+    final discount = calcDiscount(subtotal);
+    final total = roundMoney(subtotal - discount, precision);
+    return (
+      subtotal: subtotal,
+      discount: discount,
+      taxable: total,
+      taxTotal: 0.0,
+      withholdingTotal: 0.0,
+      total: total,
+      taxAmounts: taxAmounts,
+    );
+  }
+
+  ({double chargedTotal, double withheldTotal}) computeTaxes(double taxable) {
+    var nonCompoundTotal = 0.0;
+    var chargedTotal = 0.0;
+    var withheldTotal = 0.0;
+    for (final entry in indexedTaxes) {
+      final tax = entry.tax;
+      final rate = number(tax['rate']);
+      final isCompound = tax['is_compound'] == true;
+      final type = optionValue(tax['type'])?.toString() ?? 'percentage';
+      final role = optionValue(tax['role'])?.toString() ?? 'charged';
+      final double amount;
+      if (type == 'fixed') {
+        amount = roundMoney(rate, precision);
+      } else if (role == 'withheld') {
+        amount = roundMoney(taxable * (rate / 100), precision);
+      } else if (isCompound) {
+        amount = roundMoney(
+          (taxable + nonCompoundTotal) * (rate / 100),
+          precision,
+        );
+      } else {
+        amount = roundMoney(taxable * (rate / 100), precision);
+        nonCompoundTotal += amount;
+      }
+      taxAmounts[entry.index] = amount;
+      if (role == 'withheld') {
+        withheldTotal += amount;
+      } else {
+        chargedTotal += amount;
+      }
+    }
+    return (
+      chargedTotal: roundMoney(chargedTotal, precision),
+      withheldTotal: roundMoney(withheldTotal, precision),
+    );
+  }
+
+  if (taxType == 'tax_inclusive') {
+    final inclusiveSubtotal = roundMoney(quantity * unitPrice, precision);
+    var fixedTaxTotal = 0.0;
+    var nonCompoundRate = 0.0;
+    var compoundRateSum = 0.0;
+    for (final entry in indexedTaxes) {
+      final tax = entry.tax;
+      if (optionValue(tax['role']) == 'withheld') continue;
+      final rate = number(tax['rate']);
+      if (optionValue(tax['type']) == 'fixed') {
+        fixedTaxTotal += rate;
+      } else if (tax['is_compound'] == true) {
+        compoundRateSum += rate / 100;
+      } else {
+        nonCompoundRate += rate / 100;
+      }
+    }
+    var discount = calcDiscount(inclusiveSubtotal);
+    if (discountType != 'after_tax') {
+      final discountable = roundMoney(
+        inclusiveSubtotal - fixedTaxTotal,
+        precision,
+      );
+      if (discount.abs() > discountable.abs()) discount = discountable;
+    }
+    final total = roundMoney(inclusiveSubtotal - discount, precision);
+    final taxedInclusive = discountType == 'after_tax'
+        ? inclusiveSubtotal
+        : total;
+    final combinedRate = (1 + nonCompoundRate) * (1 + compoundRateSum) - 1;
+    final taxable = roundMoney(
+      (taxedInclusive - fixedTaxTotal) / (1 + combinedRate),
+      precision,
+    );
+    var computed = computeTaxes(taxable);
+    final residual = roundMoney(
+      taxedInclusive - taxable - computed.chargedTotal,
+      precision,
+    );
+    int? lastEligible;
+    for (final entry in indexedTaxes) {
+      final tax = entry.tax;
+      if (optionValue(tax['role']) != 'withheld' &&
+          optionValue(tax['type']) != 'fixed') {
+        lastEligible = entry.index;
+      }
+    }
+    if (residual != 0.0 && lastEligible != null) {
+      taxAmounts[lastEligible] = roundMoney(
+        taxAmounts[lastEligible] + residual,
+        precision,
+      );
+      computed = (
+        chargedTotal: roundMoney(computed.chargedTotal + residual, precision),
+        withheldTotal: computed.withheldTotal,
+      );
+    }
+    return (
+      subtotal: inclusiveSubtotal,
+      discount: discount,
+      taxable: taxable,
+      taxTotal: computed.chargedTotal,
+      withholdingTotal: computed.withheldTotal,
+      total: total,
+      taxAmounts: taxAmounts,
+    );
+  }
+
+  final subtotal = roundMoney(quantity * unitPrice, precision);
+  if (discountType == 'after_tax') {
+    final computed = computeTaxes(subtotal);
+    final discount = calcDiscount(subtotal);
+    return (
+      subtotal: subtotal,
+      discount: discount,
+      taxable: subtotal,
+      taxTotal: computed.chargedTotal,
+      withholdingTotal: computed.withheldTotal,
+      total: roundMoney(subtotal - discount + computed.chargedTotal, precision),
+      taxAmounts: taxAmounts,
+    );
+  }
+
+  final discount = calcDiscount(subtotal);
+  final taxable = roundMoney(subtotal - discount, precision);
+  final computed = computeTaxes(taxable);
+  return (
+    subtotal: subtotal,
+    discount: discount,
+    taxable: taxable,
+    taxTotal: computed.chargedTotal,
+    withholdingTotal: computed.withheldTotal,
+    total: roundMoney(taxable + computed.chargedTotal, precision),
+    taxAmounts: taxAmounts,
+  );
+}
+
+dynamic inputValue(Json f, dynamic v, {String parentAttr = ''}) {
+  if (f['type'] == 'object' && childrenOf(f).isEmpty) {
+    return jsonObjectValue(v);
+  }
+  if (RichTextDocument.isRichTextField(f, v, parentAttr: parentAttr)) {
+    return RichTextDocument.toDocument(v);
+  }
   if (v == null) return null;
   if (f['attribute'] == 'tags') return tagPayload(v);
+  if (f['attribute'] == 'allowed_payment_modes') {
+    return paymentMethodIds(v);
+  }
   if (f['type'] == 'object' && v is Map && childrenOf(f).isNotEmpty) {
-    return schemaValues(childrenOf(f), v);
+    return schemaValues(
+      childrenOf(f),
+      v,
+      parentAttr: f['attribute']?.toString() ?? '',
+    );
   }
   if (f['type'] == 'list' && v is List) {
-    return [
-      for (final item in v)
-        if (f['attribute'] != 'taxes' ||
-            (item is Map && (item['id'] != null || item['rate'] != null)))
-          inputValue(f['items'] ?? {}, item),
-    ];
+    if (f['attribute'] == 'taxes') {
+      final valid = <Json>[];
+      for (final item in v) {
+        if (item is Map &&
+            (item['id'] != null ||
+                (item['name'] is String &&
+                    (item['name'] as String).isNotEmpty &&
+                    item['rate'] != null))) {
+          valid.add(normalizedTaxRow(item, valid.length));
+        }
+      }
+      return valid;
+    }
+    return [for (final item in v) inputValue(f['items'] ?? {}, item)];
   }
   if ((['reference', 'select'].contains(f['type']) ||
           ['country', 'locale'].contains(f['format'])) &&
@@ -44,12 +336,18 @@ dynamic inputValue(Json f, dynamic v) {
   return v;
 }
 
-Json schemaValues(List<Json> fields, Map values) => {
+Json schemaValues(List<Json> fields, Map values, {String parentAttr = ''}) => {
   for (final f in fields)
     if (f['read_only'] != true &&
         visible(f, values) &&
-        values.containsKey(f['attribute']))
-      f['attribute'] as String: inputValue(f, values[f['attribute']]),
+        (values.containsKey(f['attribute']) ||
+            f['attribute'] == 'metadata' ||
+            f['attribute'] == 'classification'))
+      f['attribute'] as String: inputValue(
+        f,
+        values[f['attribute']],
+        parentAttr: parentAttr,
+      ),
 };
 
 class RecordForm extends StatefulWidget {
@@ -116,10 +414,30 @@ class _FormState extends State<RecordForm> {
   @override
   void initState() {
     super.initState();
+    if (invoice) normalizeInvoiceValues();
     if (drafts && cache != null) unawaited(restoreDraft());
     if (invoice) {
       unawaited(loadInvoiceOptions());
       queueTotals();
+    }
+  }
+
+  void normalizeInvoiceValues() {
+    final rows = values['line_items'];
+    if (rows is! List) return;
+    for (var i = 0; i < rows.length; i++) {
+      final row = rows[i];
+      if (row is! Map) continue;
+      final normalized = Json.from(row);
+      normalized['metadata'] = jsonObjectValue(row['metadata']);
+      if (row['taxes'] is List) {
+        final rawTaxes = (row['taxes'] as List).whereType<Map>().toList();
+        normalized['taxes'] = [
+          for (var j = 0; j < rawTaxes.length; j++)
+            normalizedTaxRow(rawTaxes[j], j),
+        ];
+      }
+      rows[i] = normalized;
     }
   }
 
@@ -138,6 +456,7 @@ class _FormState extends State<RecordForm> {
       if (!mounted || dirty || session.epoch != epoch || draft is! Map) return;
       setState(() {
         values.addAll(Json.from(draft));
+        if (invoice) normalizeInvoiceValues();
         dirty = true;
         revision++;
       });
@@ -399,15 +718,17 @@ class _FormState extends State<RecordForm> {
             'discount_value': number(row['discount_value']),
             'tax_group_id': optionValue(row['tax_group_id']),
             'taxes': [
-              for (final tax
-                  in (row['taxes'] as List? ?? const []).whereType<Map>())
+              for (final (index, tax)
+                  in (row['taxes'] as List? ?? const [])
+                      .whereType<Map>()
+                      .indexed)
                 if (tax['name'] is String && number(tax['rate']) != null)
                   {
                     'name': tax['name'],
                     'rate': number(tax['rate']),
-                    'type': optionValue(tax['type']),
-                    'order': tax['order'],
-                    'role': optionValue(tax['role']),
+                    'type': optionValue(tax['type']) ?? 'percentage',
+                    'order': tax['order'] ?? index,
+                    'role': optionValue(tax['role']) ?? 'charged',
                     'is_compound': tax['is_compound'] == true,
                   },
             ],
@@ -531,10 +852,16 @@ class _FormState extends State<RecordForm> {
     final choices = (f['options'] as List? ?? [])
         .where((o) => dep == null || o[dep]?.toString() == parent?.toString())
         .toList();
+    final itemsSchema = f['items'] as Json?;
+    final isTaxList = invoice && f['attribute'] == 'taxes';
+    final isChipList =
+        f['attribute'] == 'tags' ||
+        f['attribute'] == 'allowed_payment_modes' ||
+        (f['type'] == 'list' && itemsSchema?['type'] == 'select');
     final messages = [
       for (final entry in errors.entries)
         if (entry.key == path ||
-            (f['attribute'] == 'tags' && entry.key.startsWith('$path.')))
+            ((isChipList || isTaxList) && entry.key.startsWith('$path.')))
           ...(entry.value is List ? entry.value as List : [entry.value]),
     ];
     final error = messages.isEmpty ? null : messages.join('\n');
@@ -542,7 +869,6 @@ class _FormState extends State<RecordForm> {
     String? requiredValue(dynamic v) =>
         f['required'] == true && (v == null || v == '') ? 'Required' : null;
     Widget result;
-    final itemsSchema = f['items'] as Json?;
     final itemChoices = (itemsSchema?['options'] as List? ?? [])
         .whereType<Json>()
         .toList();
@@ -662,35 +988,24 @@ class _FormState extends State<RecordForm> {
           ],
         ),
       );
-    } else if (f['type'] == 'list' &&
-        itemsSchema?['type'] == 'select' &&
-        chips.isNotEmpty) {
-      final chosen = (value as List? ?? []).map(optionValue).toSet();
-      result = Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title),
-          Wrap(
-            spacing: 6,
-            children: [
-              for (final option in chips)
-                FilterChip(
-                  label: Text(optionLabel(option)),
-                  selected: chosen.contains(optionValue(option)),
-                  onSelected: (selected) {
-                    if (selected) {
-                      chosen.add(optionValue(option));
-                    } else {
-                      chosen.remove(optionValue(option));
-                    }
-                    change(chosen.toList());
-                  },
-                ),
-            ],
-          ),
-          if (error != null) Text(error),
-        ],
+    } else if (f['type'] == 'list' && itemsSchema?['type'] == 'select') {
+      final availableOptions = f['attribute'] == 'allowed_payment_modes'
+          ? paymentMethodOptions(chips)
+          : chips.whereType<Json>().toList();
+      result = multiSelectChipField(
+        title,
+        value,
+        availableOptions,
+        error,
+        change,
+        required: f['required'] == true,
+        integerIds: f['attribute'] == 'allowed_payment_modes',
+        emptyText: f['attribute'] == 'allowed_payment_modes'
+            ? 'No payment methods available.'
+            : 'No options available.',
       );
+    } else if (isTaxList) {
+      result = invoiceTaxesField(title, value, change, siblings, error);
     } else if (f['type'] == 'reference') {
       final resource = relationResource(f, schema, parent);
       final options = choices.whereType<Json>().toList();
@@ -756,7 +1071,14 @@ class _FormState extends State<RecordForm> {
                     onPressed: max != null && items.length >= max
                         ? null
                         : () {
-                            items.add(null);
+                            items.add(
+                              f['attribute'] == 'line_items'
+                                  ? <String, dynamic>{
+                                      'taxes': <Json>[],
+                                      'metadata': <String, dynamic>{},
+                                    }
+                                  : null,
+                            );
                             change(items);
                           },
                     icon: const Icon(Icons.add, size: 18),
@@ -812,66 +1134,117 @@ class _FormState extends State<RecordForm> {
       );
     } else {
       final type = f['type'], numeric = ['number', 'integer'].contains(type);
-      result = TextFormField(
-        initialValue: value is Map ? jsonEncode(value) : value?.toString(),
-        decoration: decoration.copyWith(
-          prefixText:
-              numeric &&
-                  (format == 'money' ||
-                      [
-                        'amount',
-                        'value',
-                        'unit_price',
-                      ].contains(f['attribute']))
-              ? '${NumberFormat.simpleCurrency(name: (optionValue(values['currency']) ?? session.bootstrap['currency'] ?? 'USD').toString()).currencySymbol} '
-              : null,
-        ),
-        maxLines: type == 'text' ? 3 : 1,
-        keyboardType: numeric
-            ? const TextInputType.numberWithOptions(decimal: true, signed: true)
-            : ['date', 'datetime'].contains(type)
-            ? TextInputType.datetime
-            : TextInputType.text,
-        validator: (v) {
-          final req = requiredValue(v?.trim());
-          if (v != null &&
-              v.trim().isNotEmpty &&
-              (format == 'email' || f['attribute'] == 'email') &&
-              !RegExp(r'^[^@\s]+@[^@\s]+$').hasMatch(v.trim())) {
-            return 'Enter a valid email address';
-          }
-          if (req != null || v == null || v.isEmpty) return req;
-          if (numeric) {
-            final n = type == 'integer' ? int.tryParse(v) : num.tryParse(v);
-            if (n == null || !n.isFinite) return 'Enter a valid $type';
-            if (f['min'] != null && n < f['min'] ||
-                f['max'] != null && n > f['max']) {
-              return 'Outside allowed range';
-            }
-          }
-          if (['date', 'datetime'].contains(type) &&
-              DateTime.tryParse(v) == null) {
-            return 'Enter an ISO date';
-          }
-          if (type == 'object') {
-            try {
-              if (jsonDecode(v) is Map) return null;
-            } catch (_) {}
-            return 'Enter a JSON object';
-          }
-          return null;
-        },
-        onChanged: (v) {
-          dynamic val = v.isEmpty ? null : v;
-          if (numeric) val = num.tryParse(v);
-          if (type == 'object') {
-            try {
-              val = jsonDecode(v);
-            } catch (_) {}
-          }
-          change(val);
-        },
+      final attr = f['attribute']?.toString() ?? '';
+      final isRichText = RichTextDocument.isRichTextField(
+        f,
+        value,
+        parentAttr: parent.toString(),
       );
+      final extHelper = AppExtensionRegistry.instance.fieldHelper(
+        session,
+        widget.repo.name,
+        attr,
+        type?.toString() ?? '',
+      );
+      final suffixIcon = extHelper == null
+          ? null
+          : IconButton(
+              tooltip: extHelper.tooltip,
+              icon: Icon(extHelper.icon),
+              onPressed: () async {
+                final picked = await extHelper.pickText(
+                  context,
+                  session,
+                  widget.repo.name,
+                  attr,
+                  isRichText
+                      ? RichTextDocument.toEditableText(value)
+                      : value?.toString(),
+                );
+                if (picked != null && mounted) {
+                  change(
+                    isRichText
+                        ? RichTextDocument.toDocument(picked, original: value)
+                        : picked,
+                  );
+                  revision++;
+                  changed();
+                }
+              },
+            );
+      if (isRichText) {
+        result = RichTextField(
+          value: value,
+          decoration: decoration.copyWith(suffixIcon: suffixIcon),
+          validator: (v) => requiredValue(v?.trim()),
+          onChanged: change,
+        );
+      } else {
+        result = TextFormField(
+          initialValue: value is Map ? jsonEncode(value) : value?.toString(),
+          decoration: decoration.copyWith(
+            suffixIcon: suffixIcon,
+            prefixText:
+                numeric &&
+                    (format == 'money' ||
+                        [
+                          'amount',
+                          'value',
+                          'unit_price',
+                        ].contains(f['attribute']))
+                ? '${NumberFormat.simpleCurrency(name: (optionValue(values['currency']) ?? session.bootstrap['currency'] ?? 'USD').toString()).currencySymbol} '
+                : null,
+          ),
+          maxLines: type == 'text' ? 3 : 1,
+          keyboardType: numeric
+              ? const TextInputType.numberWithOptions(
+                  decimal: true,
+                  signed: true,
+                )
+              : ['date', 'datetime'].contains(type)
+              ? TextInputType.datetime
+              : TextInputType.text,
+          validator: (v) {
+            final req = requiredValue(v?.trim());
+            if (v != null &&
+                v.trim().isNotEmpty &&
+                (format == 'email' || f['attribute'] == 'email') &&
+                !RegExp(r'^[^@\s]+@[^@\s]+$').hasMatch(v.trim())) {
+              return 'Enter a valid email address';
+            }
+            if (req != null || v == null || v.isEmpty) return req;
+            if (numeric) {
+              final n = type == 'integer' ? int.tryParse(v) : num.tryParse(v);
+              if (n == null || !n.isFinite) return 'Enter a valid $type';
+              if (f['min'] != null && n < f['min'] ||
+                  f['max'] != null && n > f['max']) {
+                return 'Outside allowed range';
+              }
+            }
+            if (['date', 'datetime'].contains(type) &&
+                DateTime.tryParse(v) == null) {
+              return 'Enter an ISO date';
+            }
+            if (type == 'object') {
+              try {
+                if (jsonDecode(v) is Map) return null;
+              } catch (_) {}
+              return 'Enter a JSON object';
+            }
+            return null;
+          },
+          onChanged: (v) {
+            dynamic val = v.isEmpty ? null : v;
+            if (numeric) val = num.tryParse(v);
+            if (type == 'object') {
+              try {
+                val = jsonDecode(v);
+              } catch (_) {}
+            }
+            change(val);
+          },
+        );
+      }
     }
     return Padding(
       key: fieldAnchors.putIfAbsent(path, GlobalKey.new),
@@ -1224,7 +1597,11 @@ class _FormState extends State<RecordForm> {
     List<Json>? scope,
   }) => [
     for (final f in schema)
-      if (visible(f, map) && f['read_only'] != true)
+      if (visible(f, map) &&
+          f['read_only'] != true &&
+          !(invoice &&
+              prefix.startsWith('line_items.') &&
+              const {'metadata', 'tax_group_id'}.contains(f['attribute'])))
         field(
           f,
           relationValue(f, map),
@@ -1408,56 +1785,11 @@ class _FormState extends State<RecordForm> {
     return result;
   }
 
-  Widget invoiceTotal(BuildContext context) {
-    double number(Object? value) =>
-        double.tryParse(value?.toString() ?? '') ?? 0;
-    final rows =
-        (values['line_items'] as List? ?? values['items'] as List? ?? const [])
-            .whereType<Map>();
-    var total = 0.0, billed = 0.0, discounted = 0.0, taxesTotal = 0.0;
-    var groupTax = false;
-    for (final line in rows) {
-      final subtotal = number(line['quantity']) * number(line['unit_price']);
-      final discount = number(line['discount_value']);
-      final reduction = values['discount_type'] == 'no_discount'
-          ? 0
-          : line['discount_type'] == 'percentage'
-          ? subtotal * discount / 100
-          : line['discount_type'] == 'fixed'
-          ? discount
-          : 0;
-      final net = subtotal - math.min(reduction, subtotal.abs());
-      var taxTotal = 0.0;
-      if (!['tax_inclusive', 'no_tax'].contains(values['tax_type'])) {
-        final base = values['discount_type'] == 'after_tax' ? subtotal : net;
-        final explicit = (line['taxes'] as List? ?? const [])
-            .whereType<Map>()
-            .toList();
-        final groupId = optionValue(line['tax_group_id'])?.toString();
-        final selectedGroup = groupTaxes[groupId];
-        final taxes = explicit.isEmpty ? [...?selectedGroup] : explicit;
-        taxes.sort((a, b) => number(a['order']).compareTo(number(b['order'])));
-        groupTax |=
-            explicit.isEmpty && groupId != null && selectedGroup == null;
-        for (final tax in taxes) {
-          if (tax['role'] == 'withheld') continue;
-          final rate = number(tax['rate']);
-          taxTotal += tax['type'] == 'fixed'
-              ? rate
-              : (base + (tax['is_compound'] == true ? taxTotal : 0)) *
-                    rate /
-                    100;
-        }
-      }
-      billed += subtotal;
-      discounted += subtotal - net;
-      taxesTotal += taxTotal;
-      total += net + taxTotal;
-    }
+  NumberFormat invoiceCurrencyFormatter() {
     final currency =
         (optionValue(values['currency']) ?? session.bootstrap['currency'])
             ?.toString();
-    final formatter = currency == null
+    return currency == null
         ? NumberFormat.decimalPattern()
         : NumberFormat.simpleCurrency(
             name: currency,
@@ -1465,15 +1797,451 @@ class _FormState extends State<RecordForm> {
                 ? 'en_IN'
                 : session.bootstrap['locale']?.toString(),
           );
+  }
+
+  List<Json> paymentMethodOptions(List<dynamic> schemaChoices) {
+    final byId = <String, Json>{};
+    for (final raw
+        in (invoiceOptions['payment_methods'] as List? ?? const [])
+            .whereType<Map>()) {
+      final id = intValue(raw['id'] ?? raw['value']);
+      final name = (raw['name'] ?? raw['label'] ?? '').toString();
+      if (id != null && name.isNotEmpty) {
+        byId[id.toString()] = {'value': id, 'label': name};
+      }
+    }
+    for (final raw in schemaChoices.whereType<Map>()) {
+      final id = intValue(optionValue(raw));
+      final name = optionLabel(raw);
+      if (id != null && name.isNotEmpty) {
+        byId.putIfAbsent(id.toString(), () => {'value': id, 'label': name});
+      }
+    }
+    return byId.values.toList();
+  }
+
+  Widget multiSelectChipField(
+    String title,
+    Object? value,
+    List<Json> options,
+    String? error,
+    ValueChanged<dynamic> change, {
+    bool required = false,
+    bool integerIds = false,
+    String emptyText = 'No options available.',
+  }) {
+    List<Object> selectedList(Object? raw) {
+      if (integerIds) return paymentMethodIds(raw);
+      return [
+        for (final item in (raw as List? ?? const []))
+          if (optionValue(item) != null) optionValue(item)!,
+      ];
+    }
+
+    return FormField<List<Object>>(
+      initialValue: selectedList(value),
+      validator: (_) =>
+          required && selectedList(value).isEmpty ? 'Required' : null,
+      builder: (state) {
+        final chosen = selectedList(value);
+        final chosenKeys = chosen.map((item) => item.toString()).toSet();
+        final knownKeys = {
+          for (final option in options) optionValue(option)?.toString(): option,
+        };
+        final displayOptions = <Json>[
+          ...options,
+          for (final id in chosen)
+            if (!knownKeys.containsKey(id.toString()))
+              {'value': id, 'label': 'Method #$id'},
+        ];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 6,
+          children: [
+            Text(title, style: Theme.of(context).textTheme.titleSmall),
+            if (displayOptions.isEmpty)
+              Text(
+                emptyText,
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              )
+            else
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  for (final option in displayOptions)
+                    FilterChip(
+                      label: Text(optionLabel(option)),
+                      selected: chosenKeys.contains(
+                        optionValue(option)?.toString(),
+                      ),
+                      onSelected: (selected) {
+                        final rawId = optionValue(option);
+                        final id = integerIds ? intValue(rawId) : rawId;
+                        if (id == null) return;
+                        final next = [...chosen];
+                        if (selected) {
+                          if (!next.any(
+                            (existing) => existing.toString() == id.toString(),
+                          )) {
+                            next.add(id);
+                          }
+                        } else {
+                          next.removeWhere(
+                            (existing) => existing.toString() == id.toString(),
+                          );
+                        }
+                        state.didChange(next);
+                        change(next);
+                      },
+                    ),
+                ],
+              ),
+            if (error != null || state.hasError)
+              Text(
+                error ?? state.errorText!,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
+                  fontSize: 12,
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  List<Json> availableTaxDefinitions() => [
+    for (final raw
+        in (invoiceOptions['taxes'] as List? ?? const []).whereType<Map>())
+      if (raw['name'] != null && raw['rate'] != null) Json.from(raw),
+  ];
+
+  List<Json> availableTaxGroups() => [
+    for (final raw
+        in (invoiceOptions['tax_groups'] as List? ?? const []).whereType<Map>())
+      if (raw['id'] != null) Json.from(raw),
+  ];
+
+  String taxDefinitionKey(Map tax) => [
+    tax['name'],
+    double.tryParse(tax['rate']?.toString() ?? '') ?? 0,
+    optionValue(tax['type']) ?? 'percentage',
+    tax['is_compound'] == true ? '1' : '0',
+    optionValue(tax['role']) ?? 'charged',
+  ].join('|');
+
+  Future<void> ensureInvoiceOptionsLoaded() async {
+    if (invoiceOptions.isEmpty) {
+      await loadInvoiceOptions();
+    }
+  }
+
+  Future<void> pickTaxForRow(
+    Map lineItem,
+    List<Json> currentTaxes,
+    ValueChanged<dynamic> change, {
+    int? replaceIndex,
+  }) async {
+    await ensureInvoiceOptionsLoaded();
+    if (!mounted) return;
+    final formatter = invoiceCurrencyFormatter();
+    final definitions = availableTaxDefinitions();
+    final current = replaceIndex != null && replaceIndex < currentTaxes.length
+        ? currentTaxes[replaceIndex]
+        : null;
+    final optionsByKey = <String, Json>{
+      for (final tax in definitions)
+        taxDefinitionKey(tax): {
+          'value': taxDefinitionKey(tax),
+          'label': formatTaxLabel(tax, currencyFormatter: formatter),
+          'tax': tax,
+        },
+    };
+    if (current != null) {
+      optionsByKey.putIfAbsent(
+        taxDefinitionKey(current),
+        () => {
+          'value': taxDefinitionKey(current),
+          'label': formatTaxLabel(current, currencyFormatter: formatter),
+          'tax': current,
+        },
+      );
+    }
+    final options = optionsByKey.values.toList();
+    if (options.isEmpty) {
+      toast(context, 'No taxes are configured.');
+      return;
+    }
+    final selected = await pickRecord(
+      context,
+      title: 'Select tax',
+      selected: current == null ? null : taxDefinitionKey(current),
+      allowClear: false,
+      load: (query) async =>
+          options.where((option) => matchesOption(option, query)).toList(),
+    );
+    if (!mounted || selected == null || selected['tax'] is! Map) return;
+    final picked = selected['tax'] as Map;
+    final next = [for (final row in currentTaxes) Json.from(row)];
+    if (replaceIndex != null && replaceIndex < next.length) {
+      final preserved = jsonObjectValue(picked['classification']);
+      next[replaceIndex] = normalizedTaxRow({
+        ...picked,
+        'classification': preserved.isNotEmpty
+            ? preserved
+            : jsonObjectValue(next[replaceIndex]['classification']),
+      }, replaceIndex);
+    } else {
+      next.add(normalizedTaxRow(picked, next.length));
+    }
+    for (var i = 0; i < next.length; i++) {
+      next[i] = normalizedTaxRow(next[i], i);
+    }
+    lineItem['tax_group_id'] = null;
+    lineItem['tax_group_name'] = null;
+    change(next);
+  }
+
+  Future<void> pickTaxGroupForLine(
+    Map lineItem,
+    ValueChanged<dynamic> change,
+  ) async {
+    await ensureInvoiceOptionsLoaded();
+    if (!mounted) return;
+    final groups = availableTaxGroups();
+    if (groups.isEmpty && lineItem['tax_group_id'] == null) {
+      toast(context, 'No tax groups are configured.');
+      return;
+    }
+    final options = [
+      for (final group in groups)
+        {
+          'value': group['id'],
+          'label': (group['name'] ?? 'Tax group #${group['id']}').toString(),
+          'group': group,
+        },
+    ];
+    final selected = await pickRecord(
+      context,
+      title: 'Select tax group',
+      selected: optionValue(lineItem['tax_group_id']),
+      allowClear: true,
+      load: (query) async =>
+          options.where((option) => matchesOption(option, query)).toList(),
+    );
+    if (!mounted || selected == null) return;
+    if (selected.isEmpty) {
+      lineItem['tax_group_id'] = null;
+      lineItem['tax_group_name'] = null;
+      change(<Json>[]);
+      return;
+    }
+    final group = selected['group'] as Map? ?? const {};
+    final rawTaxes = (group['taxes'] as List? ?? const [])
+        .whereType<Map>()
+        .toList();
+    lineItem['tax_group_id'] = selected['value'];
+    lineItem['tax_group_name'] = selected['label'];
+    change([
+      for (var i = 0; i < rawTaxes.length; i++)
+        normalizedTaxRow(rawTaxes[i], i),
+    ]);
+  }
+
+  Widget invoiceTaxesField(
+    String title,
+    dynamic value,
+    ValueChanged<dynamic> change,
+    Map lineItem,
+    String? error,
+  ) {
+    final taxes = <Json>[];
+    if (value is List) {
+      for (final raw in value.whereType<Map>()) {
+        if (raw['name'] != null && raw['rate'] != null) {
+          taxes.add(normalizedTaxRow(raw, taxes.length));
+        }
+      }
+    }
+    final formatter = invoiceCurrencyFormatter();
+    final taxType =
+        optionValue(values['tax_type'])?.toString() ?? 'tax_exclusive';
+    final discountType =
+        optionValue(values['discount_type'])?.toString() ?? 'before_tax';
+    final calc = calculateInvoiceLine(
+      {...lineItem, 'taxes': taxes},
+      taxType,
+      discountType,
+      formatter.decimalDigits ?? 2,
+    );
+    final groups = availableTaxGroups();
+    final selectedGroupId = optionValue(lineItem['tax_group_id']);
+    final selectedGroupName = selectedGroupId == null
+        ? null
+        : (groups
+                      .where(
+                        (g) =>
+                            g['id']?.toString() == selectedGroupId.toString(),
+                      )
+                      .firstOrNull?['name'] ??
+                  lineItem['tax_group_name'] ??
+                  'Tax group #$selectedGroupId')
+              .toString();
+
+    return Surface(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 6,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+              if (groups.isNotEmpty || selectedGroupId != null)
+                TextButton.icon(
+                  onPressed: () =>
+                      unawaited(pickTaxGroupForLine(lineItem, change)),
+                  icon: const Icon(Icons.layers_outlined, size: 18),
+                  label: Text(selectedGroupName ?? 'Tax group'),
+                ),
+              TextButton.icon(
+                onPressed: () =>
+                    unawaited(pickTaxForRow(lineItem, taxes, change)),
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Add tax'),
+              ),
+            ],
+          ),
+          if (error != null)
+            Text(
+              error,
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.error,
+                fontSize: 12,
+              ),
+            ),
+          for (var i = 0; i < taxes.length; i++) ...[
+            if (i > 0) const Divider(height: 1),
+            Row(
+              children: [
+                Expanded(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () => unawaited(
+                      pickTaxForRow(lineItem, taxes, change, replaceIndex: i),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              formatTaxLabel(
+                                taxes[i],
+                                currencyFormatter: formatter,
+                              ),
+                              style: Theme.of(context).textTheme.bodyMedium,
+                            ),
+                          ),
+                          const Icon(Icons.expand_more, size: 18),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  taxes[i]['role'] == 'withheld'
+                      ? '-${formatter.format(calc.taxAmounts[i])}'
+                      : formatter.format(calc.taxAmounts[i]),
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Remove tax ${i + 1}',
+                  icon: const Icon(Icons.remove_circle_outline),
+                  onPressed: () {
+                    final next = [...taxes]..removeAt(i);
+                    for (var j = 0; j < next.length; j++) {
+                      next[j] = normalizedTaxRow(next[j], j);
+                    }
+                    lineItem['tax_group_id'] = null;
+                    lineItem['tax_group_name'] = null;
+                    change(next);
+                  },
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget invoiceTotal(BuildContext context) {
+    final rows =
+        (values['line_items'] as List? ?? values['items'] as List? ?? const [])
+            .whereType<Map>();
+    final formatter = invoiceCurrencyFormatter();
+    final precision = formatter.decimalDigits ?? 2;
+    final taxType =
+        optionValue(values['tax_type'])?.toString() ?? 'tax_exclusive';
+    final discountType =
+        optionValue(values['discount_type'])?.toString() ?? 'before_tax';
+
+    var total = 0.0,
+        billed = 0.0,
+        discounted = 0.0,
+        taxesTotal = 0.0,
+        withheldTotal = 0.0;
+    var groupTax = false;
+    for (final line in rows) {
+      if (line.containsKey('is_selected') && line['is_selected'] == false) {
+        continue;
+      }
+      final explicit = (line['taxes'] as List? ?? const [])
+          .whereType<Map>()
+          .toList();
+      final groupId = optionValue(line['tax_group_id'])?.toString();
+      final selectedGroup = groupTaxes[groupId];
+      final taxes = explicit.isEmpty ? [...?selectedGroup] : explicit;
+      groupTax |= explicit.isEmpty && groupId != null && selectedGroup == null;
+      final lineCalc = calculateInvoiceLine(
+        {...line, 'taxes': taxes},
+        taxType,
+        discountType,
+        precision,
+      );
+      billed += lineCalc.subtotal;
+      discounted += lineCalc.discount;
+      taxesTotal += lineCalc.taxTotal;
+      withheldTotal += lineCalc.withholdingTotal;
+      total += lineCalc.total;
+    }
+    billed = roundMoney(billed, precision);
+    discounted = roundMoney(discounted, precision);
+    taxesTotal = roundMoney(taxesTotal, precision);
+    withheldTotal = roundMoney(withheldTotal, precision);
+    total = roundMoney(total - withheldTotal, precision);
+
     final preview = confirmedTotals;
+    final shownWithheld =
+        preview?['withholding_total'] as num? ?? withheldTotal;
     return Column(
       children: [
         for (final (label, value) in [
           ('Subtotal', preview?['subtotal'] as num? ?? billed),
           ('Discount', preview?['discount_total'] as num? ?? discounted),
           ('Tax', preview?['tax_total'] as num? ?? taxesTotal),
-          if ((preview?['withholding_total'] as num? ?? 0) > 0)
-            ('Withheld tax', preview!['withholding_total'] as num),
+          if (shownWithheld > 0) ('Withheld tax', shownWithheld),
           (
             preview != null
                 ? 'Total'

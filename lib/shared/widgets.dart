@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../core/session.dart';
 import 'motion.dart';
 import 'orbit.dart';
+import 'rich_text_field.dart';
 import 'surfaces.dart';
 
 class StatePanel extends StatelessWidget {
@@ -257,6 +258,10 @@ final _isoDisplayDate = RegExp(r'^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}[^ ]*)?$');
 
 String display(dynamic v) {
   if (v == null) return '—';
+  if (RichTextDocument.isDocumentValue(v)) {
+    final text = RichTextDocument.toPlainText(v);
+    return text.isEmpty ? '—' : text;
+  }
   if (v is Map) {
     return display(
       v['label'] ??

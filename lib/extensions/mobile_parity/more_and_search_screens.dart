@@ -1,0 +1,932 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../app/navigation.dart';
+import '../../app/theme.dart';
+import '../../core/extension_registry.dart';
+import '../../core/session.dart';
+import '../../shared/surfaces.dart';
+import '../../shared/widgets.dart';
+import 'mobile_parity_client.dart';
+
+IconData parityIcon(String? icon) => switch (icon) {
+  'sparkles' => Icons.auto_awesome_outlined,
+  'home' => Icons.home_outlined,
+  'funnel' => Icons.filter_alt_outlined,
+  'briefcase' => Icons.work_outline,
+  'user' => Icons.person_outline,
+  'folder' => Icons.folder_outlined,
+  'building-office' => Icons.business_outlined,
+  'inbox' => Icons.inbox_outlined,
+  'ticket' => Icons.confirmation_number_outlined,
+  'check-circle' => Icons.task_alt_outlined,
+  'calendar' => Icons.calendar_today_outlined,
+  'document-text' => Icons.description_outlined,
+  'document-currency-dollar' => Icons.receipt_long_outlined,
+  'banknotes' => Icons.payments_outlined,
+  'receipt-percent' => Icons.receipt_outlined,
+  'document-minus' => Icons.note_outlined,
+  'archive-box' => Icons.inventory_2_outlined,
+  'bolt' => Icons.bolt_outlined,
+  'users' => Icons.group_outlined,
+  'chart-bar' => Icons.bar_chart_outlined,
+  'cog-6-tooth' => Icons.settings_outlined,
+  'arrow-path' || 'arrow-path-rounded-square' => Icons.autorenew_outlined,
+  _ => Icons.apps_outlined,
+};
+
+void openParityModule(BuildContext context, Session session, String key) {
+  switch (key) {
+    case 'payments':
+      context.push('/ext/parity/payments');
+      return;
+    case 'users':
+      context.push('/ext/parity/users');
+      return;
+    case 'automations':
+      context.push('/ext/parity/automations');
+      return;
+    case 'onboarding':
+      context.push('/ext/parity/onboarding');
+      return;
+    case 'profile':
+      context.push('/ext/parity/profile');
+      return;
+    case 'inbox':
+      context.push('/ext/parity/inbox');
+      return;
+    case 'recurring_invoices':
+    case 'recurring_expenses':
+      context.push('/ext/parity/schema?module=$key');
+      return;
+    case 'ai_assistant':
+      context.go('/ai');
+      return;
+    case 'dashboard':
+      context.go('/');
+      return;
+    case 'settings':
+      context.push('/ext/parity/profile');
+      return;
+    default:
+      final encoded = Uri.encodeComponent(key);
+      if (session.menu.any((row) => row.name == key) ||
+          ['calendar', 'reports', 'inventory'].contains(key)) {
+        context.go('/$encoded');
+      } else {
+        context.push('/ext/parity/schema?module=$encoded');
+      }
+  }
+}
+
+class WorkspaceSwitcherButton extends StatelessWidget {
+  const WorkspaceSwitcherButton({
+    required this.session,
+    this.compact = false,
+    super.key,
+  });
+
+  final Session session;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final state = MobileParityState.instance;
+    final workspaceName = state.workspace?['name']?.toString() ?? session.name;
+    return Semantics(
+      button: true,
+      label: 'Switch workspace ($workspaceName)',
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () => WorkspaceSwitcherSheet.show(context, session),
+        child: Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: compact ? 8 : 10,
+            vertical: 3,
+          ),
+          decoration: BoxDecoration(
+            color: colors.onPrimary.withValues(alpha: .16),
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 4,
+            children: [
+              Flexible(
+                child: Text(
+                  workspaceName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: colors.onPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 16,
+                color: colors.onPrimary,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class WorkspaceSwitcherSheet extends StatefulWidget {
+  const WorkspaceSwitcherSheet({required this.session, super.key});
+
+  final Session session;
+
+  static Future<void> show(BuildContext context, Session session) =>
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (_) => WorkspaceSwitcherSheet(session: session),
+      );
+
+  @override
+  State<WorkspaceSwitcherSheet> createState() => _WorkspaceSwitcherSheetState();
+}
+
+class _WorkspaceSwitcherSheetState extends State<WorkspaceSwitcherSheet> {
+  final _urlController = TextEditingController();
+  String? _error;
+  bool _switching = false;
+
+  @override
+  void dispose() {
+    _urlController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _switchToServer(String serverUrl) async {
+    setState(() {
+      _switching = true;
+      _error = null;
+    });
+    try {
+      MobileParityState.instance.clearRuntimeCaches();
+      await widget.session.switchWorkspace(nextServer: serverUrl);
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (mounted) setState(() => _error = errorText(e));
+    } finally {
+      if (mounted) setState(() => _switching = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = MobileParityState.instance;
+    final ws = state.workspace;
+    final saved = state.savedWorkspaces;
+    final currency =
+        ws?['currency']?.toString() ??
+        widget.session.bootstrap['currency']?.toString() ??
+        'USD';
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        12,
+        16,
+        16 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.workspaces_outline),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Workspaces & Server',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              IconButton(
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.close),
+              ),
+            ],
+          ),
+          Surface(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 4,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        ws?['name']?.toString() ?? widget.session.name,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    Pill('Active · $currency', color: zoomTeal),
+                  ],
+                ),
+                Text(
+                  widget.session.server,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton.icon(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      context.push('/ext/parity/profile');
+                    },
+                    icon: const Icon(Icons.manage_accounts_outlined, size: 18),
+                    label: const Text('Profile & Preferences'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (saved.length > 1) ...[
+            Text(
+              'Saved CRM Workspaces',
+              style: Theme.of(context).textTheme.labelLarge,
+            ),
+            for (final item in saved)
+              if (item['server'] != widget.session.server)
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.dns_outlined),
+                  title: Text(item['name']?.toString() ?? 'CRM'),
+                  subtitle: Text(item['server']?.toString() ?? ''),
+                  trailing: const Icon(Icons.swap_horiz),
+                  onTap: _switching
+                      ? null
+                      : () => _switchToServer(item['server'].toString()),
+                ),
+          ],
+          const Divider(height: 1),
+          TextField(
+            controller: _urlController,
+            keyboardType: TextInputType.url,
+            decoration: InputDecoration(
+              labelText: 'Connect another CRM URL',
+              hintText: 'https://crm.example.com',
+              errorText: _error,
+              suffixIcon: IconButton(
+                tooltip: 'Connect',
+                onPressed: _switching
+                    ? null
+                    : () => _switchToServer(_urlController.text),
+                icon: _switching
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.arrow_forward),
+              ),
+            ),
+            onSubmitted: _switching ? null : _switchToServer,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class GlobalQuickCreateButton extends StatelessWidget {
+  const GlobalQuickCreateButton({
+    required this.session,
+    this.heroStyle = false,
+    super.key,
+  });
+
+  final Session session;
+  final bool heroStyle;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    if (heroStyle) {
+      return IconButton(
+        tooltip: 'Quick create',
+        style: IconButton.styleFrom(
+          backgroundColor: colors.onPrimary.withValues(alpha: .14),
+          foregroundColor: colors.onPrimary,
+        ),
+        icon: const Icon(Icons.add_rounded),
+        onPressed: () => GlobalQuickCreateSheet.show(context, session),
+      );
+    }
+    return IconButton(
+      tooltip: 'Quick create',
+      icon: const Icon(Icons.add_circle_outline),
+      onPressed: () => GlobalQuickCreateSheet.show(context, session),
+    );
+  }
+}
+
+class GlobalQuickCreateSheet extends StatelessWidget {
+  const GlobalQuickCreateSheet({required this.session, super.key});
+
+  final Session session;
+
+  static Future<void> show(BuildContext context, Session session) =>
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        builder: (_) => GlobalQuickCreateSheet(session: session),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final items = MobileParityState.instance.quickCreateItems;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.bolt_rounded),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Quick Create',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              IconButton(
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.close),
+              ),
+            ],
+          ),
+          if (items.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('No quick-create permissions enabled for your role.'),
+            )
+          else
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 420),
+              child: GridView.builder(
+                shrinkWrap: true,
+                itemCount: items.length,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 2.8,
+                ),
+                itemBuilder: (ctx, i) {
+                  final item = items[i];
+                  final key = item['key']?.toString() ?? '';
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () {
+                      Navigator.of(context).pop();
+                      switch (key) {
+                        case 'payments':
+                          context.push('/ext/parity/payments?create=1');
+                        case 'users':
+                          context.push('/ext/parity/users?create=1');
+                        case 'automations':
+                          context.push('/ext/parity/automations?create=1');
+                        default:
+                          final host =
+                              AppExtensionRegistry.instance.hostActions;
+                          if (host != null &&
+                              session.menu.any((m) => m.name == key)) {
+                            unawaited(host.openForm(context, key));
+                          } else {
+                            context.push(
+                              '/ext/parity/schema?module=$key&create=1',
+                            );
+                          }
+                      }
+                    },
+                    child: Surface(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        spacing: 8,
+                        children: [
+                          Icon(
+                            parityIcon(item['icon']?.toString()),
+                            size: 20,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                          Expanded(
+                            child: Text(
+                              item['label']?.toString() ?? key,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class ParityMoreScreen extends StatefulWidget {
+  const ParityMoreScreen({required this.session, super.key});
+
+  final Session session;
+
+  @override
+  State<ParityMoreScreen> createState() => _ParityMoreScreenState();
+}
+
+class _ParityMoreScreenState extends State<ParityMoreScreen> {
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(MobileParityState.instance.sync(widget.session));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: MobileParityState.instance,
+      builder: (context, _) {
+        final state = MobileParityState.instance;
+        final nav = state.nav;
+        if (state.loadingNav && nav == null) {
+          return const SkeletonList();
+        }
+        if (nav == null) {
+          return StatePanel(
+            'Could not load workspace menu',
+            message: state.navError ?? 'Check connection and retry.',
+            action: () => unawaited(state.sync(widget.session, refresh: true)),
+          );
+        }
+
+        final items = [
+          for (final row in (nav['items'] as List? ?? const []))
+            if (row is Map) Map<String, dynamic>.from(row),
+        ];
+        final pins = state.pins;
+        final q = _query.trim().toLowerCase();
+        final filtered = items.where((item) {
+          if (q.isEmpty) return true;
+          final label = (item['label'] ?? '').toString().toLowerCase();
+          final key = (item['key'] ?? '').toString().toLowerCase();
+          return label.contains(q) || key.contains(q);
+        }).toList();
+        final pinnedItems = [
+          for (final pinKey in pins)
+            ...filtered.where((i) => i['key'] == pinKey),
+        ];
+        final groups = [
+          for (final g in (nav['groups'] as List? ?? const []))
+            if (g is Map) Map<String, dynamic>.from(g),
+        ];
+        final deferred = [
+          for (final d in (nav['deferred_web_modules'] as List? ?? const []))
+            if (d is Map) Map<String, dynamic>.from(d),
+        ];
+
+        return RefreshIndicator(
+          onRefresh: () => state.sync(widget.session, refresh: true),
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              10,
+              16,
+              dockedNavClearance(context),
+            ),
+            children: [
+              Row(
+                spacing: 8,
+                children: [
+                  Expanded(
+                    child: TextField(
+                      decoration: const InputDecoration(
+                        prefixIcon: Icon(Icons.search),
+                        hintText: 'Search modules...',
+                        isDense: true,
+                      ),
+                      onChanged: (v) => setState(() => _query = v),
+                    ),
+                  ),
+                  IconButton.filledTonal(
+                    tooltip: 'Global CRM Search',
+                    icon: const Icon(Icons.manage_search_rounded),
+                    onPressed: () => context.push('/ext/parity/search'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              if (pinnedItems.isNotEmpty) ...[
+                Text(
+                  'Pinned Favorites',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 8),
+                _ModuleGrid(
+                  items: pinnedItems,
+                  pins: pins,
+                  onOpen: (key) =>
+                      openParityModule(context, widget.session, key),
+                  onTogglePin: (key) => state.togglePin(widget.session, key),
+                ),
+                const SizedBox(height: 16),
+              ],
+              for (final group in groups) ...[
+                if (filtered
+                    .where((i) => i['group'] == group['key'])
+                    .isNotEmpty) ...[
+                  Text(
+                    group['label']?.toString() ?? '',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  _ModuleGrid(
+                    items: filtered
+                        .where((i) => i['group'] == group['key'])
+                        .toList(),
+                    pins: pins,
+                    onOpen: (key) =>
+                        openParityModule(context, widget.session, key),
+                    onTogglePin: (key) => state.togglePin(widget.session, key),
+                  ),
+                  const SizedBox(height: 16),
+                ],
+              ],
+              if (q.isEmpty && deferred.isNotEmpty) ...[
+                Text(
+                  'Desktop / Web Only',
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                for (final d in deferred)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Surface(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      child: Row(
+                        spacing: 10,
+                        children: [
+                          Icon(
+                            Icons.open_in_browser_outlined,
+                            size: 18,
+                            color: Theme.of(
+                              context,
+                            ).colorScheme.onSurfaceVariant,
+                          ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  d['label']?.toString() ?? '',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                Text(
+                                  d['reason']?.toString() ?? '',
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Pill('Web', color: zoomMuted),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ModuleGrid extends StatelessWidget {
+  const _ModuleGrid({
+    required this.items,
+    required this.pins,
+    required this.onOpen,
+    required this.onTogglePin,
+  });
+
+  final List<Json> items;
+  final List<String> pins;
+  final void Function(String key) onOpen;
+  final void Function(String key) onTogglePin;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final cols = constraints.maxWidth >= 600 ? 3 : 2;
+        final width = (constraints.maxWidth - (cols - 1) * 8) / cols;
+        return Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final item in items)
+              SizedBox(
+                width: width,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: () => onOpen(item['key'].toString()),
+                  onLongPress: () => onTogglePin(item['key'].toString()),
+                  child: Surface(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      spacing: 8,
+                      children: [
+                        Icon(
+                          parityIcon(item['icon']?.toString()),
+                          size: 20,
+                          color: theme.colorScheme.primary,
+                        ),
+                        Expanded(
+                          child: Text(
+                            item['label']?.toString() ?? '',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                        ),
+                        if ((item['badge_count'] as int? ?? 0) > 0)
+                          Pill(
+                            item['badge_count'].toString(),
+                            color: zoomCoral,
+                          ),
+                        GestureDetector(
+                          onTap: () => onTogglePin(item['key'].toString()),
+                          child: Icon(
+                            pins.contains(item['key'].toString())
+                                ? Icons.push_pin
+                                : Icons.push_pin_outlined,
+                            size: 16,
+                            color: pins.contains(item['key'].toString())
+                                ? theme.colorScheme.primary
+                                : theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class ParityGlobalSearchScreen extends StatefulWidget {
+  const ParityGlobalSearchScreen({required this.session, super.key});
+
+  final Session session;
+
+  @override
+  State<ParityGlobalSearchScreen> createState() =>
+      _ParityGlobalSearchScreenState();
+}
+
+class _ParityGlobalSearchScreenState extends State<ParityGlobalSearchScreen> {
+  final _controller = TextEditingController();
+  Timer? _debounce;
+  bool _loading = false;
+  String? _error;
+  List<Json> _groups = const [];
+  final Set<String> _moduleFilter = {};
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _scheduleSearch(String value) {
+    _debounce?.cancel();
+    if (value.trim().isEmpty) {
+      setState(() {
+        _groups = const [];
+        _error = null;
+      });
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 280), _runSearch);
+  }
+
+  Future<void> _runSearch() async {
+    final q = _controller.text.trim();
+    if (q.isEmpty) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final res = await MobileParityClient(
+        widget.session,
+      ).globalSearch(q, modules: _moduleFilter.toList());
+      if (!mounted) return;
+      setState(() {
+        _groups = [
+          for (final g in (res['groups'] as List? ?? const []))
+            if (g is Map) Map<String, dynamic>.from(g),
+        ];
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = errorText(e));
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final filterModules = [
+      'leads',
+      'deals',
+      'contacts',
+      'companies',
+      'invoices',
+      'payments',
+      'tasks',
+      'tickets',
+      'users',
+      'automations',
+    ];
+    return Scaffold(
+      appBar: AppBar(
+        title: TextField(
+          controller: _controller,
+          autofocus: true,
+          decoration: const InputDecoration(
+            hintText: 'Search all CRM modules...',
+            border: InputBorder.none,
+          ),
+          onChanged: _scheduleSearch,
+          onSubmitted: (_) => _runSearch(),
+        ),
+        actions: [
+          if (_controller.text.isNotEmpty)
+            IconButton(
+              icon: const Icon(Icons.clear),
+              onPressed: () {
+                _controller.clear();
+                _scheduleSearch('');
+              },
+            ),
+        ],
+      ),
+      body: Column(
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Row(
+              spacing: 6,
+              children: [
+                FilterChip(
+                  label: const Text('All modules'),
+                  selected: _moduleFilter.isEmpty,
+                  onSelected: (_) {
+                    setState(() => _moduleFilter.clear());
+                    unawaited(_runSearch());
+                  },
+                ),
+                for (final key in filterModules)
+                  FilterChip(
+                    label: Text(key),
+                    selected: _moduleFilter.contains(key),
+                    onSelected: (selected) {
+                      setState(() {
+                        if (selected) {
+                          _moduleFilter.add(key);
+                        } else {
+                          _moduleFilter.remove(key);
+                        }
+                      });
+                      unawaited(_runSearch());
+                    },
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: _loading
+                ? const Center(child: CircularProgressIndicator())
+                : _error != null
+                ? StatePanel(
+                    'Search failed',
+                    message: _error,
+                    action: _runSearch,
+                  )
+                : _groups.isEmpty
+                ? StatePanel(
+                    _controller.text.trim().isEmpty
+                        ? 'Search across CRM'
+                        : 'No matching records',
+                    message: _controller.text.trim().isEmpty
+                        ? 'Find leads, deals, invoices, payments, users, and automations.'
+                        : 'Try another keyword or clear module filters.',
+                    icon: Icons.manage_search_rounded,
+                  )
+                : ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      for (final group in _groups) ...[
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6, top: 8),
+                          child: Text(
+                            group['label']?.toString() ?? '',
+                            style: Theme.of(context).textTheme.labelLarge,
+                          ),
+                        ),
+                        for (final item
+                            in (group['items'] as List? ?? const []))
+                          if (item is Map)
+                            RecordTile(
+                              title: item['title']?.toString() ?? '',
+                              subtitle: item['subtitle']?.toString() ?? '',
+                              onTap: () {
+                                final mod = item['route_key']?.toString() ?? '';
+                                final id = item['id'];
+                                switch (mod) {
+                                  case 'payments':
+                                    context.push('/ext/parity/payments?id=$id');
+                                  case 'users':
+                                    context.push('/ext/parity/users?id=$id');
+                                  case 'automations':
+                                    context.push(
+                                      '/ext/parity/automations?id=$id',
+                                    );
+                                  default:
+                                    context.push('/resources/$mod/$id');
+                                }
+                              },
+                            ),
+                      ],
+                    ],
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}

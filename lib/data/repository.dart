@@ -42,13 +42,17 @@ class CrmRepository implements AppRepository {
   }
 
   @override
-  Stream<dynamic> watch(String path, {Json? query}) async* {
+  Stream<dynamic> watch(
+    String path, {
+    Json? query,
+    bool refresh = false,
+  }) async* {
     final cache = session.cache,
         epoch = session.epoch,
         address = key(path, query);
     final saved = await cache?.read(address);
     if (session.epoch != epoch) return;
-    if (saved != null) yield await overlay(cache, path, saved);
+    if (!refresh && saved != null) yield await overlay(cache, path, saved);
     try {
       final fresh = await session.call(path, query: query);
       if (session.epoch != epoch) return;
@@ -66,6 +70,7 @@ class CrmRepository implements AppRepository {
       session.offline = true;
       session.notifyNetwork();
       if (saved == null) rethrow;
+      if (refresh) yield await overlay(cache, path, saved);
     }
   }
 }
@@ -100,6 +105,9 @@ class GenericResourceRepository {
       if (epoch != s.epoch) throw StateError('Session changed');
       if (id == null) {
         final created = await guardedWrite(s, path, data);
+        if (const {'invoices', 'deals', 'tasks'}.contains(name)) {
+          s.invalidateReports();
+        }
         return created is Map ? created['id']?.toString() : null;
       }
       final target = '$path/${Uri.encodeComponent(id)}';
@@ -110,6 +118,9 @@ class GenericResourceRepository {
         try {
           final updated = await s.call(target, method: 'PATCH', data: data);
           await cache.put(api.key(target, null), updated);
+          if (const {'invoices', 'deals', 'tasks'}.contains(name)) {
+            s.invalidateReports();
+          }
           return id;
         } on DioException catch (e) {
           if (!isOffline(e)) rethrow;

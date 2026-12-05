@@ -5,6 +5,19 @@ import '../core/session.dart';
 import '../data/repository.dart';
 import 'theme.dart';
 
+const double dockedNavHeight = 72.0;
+
+double dockedNavClearance(BuildContext context) =>
+    dockedNavHeight + 16 + MediaQuery.viewPaddingOf(context).bottom;
+
+int workspaceTabIndex(String? section) => switch (section) {
+  null || '' || 'dashboard' => 0,
+  'leads' => 1,
+  'tasks' => 2,
+  'invoices' => 3,
+  _ => 4,
+};
+
 const workspaceTabs = [
   ('/', 'Home', Icons.home_outlined),
   ('/leads', 'Leads', Icons.people_outline),
@@ -50,19 +63,17 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
         widget.shell,
         if (MediaQuery.viewInsetsOf(context).bottom == 0)
           Positioned(
-            left: 12,
-            right: 12,
-            bottom: 14 + MediaQuery.viewPaddingOf(context).bottom,
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: ListenableBuilder(
-                  listenable: widget.session,
-                  builder: (context, _) => FloatingWorkspaceNav(
-                    selected: widget.shell.currentIndex,
-                    taskCount: widget.session.taskAttention,
-                    onTap: (index) => widget.shell.goBranch(index),
-                  ),
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: ListenableBuilder(
+              listenable: widget.session,
+              builder: (context, _) => DockedWorkspaceNav(
+                selected: widget.shell.currentIndex,
+                taskCount: widget.session.taskAttention,
+                onTap: (index) => widget.shell.goBranch(
+                  index,
+                  initialLocation: index == widget.shell.currentIndex,
                 ),
               ),
             ),
@@ -72,8 +83,10 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
   }
 }
 
-class FloatingWorkspaceNav extends StatelessWidget {
-  const FloatingWorkspaceNav({
+typedef FloatingWorkspaceNav = DockedWorkspaceNav;
+
+class DockedWorkspaceNav extends StatelessWidget {
+  const DockedWorkspaceNav({
     required this.selected,
     required this.taskCount,
     required this.onTap,
@@ -91,179 +104,227 @@ class FloatingWorkspaceNav extends StatelessWidget {
     final colors = theme.colorScheme;
     final palette = theme.extension<AppColors>()!;
     final reduced = MediaQuery.disableAnimationsOf(context);
-    final duration = reduced
-        ? Duration.zero
-        : const Duration(milliseconds: 500);
-    const curve = Cubic(.34, 1.25, .5, 1);
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
+    const radius = Radius.circular(24);
+    const barShape = BorderRadius.vertical(top: radius);
+
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: colors.surface,
-        border: Border.all(color: colors.outline),
-        borderRadius: BorderRadius.circular(30),
+        color: palette.dock,
+        borderRadius: barShape,
         boxShadow: [
           BoxShadow(
-            color: colors.shadow.withValues(alpha: .20),
-            blurRadius: 30,
-            offset: const Offset(0, 10),
+            color: Color.fromRGBO(
+              0,
+              0,
+              0,
+              colors.brightness == Brightness.dark ? .18 : .06,
+            ),
+            blurRadius: 24,
+            offset: const Offset(0, -8),
           ),
         ],
       ),
-      child: SizedBox(
-        height: 68,
-        child: LayoutBuilder(
-          builder: (context, size) {
-            final inactive = ((size.maxWidth - 104) / 4).clamp(48.0, 56.0);
-            final active = size.maxWidth - 28 - 4 * inactive;
-            double offset(int index) =>
-                6 +
-                index * (inactive + 4) +
-                (index > selected ? active - inactive : 0);
-            return Stack(
-              children: [
-                AnimatedPositionedDirectional(
-                  key: const ValueKey('nav-pill'),
-                  duration: duration,
-                  curve: curve,
-                  start: offset(selected),
-                  top: 7,
-                  width: active,
-                  height: 54,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: colors.primary,
-                      borderRadius: BorderRadius.circular(24),
-                    ),
-                  ),
-                ),
-                for (final (index, tab) in workspaceTabs.indexed)
-                  AnimatedPositionedDirectional(
-                    duration: duration,
-                    curve: curve,
-                    start: offset(index),
-                    top: 7,
-                    width: index == selected ? active : inactive,
-                    height: 54,
-                    child: Semantics(
-                      button: true,
-                      onTap: index == selected
-                          ? null
-                          : () {
-                              HapticFeedback.selectionClick();
-                              onTap(index);
-                            },
-                      selected: index == selected,
-                      label: index == 2 && taskCount > 0
-                          ? '${tab.$2}, $taskCount due or overdue'
-                          : tab.$2,
-                      child: ExcludeSemantics(
-                        child: PressScale(
-                          scale: .94,
-                          child: Material(
-                            color: colors.surface.withValues(alpha: 0),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(24),
-                              onTap: () {
-                                if (index == selected) return;
-                                HapticFeedback.selectionClick();
-                                onTap(index);
-                              },
-                              child: LayoutBuilder(
-                                builder: (context, constraints) => Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    Stack(
-                                      clipBehavior: Clip.none,
-                                      children: [
-                                        Icon(
-                                          tab.$3,
-                                          size: 24,
-                                          color: index == selected
-                                              ? colors.onPrimary
-                                              : colors.onSurfaceVariant,
-                                        ),
-                                        if (index == 2 && taskCount > 0)
-                                          PositionedDirectional(
-                                            top: -7,
-                                            end: -9,
-                                            child: Container(
-                                              constraints: const BoxConstraints(
-                                                minWidth: 18,
-                                                minHeight: 18,
-                                              ),
-                                              alignment: Alignment.center,
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    horizontal: 2,
-                                                  ),
-                                              decoration: BoxDecoration(
-                                                color: palette.coral,
-                                                border: Border.all(
-                                                  color: colors.surface,
-                                                  width: 2,
-                                                ),
-                                                borderRadius:
-                                                    BorderRadius.circular(99),
-                                              ),
-                                              child: Text(
-                                                taskCount > 9
-                                                    ? '9+'
-                                                    : '$taskCount',
-                                                style: TextStyle(
-                                                  color: zoomInk,
-                                                  fontSize: 10,
-                                                  fontWeight: FontWeight.w700,
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                    AnimatedOpacity(
-                                      duration: reduced
-                                          ? Duration.zero
-                                          : const Duration(milliseconds: 300),
-                                      opacity: index == selected ? 1 : 0,
-                                      child: SizedBox(
-                                        width: index == selected
-                                            ? (constraints.maxWidth - 28).clamp(
-                                                0.0,
-                                                90.0,
-                                              )
-                                            : 0,
-                                        child: Padding(
-                                          padding:
-                                              const EdgeInsetsDirectional.only(
-                                                start: 4,
-                                              ),
-                                          child: Text(
-                                            tab.$2,
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              color: colors.onPrimary,
-                                              fontSize: 13,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
+      child: Material(
+        type: MaterialType.transparency,
+        borderRadius: barShape,
+        clipBehavior: Clip.antiAlias,
+        child: CustomPaint(
+          foregroundPainter: _DockTopBorderPainter(palette.dockBorder),
+          child: Semantics(
+            container: true,
+            label: 'Main navigation',
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(8, 8, 8, 8 + bottomInset),
+              child: Row(
+                children: [
+                  for (final (index, tab) in workspaceTabs.indexed)
+                    Expanded(
+                      child: _DockedTabItem(
+                        label: tab.$2,
+                        icon: tab.$3,
+                        selected: index == selected,
+                        badgeCount: index == 2 ? taskCount : 0,
+                        reducedMotion: reduced,
+                        colors: colors,
+                        palette: palette,
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          onTap(index);
+                        },
                       ),
                     ),
-                  ),
-              ],
-            );
-          },
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
   }
+}
+
+class _DockedTabItem extends StatelessWidget {
+  const _DockedTabItem({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.badgeCount,
+    required this.reducedMotion,
+    required this.colors,
+    required this.palette,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected, reducedMotion;
+  final int badgeCount;
+  final ColorScheme colors;
+  final AppColors palette;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final springDuration = reducedMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 450);
+    final fadeDuration = reducedMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 250);
+    const springCurve = Cubic(.34, 1.3, .5, 1);
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: badgeCount > 0 ? '$label, $badgeCount due or overdue' : label,
+      onTap: onTap,
+      child: ExcludeSemantics(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: 4,
+              children: [
+                PressScale(
+                  scale: .92,
+                  child: SizedBox(
+                    width: 60,
+                    height: 32,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      alignment: Alignment.center,
+                      children: [
+                        TweenAnimationBuilder<double>(
+                          tween: Tween(
+                            begin: selected ? 1.0 : .3,
+                            end: selected ? 1.0 : .3,
+                          ),
+                          duration: springDuration,
+                          curve: springCurve,
+                          builder: (context, scaleX, child) =>
+                              Transform.scale(scaleX: scaleX, child: child),
+                          child: AnimatedOpacity(
+                            duration: fadeDuration,
+                            opacity: selected ? .22 : 0,
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: colors.primary,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: const SizedBox.expand(),
+                            ),
+                          ),
+                        ),
+                        Icon(
+                          icon,
+                          size: 24,
+                          color: selected ? colors.primary : palette.navMuted,
+                        ),
+                        if (badgeCount > 0)
+                          PositionedDirectional(
+                            top: -3,
+                            end: 8,
+                            child: Container(
+                              constraints: const BoxConstraints(
+                                minWidth: 18,
+                                minHeight: 18,
+                              ),
+                              alignment: Alignment.center,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: palette.coral,
+                                border: Border.all(
+                                  color: palette.dock,
+                                  width: 2,
+                                ),
+                                borderRadius: BorderRadius.circular(9),
+                              ),
+                              child: Text(
+                                badgeCount > 9 ? '9+' : '$badgeCount',
+                                style: TextStyle(
+                                  color: palette.dark ? zoomInk : Colors.white,
+                                  fontSize: 11,
+                                  height: 1.0,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    height: 1.15,
+                    fontWeight: FontWeight.w600,
+                    color: selected ? colors.onSurface : palette.navMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DockTopBorderPainter extends CustomPainter {
+  const _DockTopBorderPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const r = 24.0;
+    final path = Path()
+      ..moveTo(0, r)
+      ..arcToPoint(const Offset(r, 0), radius: const Radius.circular(r))
+      ..lineTo(size.width - r, 0)
+      ..arcToPoint(Offset(size.width, r), radius: const Radius.circular(r));
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..strokeWidth = 1
+        ..style = PaintingStyle.stroke,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_DockTopBorderPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 class PressScale extends StatefulWidget {

@@ -13,6 +13,12 @@ String dashboardAmount(num amount, String? currency, String? locale) =>
         locale: currency == 'INR' ? 'en_IN' : locale,
       ).format(amount);
 
+String heroPaidLabel(String period) => switch (period) {
+  'quarter' => 'Paid this quarter',
+  'year' => 'Paid this year',
+  _ => 'Paid this month',
+};
+
 class DashboardHero extends StatelessWidget {
   const DashboardHero({
     required this.staff,
@@ -27,10 +33,13 @@ class DashboardHero extends StatelessWidget {
     required this.onRetry,
     required this.onReport,
     required this.onCreate,
+    this.updated = false,
     this.failed = false,
     this.avatar,
     this.locale,
     this.onTimer,
+    this.extraHeaderActions = const [],
+    this.workspaceSwitcher,
     super.key,
   });
 
@@ -41,7 +50,9 @@ class DashboardHero extends StatelessWidget {
   final VoidCallback onSearch, onNotifications, onRetry;
   final VoidCallback? onReport, onCreate, onTimer;
   final Json? payload;
-  final bool pending, failed;
+  final bool pending, failed, updated;
+  final List<Widget> extraHeaderActions;
+  final Widget? workspaceSwitcher;
 
   @override
   Widget build(BuildContext context) {
@@ -80,12 +91,12 @@ class DashboardHero extends StatelessWidget {
             SafeArea(
               bottom: false,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 46),
+                padding: const EdgeInsets.fromLTRB(18, 6, 18, 28),
                 child: DefaultTextStyle.merge(
                   style: TextStyle(color: colors.onPrimary),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 12,
+                    spacing: 4,
                     children: [
                       Row(
                         spacing: 8,
@@ -93,7 +104,7 @@ class DashboardHero extends StatelessWidget {
                           Hero(
                             tag: 'startup-z',
                             child: CircleAvatar(
-                              radius: 23,
+                              radius: 20,
                               backgroundColor: colors.onPrimary,
                               foregroundColor: colors.primary,
                               foregroundImage: avatar == null
@@ -123,13 +134,40 @@ class DashboardHero extends StatelessWidget {
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                Text(
-                                  hour < 12
-                                      ? 'Good morning'
-                                      : hour < 18
-                                      ? 'Good afternoon'
-                                      : 'Good evening',
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    spacing: 6,
+                                    children: [
+                                      Text(
+                                        hour < 12
+                                            ? 'Good morning'
+                                            : hour < 18
+                                            ? 'Good afternoon'
+                                            : 'Good evening',
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              color: colors.onPrimary
+                                                  .withValues(alpha: .88),
+                                            ),
+                                      ),
+                                      if (updated)
+                                        Text(
+                                          '· Updated just now',
+                                          maxLines: 1,
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                                fontSize: 10.5,
+                                                color: colors.onPrimary
+                                                    .withValues(alpha: .74),
+                                              ),
+                                        ),
+                                    ],
+                                  ),
                                 ),
                                 Text(
                                   staff,
@@ -139,9 +177,11 @@ class DashboardHero extends StatelessWidget {
                                     color: colors.onPrimary,
                                   ),
                                 ),
+                                ?workspaceSwitcher,
                               ],
                             ),
                           ),
+                          ...extraHeaderActions,
                           if (onTimer != null)
                             _HeroButton(
                               Icons.timer_outlined,
@@ -161,35 +201,63 @@ class DashboardHero extends StatelessWidget {
                           ),
                         ],
                       ),
-                      Text(
-                        'Invoice revenue',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          color: colors.onPrimary,
-                        ),
-                      ),
-                      Wrap(
-                        spacing: 8,
+                      Row(
+                        spacing: 4,
                         children: [
-                          for (final (key, label) in [
-                            ('month', 'This month'),
-                            ('quarter', 'Quarter'),
-                            ('year', 'Year'),
-                          ])
-                            PressScale(
-                              child: ChoiceChip(
-                                label: Text(label),
-                                labelStyle: TextStyle(
-                                  color: key == period
-                                      ? colors.primary
-                                      : colors.onPrimary,
+                          Text(
+                            'Invoice revenue',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontSize: 13.5,
+                              color: colors.onPrimary,
+                            ),
+                          ),
+                          Expanded(
+                            child: Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: AlignmentDirectional.centerEnd,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  spacing: 4,
+                                  children: [
+                                    for (final (key, label) in [
+                                      ('month', 'This month'),
+                                      ('quarter', 'Quarter'),
+                                      ('year', 'Year'),
+                                    ])
+                                      PressScale(
+                                        child: ChoiceChip(
+                                          label: Text(label),
+                                          visualDensity: VisualDensity.compact,
+                                          materialTapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 3,
+                                            vertical: 2,
+                                          ),
+                                          labelPadding:
+                                              const EdgeInsets.symmetric(
+                                                horizontal: 6,
+                                              ),
+                                          labelStyle: TextStyle(
+                                            fontSize: 11.5,
+                                            color: key == period
+                                                ? colors.primary
+                                                : colors.onPrimary,
+                                          ),
+                                          side: BorderSide(color: tint),
+                                          backgroundColor: chipFill,
+                                          selectedColor: colors.onPrimary,
+                                          selected: key == period,
+                                          onSelected: (_) => onPeriod(key),
+                                        ),
+                                      ),
+                                  ],
                                 ),
-                                side: BorderSide(color: tint),
-                                backgroundColor: chipFill,
-                                selectedColor: colors.onPrimary,
-                                selected: key == period,
-                                onSelected: (_) => onPeriod(key),
                               ),
                             ),
+                          ),
                         ],
                       ),
                       if (payload == null && pending)
@@ -209,6 +277,7 @@ class DashboardHero extends StatelessWidget {
                         )
                       else if (empty) ...[
                         const Text('No invoices yet'),
+                        SparklineChart(const [], color: colors.onPrimary),
                         if (onCreate != null)
                           _HeroLink('Create invoice', onCreate!),
                       ] else if (revenue != null &&
@@ -219,26 +288,51 @@ class DashboardHero extends StatelessWidget {
                           currency: currency,
                           locale: locale,
                         ),
-                        if (change != null)
-                          DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: tint,
-                              borderRadius: BorderRadius.circular(radius.pill),
-                            ),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 6,
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              revenue == 0 &&
+                                      (payload?['kpis']?['billed'] as num? ??
+                                              0) >
+                                          0
+                                  ? '${heroPaidLabel(period)} · Total billed ${dashboardAmount(payload!['kpis']['billed'] as num, currency, locale)}'
+                                  : heroPaidLabel(period),
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: colors.onPrimary.withValues(alpha: .88),
                               ),
-                              child: Text(
-                                '${change > 0 ? '+' : ''}${NumberFormat.decimalPattern(locale).format(change)}% vs previous period',
-                              ),
                             ),
-                          ),
-                        if (points.isNotEmpty)
-                          SparklineChart(points, color: colors.onPrimary),
-                      ] else
+                            if (change != null)
+                              DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: tint,
+                                  borderRadius: BorderRadius.circular(
+                                    radius.pill,
+                                  ),
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 3,
+                                  ),
+                                  child: Text(
+                                    '${change > 0 ? '+' : ''}${NumberFormat.decimalPattern(locale).format(change)}% vs previous period',
+                                    style: const TextStyle(fontSize: 11.5),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        SparklineChart(
+                          points.every((v) => v == 0) ? const [] : points,
+                          color: colors.onPrimary,
+                        ),
+                      ] else ...[
                         const Text('No revenue for this period.'),
+                        SparklineChart(const [], color: colors.onPrimary),
+                      ],
                       if (pending && payload != null)
                         LinearProgressIndicator(
                           color: colors.onPrimary,
@@ -327,7 +421,8 @@ class _HeroLink extends StatelessWidget {
         style: FilledButton.styleFrom(
           backgroundColor: colors.onPrimary,
           foregroundColor: colors.primary,
-          minimumSize: const Size(44, 44),
+          minimumSize: const Size(44, 38),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
         ),
         child: Text('$label →'),
       ),
@@ -364,7 +459,8 @@ class CountUpAmount extends StatelessWidget {
     final theme = Theme.of(context);
     final style = theme.textTheme.displaySmall?.copyWith(
       color: theme.colorScheme.onPrimary,
-      fontSize: 46,
+      fontSize: 40,
+      height: 1.08,
     );
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: amount.toDouble()),
@@ -486,16 +582,16 @@ class QuickActionTile extends StatelessWidget {
       radius: Theme.of(context).extension<AppRadius>()!.kpi,
       onTap: onTap,
       child: Column(
-        spacing: 7,
+        spacing: 5,
         children: [
           DecoratedBox(
             decoration: BoxDecoration(
               color: color,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: SizedBox.square(
-              dimension: 38,
-              child: Icon(icon, color: zoomInk),
+              dimension: 34,
+              child: Icon(icon, size: 20, color: zoomInk),
             ),
           ),
           FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
@@ -583,16 +679,42 @@ class SparklineChart extends StatelessWidget {
   final Color color;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: 'Net invoice revenue over time',
-    child: SizedBox(
-      height: 86,
-      width: double.infinity,
-      child: RepaintBoundary(
-        child: CustomPaint(painter: _SparklinePainter(points, color)),
-      ),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final noData = points.isEmpty || points.every((v) => v == 0);
+    return Semantics(
+      label: noData ? 'No payments yet' : 'Net invoice revenue over time',
+      child: noData
+          ? SizedBox(
+              height: 26,
+              width: double.infinity,
+              child: Row(
+                spacing: 8,
+                children: [
+                  Expanded(
+                    child: RepaintBoundary(
+                      child: CustomPaint(
+                        painter: _SparklinePainter(const [], color),
+                      ),
+                    ),
+                  ),
+                  Text(
+                    'No payments yet',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: color.withValues(alpha: .78),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : SizedBox(
+              height: 36,
+              width: double.infinity,
+              child: RepaintBoundary(
+                child: CustomPaint(painter: _SparklinePainter(points, color)),
+              ),
+            ),
+    );
+  }
 }
 
 class _SparklinePainter extends CustomPainter {
@@ -602,6 +724,21 @@ class _SparklinePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (points.isEmpty) {
+      final dotPaint = Paint()
+        ..color = color.withValues(alpha: .48)
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round;
+      final y = size.height / 2;
+      for (double x = 0; x < size.width; x += 8) {
+        canvas.drawLine(
+          Offset(x, y),
+          Offset(math.min(x + 2, size.width), y),
+          dotPaint,
+        );
+      }
+      return;
+    }
     final minimum = points.reduce(math.min), maximum = points.reduce(math.max);
     final path = Path();
     for (final (index, value) in points.indexed) {
