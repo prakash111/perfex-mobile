@@ -83,6 +83,7 @@ Future<Json?> pickRecord(
   List<Json> currencyOptions = const [],
 }) => showModalBottomSheet<Json>(
   context: context,
+  useRootNavigator: true,
   isScrollControlled: true,
   useSafeArea: true,
   showDragHandle: true,
@@ -181,49 +182,64 @@ class _SearchRecordState extends State<SearchRecordSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-    child: FractionallySizedBox(
-      heightFactor: .72,
-      child: SafeArea(
-        top: false,
-        minimum: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 10,
-          children: [
-            Text(widget.title, style: Theme.of(context).textTheme.titleLarge),
-            TextField(
-              onChanged: changeQuery,
-              decoration: const InputDecoration(
-                labelText: 'Search',
-                prefixIcon: Icon(Icons.search),
+  Widget build(BuildContext context) {
+    final currency = widget.accountCurrency;
+    final selected = optionValue(selection ?? widget.selected)?.toString();
+    return _PickerSheet(
+      limitHeight: true,
+      body: CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Text(
+                widget.title,
+                style: Theme.of(context).textTheme.titleLarge,
               ),
             ),
-            if (widget.accountCurrency != null && query.trim().isEmpty)
-              Wrap(
-                spacing: 6,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  const Text('Popular'),
-                  for (final row in widget.currencyOptions.where(
-                    (row) => const {
-                      'USD',
-                      'EUR',
-                      'GBP',
-                      'INR',
-                    }.contains(optionValue(row)),
-                  ))
-                    ChoiceChip(
-                      label: Text(optionValue(row).toString()),
-                      selected:
-                          optionValue(selection ?? widget.selected) ==
-                          optionValue(row),
-                      onSelected: (_) => setState(() => selection = row),
-                    ),
-                ],
+          ),
+          PinnedHeaderSliver(
+            child: ColoredBox(
+              color: Theme.of(context).bottomSheetTheme.modalBackgroundColor ??
+                  Theme.of(context).colorScheme.surfaceContainerLow,
+              child: TextField(
+                onChanged: changeQuery,
+                decoration: const InputDecoration(
+                  labelText: 'Search',
+                  prefixIcon: Icon(Icons.search),
+                ),
               ),
-            Expanded(
+            ),
+          ),
+          if (currency != null && query.trim().isEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Wrap(
+                  spacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    const Text('Popular'),
+                    for (final row in widget.currencyOptions.where(
+                      (row) => const {
+                        'USD',
+                        'EUR',
+                        'GBP',
+                        'INR',
+                      }.contains(optionValue(row)),
+                    ))
+                      ChoiceChip(
+                        label: Text(optionValue(row).toString()),
+                        selected: selected == optionValue(row)?.toString(),
+                        onSelected: (_) => setState(() => selection = row),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          if (loading || error != null || rows.isEmpty)
+            SliverFillRemaining(
+              hasScrollBody: false,
               child: loading
                   ? const Center(child: CircularProgressIndicator())
                   : error != null
@@ -232,67 +248,97 @@ class _SearchRecordState extends State<SearchRecordSheet> {
                       message: errorText(error!),
                       action: () => changeQuery(query, debounce: false),
                     )
-                  : rows.isEmpty
-                  ? const Center(child: Text('No matching records'))
-                  : ListView.builder(
-                      itemCount: rows.length,
-                      itemBuilder: (context, index) {
-                        final row = rows[index];
-                        final checked =
-                            optionValue(
-                              selection ?? widget.selected,
-                            )?.toString() ==
-                            optionValue(row)?.toString();
-                        final code = optionValue(row).toString();
-                        final currency = widget.accountCurrency != null;
-                        final description = currency
-                            ? '${NumberFormat.simpleCurrency(name: code).currencySymbol}${code == widget.accountCurrency ? ' · Account currency' : ''}'
-                            : row['dial_code'] == null
-                            ? row['email']?.toString()
-                            : '$code · ${row['dial_code']}';
-                        return ListTile(
-                          title: Text(optionLabel(row)),
-                          subtitle: description == null
-                              ? null
-                              : Text(description),
-                          selected: checked,
-                          trailing: checked
-                              ? const Icon(
-                                  Icons.check,
-                                  semanticLabel: 'Selected',
-                                )
-                              : null,
-                          onTap: () => setState(() => selection = row),
-                        );
-                      },
-                    ),
+                  : const Center(child: Text('No matching records')),
+            )
+          else
+            SliverList.builder(
+              itemCount: rows.length,
+              itemBuilder: (context, index) {
+                final row = rows[index];
+                final code = optionValue(row).toString();
+                final checked = selected == code;
+                final description = currency != null
+                    ? '${NumberFormat.simpleCurrency(name: code).currencySymbol}${code == currency ? ' · Account currency' : ''}'
+                    : row['dial_code'] == null
+                    ? row['email']?.toString()
+                    : '$code · ${row['dial_code']}';
+                return ListTile(
+                  title: Text(optionLabel(row)),
+                  subtitle: description == null ? null : Text(description),
+                  selected: checked,
+                  trailing: checked
+                      ? const Icon(Icons.check, semanticLabel: 'Selected')
+                      : null,
+                  onTap: () => setState(() => selection = row),
+                );
+              },
             ),
-            Row(
-              spacing: 10,
+        ],
+      ),
+      footer: Row(
+        spacing: 10,
+        children: [
+          if (widget.allowClear)
+            OutlinedButton(
+              onPressed: () => Navigator.pop(context, <String, dynamic>{}),
+              child: const Text('Clear'),
+            ),
+          Expanded(
+            child: FilledButton(
+              onPressed: selection == null
+                  ? null
+                  : () => Navigator.pop(context, selection),
+              child: Text(currency == null ? 'Select' : 'Done'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// Only the picker body scrolls. The footer sits above the keyboard and the
+// device's bottom safe area, including when the picker is opened from a sheet.
+class _PickerSheet extends StatelessWidget {
+  const _PickerSheet({
+    required this.body,
+    required this.footer,
+    this.limitHeight = false,
+  });
+
+  final Widget body, footer;
+  final bool limitHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: keyboard),
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        child: LayoutBuilder(
+          builder: (context, constraints) => ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: limitHeight && keyboard == 0 &&
+                      constraints.maxHeight >= 560
+                  ? constraints.maxHeight * .72
+                  : constraints.maxHeight,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (widget.allowClear)
-                  OutlinedButton(
-                    onPressed: () =>
-                        Navigator.pop(context, <String, dynamic>{}),
-                    child: const Text('Clear'),
-                  ),
-                Expanded(
-                  child: FilledButton(
-                    onPressed: selection == null
-                        ? null
-                        : () => Navigator.pop(context, selection),
-                    child: Text(
-                      widget.accountCurrency == null ? 'Select' : 'Done',
-                    ),
-                  ),
-                ),
+                Flexible(child: body),
+                const SizedBox(height: 8),
+                footer,
               ],
             ),
-          ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class TagInput extends StatefulWidget {
@@ -441,6 +487,7 @@ Future<String?> pickRecordDate(
   String? zone,
 }) => showModalBottomSheet<String>(
   context: context,
+  useRootNavigator: true,
   isScrollControlled: true,
   showDragHandle: true,
   useSafeArea: true,
@@ -482,10 +529,8 @@ class _RecordDateSheetState extends State<RecordDateSheet> {
   }
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    top: false,
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+  Widget build(BuildContext context) => _PickerSheet(
+    body: SingleChildScrollView(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 6,
@@ -529,30 +574,26 @@ class _RecordDateSheetState extends State<RecordDateSheet> {
                 if (mounted && chosen != null) setState(() => time = chosen);
               },
             ),
-          Row(
-            spacing: 10,
-            children: [
-              OutlinedButton(
-                onPressed: () => Navigator.pop(context, ''),
-                child: const Text('Clear'),
-              ),
-              Expanded(
-                child: FilledButton(
-                  onPressed: () => Navigator.pop(
-                    context,
-                    datePayload(
-                      day,
-                      widget.withTime ? time : null,
-                      widget.zone,
-                    ),
-                  ),
-                  child: const Text('Set date'),
-                ),
-              ),
-            ],
-          ),
         ],
       ),
+    ),
+    footer: Row(
+      spacing: 10,
+      children: [
+        OutlinedButton(
+          onPressed: () => Navigator.pop(context, ''),
+          child: const Text('Clear'),
+        ),
+        Expanded(
+          child: FilledButton(
+            onPressed: () => Navigator.pop(
+              context,
+              datePayload(day, widget.withTime ? time : null, widget.zone),
+            ),
+            child: const Text('Set date'),
+          ),
+        ),
+      ],
     ),
   );
 }
