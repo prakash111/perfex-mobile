@@ -27,7 +27,15 @@ verify() {
   collect "$scenario"
   grep -Fqi "$signal" "$RUNNER_TEMP/window.xml"
   if [[ "$scenario" == old ]]; then
-    printf 'Observed on screen: GoException: redirect loop detected /splash => /auth => /splash\n'
+    python3 - "$RUNNER_TEMP/window.xml" <<'PY_UI'
+import sys
+from xml.etree import ElementTree
+for node in ElementTree.parse(sys.argv[1]).iter('node'):
+    for attribute in ('text', 'content-desc'):
+        value = node.get(attribute, '')
+        if 'redirect loop detected' in value:
+            print(value)
+PY_UI
   else
     grep -Fq 'CRM startup splash mounted' "$RUNNER_TEMP/startup/$scenario.log"
     if grep -Eiq 'GoException|redirect loop|FATAL EXCEPTION' "$RUNNER_TEMP/startup/$scenario.log"; then
