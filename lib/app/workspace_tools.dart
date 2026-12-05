@@ -81,7 +81,10 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
     'settings' => settings(),
     'notification-preferences' => preferences(),
     'inbox' => InboxLayout(enabled: session.feature('inbox')),
-    'ai' => AssistantLayout(enabled: session.feature('ai')),
+    'ai' => WorkspaceAssistant(
+      key: ValueKey((session.server, session.epoch)),
+      session: session,
+    ),
     _ => const StatePanel('Page unavailable'),
   };
 
