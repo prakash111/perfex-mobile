@@ -49,6 +49,11 @@ class AppColors extends ThemeExtension<AppColors> {
   Color get teal => dark ? zoomTeal : const Color(0xff0e9fb3);
   Color get amber => dark ? zoomAmber : const Color(0xffe89a1e);
   Color get coral => dark ? zoomCoral : const Color(0xffe5484d);
+  Color get dock => dark ? const Color(0xff1D2548) : Colors.white;
+  Color get dockBorder =>
+      dark ? const Color(0xff323C70) : const Color(0xffCFC8F2);
+  Color get navMuted =>
+      dark ? const Color(0xffB0B7D6) : const Color(0xff555C80);
   Color get ok => teal;
   Color get warn => amber;
   Color get bad => coral;

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../core/extension_registry.dart';
 import '../core/session.dart';
 import '../shared/surfaces.dart';
 import '../shared/motion.dart';
@@ -27,6 +28,7 @@ class DashboardWorkspace extends StatefulWidget {
     required this.onSearch,
     required this.onNotifications,
     required this.actions,
+    this.onAddDeal,
     this.onTimer,
     super.key,
   });
@@ -36,7 +38,7 @@ class DashboardWorkspace extends StatefulWidget {
   final void Function(String, Object?) onRecord;
   final VoidCallback onSearch, onNotifications;
   final Map<String, VoidCallback> actions;
-  final VoidCallback? onTimer;
+  final VoidCallback? onAddDeal, onTimer;
 
   @override
   State<DashboardWorkspace> createState() => _DashboardWorkspaceState();
@@ -54,12 +56,23 @@ class _DashboardWorkspaceState extends State<DashboardWorkspace> {
   @override
   void initState() {
     super.initState();
+    widget.api.session.reportRevision.addListener(_onReportsInvalidated);
     for (final section in sections) {
       unawaited(load(section));
     }
   }
 
-  Future<void> load(String section) async {
+  @override
+  void dispose() {
+    widget.api.session.reportRevision.removeListener(_onReportsInvalidated);
+    super.dispose();
+  }
+
+  void _onReportsInvalidated() {
+    unawaited(refresh());
+  }
+
+  Future<void> load(String section, {bool refresh = false}) async {
     final generation = (requests[section] ?? 0) + 1;
     requests[section] = generation;
     if (mounted) {
@@ -72,6 +85,7 @@ class _DashboardWorkspaceState extends State<DashboardWorkspace> {
       await for (final payload in widget.api.watch(
         'flutter/v1/dashboard',
         query: {'section': section, if (section == 'revenue') 'period': period},
+        refresh: refresh,
       )) {
         if (!mounted || requests[section] != generation) return;
         if (payload is Json) {
@@ -95,7 +109,9 @@ class _DashboardWorkspaceState extends State<DashboardWorkspace> {
   }
 
   Future<void> refresh() async {
-    await Future.wait(sections.map(load));
+    await Future.wait([
+      for (final section in sections) load(section, refresh: true),
+    ]);
     if (mounted && errors.isEmpty && !widget.api.session.offline) {
       setState(() => updated = true);
     }
@@ -132,6 +148,11 @@ class _DashboardWorkspaceState extends State<DashboardWorkspace> {
       updated: updated,
       onRefresh: refresh,
       actions: widget.actions,
+      onAddDeal: widget.onAddDeal,
+      extraActions: [
+        for (final ext in AppExtensionRegistry.instance.quickActions(session))
+          (ext.label, ext.icon, () => ext.onTap(context, session)),
+      ],
       currency: session.bootstrap['currency']?.toString(),
     );
   }
@@ -144,6 +165,8 @@ class DashboardContent extends StatelessWidget {
     required this.onTask,
     required this.onRefresh,
     this.actions = const {},
+    this.extraActions = const [],
+    this.onAddDeal,
     this.currency,
     this.agenda,
     this.insights,
@@ -173,7 +196,8 @@ class DashboardContent extends StatelessWidget {
   final void Function(String, Object?)? onRecord;
   final Future<void> Function() onRefresh;
   final Map<String, VoidCallback> actions;
-  final VoidCallback? onSearch, onNotifications, onTimer;
+  final List<(String, IconData, VoidCallback)> extraActions;
+  final VoidCallback? onAddDeal, onSearch, onNotifications, onTimer;
   final Set<String> pending, errors;
   final bool updated;
 
@@ -237,14 +261,12 @@ class DashboardContent extends StatelessWidget {
       child: ListView(
         key: const PageStorageKey('dashboard-scroll'),
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.only(
-          bottom: 130 + MediaQuery.viewPaddingOf(context).bottom,
-        ),
+        padding: EdgeInsets.only(bottom: dockedNavClearance(context)),
         children: [
           Stack(
             children: [
               Padding(
-                padding: EdgeInsets.only(bottom: showKpis ? kpiHeight - 34 : 0),
+                padding: EdgeInsets.only(bottom: showKpis ? kpiHeight - 30 : 0),
                 child: enter(
                   0,
                   DashboardHero(
@@ -262,6 +284,7 @@ class DashboardContent extends StatelessWidget {
                     payload: revenueData,
                     pending: pending.contains('revenue'),
                     failed: errors.contains('revenue'),
+                    updated: updated,
                     onRetry: () => onRetry?.call('revenue'),
                     onReport: report,
                     onCreate: actions['Invoice'],
@@ -286,7 +309,7 @@ class DashboardContent extends StatelessWidget {
                         children: [
                           for (final (key, label) in [
                             ('billed', 'Total billed'),
-                            ('paid', 'Amount paid'),
+                            ('paid', heroPaidLabel(period)),
                             ('outstanding', 'Outstanding'),
                             ('overdue', 'Overdue'),
                           ])
@@ -305,18 +328,17 @@ class DashboardContent extends StatelessWidget {
             ],
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 12,
+              spacing: 8,
               children: [
-                if (updated) const Text('Updated just now'),
                 if (actions.isNotEmpty)
                   enter(
                     2,
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 6,
+                      spacing: 4,
                       children: [
                         const _DashboardHeading('Quick actions'),
                         Row(
@@ -351,6 +373,23 @@ class DashboardContent extends StatelessWidget {
                                 ),
                           ],
                         ),
+                        if (extraActions.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              spacing: 6,
+                              children: [
+                                for (final (label, icon, onTap) in extraActions)
+                                  ActionChip(
+                                    avatar: Icon(icon, size: 18),
+                                    label: Text(label),
+                                    onPressed: onTap,
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -358,7 +397,7 @@ class DashboardContent extends StatelessWidget {
                   3,
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 6,
+                    spacing: 4,
                     children: [
                       const _DashboardHeading('Today'),
                       DashboardCard(
@@ -429,6 +468,15 @@ class DashboardContent extends StatelessWidget {
                         heading,
                         rowsOf(insight['groups']),
                         donut: type == 'tasks',
+                        emptyMessage: type == 'deals'
+                            ? 'No open deals'
+                            : 'No open tasks',
+                        emptyActionLabel: type == 'deals'
+                            ? 'Add deal'
+                            : 'Add task',
+                        onEmptyAction: type == 'deals'
+                            ? onAddDeal
+                            : actions['Task'],
                         onReport: reportAction(insight['report_id']),
                         locale: locale,
                       ),
@@ -476,17 +524,49 @@ class _InsightCard extends StatelessWidget {
     this.title,
     this.groups, {
     required this.donut,
+    required this.emptyMessage,
+    required this.emptyActionLabel,
+    this.onEmptyAction,
     this.onReport,
     this.locale,
   });
-  final String title;
+  final String title, emptyMessage, emptyActionLabel;
   final List<Json> groups;
   final bool donut;
-  final VoidCallback? onReport;
+  final VoidCallback? onEmptyAction, onReport;
   final String? locale;
 
   @override
   Widget build(BuildContext context) {
+    if (groups.isEmpty) {
+      return DashboardCard(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 36),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  emptyMessage,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              if (onEmptyAction != null)
+                TextButton(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(44, 36),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                  ),
+                  onPressed: onEmptyAction,
+                  child: Text(emptyActionLabel),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
     final colors = chartColors(context);
     final counts = [
       for (final group in groups) (group['count'] as num).toInt(),
@@ -530,9 +610,7 @@ class _InsightCard extends StatelessWidget {
                 ),
             ],
           ),
-          if (groups.isEmpty)
-            const Text('No open records')
-          else if (donut)
+          if (donut)
             Row(
               spacing: 16,
               children: [
@@ -637,6 +715,1096 @@ class MetricCard extends StatelessWidget {
   }
 }
 
+double? parseReportNum(Object? value) {
+  if (value is num) return value.toDouble();
+  if (value is String) return double.tryParse(value.trim());
+  return null;
+}
+
+const _monthNames = <String, int>{
+  'jan': 1,
+  'january': 1,
+  'feb': 2,
+  'february': 2,
+  'mar': 3,
+  'march': 3,
+  'apr': 4,
+  'april': 4,
+  'may': 5,
+  'jun': 6,
+  'june': 6,
+  'jul': 7,
+  'july': 7,
+  'aug': 8,
+  'august': 8,
+  'sep': 9,
+  'sept': 9,
+  'september': 9,
+  'oct': 10,
+  'october': 10,
+  'nov': 11,
+  'november': 11,
+  'dec': 12,
+  'december': 12,
+};
+
+const _shortMonths = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+DateTime? parseReportMonth(Map point) {
+  final rawKey = point['key']?.toString().trim();
+  if (rawKey != null && rawKey.isNotEmpty) {
+    final keyMatch = RegExp(r'^(\d{4})-(\d{2})(?:-\d{2})?$').firstMatch(rawKey);
+    if (keyMatch != null) {
+      final year = int.tryParse(keyMatch.group(1)!);
+      final month = int.tryParse(keyMatch.group(2)!);
+      if (year != null && month != null && month >= 1 && month <= 12) {
+        return DateTime(year, month);
+      }
+    }
+  }
+  final label = point['label']?.toString().trim();
+  if (label == null || label.isEmpty) return null;
+  final labelMatch = RegExp(r'^([A-Za-z]+)\s+(\d{2,4})$').firstMatch(label);
+  if (labelMatch != null) {
+    final month = _monthNames[labelMatch.group(1)!.toLowerCase()];
+    final rawYear = int.tryParse(labelMatch.group(2)!);
+    if (month != null && rawYear != null) {
+      final year = rawYear < 100 ? 2000 + rawYear : rawYear;
+      return DateTime(year, month);
+    }
+  }
+  return null;
+}
+
+int rollingWindowLength(String period) => switch (period) {
+  'quarter' => 3,
+  'year' => 12,
+  _ => 8,
+};
+
+List<Json> rollingMonthlyWindow(
+  List<Json> points, {
+  required String period,
+  required DateTime now,
+}) {
+  if (points.isEmpty) return const [];
+  final count = rollingWindowLength(period);
+  final end = DateTime(now.year, now.month);
+  final start = DateTime(end.year, end.month - (count - 1));
+  final dated = <(DateTime, Json)>[];
+  for (final point in points) {
+    final month = parseReportMonth(point);
+    if (month != null) {
+      dated.add((month, point));
+    }
+  }
+  if (dated.isEmpty) {
+    return points.length <= count
+        ? points
+        : points.sublist(points.length - count);
+  }
+  dated.sort((a, b) => a.$1.compareTo(b.$1));
+  final filtered = [
+    for (final entry in dated)
+      if (!entry.$1.isBefore(start) && !entry.$1.isAfter(end)) entry.$2,
+  ];
+  if (filtered.isNotEmpty) return filtered;
+  return dated.length <= count
+      ? [for (final entry in dated) entry.$2]
+      : [for (final entry in dated.sublist(dated.length - count)) entry.$2];
+}
+
+List<String> shortMonthLabels(List<Json> points) {
+  int? previousYear;
+  final labels = <String>[];
+  for (final point in points) {
+    final month = parseReportMonth(point);
+    if (month == null) {
+      labels.add(display(point['label']));
+      continue;
+    }
+    final short = _shortMonths[month.month - 1];
+    if (previousYear != null && month.year != previousYear) {
+      labels.add('$short\n${month.year}');
+    } else {
+      labels.add(short);
+    }
+    previousYear = month.year;
+  }
+  return labels;
+}
+
+String formatReportValue(
+  num value,
+  Map? yFormat, {
+  String? fallbackCurrency,
+  String? locale,
+}) {
+  final style = yFormat?['style']?.toString();
+  if (style == 'currency') {
+    final currency = yFormat?['currency']?.toString() ?? fallbackCurrency;
+    return dashboardAmount(value, currency, locale);
+  }
+  if (style == 'percent') {
+    return '${NumberFormat.decimalPattern(locale).format(value)}%';
+  }
+  return NumberFormat.decimalPattern(locale).format(value);
+}
+
+Color? parseHexColor(Object? raw) {
+  final text = raw?.toString().trim();
+  if (text == null || text.isEmpty) return null;
+  final hex = text.startsWith('#') ? text.substring(1) : text;
+  if (hex.length == 6) {
+    final value = int.tryParse('ff$hex', radix: 16);
+    if (value != null) return Color(value);
+  }
+  return null;
+}
+
+List<Json> mergeReportPoints(Json report) {
+  final chart = report['chart'] as Map?;
+  final data = rowsOf(chart?['data']);
+  final rows = rowsOf(report['rows']);
+  final series = rowsOf(chart?['series']).firstOrNull;
+  final field = series?['field']?.toString() ?? 'v0';
+  final result = <Json>[];
+  for (var i = 0; i < data.length; i++) {
+    final point = Json.from(data[i]);
+    if (i < rows.length && rows[i]['key'] != null && point['key'] == null) {
+      point['key'] = rows[i]['key'];
+    }
+    if (i < rows.length &&
+        rows[i]['values'] is Map &&
+        point['values'] == null) {
+      point['values'] = rows[i]['values'];
+    }
+    if (i < rows.length && rows[i]['color'] != null && point['color'] == null) {
+      point['color'] = rows[i]['color'];
+    }
+    if (point[field] != null && parseReportNum(point[field]) == null) {
+      continue;
+    }
+    result.add(point);
+  }
+  return result;
+}
+
+class ReportScreen extends StatefulWidget {
+  const ReportScreen({
+    required this.api,
+    required this.reportKey,
+    this.clock = DateTime.now,
+    this.initialPeriod = 'month',
+    this.onCreateInvoice,
+    super.key,
+  });
+
+  final CrmRepository api;
+  final String? reportKey;
+  final DateTime Function() clock;
+  final String initialPeriod;
+  final VoidCallback? onCreateInvoice;
+
+  @override
+  State<ReportScreen> createState() => _ReportScreenState();
+}
+
+class _ReportScreenState extends State<ReportScreen> {
+  late String period = widget.initialPeriod;
+  Json? data;
+  Object? error;
+  bool loading = true;
+  int generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.api.session.reportRevision.addListener(_onInvalidated);
+    unawaited(load());
+  }
+
+  @override
+  void didUpdateWidget(ReportScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.reportKey != oldWidget.reportKey) {
+      data = null;
+      error = null;
+      unawaited(load());
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.api.session.reportRevision.removeListener(_onInvalidated);
+    super.dispose();
+  }
+
+  void _onInvalidated() {
+    unawaited(load(fresh: true));
+  }
+
+  Future<void> load({bool fresh = false}) async {
+    final key = widget.reportKey;
+    if (key == null) {
+      if (mounted) setState(() => loading = false);
+      return;
+    }
+    final request = ++generation;
+    if (mounted) {
+      setState(() {
+        loading = true;
+        error = null;
+      });
+    }
+    try {
+      await for (final payload in widget.api.watch(
+        'flutter/v1/reports/${Uri.encodeComponent(key)}',
+        query: {'period': period},
+        refresh: fresh,
+      )) {
+        if (!mounted || request != generation) return;
+        if (payload is Map) {
+          setState(() {
+            data = Json.from(payload);
+            error = null;
+          });
+        }
+      }
+    } catch (e) {
+      if (mounted && request == generation) {
+        setState(() => error = e);
+      }
+    } finally {
+      if (mounted && request == generation) {
+        setState(() => loading = false);
+      }
+    }
+  }
+
+  void selectPeriod(String next) {
+    if (period == next) return;
+    setState(() => period = next);
+    unawaited(load());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final session = widget.api.session;
+    final locale = session.bootstrap['locale']?.toString();
+    final fallbackCurrency = session.bootstrap['currency']?.toString();
+    final report = data;
+    final title = report == null
+        ? (error != null ? 'Unavailable' : '')
+        : (labelOf(report['title']) ?? '');
+
+    Widget body;
+    if (widget.reportKey == null) {
+      body = const StatePanel(
+        'Report unavailable',
+        icon: Icons.bar_chart_outlined,
+      );
+    } else if (report == null && loading) {
+      body = ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        children: const [
+          DashboardCard(child: DashboardSkeleton()),
+          SizedBox(height: 12),
+          DashboardCard(child: DashboardSkeleton()),
+        ],
+      );
+    } else if (report == null && error != null) {
+      body = ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        children: [
+          StatePanel(
+            'Couldn’t load report',
+            message: errorText(error!),
+            icon: Icons.warning_amber_outlined,
+            action: () => unawaited(load(fresh: true)),
+          ),
+        ],
+      );
+    } else if (report != null) {
+      body = _buildReportBody(
+        context,
+        report,
+        locale: locale,
+        fallbackCurrency: fallbackCurrency,
+      );
+    } else {
+      body = const SizedBox.shrink();
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        leading: Navigator.of(context).canPop() ? const BackButton() : null,
+        title: Text(title),
+        backgroundColor: colors.surface,
+      ),
+      body: RefreshIndicator(onRefresh: () => load(fresh: true), child: body),
+    );
+  }
+
+  Widget _buildReportBody(
+    BuildContext context,
+    Json report, {
+    String? locale,
+    String? fallbackCurrency,
+  }) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final palette = theme.extension<AppColors>()!;
+    final chart = report['chart'] as Map?;
+    final yFormat = chart?['yFormat'] as Map?;
+    final series = rowsOf(chart?['series']);
+    final primarySeries = series.firstOrNull;
+    final primaryField = primarySeries?['field']?.toString() ?? 'v0';
+    final allPoints = mergeReportPoints(report);
+    final visualization = report['visualization']?.toString() ?? 'bar';
+    final source = report['source']?.toString() ?? '';
+    final flag = report['flag']?.toString() ?? '';
+    final summary = report['summary'] is Map ? report['summary'] as Map : null;
+    final breakdown = report['breakdown'] is Map
+        ? report['breakdown'] as Map
+        : null;
+    final totals = report['totals'] is Map ? report['totals'] as Map : const {};
+    final reportTitle = labelOf(report['title']) ?? '';
+    final hasDatedPoints = allPoints.any((p) => parseReportMonth(p) != null);
+    final isInvoiceRevenue =
+        (source == 'invoices' && flag == 'revenue') ||
+        summary != null ||
+        (hasDatedPoints &&
+            yFormat?['style'] == 'currency' &&
+            reportTitle.toLowerCase().contains('revenue'));
+    final supportsPeriod = isInvoiceRevenue || hasDatedPoints;
+
+    final visiblePoints = hasDatedPoints
+        ? rollingMonthlyWindow(allPoints, period: period, now: widget.clock())
+        : allPoints;
+
+    final periodLabel = switch (period) {
+      'quarter' => 'This quarter',
+      'year' => 'This year',
+      _ => 'This month',
+    };
+
+    final periodChips = Wrap(
+      spacing: 8,
+      children: [
+        for (final (key, label) in const [
+          ('month', 'This month'),
+          ('quarter', 'Quarter'),
+          ('year', 'Year'),
+        ])
+          ChoiceChip(
+            label: Text(label),
+            selected: key == period,
+            onSelected: (_) => selectPeriod(key),
+          ),
+      ],
+    );
+
+    if (isInvoiceRevenue) {
+      final currency =
+          summary?['currency']?.toString() ??
+          yFormat?['currency']?.toString() ??
+          fallbackCurrency;
+      final summaryBilled =
+          parseReportNum(summary?['billed']) ??
+          parseReportNum(totals['sum:total']) ??
+          visiblePoints.fold<double>(
+            0,
+            (sum, p) => sum + (parseReportNum(p[primaryField]) ?? 0),
+          );
+      final summaryPaid =
+          parseReportNum(summary?['paid']) ??
+          parseReportNum(totals['sum:amount_paid']) ??
+          0.0;
+      final summaryOutstanding =
+          parseReportNum(summary?['outstanding']) ??
+          parseReportNum(totals['sum:amount_due']);
+      final periodCount = summary?['period_invoice_count'] as num?;
+      final allZeroBars = visiblePoints.every(
+        (p) => (parseReportNum(p[primaryField]) ?? 0) == 0,
+      );
+      final isPeriodEmpty =
+          visiblePoints.isEmpty ||
+          (periodCount != null && periodCount == 0 && allZeroBars) ||
+          (summary == null && allZeroBars && summaryBilled == 0);
+
+      if (isPeriodEmpty) {
+        return ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          children: [
+            periodChips,
+            const SizedBox(height: 12),
+            if (loading) const LinearProgressIndicator(),
+            StatePanel(
+              'No invoices in this period',
+              message: 'Switch period or create a new invoice.',
+              icon: Icons.receipt_long_outlined,
+              action: widget.onCreateInvoice,
+              label: 'Create invoice',
+            ),
+          ],
+        );
+      }
+
+      final change =
+          parseReportNum(summary?['billed_change_percent']) ??
+          parseReportNum(summary?['change_percent']);
+      final statuses = rowsOf(breakdown?['statuses']);
+      final topCustomers = rowsOf(breakdown?['top_customers']);
+
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        children: [
+          periodChips,
+          if (loading) ...[
+            const SizedBox(height: 8),
+            const LinearProgressIndicator(),
+          ],
+          const SizedBox(height: 12),
+          DashboardCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 6,
+              children: [
+                Text(
+                  '$periodLabel · Total billed',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    dashboardAmount(summaryBilled, currency, locale),
+                    style: theme.textTheme.displaySmall?.copyWith(
+                      fontSize: 36,
+                      fontWeight: FontWeight.w800,
+                      color: colors.onSurface,
+                    ),
+                  ),
+                ),
+                if (change != null)
+                  Text(
+                    '${change >= 0 ? '▲' : '▼'} ${NumberFormat.decimalPattern(locale).format(change.abs())}% vs previous period',
+                    style: TextStyle(
+                      color: change >= 0 ? palette.teal : palette.coral,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                Text(
+                  [
+                    'Paid ${dashboardAmount(summaryPaid, currency, locale)}',
+                    if (summaryOutstanding != null)
+                      'Outstanding ${dashboardAmount(summaryOutstanding, currency, locale)}',
+                  ].join(' · '),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+                if (periodCount == 0 && widget.onCreateInvoice != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: OutlinedButton.icon(
+                      onPressed: widget.onCreateInvoice,
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('Create invoice'),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          _MonthlyReportChart(
+            title: 'Revenue by month',
+            points: visiblePoints,
+            series: series,
+            primaryField: primaryField,
+            yFormat: yFormat,
+            now: widget.clock(),
+            locale: locale,
+            fallbackCurrency: currency,
+          ),
+          if (statuses.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Text('Status breakdown', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 8),
+            DashboardCard(
+              child: Column(
+                spacing: 10,
+                children: [
+                  for (final status in statuses)
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.circle,
+                          size: 10,
+                          color: switch (status['key']) {
+                            'paid' => palette.teal,
+                            'overdue' => palette.coral,
+                            _ => palette.amber,
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                display(status['label']),
+                                style: theme.textTheme.titleSmall,
+                              ),
+                              Text(
+                                '${status['count'] ?? 0} ${(status['count'] == 1) ? 'invoice' : 'invoices'}',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          dashboardAmount(
+                            parseReportNum(status['amount']) ?? 0,
+                            currency,
+                            locale,
+                          ),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ],
+          if (topCustomers.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Text('Top customers', style: theme.textTheme.titleMedium),
+            const SizedBox(height: 8),
+            DashboardCard(
+              child: Column(
+                spacing: 10,
+                children: [
+                  for (final customer in topCustomers)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                display(customer['name']),
+                                style: theme.textTheme.titleSmall,
+                              ),
+                              Text(
+                                '${customer['count'] ?? 0} ${(customer['count'] == 1) ? 'invoice' : 'invoices'}',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          dashboardAmount(
+                            parseReportNum(customer['billed']) ?? 0,
+                            currency,
+                            locale,
+                          ),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      );
+    }
+
+    // Generic reports: Open deals by stage, Open tasks by status, line/bar/donut/number/table
+    final isDonut = ['pie', 'donut', 'doughnut'].contains(visualization);
+    final isNumber = visualization == 'number';
+    final hasAnyData =
+        visiblePoints.isNotEmpty || (isNumber && totals.isNotEmpty);
+
+    if (!hasAnyData) {
+      final emptyTitle = switch (source) {
+        'deals' => 'No open deals',
+        'tasks' => 'No open tasks',
+        _ => 'No data for this report',
+      };
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (supportsPeriod) ...[periodChips, const SizedBox(height: 12)],
+          StatePanel(emptyTitle, icon: Icons.bar_chart_outlined),
+        ],
+      );
+    }
+
+    final paletteColors = chartColors(context);
+    final apiColors = [
+      for (final c in (chart?['colors'] as List? ?? const [])) parseHexColor(c),
+    ];
+    Color colorAt(int i) {
+      final pointColor = i < visiblePoints.length
+          ? parseHexColor(visiblePoints[i]['color'])
+          : null;
+      return pointColor ??
+          (i < apiColors.length ? apiColors[i] : null) ??
+          paletteColors[i % paletteColors.length];
+    }
+
+    final countsOrValues = [
+      for (final p in visiblePoints)
+        (parseReportNum(p[primaryField]) ?? 0).round(),
+    ];
+
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(16),
+      children: [
+        if (supportsPeriod) ...[periodChips, const SizedBox(height: 12)],
+        if (totals.isNotEmpty) ...[
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final entry in totals.entries.take(3))
+                SizedBox(
+                  width: 165,
+                  child: DashboardCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 4,
+                      children: [
+                        Text(
+                          _measureLabel(
+                            entry.key.toString(),
+                            series,
+                            primaryField,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                        Text(
+                          _formatTotalEntry(
+                            entry.key.toString(),
+                            entry.value,
+                            yFormat,
+                            fallbackCurrency: fallbackCurrency,
+                            locale: locale,
+                          ),
+                          style: theme.textTheme.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (hasDatedPoints && visualization == 'bar')
+          _MonthlyReportChart(
+            title: reportTitle,
+            points: visiblePoints,
+            series: series,
+            primaryField: primaryField,
+            yFormat: yFormat,
+            now: widget.clock(),
+            locale: locale,
+            fallbackCurrency: fallbackCurrency,
+          )
+        else if (isDonut) ...[
+          DashboardCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                if (countsOrValues.any((c) => c > 0))
+                  Center(child: DonutChart(countsOrValues, locale: locale)),
+                for (final (i, p) in visiblePoints.indexed)
+                  Row(
+                    children: [
+                      Icon(Icons.circle, size: 10, color: colorAt(i)),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(display(p['label']))),
+                      Text(
+                        formatReportValue(
+                          parseReportNum(p[primaryField]) ?? 0,
+                          yFormat,
+                          fallbackCurrency: fallbackCurrency,
+                          locale: locale,
+                        ),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ] else if (visiblePoints.isNotEmpty) ...[
+          DashboardCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                if (countsOrValues.any((c) => c > 0))
+                  StackedBar(countsOrValues),
+                for (final (i, p) in visiblePoints.indexed)
+                  Row(
+                    children: [
+                      Icon(Icons.circle, size: 10, color: colorAt(i)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              display(p['label']),
+                              style: theme.textTheme.titleSmall,
+                            ),
+                            if (p['values'] is Map &&
+                                (p['values'] as Map)['count'] != null)
+                              Text(
+                                '${(p['values'] as Map)['count']} records',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      Text(
+                        formatReportValue(
+                          parseReportNum(p[primaryField]) ?? 0,
+                          yFormat,
+                          fallbackCurrency: fallbackCurrency,
+                          locale: locale,
+                        ),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  String _measureLabel(String key, List<Json> series, String primaryField) {
+    if (key == 'count') return 'Count';
+    for (final s in series) {
+      if (s['key'] == key ||
+          (key.startsWith('sum:') && s['field'] == primaryField)) {
+        return display(s['label']);
+      }
+    }
+    return pretty(key.replaceFirst(RegExp(r'^(sum|avg|distinct):'), ''));
+  }
+
+  String _formatTotalEntry(
+    String key,
+    Object? raw,
+    Map? yFormat, {
+    String? fallbackCurrency,
+    String? locale,
+  }) {
+    final numValue = parseReportNum(raw);
+    if (numValue == null) return display(raw);
+    if (key == 'count' || key.startsWith('distinct:')) {
+      return NumberFormat.decimalPattern(locale).format(numValue);
+    }
+    return formatReportValue(
+      numValue,
+      yFormat,
+      fallbackCurrency: fallbackCurrency,
+      locale: locale,
+    );
+  }
+}
+
+class _MonthlyReportChart extends StatefulWidget {
+  const _MonthlyReportChart({
+    required this.title,
+    required this.points,
+    required this.series,
+    required this.primaryField,
+    required this.yFormat,
+    required this.now,
+    this.locale,
+    this.fallbackCurrency,
+  });
+
+  final String title;
+  final List<Json> points;
+  final List<Json> series;
+  final String primaryField;
+  final Map? yFormat;
+  final DateTime now;
+  final String? locale;
+  final String? fallbackCurrency;
+
+  @override
+  State<_MonthlyReportChart> createState() => _MonthlyReportChartState();
+}
+
+class _MonthlyReportChartState extends State<_MonthlyReportChart> {
+  int? selectedIndex;
+
+  @override
+  void didUpdateWidget(_MonthlyReportChart oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.points != widget.points) {
+      selectedIndex = null;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final values = [
+      for (final p in widget.points)
+        (parseReportNum(p[widget.primaryField]) ?? 0).abs(),
+    ];
+    final maximum = values.fold<double>(0.0, math.max);
+    final labels = shortMonthLabels(widget.points);
+    final currentMonth = DateTime(widget.now.year, widget.now.month);
+    final activeIdx =
+        selectedIndex != null && selectedIndex! < widget.points.length
+        ? selectedIndex!
+        : null;
+    final activePoint = activeIdx == null ? null : widget.points[activeIdx];
+    final activeValue = activeIdx == null ? null : values[activeIdx];
+    final paidField = widget.series
+        .where((s) => s['label']?.toString().toLowerCase() == 'paid')
+        .firstOrNull?['field']
+        ?.toString();
+    final activePaid = activePoint != null && paidField != null
+        ? parseReportNum(activePoint[paidField])
+        : null;
+
+    return DashboardCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  widget.title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              if (activePoint != null && activeValue != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.primary.withValues(alpha: .12),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(
+                    [
+                      '${display(activePoint['label'])} · ${formatReportValue(activeValue, widget.yFormat, fallbackCurrency: widget.fallbackCurrency, locale: widget.locale)}',
+                      if (activePaid != null && activePaid > 0)
+                        'Paid ${formatReportValue(activePaid, widget.yFormat, fallbackCurrency: widget.fallbackCurrency, locale: widget.locale)}',
+                    ].join(' · '),
+                    style: TextStyle(
+                      color: colors.primary,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          SizedBox(
+            height: 152,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              spacing: 4,
+              children: [
+                for (final (index, point) in widget.points.indexed)
+                  Builder(
+                    builder: (context) {
+                      final pointMonth = parseReportMonth(point);
+                      final isCurrent = pointMonth == currentMonth;
+                      final isSelected = selectedIndex == index;
+                      final highlighted =
+                          isSelected || (selectedIndex == null && isCurrent);
+                      final value = values[index];
+                      final rawFactor = maximum == 0 ? 0.0 : value / maximum;
+                      final factor = value > 0
+                          ? rawFactor.clamp(0.04, 1.0)
+                          : 0.0;
+                      final formatted = formatReportValue(
+                        value,
+                        widget.yFormat,
+                        fallbackCurrency: widget.fallbackCurrency,
+                        locale: widget.locale,
+                      );
+                      return Expanded(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => setState(() {
+                            selectedIndex = selectedIndex == index
+                                ? null
+                                : index;
+                          }),
+                          onLongPress: () =>
+                              setState(() => selectedIndex = index),
+                          child: Semantics(
+                            label: '${display(point['label'])} $formatted',
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              spacing: 6,
+                              children: [
+                                SizedBox(
+                                  height: 112,
+                                  child: Align(
+                                    alignment: Alignment.bottomCenter,
+                                    child: value == 0
+                                        ? Container(
+                                            height: 2,
+                                            width: double.infinity,
+                                            margin: const EdgeInsets.symmetric(
+                                              horizontal: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: colors.outline,
+                                              borderRadius:
+                                                  BorderRadius.circular(2),
+                                            ),
+                                          )
+                                        : TweenAnimationBuilder<double>(
+                                            tween: Tween(begin: 0, end: factor),
+                                            duration:
+                                                MediaQuery.disableAnimationsOf(
+                                                  context,
+                                                )
+                                                ? Duration.zero
+                                                : Duration(
+                                                    milliseconds:
+                                                        1250 + index * 60,
+                                                  ),
+                                            curve: Interval(
+                                              (550 + index * 60) /
+                                                  (1250 + index * 60),
+                                              1,
+                                              curve: zoomTransition,
+                                            ),
+                                            builder: (_, height, _) =>
+                                                FractionallySizedBox(
+                                                  widthFactor: .88,
+                                                  heightFactor: height,
+                                                  child: DecoratedBox(
+                                                    decoration: BoxDecoration(
+                                                      gradient: highlighted
+                                                          ? brandGradient(
+                                                              context,
+                                                            )
+                                                          : null,
+                                                      color: highlighted
+                                                          ? null
+                                                          : colors.primary
+                                                                .withValues(
+                                                                  alpha: .28,
+                                                                ),
+                                                      borderRadius:
+                                                          const BorderRadius.vertical(
+                                                            top:
+                                                                Radius.circular(
+                                                                  8,
+                                                                ),
+                                                          ),
+                                                    ),
+                                                  ),
+                                                ),
+                                          ),
+                                  ),
+                                ),
+                                SizedBox(
+                                  height: 26,
+                                  child: Center(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        labels[index],
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          height: 1.1,
+                                          fontWeight: highlighted
+                                              ? FontWeight.w800
+                                              : FontWeight.w500,
+                                          color: highlighted
+                                              ? colors.primary
+                                              : colors.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class ReportCard extends StatelessWidget {
   const ReportCard(
     this.report, {
@@ -653,24 +1821,31 @@ class ReportCard extends StatelessWidget {
     final chart = report['chart'] as Map?;
     final series = rowsOf(chart?['series']).firstOrNull;
     final key = series?['field'];
+    final rawPoints = mergeReportPoints(report);
     final points = [
-      for (final row in rowsOf(chart?['data']))
-        if (row[key] is num) row,
+      for (final row in rawPoints)
+        if (parseReportNum(row[key]) != null) row,
     ];
     final title = labelOf(report['title']) ?? 'Report';
     final color = Theme.of(context).colorScheme.primary;
     final maximum = points.fold(
       0.0,
-      (max, point) => math.max(max, (point[key] as num).abs().toDouble()),
+      (max, point) => math.max(max, (parseReportNum(point[key]) ?? 0).abs()),
     );
     final visualization = report['visualization'];
     final line =
         !chartLayout && (visualization == 'line' || visualization == 'area');
     final ring =
         chartLayout && ['pie', 'donut', 'doughnut'].contains(visualization);
-    final chartPoints = points.take(8).toList();
+    final hasDates = points.any((p) => parseReportMonth(p) != null);
+    final chartPoints = hasDates
+        ? rollingMonthlyWindow(points, period: 'month', now: DateTime.now())
+        : points.take(8).toList();
+    final labels = hasDates
+        ? shortMonthLabels(chartPoints)
+        : [for (final p in chartPoints) display(p['label'])];
     final range = chartPoints
-        .map((point) => (point[key] as num).abs().toDouble())
+        .map((point) => (parseReportNum(point[key]) ?? 0).abs())
         .toList();
 
     return Surface(
@@ -702,7 +1877,7 @@ class ReportCard extends StatelessWidget {
                   child: CustomPaint(
                     painter: _TrendPainter(
                       points
-                          .map((point) => (point[key] as num).toDouble())
+                          .map((point) => parseReportNum(point[key]) ?? 0)
                           .toList(),
                       color,
                     ),
@@ -795,11 +1970,18 @@ class ReportCard extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            Text(
-                              display(point['label']),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 10),
+                            SizedBox(
+                              height: 24,
+                              child: Center(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    labels[index],
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(fontSize: 10),
+                                  ),
+                                ),
+                              ),
                             ),
                           ],
                         ),
@@ -826,7 +2008,9 @@ class ReportCard extends StatelessWidget {
                 ],
               ),
               LinearProgressIndicator(
-                value: maximum == 0 ? 0 : (point[key] as num).abs() / maximum,
+                value: maximum == 0
+                    ? 0
+                    : (parseReportNum(point[key]) ?? 0).abs() / maximum,
                 minHeight: 6,
                 borderRadius: BorderRadius.circular(8),
               ),

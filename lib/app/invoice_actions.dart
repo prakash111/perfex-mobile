@@ -95,6 +95,7 @@ class _InvoiceActionsState extends State<InvoiceActions> {
       if (!mounted) return;
       if (success != null) toast(context, success);
       if (refresh) {
+        session.invalidateReports();
         await load();
         if (mounted) widget.reload();
       }
@@ -168,6 +169,7 @@ class _InvoiceActionsState extends State<InvoiceActions> {
     );
     if (sent == true && mounted) {
       toast(context, payment == null ? 'Invoice sent' : 'Payment receipt sent');
+      session.invalidateReports();
       await load();
       if (mounted) widget.reload();
     }

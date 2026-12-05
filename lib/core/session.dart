@@ -108,6 +108,12 @@ class Session extends ChangeNotifier {
   Future<void>? _inventoryRefresh;
   bool _inventorySuppressed = false;
   int epoch = 0;
+  final ValueNotifier<int> reportRevision = ValueNotifier<int>(0);
+
+  void invalidateReports() {
+    reportRevision.value++;
+  }
+
   List<MenuEntry> get menu => (bootstrap['menu'] as List? ?? [])
       .map((x) => MenuEntry.fromJson(x as Json))
       .where((entry) => entry.name != 'inventory' || inventoryAvailable)
@@ -309,6 +315,7 @@ class Session extends ChangeNotifier {
     _startupAttempt++;
     epoch++;
     navigation.dispose();
+    reportRevision.dispose();
     dio.close(force: true);
     super.dispose();
   }

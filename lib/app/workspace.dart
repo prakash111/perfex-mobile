@@ -3,10 +3,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../core/extension_registry.dart';
 import '../core/session.dart';
 import '../data/repository.dart';
 import '../shared/surfaces.dart';
 import '../shared/motion.dart';
+import '../shared/rich_text_field.dart';
 import '../shared/widgets.dart';
 import 'dashboard.dart';
 import 'quick_create.dart';
@@ -14,31 +16,34 @@ import 'contact.dart';
 import 'form.dart';
 import 'inventory.dart';
 import 'invoice_actions.dart';
+import 'navigation.dart';
 import 'workspace_tools.dart';
 import 'theme.dart';
 
-IconData sectionIcon(String key) => switch (key) {
-  'dashboard' => Icons.home_outlined,
-  'leads' || 'contacts' || 'companies' => Icons.people_outline,
-  'tasks' => Icons.task_alt,
-  'invoices' || 'credit_notes' => Icons.receipt_long_outlined,
-  'billing-items' ||
-  'billing_items' ||
-  'inventory' => Icons.inventory_2_outlined,
-  'expenses' => Icons.payments_outlined,
-  'deals' => Icons.view_kanban_outlined,
-  'projects' => Icons.folder_open,
-  'notifications' => Icons.notifications_outlined,
-  'calendar' => Icons.calendar_month_outlined,
-  'reports' => Icons.bar_chart_outlined,
-  'settings' => Icons.settings_outlined,
-  'search' => Icons.search,
-  'inbox' => Icons.mail_outline,
-  'ai' => Icons.auto_awesome_outlined,
-  'tickets' => Icons.confirmation_number_outlined,
-  'more' => Icons.grid_view_rounded,
-  _ => Icons.description_outlined,
-};
+IconData sectionIcon(String key) =>
+    AppExtensionRegistry.instance.menuIcon(key) ??
+    switch (key) {
+      'dashboard' => Icons.home_outlined,
+      'leads' || 'contacts' || 'companies' => Icons.people_outline,
+      'tasks' => Icons.task_alt,
+      'invoices' || 'credit_notes' => Icons.receipt_long_outlined,
+      'billing-items' ||
+      'billing_items' ||
+      'inventory' => Icons.inventory_2_outlined,
+      'expenses' => Icons.payments_outlined,
+      'deals' => Icons.view_kanban_outlined,
+      'projects' => Icons.folder_open,
+      'notifications' => Icons.notifications_outlined,
+      'calendar' => Icons.calendar_month_outlined,
+      'reports' => Icons.bar_chart_outlined,
+      'settings' => Icons.settings_outlined,
+      'search' => Icons.search,
+      'inbox' => Icons.mail_outline,
+      'ai' => Icons.auto_awesome_outlined,
+      'tickets' => Icons.confirmation_number_outlined,
+      'more' => Icons.grid_view_rounded,
+      _ => Icons.description_outlined,
+    };
 
 class Workspace extends StatefulWidget {
   const Workspace({
@@ -202,18 +207,45 @@ class _WorkspaceState extends State<Workspace> {
 
   @override
   Widget build(BuildContext context) {
+    AppExtensionRegistry.instance.hostActions = ExtensionHostActions(
+      openForm: (ctx, res, {prefill = const {}, initialStep = 0}) => edit(
+        res,
+        null,
+        () {
+          if (mounted) setState(() => refresh++);
+        },
+        prefill: prefill,
+        initialStep: initialStep,
+      ),
+      openRecord: (_, res, id) => open(res, id),
+    );
     final menu = session.menu;
     final available =
         current != 'inventory' && menu.any((entry) => entry.name == current);
     final width = MediaQuery.sizeOf(context).width;
     final hasMaster = available && record != null && width >= 1000;
-    String label(String key) => switch (key) {
-      'dashboard' => 'Home',
-      'notification-preferences' => 'Notification settings',
-      'ai' => 'AI Assistant',
-      _ =>
-        menu.where((row) => row.name == key).firstOrNull?.label ?? pretty(key),
-    };
+    String label(String key) =>
+        AppExtensionRegistry.instance.menuLabel(key) ??
+        switch (key) {
+          'dashboard' => 'Home',
+          'notification-preferences' => 'Notification settings',
+          'ai' => 'AI Assistant',
+          _ =>
+            menu.where((row) => row.name == key).firstOrNull?.label ??
+                pretty(key),
+        };
+    final extensionSection =
+        available ||
+            current == 'dashboard' ||
+            current == 'more' ||
+            current == 'inventory' ||
+            current == 'report'
+        ? null
+        : AppExtensionRegistry.instance.sectionOverride(
+            current,
+            context,
+            session,
+          );
     final body = available
         ? record == null
               ? listing()
@@ -249,6 +281,9 @@ class _WorkspaceState extends State<Workspace> {
                 ])
                   if (canCreate(key)) title: () => unawaited(quickCreate(key)),
               },
+              onAddDeal: canCreate('deals')
+                  ? () => unawaited(quickCreate('deals'))
+                  : null,
             ),
             'more' => more(),
             'inventory' => InventoryView(session: session),
@@ -257,7 +292,15 @@ class _WorkspaceState extends State<Workspace> {
               message: 'Ask your administrator to give you access.',
               icon: Icons.lock_outline,
             ),
-            'report' => reportPage(api, record),
+            'report' => reportPage(
+              api,
+              record,
+              clock: widget.clock,
+              onCreateInvoice: canCreate('invoices')
+                  ? () =>
+                        edit('invoices', null, () => setState(() => refresh++))
+                  : null,
+            ),
             _ => WorkspaceTools(
               session: session,
               clock: widget.clock,
@@ -282,7 +325,7 @@ class _WorkspaceState extends State<Workspace> {
             : Theme.of(context).brightness,
       ),
       child: Scaffold(
-        appBar: hero
+        appBar: hero || current == 'report' || extensionSection != null
             ? null
             : AppBar(
                 automaticallyImplyLeading: current != 'dashboard',
@@ -423,7 +466,12 @@ class _WorkspaceState extends State<Workspace> {
               return pipeline(groups, reload);
             }
             return ListView(
-              padding: const EdgeInsets.fromLTRB(16, 2, 16, 80),
+              padding: EdgeInsets.fromLTRB(
+                16,
+                2,
+                16,
+                widget.inTab ? dockedNavClearance(context) : 24,
+              ),
               children: [
                 if (current == 'tasks' && session.taskTimer != null)
                   Padding(
@@ -705,7 +753,12 @@ class _WorkspaceState extends State<Workspace> {
 
   Widget pipeline(Map<String, List<Json>> groups, VoidCallback reload) =>
       ListView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          widget.inTab ? dockedNavClearance(context) : 16,
+        ),
         scrollDirection: Axis.horizontal,
         children: [
           for (final (index, group) in groups.entries.indexed)
@@ -802,6 +855,17 @@ class _WorkspaceState extends State<Workspace> {
           onReload: reload,
           session: session,
           invoice: invoice,
+          host: ExtensionHostContext(
+            session: session,
+            openForm: (res, {prefill = const {}, initialStep = 0}) => edit(
+              res,
+              null,
+              reload,
+              prefill: prefill,
+              initialStep: initialStep,
+            ),
+            openRecord: open,
+          ),
         );
         return current == 'invoices' && session.feature('invoice_actions')
             ? InvoiceActions(
@@ -826,6 +890,7 @@ class _WorkspaceState extends State<Workspace> {
   }
 
   Widget more() {
+    final extEntries = AppExtensionRegistry.instance.menuEntries(session);
     final destinations = {
       for (final entry in session.menu) entry.name: entry.label,
       if (session.feature('calendar')) 'calendar': 'Calendar',
@@ -833,6 +898,7 @@ class _WorkspaceState extends State<Workspace> {
       'inbox': 'Inbox',
       'ai': 'AI Assistant',
       'settings': 'Settings',
+      for (final ext in extEntries) ext.key: ext.label,
     };
     final groups = [
       ('Sales', zoomViolet, ['deals', 'companies', 'contacts', 'leads']),
@@ -842,7 +908,18 @@ class _WorkspaceState extends State<Workspace> {
         ['invoices', 'billing-items', 'billing_items', 'expenses'],
       ),
       ('Work', zoomAmber, ['tasks', 'projects', 'calendar', 'tickets']),
-      ('Insights', zoomCoral, ['reports', 'ai', 'inbox', 'settings']),
+      (
+        'Insights',
+        zoomCoral,
+        [
+          'reports',
+          'ai',
+          'inbox',
+          'settings',
+          for (final ext in extEntries)
+            if (ext.group == 'Insights') ext.key,
+        ],
+      ),
     ];
     final grouped = groups.expand((group) => group.$3).toSet();
     final all = [
@@ -854,7 +931,12 @@ class _WorkspaceState extends State<Workspace> {
       ),
     ];
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        8,
+        16,
+        widget.inTab ? dockedNavClearance(context) : 24,
+      ),
       children: [
         for (final (index, (title, color, keys)) in all.indexed)
           if (keys.any(destinations.containsKey))
@@ -887,9 +969,17 @@ class _WorkspaceState extends State<Workspace> {
                                       borderRadius: BorderRadius.circular(22),
                                       onTap: () {
                                         HapticFeedback.selectionClick();
-                                        context.push(
-                                          '/${Uri.encodeComponent(key)}',
-                                        );
+                                        if (const {
+                                          'leads',
+                                          'tasks',
+                                          'invoices',
+                                        }.contains(key)) {
+                                          context.go('/$key');
+                                        } else {
+                                          context.push(
+                                            '/more/${Uri.encodeComponent(key)}',
+                                          );
+                                        }
                                       },
                                       child: Padding(
                                         padding: const EdgeInsets.all(10),
@@ -942,6 +1032,7 @@ class RecordDetail extends StatelessWidget {
     required this.onReload,
     required this.session,
     this.invoice,
+    this.host,
     super.key,
   });
   final String resource;
@@ -949,6 +1040,7 @@ class RecordDetail extends StatelessWidget {
   final VoidCallback onEdit, onReload;
   final Session session;
   final InvoicePanels? invoice;
+  final ExtensionHostContext? host;
 
   Future<void> openInvoice(BuildContext context, {bool pdf = false}) async {
     final id = row['id']?.toString() ?? '';
@@ -1035,6 +1127,32 @@ class RecordDetail extends StatelessWidget {
         sections.putIfAbsent(name, () => []);
       }
     }
+    final recordId = row['id']?.toString() ?? '';
+    final effectiveHost = host ?? ExtensionHostContext(session: session);
+    final extActions = AppExtensionRegistry.instance.recordActions(
+      session,
+      resource,
+    );
+    final extSlots = AppExtensionRegistry.instance.recordSlots(
+      session,
+      resource,
+    );
+    final slotWidgets = <String, Widget>{
+      for (final slot in extSlots)
+        slot.title:
+            AppExtensionRegistry.instance.buildRecordSlot(
+              slot,
+              context,
+              effectiveHost,
+              resource,
+              recordId,
+              row,
+            ) ??
+            const SizedBox.shrink(),
+    };
+    for (final name in slotWidgets.keys) {
+      sections.putIfAbsent(name, () => []);
+    }
     final amount = bill
         ? labelOf(row['formatted_total'] ?? row['total'])
         : null;
@@ -1091,6 +1209,7 @@ class RecordDetail extends StatelessWidget {
                 children: [
                   for (final section in sections.entries)
                     invoicePanels?.tabs[section.key] ??
+                        slotWidgets[section.key] ??
                         ListView(
                           children: [
                             Surface(
@@ -1100,13 +1219,15 @@ class RecordDetail extends StatelessWidget {
                                   if (section.value.isEmpty)
                                     const Text('No additional details.'),
                                   for (final entry in section.value)
-                                    Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      spacing: 8,
-                                      children: [
-                                        Expanded(
-                                          child: Text(
+                                    if (RichTextDocument.isDocumentValue(
+                                      entry.value,
+                                    ))
+                                      Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        spacing: 6,
+                                        children: [
+                                          Text(
                                             pretty(entry.key),
                                             style: TextStyle(
                                               color: Theme.of(
@@ -1114,18 +1235,36 @@ class RecordDetail extends StatelessWidget {
                                               ).colorScheme.onSurfaceVariant,
                                             ),
                                           ),
-                                        ),
-                                        Expanded(
-                                          child: Text(
-                                            display(entry.value),
-                                            textAlign: TextAlign.end,
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w600,
+                                          RichTextView(document: entry.value),
+                                        ],
+                                      )
+                                    else
+                                      Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        spacing: 8,
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              pretty(entry.key),
+                                              style: TextStyle(
+                                                color: Theme.of(
+                                                  context,
+                                                ).colorScheme.onSurfaceVariant,
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                      ],
-                                    ),
+                                          Expanded(
+                                            child: Text(
+                                              display(entry.value),
+                                              textAlign: TextAlign.end,
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                 ],
                               ),
                             ),
@@ -1135,7 +1274,32 @@ class RecordDetail extends StatelessWidget {
               ),
             ),
             if (invoicePanels != null)
-              invoicePanels.footer
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 8,
+                children: [
+                  if (extActions.isNotEmpty)
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        for (final action in extActions)
+                          OutlinedButton.icon(
+                            onPressed: () => action.onTap(
+                              context,
+                              effectiveHost,
+                              resource,
+                              recordId,
+                              row,
+                            ),
+                            icon: Icon(action.icon, size: 18),
+                            label: Text(action.label),
+                          ),
+                      ],
+                    ),
+                  invoicePanels.footer,
+                ],
+              )
             else
               Row(
                 children: [
@@ -1149,6 +1313,20 @@ class RecordDetail extends StatelessWidget {
                     SquareIcon(Icons.refresh, 'Reload', onReload),
                   const SizedBox(width: 6),
                   Expanded(child: GradientButton('Edit record', onEdit)),
+                  for (final action in extActions) ...[
+                    const SizedBox(width: 6),
+                    SquareIcon(
+                      action.icon,
+                      action.label,
+                      () => action.onTap(
+                        context,
+                        effectiveHost,
+                        resource,
+                        recordId,
+                        row,
+                      ),
+                    ),
+                  ],
                   if (resource == 'invoices')
                     SquareIcon(
                       Icons.open_in_new,

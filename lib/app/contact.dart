@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../core/extension_registry.dart';
 import '../core/session.dart';
 import '../data/repository.dart';
 import '../shared/record_inputs.dart';
@@ -322,7 +323,16 @@ class _ContactDetailState extends State<ContactDetail> {
       final available = (model['tabs'] as List? ?? const [])
           .map((name) => name.toString().toLowerCase())
           .toSet();
-      final shown = available.contains(tab.toLowerCase()) ? tab : 'Overview';
+      final extSlots = AppExtensionRegistry.instance.recordSlots(
+        session,
+        'contacts',
+      );
+      final extSlotTitles = {for (final slot in extSlots) slot.title: slot};
+      final shown =
+          available.contains(tab.toLowerCase()) ||
+              extSlotTitles.containsKey(tab)
+          ? tab
+          : 'Overview';
       final update = model['can_update'] == true;
       final web = model['web_url']?.toString() ?? '/admin/contacts/$id';
       return RefreshIndicator(
@@ -346,25 +356,42 @@ class _ContactDetailState extends State<ContactDetail> {
                           .firstOrNull
                       case final String title)
                     title,
+                ...extSlotTitles.keys,
               ],
               shown,
               changeTab,
             ),
             if (busy) const LinearProgressIndicator(),
             const SizedBox(height: 10),
-            ...switch (shown) {
-              'Tasks' => tasks(row),
-              'Sales' => sales(model, row),
-              'Billing' => billing(model, web),
-              'Support' => support(row),
-              'Files' => files(
-                update,
-                (model['max_file_bytes'] as num?)?.toInt() ?? 25000000,
-                web,
-              ),
-              'Conversations' => conversations(model, web),
-              _ => overview(model, row, web),
-            },
+            if (extSlotTitles[shown] case final ExtensionRecordSlot slot)
+              AppExtensionRegistry.instance.buildRecordSlot(
+                    slot,
+                    context,
+                    ExtensionHostContext(
+                      session: session,
+                      openForm: (res, {prefill = const {}, initialStep = 0}) =>
+                          widget.create(res, prefill),
+                      openRecord: widget.open,
+                    ),
+                    'contacts',
+                    id,
+                    row,
+                  ) ??
+                  const SizedBox.shrink()
+            else
+              ...switch (shown) {
+                'Tasks' => tasks(row),
+                'Sales' => sales(model, row),
+                'Billing' => billing(model, web),
+                'Support' => support(row),
+                'Files' => files(
+                  update,
+                  (model['max_file_bytes'] as num?)?.toInt() ?? 25000000,
+                  web,
+                ),
+                'Conversations' => conversations(model, web),
+                _ => overview(model, row, web),
+              },
           ],
         ),
       );
@@ -399,6 +426,29 @@ class _ContactDetailState extends State<ContactDetail> {
               icon: const Icon(Icons.mail_outline),
               label: const Text('Email'),
             ),
+            for (final action in AppExtensionRegistry.instance.recordActions(
+              session,
+              'contacts',
+            ))
+              OutlinedButton.icon(
+                onPressed: busy
+                    ? null
+                    : () => action.onTap(
+                        context,
+                        ExtensionHostContext(
+                          session: session,
+                          openForm:
+                              (res, {prefill = const {}, initialStep = 0}) =>
+                                  widget.create(res, prefill),
+                          openRecord: widget.open,
+                        ),
+                        'contacts',
+                        id,
+                        row,
+                      ),
+                icon: Icon(action.icon, size: 18),
+                label: Text(action.label),
+              ),
             PopupMenuButton<String>(
               tooltip: 'Contact actions',
               enabled: !busy,

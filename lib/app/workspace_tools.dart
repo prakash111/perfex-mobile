@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:table_calendar/table_calendar.dart';
+import '../core/extension_registry.dart';
 import '../core/session.dart';
 import '../data/repository.dart';
 import '../shared/surfaces.dart';
@@ -73,20 +74,28 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
   CrmRepository get api => CrmRepository(session);
 
   @override
-  Widget build(BuildContext context) => switch (widget.section) {
-    'search' => search(),
-    'notifications' => notifications(),
-    'calendar' when session.feature('calendar') => calendar(),
-    'reports' when session.feature('reports') => reports(),
-    'settings' => settings(),
-    'notification-preferences' => preferences(),
-    'inbox' => InboxLayout(enabled: session.feature('inbox')),
-    'ai' => WorkspaceAssistant(
-      key: ValueKey((session.server, session.epoch)),
-      session: session,
-    ),
-    _ => const StatePanel('Page unavailable'),
-  };
+  Widget build(BuildContext context) {
+    final override = AppExtensionRegistry.instance.sectionOverride(
+      widget.section,
+      context,
+      session,
+    );
+    if (override != null) return override;
+    return switch (widget.section) {
+      'search' => search(),
+      'notifications' => notifications(),
+      'calendar' when session.feature('calendar') => calendar(),
+      'reports' when session.feature('reports') => reports(),
+      'settings' => settings(),
+      'notification-preferences' => preferences(),
+      'inbox' => InboxLayout(enabled: session.feature('inbox')),
+      'ai' => WorkspaceAssistant(
+        key: ValueKey((session.server, session.epoch)),
+        session: session,
+      ),
+      _ => const StatePanel('Page unavailable'),
+    };
+  }
 
   Widget search() => Column(
     children: [
@@ -695,17 +704,17 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
   }
 }
 
-Widget reportPage(CrmRepository api, String? key) {
-  if (key == null) return const StatePanel('Report unavailable');
-  return ReadPanel(
-    identity: key,
-    load: () => api.watch('flutter/v1/reports/${Uri.encodeComponent(key)}'),
-    render: (data, _) => ListView(
-      padding: const EdgeInsets.all(16),
-      children: [ReportCard(data as Json, chartLayout: true)],
-    ),
-  );
-}
+Widget reportPage(
+  CrmRepository api,
+  String? key, {
+  DateTime Function()? clock,
+  VoidCallback? onCreateInvoice,
+}) => ReportScreen(
+  api: api,
+  reportKey: key,
+  clock: clock ?? DateTime.now,
+  onCreateInvoice: onCreateInvoice,
+);
 
 Widget _caption(String label) => Padding(
   padding: const EdgeInsets.symmetric(vertical: 10),
