@@ -19,13 +19,17 @@ collect() {
 verify() {
   local scenario="$1" signal="$2"
   for attempt in {1..15}; do
-    adb shell uiautomator dump >/dev/null 2>&1 || true
-    adb shell cat /sdcard/window.xml > "$RUNNER_TEMP/window.xml" 2>/dev/null || true
+    adb shell uiautomator dump /sdcard/crm-startup.xml >/dev/null 2>&1 || true
+    adb shell cat /sdcard/crm-startup.xml > "$RUNNER_TEMP/window.xml" 2>/dev/null || true
     if grep -Fqi "$signal" "$RUNNER_TEMP/window.xml"; then break; fi
     sleep 1
   done
   collect "$scenario"
-  grep -Fqi "$signal" "$RUNNER_TEMP/window.xml"
+  if ! grep -Fqi "$signal" "$RUNNER_TEMP/window.xml"; then
+    printf 'Expected %s after %s startup.\n' "$signal" "$scenario"
+    adb shell dumpsys activity activities | grep -E 'ResumedActivity|topResumedActivity' || true
+    return 1
+  fi
   if [[ "$scenario" == old ]]; then
     python3 - "$RUNNER_TEMP/window.xml" <<'PY_UI'
 import sys
