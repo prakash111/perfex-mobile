@@ -197,6 +197,90 @@ void main() {
     expect(date, '');
   });
 
+  testWidgets('record confirmation stays above the search keyboard', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 540);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetViewInsets);
+    const agent = {'id': 7, 'name': 'Asha Sharma'};
+    Json? selected;
+    await tester.pumpWidget(
+      _PickerHost(
+        opener: (context) => TextButton(
+          onPressed: () async {
+            selected = await pickRecord(
+              context,
+              title: 'Select agent',
+              load: (term) async => [
+                agent,
+              ].where((option) => matchesOption(option, term)).toList(),
+            );
+          },
+          child: const Text('Pick agent'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Pick agent'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'asha');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pumpAndSettle();
+    final confirmation = find.widgetWithText(FilledButton, 'Select');
+    expect(confirmation.hitTestable(), findsOneWidget);
+    expect(tester.getBottomLeft(confirmation).dy, lessThanOrEqualTo(280));
+    await tester.tap(find.text('Asha Sharma').hitTestable());
+    await tester.pump();
+    await tester.tap(confirmation);
+    await tester.pumpAndSettle();
+    expect(selected, agent);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('date confirmation stays above the workspace navigation', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 430);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    String? selected;
+    await tester.pumpWidget(
+      _PickerHost(
+        opener: (context) => TextButton(
+          onPressed: () async {
+            selected = await pickRecordDate(
+              context,
+              title: 'Due date',
+              time: true,
+              value: '2026-05-01T03:30:00.000Z',
+              zone: 'Asia/Kolkata',
+            );
+          },
+          child: const Text('Pick due date'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Pick due date'));
+    await tester.pumpAndSettle();
+    final confirmation = find.widgetWithText(FilledButton, 'Set date');
+    expect(confirmation.hitTestable(), findsOneWidget);
+    final position = tester.getCenter(confirmation);
+    await tester.drag(
+      find.byType(SingleChildScrollView).first,
+      const Offset(0, -150),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.getCenter(confirmation), position);
+    await tester.tap(confirmation);
+    await tester.pumpAndSettle();
+    expect(selected, '2026-05-01T03:30:00.000Z');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'contact tabs use independent API bindings for the same contact',
     (tester) async {
@@ -302,4 +386,32 @@ class ContactFixture extends Session {
     }
     throw StateError('Unexpected path: $path');
   }
+}
+
+class _PickerHost extends StatelessWidget {
+  const _PickerHost({required this.opener});
+
+  final WidgetBuilder opener;
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    home: Stack(
+      fit: StackFit.expand,
+      children: [
+        Navigator(
+          onGenerateRoute: (_) => MaterialPageRoute<void>(
+            builder: (context) =>
+                Scaffold(body: Center(child: opener(context))),
+          ),
+        ),
+        const Positioned(
+          left: 12,
+          right: 12,
+          bottom: 14,
+          height: 68,
+          child: ColoredBox(color: Colors.black),
+        ),
+      ],
+    ),
+  );
 }
