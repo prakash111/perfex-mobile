@@ -664,6 +664,8 @@ class _InvoiceActionsState extends State<InvoiceActions> {
         ('View public invoice', publicLink),
         ('Copy public link', () => publicLink(copy: true)),
       ],
+      if (_allowed(details, 'refresh-rate'))
+        ('Refresh exchange rate', () => execute('refresh-rate', 'Exchange rate updated')),
       if (_allowed(details, 'reminders'))
         (
           details?['reminders'] == true
