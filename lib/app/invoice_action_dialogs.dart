@@ -499,3 +499,78 @@ class _ActionError extends StatelessWidget {
     style: TextStyle(color: Theme.of(context).colorScheme.error),
   );
 }
+
+class _CreditDialog extends StatefulWidget {
+  const _CreditDialog({
+    required this.title,
+    required this.maximum,
+    required this.currency,
+    required this.submit,
+  });
+
+  final String title, currency;
+  final num maximum;
+  final Future<void> Function(String) submit;
+
+  @override
+  State<_CreditDialog> createState() => _CreditDialogState();
+}
+
+class _CreditDialogState extends State<_CreditDialog> {
+  late final amount = TextEditingController(text: widget.maximum.toString());
+  bool busy = false;
+  String? error;
+
+  @override
+  void dispose() {
+    amount.dispose();
+    super.dispose();
+  }
+
+  Future<void> submit() async {
+    final text = amount.text.trim().replaceAll(',', '.');
+    final value = double.tryParse(text);
+    if (value == null || !value.isFinite || value <= 0 || value > widget.maximum) {
+      setState(() => error = 'Enter an amount above zero up to the available credit.');
+      return;
+    }
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      await widget.submit(text);
+      if (mounted) Navigator.pop(context, true);
+    } catch (failure) {
+      if (mounted) setState(() => error = errorText(failure));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    scrollable: true,
+    title: Text('Apply ${widget.title}'),
+    content: TextFormField(
+      controller: amount,
+      enabled: !busy,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      decoration: InputDecoration(
+        labelText: 'Amount to apply',
+        prefixText: '${widget.currency} ',
+        errorText: error,
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: busy ? null : () => Navigator.pop(context),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: busy ? null : submit,
+        child: Text(busy ? 'Applying…' : 'Apply credit'),
+      ),
+    ],
+  );
+}

@@ -212,9 +212,9 @@ class _InvoiceActionsState extends State<InvoiceActions> {
 
   String? pendingRequest, pendingPayload;
 
-  Future<void> recordPayment(Json data) async {
-    final cacheKey = '$path/payment-submission';
-    final payload = jsonEncode(data);
+  Future<void> recordPayment(Json data, {String action = 'record-payment'}) async {
+    final cacheKey = '$path/$action/submission';
+    final payload = jsonEncode([action, data]);
     final cache = session.cache;
     final saved = await cache?.read(cacheKey);
     final previous = saved is Map && saved['payload'] == payload
@@ -228,7 +228,7 @@ class _InvoiceActionsState extends State<InvoiceActions> {
     pendingRequest = request;
     await cache?.put(cacheKey, {'id': request, 'payload': payload});
     await session.call(
-      '$path/record-payment',
+      '$path/$action',
       method: 'POST',
       options: Options(headers: {'Idempotency-Key': request}),
       data: data,
@@ -281,10 +281,43 @@ class _InvoiceActionsState extends State<InvoiceActions> {
     }
   }
 
+  Future<void> applyCredit() async {
+    final credit = await pickRecord(
+      context,
+      title: 'Apply credit note',
+      allowClear: false,
+      load: (term) async => _rows(details?['credit_notes'])
+          .where((row) => matchesOption(row, term))
+          .toList(),
+    );
+    if (!mounted || credit == null) return;
+    await run(() async {
+      final applied = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => _CreditDialog(
+          title: optionLabel(credit),
+          maximum: num.tryParse(credit['amount'].toString()) ?? 0,
+          currency: currency,
+          submit: (amount) => recordPayment({
+            'credit_note_id': optionValue(credit),
+            'amount': amount,
+          }, action: 'actions/apply-credit'),
+        ),
+      );
+      if (applied == true && mounted) {
+        toast(context, 'Credit applied');
+        await load();
+        if (mounted) widget.reload();
+      }
+    }, refresh: false);
+  }
+
   Future<void> execute(String action, String label, {Json? data}) async {
     final warning = switch (action) {
       'delete' => 'Delete this invoice?',
       'cancel' => 'Cancel this invoice?',
+      'copy-to-credit' => 'Copy this invoice to a draft credit note?',
       'send-overdue-notice' => 'Send an overdue notice to the customer?',
       _ => null,
     };
@@ -296,14 +329,15 @@ class _InvoiceActionsState extends State<InvoiceActions> {
         data: data,
       );
       if (!mounted) return;
-      if (action == 'copy' && result is Map) {
+      if ((action == 'copy' || action == 'copy-to-credit') && result is Map) {
         final id = Uri.encodeComponent(result['id'].toString());
-        context.push('/resources/invoices/$id');
+        final resource = action == 'copy' ? 'invoices' : 'credit_notes';
+        context.push('/resources/$resource/$id');
       } else if (action == 'delete') {
         context.go('/invoices');
       }
       toast(context, label);
-    }, refresh: action != 'delete' && action != 'copy');
+    }, refresh: !const {'delete', 'copy', 'copy-to-credit'}.contains(action));
   }
 
   Future<void> publicLink({bool copy = false}) => run(() async {
@@ -594,7 +628,8 @@ class _InvoiceActionsState extends State<InvoiceActions> {
   @override
   Widget build(BuildContext context) {
     final controls = <(String, VoidCallback)>[
-      if (_allowed(details, 'send')) ('Send invoice', send),
+      if (_allowed(details, 'edit') && _allowed(details, 'send'))
+        ('Edit invoice', widget.edit),
       if (_allowed(details, 'mark-as-sent'))
         (
           'Mark as sent',
@@ -609,6 +644,10 @@ class _InvoiceActionsState extends State<InvoiceActions> {
         ('Cancel invoice', () => execute('cancel', 'Invoice cancelled')),
       if (_allowed(details, 'copy'))
         ('Copy invoice', () => execute('copy', 'Invoice copied')),
+      if (_allowed(details, 'copy-to-credit'))
+        ('Create credit note', () => execute('copy-to-credit', 'Draft credit note created')),
+      if (_rows(details?['credit_notes']).isNotEmpty)
+        ('Apply credit note', applyCredit),
       if (_allowed(details, 'pdf')) ...[
         (
           'View PDF',
@@ -660,7 +699,14 @@ class _InvoiceActionsState extends State<InvoiceActions> {
                   child: const Text('Record payment'),
                 ),
               ),
-            if (_allowed(details, 'edit'))
+            if (_allowed(details, 'send'))
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: busy ? null : send,
+                  child: const Text('Send invoice'),
+                ),
+              )
+            else if (_allowed(details, 'edit'))
               Expanded(
                 child: OutlinedButton(
                   onPressed: busy ? null : widget.edit,
@@ -688,6 +734,18 @@ class _InvoiceActionsState extends State<InvoiceActions> {
           'Payments': payments(),
           'Files': files(),
           'Notes': notes(),
+          if (_rows(details?['sources']).isNotEmpty)
+            'Related': gaps([
+              for (final row in _rows(details?['sources']))
+                ListTile(
+                  title: Text(row['label'].toString()),
+                  subtitle: Text(pretty(row['resource'].toString())),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => context.push(
+                    '/resources/${Uri.encodeComponent(row['resource'].toString())}/${Uri.encodeComponent(row['id'].toString())}',
+                  ),
+                ),
+            ]),
           if (details?['tasks'] is List || details?['task_link_type'] is String)
             'Tasks': gaps([
               if (details?['task_link_type'] case final String type)
@@ -721,6 +779,9 @@ class _InvoiceActionsState extends State<InvoiceActions> {
         if (details?['customer_notes'] case final String value)
           'Customer notes': value,
         if (details?['terms'] case final String value) 'Terms': value,
+        if (details?['exchange_rate'] case final Object value) 'Exchange rate': value,
+        if (details?['last_viewed'] case final String value)
+          'Last viewed': formatRecordDate(value, false, zone),
       },
     ));
   }

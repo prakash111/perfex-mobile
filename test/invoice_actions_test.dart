@@ -87,9 +87,7 @@ void main() {
     addTearDown(session.dispose);
     await tester.pumpWidget(_host(session));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Invoice actions'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Send invoice'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Send invoice'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Statement.pdf'));
     await tester.pump();
