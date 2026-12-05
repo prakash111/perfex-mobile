@@ -37,9 +37,11 @@ jobs:
       - name: Start Android emulator
         run: |
           sudo chmod a+rw /dev/kvm
-          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$PATH"
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+          printf '%s\n' "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
           image='system-images;android-34;google_apis;x86_64'
-          sdkmanager "$image"
+          sdkmanager 'platform-tools' "$image"
+          command -v adb
           avdmanager create avd --name crm-smoke --package "$image" --force <<< no
           emulator -avd crm-smoke -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > "$RUNNER_TEMP/emulator.log" 2>&1 &
           timeout 180 adb wait-for-device
