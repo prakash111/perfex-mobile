@@ -275,7 +275,7 @@ class _WorkspaceState extends State<Workspace> {
                   }
                 },
               )
-            : record != null && context.canPop()
+            : record != null && Navigator.of(context).canPop()
             ? Focus(autofocus: true, child: const BackButton())
             : null,
         title: Text(label(current)),

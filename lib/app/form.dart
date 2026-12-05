@@ -105,6 +105,7 @@ class _FormState extends State<RecordForm> {
   Timer? autosave;
   final scroll = ScrollController();
   Json errors = {};
+  final fieldAnchors = <String, GlobalKey>{};
   String? persistedId;
 
   @override
@@ -163,11 +164,35 @@ class _FormState extends State<RecordForm> {
     }
   }
 
-  void showStep(int index) {
+  void showStep(int index, {bool revealError = false}) {
     FocusScope.of(context).unfocus();
     HapticFeedback.selectionClick();
     setState(() => step = index);
     if (scroll.hasClients) scroll.jumpTo(0);
+    if (revealError) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final root = forms[index].currentContext;
+        BuildContext? target = errors.keys
+            .map((path) => fieldAnchors[path]?.currentContext)
+            .whereType<BuildContext>()
+            .firstOrNull;
+        void find( Element element) {
+          if (target != null) return;
+          if (element is StatefulElement &&
+              element.state is FormFieldState &&
+              (element.state as FormFieldState).hasError) {
+            target = element;
+          } else {
+            element.visitChildElements(find);
+          }
+        }
+        root?.visitChildElements(find);
+        if (target != null) {
+          unawaited(Scrollable.ensureVisible(target!, alignment: .16));
+        }
+      });
+    }
   }
 
   void finish(Object result) {
@@ -230,7 +255,7 @@ class _FormState extends State<RecordForm> {
   Future<void> save({bool send = false}) async {
     for (final (index, key) in forms.indexed) {
       if (key.currentState?.validate() == false) {
-        showStep(index);
+        showStep(index, revealError: true);
         return;
       }
     }
@@ -277,7 +302,7 @@ class _FormState extends State<RecordForm> {
             (section) =>
                 section.$2.any((field) => names.contains(field['attribute'])),
           );
-          if (invalid >= 0) showStep(invalid);
+          if (invalid >= 0) showStep(invalid, revealError: true);
         }
         toast(context, errorText(e));
       }
@@ -405,6 +430,8 @@ class _FormState extends State<RecordForm> {
         f['required'] == true && (v == null || v == '') ? 'Required' : null;
     Widget result;
     final itemsSchema = f['items'] as Json?;
+    final itemChoices = (itemsSchema?['options'] as List? ?? []).whereType<Json>().toList();
+    final chips = itemChoices.isEmpty ? choices : itemChoices;
     final format = f['format'];
     if (f['attribute'] == 'tags') {
       result = TagInput(
@@ -520,7 +547,7 @@ class _FormState extends State<RecordForm> {
           ],
         ),
       );
-    } else if (f['type'] == 'list' && choices.isNotEmpty && itemsSchema?['type'] != 'reference') {
+    } else if (f['type'] == 'list' && itemsSchema?['type'] == 'select' && chips.isNotEmpty) {
       final chosen = (value as List? ?? []).map(optionValue).toSet();
       result = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -529,7 +556,7 @@ class _FormState extends State<RecordForm> {
           Wrap(
             spacing: 6,
             children: [
-              for (final option in choices)
+              for (final option in chips)
                 FilterChip(
                   label: Text(optionLabel(option)),
                   selected: chosen.contains(optionValue(option)),
@@ -715,6 +742,7 @@ class _FormState extends State<RecordForm> {
       );
     }
     return Padding(
+      key: fieldAnchors.putIfAbsent(path, GlobalKey.new),
       key: ValueKey('$path/$parent/$revision'),
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: result,

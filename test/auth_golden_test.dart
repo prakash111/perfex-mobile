@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:perfex_mobile/app/auth.dart';
+import 'package:perfex_mobile/app/dashboard.dart';
 import 'package:perfex_mobile/app/dashboard_widgets.dart';
+import 'package:perfex_mobile/app/quick_create.dart';
 import 'package:perfex_mobile/app/navigation.dart';
 import 'package:perfex_mobile/app/splash.dart';
 import 'package:perfex_mobile/app/contact.dart';
@@ -110,7 +112,7 @@ void main() {
       ),
     );
     expect(find.text('Cancel'), findsOneWidget);
-    expect(find.text('Save'), findsOneWidget);
+    expect(find.text('Next'), findsOneWidget);
     await expectLater(
       find.byType(Scaffold),
       matchesGoldenFile('goldens/contact-edit-phone.png'),
@@ -223,9 +225,57 @@ void main() {
     expect(find.text('Work from anywhere'), findsOneWidget);
     session.startupDone = true;
     session.notifyNetwork();
-    await tester.pump(const Duration(seconds: 6));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 2));
     await tester.pump();
     expect(session.startupVisible, isFalse);
+  });
+
+  testWidgets('Warm startup completes within two seconds with cached identity', (tester) async {
+    final session = _WarmSession()
+      ..startupDone = true
+      ..brand = {'app_name': 'Acme CRM', 'tagline': 'Cached workspace'};
+    await render(tester, StartupSplash(session), variant: 'light');
+    await tester.pump(const Duration(milliseconds: 700));
+    await tester.pump(const Duration(milliseconds: 480));
+    await tester.pump();
+    expect(session.startupVisible, isFalse);
+  });
+
+  testWidgets('Quick-create sheet opens and cancels', (tester) async {
+    await render(tester, Scaffold(
+      body: Builder(builder: (context) => FilledButton(
+        onPressed: () => QuickCreateSheet.show(
+          context, GenericResourceRepository(CrmRepository(_PrototypeSession()), 'leads'),
+          _leadFields, 'Lead',
+        ),
+        child: const Text('Quick-create'),
+      )),
+    ));
+    await tester.tap(find.text('Quick-create'));
+    await tester.pumpAndSettle();
+    expect(find.byType(QuickCreateSheet), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(QuickCreateSheet), findsNothing);
+  });
+
+  testWidgets('Tab fade keeps both branches mounted and supports reduced motion', (tester) async {
+    var selected = 0;
+    late StateSetter update;
+    await render(tester, StatefulBuilder(
+      builder: (context, setState) {
+        update = setState;
+        return Scaffold(body: FadeThroughTabs(index: selected, children: const [
+          Center(child: Text('First page')),
+          Center(child: Text('Second page')),
+        ]));
+      },
+    ), variant: 'reduced-motion');
+    update(() => selected = 1);
+    await tester.pump();
+    expect(find.text('Second page'), findsOneWidget);
+    expect(find.text('First page', skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('Slow startup exposes Retry and Change server', (tester) async {
@@ -283,6 +333,19 @@ void main() {
     );
   });
 
+  testWidgets('Dashboard renders the empty revenue state at 360 dp in light mode', (tester) async {
+    await render(tester, Scaffold(body: DashboardContent(
+      data: const {'available': true, 'invoice_count': 0},
+      onReport: (_) {}, onTask: null, onRefresh: () async {},
+      actions: {'Invoice': () {}},
+    )), variant: 'light-small');
+    expect(find.text('No invoices yet'), findsOneWidget);
+    expect(find.textContaining('Create invoice'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(Scaffold), matchesGoldenFile('goldens/dashboard-empty-light.png'));
+  });
+
   testWidgets('Leads list displays search, status pills and records', (
     tester,
   ) async {
@@ -307,14 +370,14 @@ Future<void> render(
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = variant == 'tablet'
       ? const Size(820, 1180)
-      : const Size(390, 844);
+      : variant == 'light-small' ? const Size(360, 800) : const Size(390, 844);
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
   await tester.pumpWidget(
     MaterialApp(
       theme: appTheme(
         zoomViolet,
-        variant == 'light' ? Brightness.light : Brightness.dark,
+        variant.startsWith('light') ? Brightness.light : Brightness.dark,
       ),
       home: Builder(
         builder: (context) => MediaQuery(
@@ -328,6 +391,11 @@ Future<void> render(
   );
   await tester.pump(const Duration(milliseconds: 150));
   await tester.pump(const Duration(milliseconds: 550));
+}
+
+class _WarmSession extends Session {
+  @override
+  bool get warmStartup => true;
 }
 
 class _PreviewSession extends Session {
