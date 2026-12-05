@@ -178,7 +178,7 @@ class DashboardHero extends StatelessWidget {
                                       : colors.onPrimary,
                                 ),
                                 side: BorderSide(color: tint),
-                                backgroundColor: tint,
+                                backgroundColor: Color.alphaBlend(tint, colors.primary),
                                 selectedColor: colors.onPrimary,
                                 selected: key == period,
                                 onSelected: (_) => onPeriod(key),
@@ -435,6 +435,8 @@ class KpiCard extends StatelessWidget {
             children: [
               Text(
                 title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
               ),
               Text(

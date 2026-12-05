@@ -230,6 +230,8 @@ class DashboardContent extends StatelessWidget {
     );
     final sources = agenda?['sources'] as List?;
     final account = revenueData?['currency']?.toString() ?? currency;
+    final showKpis = kpis != null && revenueData?['invoice_count'] != 0;
+    final kpiHeight = 42 + MediaQuery.textScalerOf(context).scale(36);
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: ListView(
@@ -239,7 +241,11 @@ class DashboardContent extends StatelessWidget {
           bottom: 130 + MediaQuery.viewPaddingOf(context).bottom,
         ),
         children: [
-          enter(
+          Stack(
+            children: [
+              Padding(
+                padding: EdgeInsets.only(bottom: showKpis ? kpiHeight - 34 : 0),
+                child: enter(
             0,
             DashboardHero(
               staff: staff,
@@ -262,10 +268,14 @@ class DashboardContent extends StatelessWidget {
               locale: locale,
             ),
           ),
-          if (kpis != null && revenueData?['invoice_count'] != 0)
-            Transform.translate(
-              offset: const Offset(0, -34),
-              child: enter(
+              ),
+              if (showKpis)
+                Positioned(
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  height: kpiHeight,
+                child: enter(
                 1,
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
@@ -290,7 +300,9 @@ class DashboardContent extends StatelessWidget {
                   ),
                 ),
               ),
-            ),
+                ),
+            ],
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
             child: Column(
