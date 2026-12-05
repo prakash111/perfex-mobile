@@ -5,9 +5,8 @@ import '../core/session.dart';
 import 'theme.dart';
 
 class StartupMark extends StatelessWidget {
-  const StartupMark({this.size = 96, this.avatar = false, super.key});
+  const StartupMark({this.size = 96, super.key});
   final double size;
-  final bool avatar;
 
   @override
   Widget build(BuildContext context) {
@@ -16,7 +15,7 @@ class StartupMark extends StatelessWidget {
     return Hero(
       tag: 'startup-z',
       child: Material(
-        color: avatar ? colors.onPrimary : dark ? zoomViolet : zoomLightPrimary,
+        color: dark ? zoomViolet : zoomLightPrimary,
         borderRadius: BorderRadius.circular(size * 30 / 96),
         child: SizedBox.square(
           dimension: size,
@@ -24,7 +23,7 @@ class StartupMark extends StatelessWidget {
             child: Text(
               'Z',
               style: TextStyle(
-                color: avatar ? colors.primary : dark ? zoomInk : colors.onPrimary,
+                color: dark ? zoomInk : colors.onPrimary,
                 fontFamily: zoomHeading,
                 fontSize: size * 46 / 96,
                 fontWeight: FontWeight.w700,
@@ -106,12 +105,9 @@ class _StartupSplashState extends State<StartupSplash>
   }
 
   Future<void> retry() async {
-    await session.clear();
-    if (!mounted) return;
     setState(() => showRecovery = false);
-    session.move(Stage.splash);
     startRecoveryTimer();
-    await session.restore();
+    await session.restartStartup();
   }
 
   @override

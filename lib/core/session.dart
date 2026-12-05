@@ -249,6 +249,7 @@ class Session extends ChangeNotifier {
 
   bool startupVisible = true;
   bool startupDone = false;
+  int _startupAttempt = 0;
   bool startupConfigChecked = false;
   bool startupSessionChecked = false;
   bool startupDashboardChecked = false;
@@ -265,17 +266,29 @@ class Session extends ChangeNotifier {
   }
 
   Future<void> changeStartupServer() async {
+    _startupAttempt++;
     await clear();
     move(Stage.connect);
     finishStartup();
   }
 
-  Future<void> _checkStartupConfig(String origin) async {
+  Future<void> restartStartup() async {
+    _startupAttempt++;
+    startupDone = false;
+    startupConfigChecked = false;
+    startupSessionChecked = false;
+    startupDashboardChecked = false;
+    await clear();
+    move(Stage.splash);
+    await restore();
+  }
+
+  Future<void> _checkStartupConfig(String origin, int attempt) async {
     await _refreshBrand(origin).timeout(
       const Duration(milliseconds: 1500),
       onTimeout: () {},
     );
-    if (server == origin && startupVisible) {
+    if (server == origin && startupVisible && attempt == _startupAttempt) {
       startupConfigChecked = true;
       notifyListeners();
     }
@@ -303,6 +316,7 @@ class Session extends ChangeNotifier {
   }
 
   Future<void> restore() async {
+    final attempt = ++_startupAttempt;
     final current = epoch;
     Future<void>? configCheck;
     try {
@@ -316,10 +330,10 @@ class Session extends ChangeNotifier {
       server = serverUri(server).toString();
       final origin = server;
       await _loadCachedBrand(origin);
-      if (epoch != current || server != origin || stage != Stage.splash) return;
-      configCheck = _checkStartupConfig(origin);
+      if (attempt != _startupAttempt || server != origin || stage != Stage.splash) return;
+      configCheck = _checkStartupConfig(origin, attempt);
       final raw = await vault.read(key: 'session');
-      if (epoch != current || server != origin || stage != Stage.splash) return;
+      if (attempt != _startupAttempt || server != origin || stage != Stage.splash) return;
       if (raw != null) {
         final data = jsonDecode(raw) as Json;
         if (data['server'] == server) {
@@ -342,10 +356,10 @@ class Session extends ChangeNotifier {
       move(Stage.login);
     } catch (e) {
       issue = errorText(e);
-      if (epoch == current && stage == Stage.splash) move(Stage.failure);
+      if (attempt == _startupAttempt && stage == Stage.splash) move(Stage.failure);
     } finally {
       await configCheck;
-      if (epoch == current) {
+      if (attempt == _startupAttempt && startupVisible) {
         startupConfigChecked = true;
         startupSessionChecked = true;
         startupDashboardChecked = true;
