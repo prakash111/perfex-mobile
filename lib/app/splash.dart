@@ -58,6 +58,7 @@ class _StartupSplashState extends State<StartupSplash>
   @override
   void initState() {
     super.initState();
+    debugPrint('CRM startup splash mounted');
     session.addListener(workChanged);
     timing.addListener(workChanged);
     timing.animateTo(
@@ -68,10 +69,12 @@ class _StartupSplashState extends State<StartupSplash>
     startRecoveryTimer();
   }
 
+  bool get needsRecovery => !session.startupDone || session.stage == Stage.failure;
+
   void startRecoveryTimer() {
     slow?.cancel();
     slow = Timer(const Duration(seconds: 6), () {
-      if (mounted && !session.startupDone) {
+      if (mounted && needsRecovery) {
         setState(() => showRecovery = true);
       }
     });
@@ -84,7 +87,7 @@ class _StartupSplashState extends State<StartupSplash>
   }
 
   void workChanged() {
-    if (!mounted || exiting || !session.startupDone) return;
+    if (!mounted || exiting || needsRecovery) return;
     final reduced = MediaQuery.disableAnimationsOf(context);
     final warm = session.warmStartup;
     final start = warm ? 1.35 : 5.0;
@@ -255,7 +258,7 @@ class _StartupSplashState extends State<StartupSplash>
                               child!,
                             ),
                           ),
-                          if (showRecovery && !session.startupDone) ...[
+                          if (showRecovery && needsRecovery) ...[
                             const Text('Still connecting…'),
                             Wrap(
                               children: [

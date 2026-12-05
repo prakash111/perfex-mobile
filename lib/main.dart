@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -9,6 +10,7 @@ import 'app/auth.dart';
 import 'app/workspace.dart';
 import 'app/push.dart';
 import 'core/session.dart';
+import 'core/bootstrap_navigation.dart';
 import 'data/repository.dart';
 
 void main() {
@@ -69,44 +71,23 @@ class _MobileAppState extends ConsumerState<MobileApp> {
   );
 
   void sessionChanged() {
-    if (session.stage == Stage.ready && session.feature('push')) {
+    if (session.navigation.value.phase == BootstrapPhase.authenticated &&
+        session.navigation.value.splashAnimationDone && session.feature('push')) {
       unawaited(push.restore().catchError((Object _) {}));
     } else {
       unawaited(push.stop());
     }
   }
 
-  String? startupDestination;
   late final GoRouter router = GoRouter(
-    refreshListenable: session,
-    redirect: (c, state) {
-      if (session.startupVisible && state.uri.path != '/splash') {
-        if (!['/', '/auth', '/push'].contains(state.uri.path)) {
-          startupDestination = state.uri.toString();
-        }
-        return '/splash';
-      }
-      if (state.uri.path == '/splash' && !session.startupVisible) {
-        if (session.stage != Stage.ready) return '/auth';
-        final destination = startupDestination;
-        startupDestination = null;
-        return destination ?? '/';
-      }
-      if (session.stage != Stage.ready) {
-        return state.uri.path == '/auth' ? null : '/auth';
-      }
-      if (state.uri.path == '/inventory' && !session.inventoryAvailable) {
-        return '/more';
-      }
-      if (state.uri.path.startsWith('/resources/inventory/')) {
-        return session.inventoryAvailable ? '/inventory' : '/more';
-      }
-      if (session.askPush && session.feature('push') && push.supported) {
-        return state.uri.path == '/push' ? null : '/push';
-      }
-      if (state.uri.path == '/auth' || state.uri.path == '/push') return '/';
-      return null;
-    },
+    initialLocation: '/splash',
+    refreshListenable: session.navigation,
+    redirect: (_, state) => bootstrapRedirect(state.uri, session.navigation.value),
+    errorBuilder: (context, state) => _NavigationError(
+      session: session,
+      path: state.uri.toString(),
+      errorType: state.error.runtimeType.toString(),
+    ),
     routes: [
       GoRoute(
         path: '/splash',
@@ -114,7 +95,33 @@ class _MobileAppState extends ConsumerState<MobileApp> {
       ),
       GoRoute(
         path: '/auth',
+        pageBuilder: (c, s) => _workspacePage(
+          s,
+          AuthScreen(session, openForgotPassword: () {
+            final next = s.uri.queryParameters['next'];
+            c.push(Uri(path: '/forgot-password', queryParameters: {if (next != null) 'next': next}).toString());
+          }),
+        ),
+      ),
+      GoRoute(
+        path: '/server',
         pageBuilder: (c, s) => _workspacePage(s, AuthScreen(session)),
+      ),
+      GoRoute(
+        path: '/forgot-password',
+        pageBuilder: (c, s) => _workspacePage(
+          s,
+          AuthScreen(
+            session, forgotPassword: true,
+            closeForgotPassword: () {
+              if (c.canPop()) {
+                c.pop();
+              } else {
+                c.go(s.uri.replace(path: '/auth').toString());
+              }
+            },
+          ),
+        ),
       ),
       GoRoute(
         path: '/push',
@@ -204,7 +211,7 @@ class _MobileAppState extends ConsumerState<MobileApp> {
         unawaited(session.refreshInventoryAvailability());
       },
     );
-    session.restore();
+    unawaited(session.restore());
   }
 
   @override
@@ -239,4 +246,53 @@ class _MobileAppState extends ConsumerState<MobileApp> {
       );
     },
   );
+}
+
+class _NavigationError extends StatefulWidget {
+  const _NavigationError({
+    required this.session, required this.path, required this.errorType,
+  });
+  final Session session;
+  final String path, errorType;
+
+  @override
+  State<_NavigationError> createState() => _NavigationErrorState();
+}
+
+class _NavigationErrorState extends State<_NavigationError> {
+  @override
+  void initState() {
+    super.initState();
+    // Only log the error type. URLs and redirect parameters can contain data.
+    developer.log('Workspace navigation failed: ${widget.errorType}', name: 'crm.navigation', level: 1000);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = widget.session.navigation.value;
+    final signedIn = state.phase == BootstrapPhase.authenticated;
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 12,
+              children: [
+                Icon(Icons.link_off, color: Theme.of(context).colorScheme.primary),
+                Text('Could not open this page', style: Theme.of(context).textTheme.titleLarge),
+                const Text('Try the link again or return to your workspace.', textAlign: TextAlign.center),
+                FilledButton(onPressed: () => context.go(widget.path), child: const Text('Retry')),
+                TextButton(
+                  onPressed: () => context.go(signedIn ? '/' : '/auth'),
+                  child: Text(signedIn ? 'Go to home' : 'Go to sign in'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

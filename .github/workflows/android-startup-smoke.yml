@@ -1,0 +1,102 @@
+name: Android release startup smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_run:
+        description: Build workflow run ID with the signed x86_64 APK
+        required: true
+        type: string
+      previous_run:
+        description: Previous build run ID for the upgrade and loop reproduction
+        type: string
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  startup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      RELEASE_RUN: ${{ inputs.release_run }}
+      PREVIOUS_RUN: ${{ inputs.previous_run }}
+      PACKAGE_ID: com.perfexcrm.com
+    steps:
+      - name: Download signed APKs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$RELEASE_RUN" =~ ^[0-9]+$ ]]
+          gh run download "$RELEASE_RUN" -R "$GITHUB_REPOSITORY" --pattern '*-apk' --dir "$RUNNER_TEMP/new"
+          if [[ -n "$PREVIOUS_RUN" ]]; then
+            [[ "$PREVIOUS_RUN" =~ ^[0-9]+$ ]]
+            gh run download "$PREVIOUS_RUN" -R "$GITHUB_REPOSITORY" --pattern '*-apk' --dir "$RUNNER_TEMP/old"
+          fi
+      - name: Start Android emulator
+        run: |
+          sudo chmod a+rw /dev/kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$PATH"
+          image='system-images;android-34;google_apis;x86_64'
+          sdkmanager "$image"
+          avdmanager create avd --name crm-smoke --package "$image" --force <<< no
+          emulator -avd crm-smoke -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 180 adb wait-for-device
+          timeout 180 bash -c 'until [[ "$(adb shell getprop sys.boot_completed | tr -d "\r")" == 1 ]]; do sleep 2; done'
+          adb shell input keyevent KEYCODE_WAKEUP
+          adb shell wm dismiss-keyguard
+      - name: Check release startup and capture logcat
+        run: |
+          mkdir -p "$RUNNER_TEMP/startup"
+          start() {
+            adb shell am force-stop "$PACKAGE_ID"
+            adb logcat -c
+            adb shell am start -W -n "$PACKAGE_ID/.MainActivity"
+          }
+          collect() {
+            adb logcat -d -s flutter:I AndroidRuntime:E | grep -iE 'CRM startup|GoException|redirect loop|FATAL EXCEPTION' > "$RUNNER_TEMP/startup/$1.log" || true
+            cat "$RUNNER_TEMP/startup/$1.log"
+          }
+          verify() {
+            local scenario="$1" signal="$2"
+            for attempt in {1..15}; do
+              adb shell uiautomator dump >/dev/null 2>&1 || true
+              adb shell cat /sdcard/window.xml > "$RUNNER_TEMP/window.xml" 2>/dev/null || true
+              if grep -Fqi "$signal" "$RUNNER_TEMP/window.xml"; then break; fi
+              sleep 1
+            done
+            collect "$scenario"
+            grep -Fqi "$signal" "$RUNNER_TEMP/window.xml"
+            if [[ "$scenario" != old ]]; then
+              grep -Fq 'CRM startup splash mounted' "$RUNNER_TEMP/startup/$scenario.log"
+              ! grep -Eiq 'GoException|redirect loop|FATAL EXCEPTION' "$RUNNER_TEMP/startup/$scenario.log"
+            fi
+          }
+          if [[ -n "$PREVIOUS_RUN" ]]; then
+            old_apk=$(find "$RUNNER_TEMP/old" -name app-x86_64-release.apk -print -quit)
+            adb install "$old_apk"
+            start
+            verify old 'redirect loop detected'
+          fi
+          apk=$(find "$RUNNER_TEMP/new" -name app-x86_64-release.apk -print -quit)
+          adb install -r "$apk"
+          start
+          if [[ -n "$PREVIOUS_RUN" ]]; then scenario=upgrade; else scenario=first-launch; fi
+          verify "$scenario" 'Sign in'
+          adb shell pm clear "$PACKAGE_ID"
+          start
+          verify cold 'Sign in'
+          start
+          verify repeat 'Sign in'
+          adb shell cmd connectivity airplane-mode enable
+          adb shell svc wifi disable
+          start
+          verify airplane-mode 'Connect your CRM'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: startup-logcat
+          path: ${{ runner.temp }}/startup/*.log
+          retention-days: 5
+          if-no-files-found: ignore
