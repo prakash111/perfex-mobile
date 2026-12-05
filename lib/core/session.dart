@@ -271,10 +271,9 @@ class Session extends ChangeNotifier {
   }
 
   Future<void> _checkStartupConfig(String origin) async {
-    await _refreshBrand(origin).timeout(
-      const Duration(milliseconds: 1500),
-      onTimeout: () {},
-    );
+    await _refreshBrand(
+      origin,
+    ).timeout(const Duration(milliseconds: 1500), onTimeout: () {});
     if (server == origin && startupVisible) {
       startupConfigChecked = true;
       notifyListeners();

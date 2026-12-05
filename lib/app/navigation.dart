@@ -31,9 +31,9 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
 
   Future<void> loadAttention() async {
     try {
-      final data = await CrmRepository(widget.session)
-          .watch('flutter/v1/dashboard', query: {'section': 'agenda'})
-          .last;
+      final data = await CrmRepository(
+        widget.session,
+      ).watch('flutter/v1/dashboard', query: {'section': 'agenda'}).last;
       if (mounted && data is Map && data['task_attention_count'] is int) {
         widget.session.updateTaskAttention(data['task_attention_count'] as int);
       }
@@ -88,14 +88,22 @@ class FloatingWorkspaceNav extends StatelessWidget {
     final colors = theme.colorScheme;
     final palette = theme.extension<AppColors>()!;
     final reduced = MediaQuery.disableAnimationsOf(context);
-    final duration = reduced ? Duration.zero : const Duration(milliseconds: 500);
+    final duration = reduced
+        ? Duration.zero
+        : const Duration(milliseconds: 500);
     const curve = Cubic(.34, 1.25, .5, 1);
     return DecoratedBox(
       decoration: BoxDecoration(
         color: colors.surface,
         border: Border.all(color: colors.outline),
         borderRadius: BorderRadius.circular(30),
-        boxShadow: [BoxShadow(color: colors.shadow.withValues(alpha: .20), blurRadius: 30, offset: const Offset(0, 10))],
+        boxShadow: [
+          BoxShadow(
+            color: colors.shadow.withValues(alpha: .20),
+            blurRadius: 30,
+            offset: const Offset(0, 10),
+          ),
+        ],
       ),
       child: SizedBox(
         height: 68,
@@ -104,7 +112,9 @@ class FloatingWorkspaceNav extends StatelessWidget {
             final inactive = ((size.maxWidth - 104) / 4).clamp(48.0, 56.0);
             final active = size.maxWidth - 28 - 4 * inactive;
             double offset(int index) =>
-                6 + index * (inactive + 4) + (index > selected ? active - inactive : 0);
+                6 +
+                index * (inactive + 4) +
+                (index > selected ? active - inactive : 0);
             return Stack(
               children: [
                 AnimatedPositionedDirectional(
@@ -116,7 +126,10 @@ class FloatingWorkspaceNav extends StatelessWidget {
                   width: active,
                   height: 54,
                   child: DecoratedBox(
-                    decoration: BoxDecoration(color: colors.primary, borderRadius: BorderRadius.circular(24)),
+                    decoration: BoxDecoration(
+                      color: colors.primary,
+                      borderRadius: BorderRadius.circular(24),
+                    ),
                   ),
                 ),
                 for (final (index, tab) in workspaceTabs.indexed)
@@ -129,12 +142,16 @@ class FloatingWorkspaceNav extends StatelessWidget {
                     height: 54,
                     child: Semantics(
                       button: true,
-                      onTap: index == selected ? null : () {
-                        HapticFeedback.selectionClick();
-                        onTap(index);
-                      },
+                      onTap: index == selected
+                          ? null
+                          : () {
+                              HapticFeedback.selectionClick();
+                              onTap(index);
+                            },
                       selected: index == selected,
-                      label: index == 2 && taskCount > 0 ? '${tab.$2}, $taskCount due or overdue' : tab.$2,
+                      label: index == 2 && taskCount > 0
+                          ? '${tab.$2}, $taskCount due or overdue'
+                          : tab.$2,
                       child: ExcludeSemantics(
                         child: PressScale(
                           scale: .94,
@@ -154,34 +171,77 @@ class FloatingWorkspaceNav extends StatelessWidget {
                                     Stack(
                                       clipBehavior: Clip.none,
                                       children: [
-                                        Icon(tab.$3, size: 24, color: index == selected ? colors.onPrimary : colors.onSurfaceVariant),
+                                        Icon(
+                                          tab.$3,
+                                          size: 24,
+                                          color: index == selected
+                                              ? colors.onPrimary
+                                              : colors.onSurfaceVariant,
+                                        ),
                                         if (index == 2 && taskCount > 0)
                                           PositionedDirectional(
                                             top: -7,
                                             end: -9,
                                             child: Container(
-                                              constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                                              constraints: const BoxConstraints(
+                                                minWidth: 18,
+                                                minHeight: 18,
+                                              ),
                                               alignment: Alignment.center,
-                                              padding: const EdgeInsets.symmetric(horizontal: 2),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 2,
+                                                  ),
                                               decoration: BoxDecoration(
                                                 color: palette.coral,
-                                                border: Border.all(color: colors.surface, width: 2),
-                                                borderRadius: BorderRadius.circular(99),
+                                                border: Border.all(
+                                                  color: colors.surface,
+                                                  width: 2,
+                                                ),
+                                                borderRadius:
+                                                    BorderRadius.circular(99),
                                               ),
-                                              child: Text(taskCount > 9 ? '9+' : '$taskCount', style: TextStyle(color: zoomInk, fontSize: 10, fontWeight: FontWeight.w700)),
+                                              child: Text(
+                                                taskCount > 9
+                                                    ? '9+'
+                                                    : '$taskCount',
+                                                style: TextStyle(
+                                                  color: zoomInk,
+                                                  fontSize: 10,
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
                                             ),
                                           ),
                                       ],
                                     ),
                                     AnimatedOpacity(
-                                      duration: reduced ? Duration.zero : const Duration(milliseconds: 300),
+                                      duration: reduced
+                                          ? Duration.zero
+                                          : const Duration(milliseconds: 300),
                                       opacity: index == selected ? 1 : 0,
                                       child: SizedBox(
-                                        width: index == selected ? (constraints.maxWidth - 28).clamp(0.0, 90.0) : 0,
+                                        width: index == selected
+                                            ? (constraints.maxWidth - 28).clamp(
+                                                0.0,
+                                                90.0,
+                                              )
+                                            : 0,
                                         child: Padding(
-                                          padding: const EdgeInsetsDirectional.only(start: 4),
-                                          child: Text(tab.$2, maxLines: 1, overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(color: colors.onPrimary, fontSize: 13, fontWeight: FontWeight.w600)),
+                                          padding:
+                                              const EdgeInsetsDirectional.only(
+                                                start: 4,
+                                              ),
+                                          child: Text(
+                                            tab.$2,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: colors.onPrimary,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -236,14 +296,20 @@ class TabVisibility extends InheritedWidget {
   final int revision;
 
   static int of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<TabVisibility>()?.revision ?? 0;
+      context.dependOnInheritedWidgetOfExactType<TabVisibility>()?.revision ??
+      0;
 
   @override
-  bool updateShouldNotify(TabVisibility oldWidget) => oldWidget.revision != revision;
+  bool updateShouldNotify(TabVisibility oldWidget) =>
+      oldWidget.revision != revision;
 }
 
 class FadeThroughTabs extends StatefulWidget {
-  const FadeThroughTabs({required this.index, required this.children, super.key});
+  const FadeThroughTabs({
+    required this.index,
+    required this.children,
+    super.key,
+  });
   final int index;
   final List<Widget> children;
 
@@ -254,7 +320,9 @@ class FadeThroughTabs extends StatefulWidget {
 class _FadeThroughTabsState extends State<FadeThroughTabs>
     with SingleTickerProviderStateMixin {
   late final AnimationController transition = AnimationController(
-    vsync: this, duration: const Duration(milliseconds: 550), value: 1,
+    vsync: this,
+    duration: const Duration(milliseconds: 550),
+    value: 1,
   );
   late final List<int> revisions = List.filled(widget.children.length, 0);
   int? previous;
@@ -293,9 +361,20 @@ class _FadeThroughTabsState extends State<FadeThroughTabs>
               final moving = !transition.isCompleted;
               final visible = incoming || moving && index == previous;
               final color = incoming
-                  ? const Interval(.22, 1, curve: zoomTransition).transform(transition.value)
-                  : 1 - const Interval(0, .75, curve: zoomTransition).transform(transition.value);
-              final delta = previous != null && widget.index < previous! ? -30.0 : 30.0;
+                  ? const Interval(
+                      .22,
+                      1,
+                      curve: zoomTransition,
+                    ).transform(transition.value)
+                  : 1 -
+                        const Interval(
+                          0,
+                          .75,
+                          curve: zoomTransition,
+                        ).transform(transition.value);
+              final delta = previous != null && widget.index < previous!
+                  ? -30.0
+                  : 30.0;
               final travel = zoomTransition.transform(transition.value);
               return Offstage(
                 offstage: !visible,
@@ -308,7 +387,12 @@ class _FadeThroughTabsState extends State<FadeThroughTabs>
                       child: Opacity(
                         opacity: color,
                         child: Transform.translate(
-                          offset: Offset(direction * delta * (incoming ? 1 - travel : -travel), 0),
+                          offset: Offset(
+                            direction *
+                                delta *
+                                (incoming ? 1 - travel : -travel),
+                            0,
+                          ),
                           child: child,
                         ),
                       ),
@@ -332,17 +416,23 @@ class SoftPushRoute extends CustomTransitionPage<void> {
       );
 
   static Widget _transition(
-    BuildContext context, Animation<double> animation,
-    Animation<double> secondaryAnimation, Widget child,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
   ) {
     if (MediaQuery.disableAnimationsOf(context)) return child;
     final incoming = animation.drive(CurveTween(curve: zoomTransition));
-    final outgoing = secondaryAnimation.drive(CurveTween(curve: zoomTransition));
+    final outgoing = secondaryAnimation.drive(
+      CurveTween(curve: zoomTransition),
+    );
     final lead = Directionality.of(context) == TextDirection.ltr ? 1.0 : -1.0;
     return SlideTransition(
       position: incoming.drive(Tween(begin: Offset(lead, 0), end: Offset.zero)),
       child: SlideTransition(
-        position: outgoing.drive(Tween(begin: Offset.zero, end: Offset(-.05 * lead, 0))),
+        position: outgoing.drive(
+          Tween(begin: Offset.zero, end: Offset(-.05 * lead, 0)),
+        ),
         child: ScaleTransition(
           scale: outgoing.drive(Tween(begin: 1.0, end: .93)),
           child: FadeTransition(
@@ -366,11 +456,16 @@ class EdgeBack extends StatelessWidget {
       child,
       if (context.canPop())
         PositionedDirectional(
-          start: 0, top: 78, bottom: 0, width: 20,
+          start: 0,
+          top: 78,
+          bottom: 0,
+          width: 20,
           child: GestureDetector(
             behavior: HitTestBehavior.translucent,
             onHorizontalDragEnd: (details) {
-              final sign = Directionality.of(context) == TextDirection.ltr ? 1 : -1;
+              final sign = Directionality.of(context) == TextDirection.ltr
+                  ? 1
+                  : -1;
               if ((details.primaryVelocity ?? 0) * sign > 140) context.pop();
             },
           ),

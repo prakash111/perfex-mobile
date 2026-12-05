@@ -7,20 +7,30 @@ import 'theme.dart';
 
 String dashboardAmount(num amount, String? currency, String? locale) =>
     currency == null || currency.isEmpty
-        ? NumberFormat.decimalPattern(locale).format(amount)
-        : NumberFormat.simpleCurrency(
-            name: currency,
-            locale: currency == 'INR' ? 'en_IN' : locale,
-          ).format(amount);
+    ? NumberFormat.decimalPattern(locale).format(amount)
+    : NumberFormat.simpleCurrency(
+        name: currency,
+        locale: currency == 'INR' ? 'en_IN' : locale,
+      ).format(amount);
 
 class DashboardHero extends StatelessWidget {
   const DashboardHero({
-    required this.staff, required this.hour, required this.period,
-    required this.onPeriod, required this.onSearch, required this.onNotifications,
-    required this.unread, required this.payload, required this.pending,
-    required this.onRetry, required this.onReport, required this.onCreate,
+    required this.staff,
+    required this.hour,
+    required this.period,
+    required this.onPeriod,
+    required this.onSearch,
+    required this.onNotifications,
+    required this.unread,
+    required this.payload,
+    required this.pending,
+    required this.onRetry,
+    required this.onReport,
+    required this.onCreate,
     this.avatar,
-    this.locale, this.onTimer, super.key,
+    this.locale,
+    this.onTimer,
+    super.key,
   });
 
   final String staff, period;
@@ -44,16 +54,22 @@ class DashboardHero extends StatelessWidget {
     final change = payload?['change_percent'] as num?;
     final empty = payload?['invoice_count'] == 0;
     final points = (payload?['points'] as List? ?? const [])
-        .whereType<Map>().map((row) => (row['value'] as num).toDouble()).toList();
+        .whereType<Map>()
+        .map((row) => (row['value'] as num).toDouble())
+        .toList();
     return ClipRRect(
       borderRadius: BorderRadius.vertical(bottom: Radius.circular(radius.hero)),
       child: ColoredBox(
         color: colors.primary,
         child: Stack(
           children: [
-            Positioned.fill(child: IgnorePointer(
-              child: RepaintBoundary(child: CustomPaint(painter: _HeroRings(colors.onPrimary))),
-            )),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: RepaintBoundary(
+                  child: CustomPaint(painter: _HeroRings(colors.onPrimary)),
+                ),
+              ),
+            ),
             SafeArea(
               bottom: false,
               child: Padding(
@@ -73,66 +89,141 @@ class DashboardHero extends StatelessWidget {
                               radius: 23,
                               backgroundColor: colors.onPrimary,
                               foregroundColor: colors.primary,
-                              foregroundImage: avatar == null ? null : NetworkImage(avatar!),
-                              onForegroundImageError: avatar == null ? null : (_, _) {},
+                              foregroundImage: avatar == null
+                                  ? null
+                                  : NetworkImage(avatar!),
+                              onForegroundImageError: avatar == null
+                                  ? null
+                                  : (_, _) {},
                               child: Text(
-                                staff.trim().split(RegExp(r'\s+')).take(2)
+                                staff
+                                    .trim()
+                                    .split(RegExp(r'\s+'))
+                                    .take(2)
                                     .where((part) => part.isNotEmpty)
-                                    .map((part) => part.characters.first.toUpperCase()).join(),
-                                style: const TextStyle(fontFamily: zoomHeading, fontWeight: FontWeight.w700),
+                                    .map(
+                                      (part) =>
+                                          part.characters.first.toUpperCase(),
+                                    )
+                                    .join(),
+                                style: const TextStyle(
+                                  fontFamily: zoomHeading,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
                           ),
-                          Expanded(child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'),
-                              Text(staff, maxLines: 1, overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.titleMedium?.copyWith(color: colors.onPrimary)),
-                            ],
-                          )),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  hour < 12
+                                      ? 'Good morning'
+                                      : hour < 18
+                                      ? 'Good afternoon'
+                                      : 'Good evening',
+                                ),
+                                Text(
+                                  staff,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    color: colors.onPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                           if (onTimer != null)
-                            _HeroButton(Icons.timer_outlined, 'Running task timer', onTimer!, tint),
+                            _HeroButton(
+                              Icons.timer_outlined,
+                              'Running task timer',
+                              onTimer!,
+                              tint,
+                            ),
                           _HeroButton(Icons.search, 'Search', onSearch, tint),
-                          _HeroButton(Icons.notifications_outlined, unread > 0 ? 'Notifications, $unread unread' : 'Notifications',
-                            onNotifications, tint, alert: unread > 0 ? palette.coral : null),
+                          _HeroButton(
+                            Icons.notifications_outlined,
+                            unread > 0
+                                ? 'Notifications, $unread unread'
+                                : 'Notifications',
+                            onNotifications,
+                            tint,
+                            alert: unread > 0 ? palette.coral : null,
+                          ),
                         ],
                       ),
-                      Text('Invoice revenue', style: theme.textTheme.titleMedium?.copyWith(color: colors.onPrimary)),
+                      Text(
+                        'Invoice revenue',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: colors.onPrimary,
+                        ),
+                      ),
                       Wrap(
                         spacing: 8,
                         children: [
-                          for (final (key, label) in [('month', 'This month'), ('quarter', 'Quarter'), ('year', 'Year')])
-                            PressScale(child: ChoiceChip(
-                              label: Text(label),
-                              labelStyle: TextStyle(color: key == period ? colors.primary : colors.onPrimary),
-                              side: BorderSide(color: tint),
-                              backgroundColor: tint,
-                              selectedColor: colors.onPrimary,
-                              selected: key == period,
-                              onSelected: (_) => onPeriod(key),
-                            )),
+                          for (final (key, label) in [
+                            ('month', 'This month'),
+                            ('quarter', 'Quarter'),
+                            ('year', 'Year'),
+                          ])
+                            PressScale(
+                              child: ChoiceChip(
+                                label: Text(label),
+                                labelStyle: TextStyle(
+                                  color: key == period
+                                      ? colors.primary
+                                      : colors.onPrimary,
+                                ),
+                                side: BorderSide(color: tint),
+                                backgroundColor: tint,
+                                selectedColor: colors.onPrimary,
+                                selected: key == period,
+                                onSelected: (_) => onPeriod(key),
+                              ),
+                            ),
                         ],
                       ),
                       if (payload == null && pending)
                         const DashboardSkeleton()
                       else if (payload == null) ...[
                         const Text('Could not load invoice revenue.'),
-                        TextButton(onPressed: onRetry, style: TextButton.styleFrom(foregroundColor: colors.onPrimary), child: const Text('Retry')),
+                        TextButton(
+                          onPressed: onRetry,
+                          style: TextButton.styleFrom(
+                            foregroundColor: colors.onPrimary,
+                          ),
+                          child: const Text('Retry'),
+                        ),
                       ] else if (payload?['available'] == false)
-                        const Text('Invoice revenue is unavailable for this account.')
+                        const Text(
+                          'Invoice revenue is unavailable for this account.',
+                        )
                       else if (empty) ...[
                         const Text('No invoices yet'),
                         if (onCreate != null)
                           _HeroLink('Create invoice', onCreate!),
                       ] else if (revenue != null) ...[
-                        CountUpAmount(revenue, currency: currency, locale: locale),
+                        CountUpAmount(
+                          revenue,
+                          currency: currency,
+                          locale: locale,
+                        ),
                         if (change != null)
                           DecoratedBox(
-                            decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(radius.pill)),
+                            decoration: BoxDecoration(
+                              color: tint,
+                              borderRadius: BorderRadius.circular(radius.pill),
+                            ),
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                              child: Text('${change > 0 ? '+' : ''}${NumberFormat.decimalPattern(locale).format(change)}% vs previous period'),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              child: Text(
+                                '${change > 0 ? '+' : ''}${NumberFormat.decimalPattern(locale).format(change)}% vs previous period',
+                              ),
                             ),
                           ),
                         if (points.isNotEmpty)
@@ -173,20 +264,26 @@ class _HeroButton extends StatelessWidget {
               minimumSize: const Size.square(46),
               backgroundColor: fill,
               foregroundColor: colors.onPrimary,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+              ),
             ),
             icon: Icon(icon),
           ),
           if (alert != null)
             PositionedDirectional(
-              end: 9, top: 8,
-              child: IgnorePointer(child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: alert, shape: BoxShape.circle,
-                  border: Border.all(color: colors.primary, width: 2),
+              end: 9,
+              top: 8,
+              child: IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: alert,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: colors.primary, width: 2),
+                  ),
+                  child: const SizedBox.square(dimension: 10),
                 ),
-                child: const SizedBox.square(dimension: 10),
-              )),
+              ),
             ),
         ],
       ),
@@ -202,14 +299,17 @@ class _HeroLink extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return PressScale(child: FilledButton(
-      onPressed: onTap,
-      style: FilledButton.styleFrom(
-        backgroundColor: colors.onPrimary, foregroundColor: colors.primary,
-        minimumSize: const Size(44, 44),
+    return PressScale(
+      child: FilledButton(
+        onPressed: onTap,
+        style: FilledButton.styleFrom(
+          backgroundColor: colors.onPrimary,
+          foregroundColor: colors.primary,
+          minimumSize: const Size(44, 44),
+        ),
+        child: Text('$label →'),
       ),
-      child: Text('$label →'),
-    ));
+    );
   }
 }
 
@@ -219,7 +319,10 @@ class _HeroRings extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = color.withValues(alpha: .22)..strokeWidth = 1.5..style = PaintingStyle.stroke;
+    final paint = Paint()
+      ..color = color.withValues(alpha: .22)
+      ..strokeWidth = 1.5
+      ..style = PaintingStyle.stroke;
     final center = Offset(size.width - 20, 31);
     canvas.drawCircle(center, 95, paint);
     canvas.drawCircle(center, 130, paint);
@@ -238,11 +341,14 @@ class CountUpAmount extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final style = theme.textTheme.displaySmall?.copyWith(
-      color: theme.colorScheme.onPrimary, fontSize: 46,
+      color: theme.colorScheme.onPrimary,
+      fontSize: 46,
     );
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: amount.toDouble()),
-      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 800),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 800),
       curve: Curves.easeOutCubic,
       builder: (context, value, _) => FittedBox(
         fit: BoxFit.scaleDown,
@@ -254,7 +360,12 @@ class CountUpAmount extends StatelessWidget {
 }
 
 class DashboardCard extends StatelessWidget {
-  const DashboardCard({required this.child, this.radius, this.onTap, super.key});
+  const DashboardCard({
+    required this.child,
+    this.radius,
+    this.onTap,
+    super.key,
+  });
   final Widget child;
   final double? radius;
   final VoidCallback? onTap;
@@ -262,10 +373,15 @@ class DashboardCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final border = BorderRadius.circular(radius ?? theme.extension<AppRadius>()!.large);
+    final border = BorderRadius.circular(
+      radius ?? theme.extension<AppRadius>()!.large,
+    );
     return Material(
       color: theme.colorScheme.surface,
-      shape: RoundedRectangleBorder(borderRadius: border, side: BorderSide(color: theme.colorScheme.outline)),
+      shape: RoundedRectangleBorder(
+        borderRadius: border,
+        side: BorderSide(color: theme.colorScheme.outline),
+      ),
       child: InkWell(
         onTap: onTap,
         borderRadius: border,
@@ -276,7 +392,13 @@ class DashboardCard extends StatelessWidget {
 }
 
 class KpiCard extends StatelessWidget {
-  const KpiCard(this.title, this.amount, {required this.onTap, this.overdue = false, super.key});
+  const KpiCard(
+    this.title,
+    this.amount, {
+    required this.onTap,
+    this.overdue = false,
+    super.key,
+  });
   final String title, amount;
   final VoidCallback? onTap;
   final bool overdue;
@@ -287,27 +409,48 @@ class KpiCard extends StatelessWidget {
     final palette = theme.extension<AppColors>()!;
     return SizedBox(
       width: 150,
-      child: PressScale(child: DashboardCard(
-        radius: theme.extension<AppRadius>()!.kpi,
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 4,
-          children: [
-            Text(title, style: TextStyle(color: theme.colorScheme.onSurfaceVariant)),
-            Text(amount, maxLines: 1, overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.titleMedium?.copyWith(
-                color: overdue ? Color.lerp(palette.coral, theme.colorScheme.onSurface, .45) : null,
-              )),
-          ],
+      child: PressScale(
+        child: DashboardCard(
+          radius: theme.extension<AppRadius>()!.kpi,
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 4,
+            children: [
+              Text(
+                title,
+                style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
+              ),
+              Text(
+                amount,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleMedium?.copyWith(
+                  color: overdue
+                      ? Color.lerp(
+                          palette.coral,
+                          theme.colorScheme.onSurface,
+                          .45,
+                        )
+                      : null,
+                ),
+              ),
+            ],
+          ),
         ),
-      )),
+      ),
     );
   }
 }
 
 class QuickActionTile extends StatelessWidget {
-  const QuickActionTile(this.label, this.icon, this.color, this.onTap, {super.key});
+  const QuickActionTile(
+    this.label,
+    this.icon,
+    this.color,
+    this.onTap, {
+    super.key,
+  });
   final String label;
   final IconData icon;
   final Color color;
@@ -322,8 +465,14 @@ class QuickActionTile extends StatelessWidget {
         spacing: 7,
         children: [
           DecoratedBox(
-            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(14)),
-            child: SizedBox.square(dimension: 38, child: Icon(icon, color: zoomInk)),
+            decoration: BoxDecoration(
+              color: color,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: SizedBox.square(
+              dimension: 38,
+              child: Icon(icon, color: zoomInk),
+            ),
           ),
           FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
         ],
@@ -342,12 +491,16 @@ class AgendaRow extends StatelessWidget {
     final theme = Theme.of(context);
     final palette = theme.extension<AppColors>()!;
     final tint = switch (row['resource']) {
-      'tasks' => palette.coral, 'leads' => palette.amber, _ => palette.teal,
+      'tasks' => palette.coral,
+      'leads' => palette.amber,
+      _ => palette.teal,
     };
     final clock = row['time']?.toString().split(':');
-    final time = clock == null || clock.length != 2 ? 'Due' : MaterialLocalizations.of(context).formatTimeOfDay(
-      TimeOfDay(hour: int.parse(clock[0]), minute: int.parse(clock[1])),
-    );
+    final time = clock == null || clock.length != 2
+        ? 'Due'
+        : MaterialLocalizations.of(context).formatTimeOfDay(
+            TimeOfDay(hour: int.parse(clock[0]), minute: int.parse(clock[1])),
+          );
     return InkWell(
       onTap: onTap,
       child: ConstrainedBox(
@@ -355,21 +508,42 @@ class AgendaRow extends StatelessWidget {
         child: Row(
           spacing: 9,
           children: [
-            SizedBox(width: 56, child: Text(time, style: theme.textTheme.bodySmall)),
-            Expanded(child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(row['title']?.toString() ?? '', style: theme.textTheme.titleSmall),
-                if (row['subtitle'] != null)
-                  Text(row['subtitle'].toString(), maxLines: 2, overflow: TextOverflow.ellipsis),
-              ],
-            )),
+            SizedBox(
+              width: 56,
+              child: Text(time, style: theme.textTheme.bodySmall),
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    row['title']?.toString() ?? '',
+                    style: theme.textTheme.titleSmall,
+                  ),
+                  if (row['subtitle'] != null)
+                    Text(
+                      row['subtitle'].toString(),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                ],
+              ),
+            ),
             if (row['tag'] != null)
               DecoratedBox(
-                decoration: BoxDecoration(color: tint, borderRadius: BorderRadius.circular(99)),
+                decoration: BoxDecoration(
+                  color: tint,
+                  borderRadius: BorderRadius.circular(99),
+                ),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  child: Text(row['tag'].toString(), style: const TextStyle(color: zoomInk, fontSize: 11)),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  child: Text(
+                    row['tag'].toString(),
+                    style: const TextStyle(color: zoomInk, fontSize: 11),
+                  ),
                 ),
               ),
           ],
@@ -387,8 +561,12 @@ class SparklineChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     label: 'Net invoice revenue over time',
-    child: SizedBox(height: 86, width: double.infinity,
-      child: RepaintBoundary(child: CustomPaint(painter: _SparklinePainter(points, color))),
+    child: SizedBox(
+      height: 86,
+      width: double.infinity,
+      child: RepaintBoundary(
+        child: CustomPaint(painter: _SparklinePainter(points, color)),
+      ),
     ),
   );
 }
@@ -403,8 +581,14 @@ class _SparklinePainter extends CustomPainter {
     final minimum = points.reduce(math.min), maximum = points.reduce(math.max);
     final path = Path();
     for (final (index, value) in points.indexed) {
-      final x = points.length == 1 ? size.width / 2 : size.width * index / (points.length - 1);
-      final y = minimum == maximum ? size.height / 2 : size.height - 4 - (value - minimum) / (maximum - minimum) * (size.height - 8);
+      final x = points.length == 1
+          ? size.width / 2
+          : size.width * index / (points.length - 1);
+      final y = minimum == maximum
+          ? size.height / 2
+          : size.height -
+                4 -
+                (value - minimum) / (maximum - minimum) * (size.height - 8);
       if (index == 0) {
         path.moveTo(x, y);
       } else {
@@ -412,22 +596,44 @@ class _SparklinePainter extends CustomPainter {
       }
     }
     if (points.length == 1) {
-      canvas.drawCircle(Offset(size.width / 2, size.height / 2), 3, Paint()..color = color);
+      canvas.drawCircle(
+        Offset(size.width / 2, size.height / 2),
+        3,
+        Paint()..color = color,
+      );
       return;
     }
-    canvas.drawPath(Path.from(path)..lineTo(size.width, size.height)..lineTo(0, size.height)..close(),
-      Paint()..color = color.withValues(alpha: .14));
-    canvas.drawPath(path, Paint()..color = color..strokeWidth = 3..style = PaintingStyle.stroke..strokeJoin = StrokeJoin.round);
+    canvas.drawPath(
+      Path.from(path)
+        ..lineTo(size.width, size.height)
+        ..lineTo(0, size.height)
+        ..close(),
+      Paint()..color = color.withValues(alpha: .14),
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..strokeWidth = 3
+        ..style = PaintingStyle.stroke
+        ..strokeJoin = StrokeJoin.round,
+    );
   }
 
   @override
-  bool shouldRepaint(_SparklinePainter oldDelegate) => oldDelegate.points != points || oldDelegate.color != color;
+  bool shouldRepaint(_SparklinePainter oldDelegate) =>
+      oldDelegate.points != points || oldDelegate.color != color;
 }
 
 List<Color> chartColors(BuildContext context) {
   final theme = Theme.of(context);
   final palette = theme.extension<AppColors>()!;
-  return [theme.colorScheme.primary, palette.amber, palette.coral, palette.teal];
+  return [
+    theme.colorScheme.primary,
+    palette.amber,
+    palette.coral,
+    palette.teal,
+  ];
 }
 
 class StackedBar extends StatelessWidget {
@@ -437,15 +643,24 @@ class StackedBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = chartColors(context);
-    return RepaintBoundary(child: ClipRRect(
-      borderRadius: BorderRadius.circular(99),
-      child: SizedBox(height: 12, child: Row(
-        children: [
-          for (final (index, count) in counts.indexed)
-            if (count > 0) Expanded(flex: count, child: ColoredBox(color: colors[index % colors.length])),
-        ],
-      )),
-    ));
+    return RepaintBoundary(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(99),
+        child: SizedBox(
+          height: 12,
+          child: Row(
+            children: [
+              for (final (index, count) in counts.indexed)
+                if (count > 0)
+                  Expanded(
+                    flex: count,
+                    child: ColoredBox(color: colors[index % colors.length]),
+                  ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -462,8 +677,17 @@ class DonutChart extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          RepaintBoundary(child: CustomPaint(painter: _DonutPainter(counts, chartColors(context), total))),
-          Center(child: Text(NumberFormat.decimalPattern(locale).format(total), style: Theme.of(context).textTheme.titleMedium)),
+          RepaintBoundary(
+            child: CustomPaint(
+              painter: _DonutPainter(counts, chartColors(context), total),
+            ),
+          ),
+          Center(
+            child: Text(
+              NumberFormat.decimalPattern(locale).format(total),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
         ],
       ),
     );
@@ -479,22 +703,38 @@ class _DonutPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (total == 0) return;
-    final arc = Rect.fromCircle(center: size.center(Offset.zero), radius: (size.width - 14) / 2);
+    final arc = Rect.fromCircle(
+      center: size.center(Offset.zero),
+      radius: (size.width - 14) / 2,
+    );
     var start = -math.pi / 2;
     for (final (i, count) in counts.indexed) {
       final sweep = 2 * math.pi * count / total;
-      canvas.drawArc(arc, start, sweep, false,
-        Paint()..color = colors[i % colors.length]..style = PaintingStyle.stroke..strokeWidth = 14);
+      canvas.drawArc(
+        arc,
+        start,
+        sweep,
+        false,
+        Paint()
+          ..color = colors[i % colors.length]
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 14,
+      );
       start += sweep;
     }
   }
 
   @override
-  bool shouldRepaint(_DonutPainter oldDelegate) => oldDelegate.counts != counts || oldDelegate.colors != colors;
+  bool shouldRepaint(_DonutPainter oldDelegate) =>
+      oldDelegate.counts != counts || oldDelegate.colors != colors;
 }
 
 class StaggeredEntrance extends StatelessWidget {
-  const StaggeredEntrance({required this.index, required this.child, super.key});
+  const StaggeredEntrance({
+    required this.index,
+    required this.child,
+    super.key,
+  });
   final int index;
   final Widget child;
 
@@ -507,8 +747,18 @@ class StaggeredEntrance extends StatelessWidget {
       duration: Duration(milliseconds: length),
       child: child,
       builder: (context, value, child) {
-        final tick = Interval(delay / length, 1, curve: Curves.easeOutCubic).transform(value);
-        return Opacity(opacity: tick, child: Transform.translate(offset: Offset(0, 16 * (1 - tick)), child: child));
+        final tick = Interval(
+          delay / length,
+          1,
+          curve: Curves.easeOutCubic,
+        ).transform(value);
+        return Opacity(
+          opacity: tick,
+          child: Transform.translate(
+            offset: Offset(0, 16 * (1 - tick)),
+            child: child,
+          ),
+        );
       },
     );
   }
@@ -520,23 +770,29 @@ class DashboardSkeleton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Semantics(label: 'Loading dashboard', child: TweenAnimationBuilder<double>(
-      tween: Tween(begin: .35, end: 1),
-      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 650),
-      builder: (context, progress, _) => Column(
-        spacing: 8,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final width in [112.0, 158.0, 208.0])
-            Container(
-              height: 11, width: width,
-              decoration: BoxDecoration(
-                color: colors.outline.withValues(alpha: progress),
-                borderRadius: BorderRadius.circular(8),
+    return Semantics(
+      label: 'Loading dashboard',
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(begin: .35, end: 1),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 650),
+        builder: (context, progress, _) => Column(
+          spacing: 8,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final width in [112.0, 158.0, 208.0])
+              Container(
+                height: 11,
+                width: width,
+                decoration: BoxDecoration(
+                  color: colors.outline.withValues(alpha: progress),
+                  borderRadius: BorderRadius.circular(8),
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
-    ));
+    );
   }
 }

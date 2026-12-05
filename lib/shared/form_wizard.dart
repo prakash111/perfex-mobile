@@ -46,7 +46,8 @@ class FormWizard extends StatelessWidget {
                 ? null
                 : (details) {
                     final velocity = details.primaryVelocity ?? 0;
-                    final forward = Directionality.of(context) == TextDirection.ltr
+                    final forward =
+                        Directionality.of(context) == TextDirection.ltr
                         ? velocity < -175
                         : velocity > 175;
                     if (forward) {
@@ -58,11 +59,16 @@ class FormWizard extends StatelessWidget {
             child: TweenAnimationBuilder<double>(
               key: ValueKey(index),
               tween: Tween(begin: reduced ? 1 : 0, end: 1),
-              duration: reduced ? Duration.zero : const Duration(milliseconds: 230),
+              duration: reduced
+                  ? Duration.zero
+                  : const Duration(milliseconds: 230),
               curve: Curves.easeOutCubic,
               builder: (context, value, child) => Opacity(
                 opacity: value,
-                child: Transform.translate(offset: Offset(14 * (1 - value), 0), child: child),
+                child: Transform.translate(
+                  offset: Offset(14 * (1 - value), 0),
+                  child: child,
+                ),
               ),
               child: child,
             ),

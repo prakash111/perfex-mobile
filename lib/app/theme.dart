@@ -178,7 +178,12 @@ ThemeData appTheme(Color seed, Brightness brightness) {
         color: text,
       ),
     ),
-    extensions: [const AppSpacing(), const AppRadius(), AppColors(dark: dark), const AppMotion()],
+    extensions: [
+      const AppSpacing(),
+      const AppRadius(),
+      AppColors(dark: dark),
+      const AppMotion(),
+    ],
     inputDecorationTheme: InputDecorationThemeData(
       filled: true,
       fillColor: fill,

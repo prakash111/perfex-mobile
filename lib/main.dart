@@ -158,29 +158,38 @@ class _MobileAppState extends ConsumerState<MobileApp> {
         path: '/resources/:resource/:id',
         pageBuilder: (c, s) => SoftPushRoute(
           key: s.pageKey,
-          child: EdgeBack(child: Workspace(
-            session: session,
-            section: s.pathParameters['resource'],
-            record: s.pathParameters['id'],
-          )),
+          child: EdgeBack(
+            child: Workspace(
+              session: session,
+              section: s.pathParameters['resource'],
+              record: s.pathParameters['id'],
+            ),
+          ),
         ),
       ),
       GoRoute(
         path: '/report/:id',
         pageBuilder: (c, s) => SoftPushRoute(
           key: s.pageKey,
-          child: EdgeBack(child: Workspace(
-            session: session,
-            section: 'report',
-            record: s.pathParameters['id'],
-          )),
+          child: EdgeBack(
+            child: Workspace(
+              session: session,
+              section: 'report',
+              record: s.pathParameters['id'],
+            ),
+          ),
         ),
       ),
       GoRoute(
         path: '/:section',
         pageBuilder: (c, s) => SoftPushRoute(
           key: s.pageKey,
-          child: EdgeBack(child: Workspace(session: session, section: s.pathParameters['section'])),
+          child: EdgeBack(
+            child: Workspace(
+              session: session,
+              section: s.pathParameters['section'],
+            ),
+          ),
         ),
       ),
     ],

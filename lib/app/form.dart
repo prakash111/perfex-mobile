@@ -177,7 +177,7 @@ class _FormState extends State<RecordForm> {
             .map((path) => fieldAnchors[path]?.currentContext)
             .whereType<BuildContext>()
             .firstOrNull;
-        void find( Element element) {
+        void find(Element element) {
           if (target != null) return;
           if (element is StatefulElement &&
               element.state is FormFieldState &&
@@ -187,6 +187,7 @@ class _FormState extends State<RecordForm> {
             element.visitChildElements(find);
           }
         }
+
         root?.visitChildElements(find);
         if (target != null) {
           unawaited(Scrollable.ensureVisible(target!, alignment: .16));
@@ -284,9 +285,9 @@ class _FormState extends State<RecordForm> {
         final recipients = await invoiceRecipients(id);
         if (recipients != null) {
           await session.call(
-          'flutter/v1/invoices/${Uri.encodeComponent(id)}/send',
-          method: 'POST',
-          data: {'recipients': recipients, 'attach_pdf': true},
+            'flutter/v1/invoices/${Uri.encodeComponent(id)}/send',
+            method: 'POST',
+            data: {'recipients': recipients, 'attach_pdf': true},
           );
         }
       }
@@ -312,11 +313,15 @@ class _FormState extends State<RecordForm> {
   }
 
   Future<List<String>?> invoiceRecipients(String id) async {
-    final response = await session.call(
-      'flutter/v1/invoices/${Uri.encodeComponent(id)}/recipients',
-    ) as Json;
+    final response =
+        await session.call(
+              'flutter/v1/invoices/${Uri.encodeComponent(id)}/recipients',
+            )
+            as Json;
     if (!mounted) return null;
-    final rows = (response['recipients'] as List? ?? []).whereType<Json>().toList();
+    final rows = (response['recipients'] as List? ?? [])
+        .whereType<Json>()
+        .toList();
     if (rows.isEmpty) {
       toast(context, 'Invoice saved. The customer has no billing email.');
       return null;
@@ -350,9 +355,14 @@ class _FormState extends State<RecordForm> {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(context), child: const Text('Keep invoice')),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Keep invoice'),
+            ),
             FilledButton(
-              onPressed: selected.isEmpty ? null : () => Navigator.pop(context, selected.toList()),
+              onPressed: selected.isEmpty
+                  ? null
+                  : () => Navigator.pop(context, selected.toList()),
               child: const Text('Send invoice'),
             ),
           ],
@@ -363,7 +373,8 @@ class _FormState extends State<RecordForm> {
 
   Future<void> insertTerms() async {
     try {
-      final reply = await session.call('flutter/v1/invoice-form-options') as Json;
+      final reply =
+          await session.call('flutter/v1/invoice-form-options') as Json;
       if (!mounted) return;
       if (reply['terms'] case final String terms when terms.isNotEmpty) {
         values['terms'] = terms;
@@ -392,18 +403,23 @@ class _FormState extends State<RecordForm> {
     if (mounted) finish(Json.from(values));
   }
 
-  Widget repeatedField(Json schema, List<dynamic> items, int index, ValueChanged<dynamic> change, String path) =>
-      field(
-        schema['items'],
-        items[index],
-        (value) {
-          items[index] = value;
-          change(items);
-        },
-        '$path.$index',
-        {},
-        [],
-      );
+  Widget repeatedField(
+    Json schema,
+    List<dynamic> items,
+    int index,
+    ValueChanged<dynamic> change,
+    String path,
+  ) => field(
+    schema['items'],
+    items[index],
+    (value) {
+      items[index] = value;
+      change(items);
+    },
+    '$path.$index',
+    {},
+    [],
+  );
 
   Widget field(
     Json f,
@@ -430,7 +446,9 @@ class _FormState extends State<RecordForm> {
         f['required'] == true && (v == null || v == '') ? 'Required' : null;
     Widget result;
     final itemsSchema = f['items'] as Json?;
-    final itemChoices = (itemsSchema?['options'] as List? ?? []).whereType<Json>().toList();
+    final itemChoices = (itemsSchema?['options'] as List? ?? [])
+        .whereType<Json>()
+        .toList();
     final chips = itemChoices.isEmpty ? choices : itemChoices;
     final format = f['format'];
     if (f['attribute'] == 'tags') {
@@ -547,7 +565,9 @@ class _FormState extends State<RecordForm> {
           ],
         ),
       );
-    } else if (f['type'] == 'list' && itemsSchema?['type'] == 'select' && chips.isNotEmpty) {
+    } else if (f['type'] == 'list' &&
+        itemsSchema?['type'] == 'select' &&
+        chips.isNotEmpty) {
       final chosen = (value as List? ?? []).map(optionValue).toSet();
       result = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -643,7 +663,11 @@ class _FormState extends State<RecordForm> {
                             change(items);
                           },
                     icon: const Icon(Icons.add, size: 18),
-                    label: Text(['line_items', 'items'].contains(f['attribute']) ? 'Add item' : 'Add'),
+                    label: Text(
+                      ['line_items', 'items'].contains(f['attribute'])
+                          ? 'Add item'
+                          : 'Add',
+                    ),
                   ),
                 ],
               ),
@@ -670,13 +694,17 @@ class _FormState extends State<RecordForm> {
                 if (['line_items', 'items'].contains(f['attribute']))
                   Dismissible(
                     key: ValueKey('$path.$i.$revision'),
-                    direction: items.length > min ? DismissDirection.endToStart : DismissDirection.none,
+                    direction: items.length > min
+                        ? DismissDirection.endToStart
+                        : DismissDirection.none,
                     onDismissed: (_) {
                       items.removeAt(i);
                       revision++;
                       change(items);
                     },
-                    child: Surface(child: repeatedField(f, items, i, change, path)),
+                    child: Surface(
+                      child: repeatedField(f, items, i, change, path),
+                    ),
                   )
                 else
                   repeatedField(f, items, i, change, path),
@@ -690,9 +718,16 @@ class _FormState extends State<RecordForm> {
       result = TextFormField(
         initialValue: value is Map ? jsonEncode(value) : value?.toString(),
         decoration: decoration.copyWith(
-          prefixText: numeric && (
-            format == 'money' || ['amount', 'value', 'unit_price'].contains(f['attribute'])
-          ) ? '${NumberFormat.simpleCurrency(name: (optionValue(values['currency']) ?? session.bootstrap['currency'] ?? 'USD').toString()).currencySymbol} ' : null,
+          prefixText:
+              numeric &&
+                  (format == 'money' ||
+                      [
+                        'amount',
+                        'value',
+                        'unit_price',
+                      ].contains(f['attribute']))
+              ? '${NumberFormat.simpleCurrency(name: (optionValue(values['currency']) ?? session.bootstrap['currency'] ?? 'USD').toString()).currencySymbol} '
+              : null,
         ),
         maxLines: type == 'text' ? 3 : 1,
         keyboardType: numeric
@@ -744,7 +779,10 @@ class _FormState extends State<RecordForm> {
     return Padding(
       key: fieldAnchors.putIfAbsent(path, GlobalKey.new),
       padding: const EdgeInsets.symmetric(vertical: 6),
-      child: KeyedSubtree(key: ValueKey('$path/$parent/$revision'), child: result),
+      child: KeyedSubtree(
+        key: ValueKey('$path/$parent/$revision'),
+        child: result,
+      ),
     );
   }
 
@@ -921,13 +959,30 @@ class _FormState extends State<RecordForm> {
         .where((field) => field['read_only'] != true)
         .toList();
     if (invoice) {
-      final customer = <Json>[], items = <Json>[], details = <Json>[], notes = <Json>[];
+      final customer = <Json>[],
+          items = <Json>[],
+          details = <Json>[],
+          notes = <Json>[];
       for (final field in writable) {
         final key = field['attribute'].toString();
-        if (['items', 'line_items', 'tax_type', 'discount_type'].contains(key)) {
+        if ([
+          'items',
+          'line_items',
+          'tax_type',
+          'discount_type',
+        ].contains(key)) {
           items.add(field);
-        } else if (key.startsWith('bill') || key.startsWith('linked') || key == 'payment_terms' ||
-            ['customer', 'currency', 'party', 'contact_id', 'company_id'].contains(key) || address(field)) {
+        } else if (key.startsWith('bill') ||
+            key.startsWith('linked') ||
+            key == 'payment_terms' ||
+            [
+              'customer',
+              'currency',
+              'party',
+              'contact_id',
+              'company_id',
+            ].contains(key) ||
+            address(field)) {
           customer.add(field);
         } else if (['notes', 'customer_notes', 'terms'].contains(key)) {
           notes.add(field);
@@ -942,16 +997,30 @@ class _FormState extends State<RecordForm> {
         ('Notes and review', notes),
       ];
     }
-    bool repeats(Json field) => field['type'] == 'list' &&
+    bool repeats(Json field) =>
+        field['type'] == 'list' &&
         (field['items']?['type'] == 'object' || childrenOf(field).any(repeats));
     if (writable.length <= 6 && !writable.any(repeats)) {
       return [('Details', writable)];
     }
     if (contact) {
       final addresses = writable.where(address).toList();
-      final extras = writable.where((field) => ['locale', 'companies', 'tags'].contains(field['attribute'])).toList();
+      final extras = writable
+          .where(
+            (field) =>
+                ['locale', 'companies', 'tags'].contains(field['attribute']),
+          )
+          .toList();
       return [
-        ('Contact', writable.where((field) => !addresses.contains(field) && !extras.contains(field)).toList()),
+        (
+          'Contact',
+          writable
+              .where(
+                (field) =>
+                    !addresses.contains(field) && !extras.contains(field),
+              )
+              .toList(),
+        ),
         if (addresses.isNotEmpty) ('Address', addresses),
         if (extras.isNotEmpty) ('Additional details', extras),
       ];
@@ -1092,7 +1161,8 @@ class _FormState extends State<RecordForm> {
         ...group(tail, values, changed, '', scope: widget.fields),
       ];
     }
-    final optional = creating && !contact && !invoice && sections[index].$1 != 'Address'
+    final optional =
+        creating && !contact && !invoice && sections[index].$1 != 'Address'
         ? active
               .where((field) => address(field) && field['required'] != true)
               .toList()
@@ -1162,20 +1232,36 @@ class _FormState extends State<RecordForm> {
     }
     if (invoice && index == sections.length - 1) {
       if (section.any((field) => field['attribute'] == 'terms')) {
-        result.add(TextButton(onPressed: insertTerms, child: const Text('Insert saved terms')));
+        result.add(
+          TextButton(
+            onPressed: insertTerms,
+            child: const Text('Insert saved terms'),
+          ),
+        );
       }
-      result.add(Surface(child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 6,
-        children: [
-          Text('Review invoice', style: Theme.of(context).textTheme.titleMedium),
-          for (final key in ['invoice_date', 'due_date'])
-            if (values[key] is String)
-              Text('${pretty(key)} · ${formatRecordDate(values[key] as String, false, null)}'),
-          Text('${(values['line_items'] as List? ?? values['items'] as List? ?? []).length} items'),
-          invoiceTotal(context),
-        ],
-      )));
+      result.add(
+        Surface(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 6,
+            children: [
+              Text(
+                'Review invoice',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              for (final key in ['invoice_date', 'due_date'])
+                if (values[key] is String)
+                  Text(
+                    '${pretty(key)} · ${formatRecordDate(values[key] as String, false, null)}',
+                  ),
+              Text(
+                '${(values['line_items'] as List? ?? values['items'] as List? ?? []).length} items',
+              ),
+              invoiceTotal(context),
+            ],
+          ),
+        ),
+      );
     }
     if (result.isEmpty) {
       result.add(const Text('No additional fields for these selections.'));
@@ -1226,10 +1312,17 @@ class _FormState extends State<RecordForm> {
       taxesTotal += taxTotal;
       total += net + taxTotal;
     }
-    final currency = (optionValue(values['currency']) ?? session.bootstrap['currency'])?.toString();
+    final currency =
+        (optionValue(values['currency']) ?? session.bootstrap['currency'])
+            ?.toString();
     final formatter = currency == null
         ? NumberFormat.decimalPattern()
-        : NumberFormat.simpleCurrency(name: currency, locale: currency == 'INR' ? 'en_IN' : session.bootstrap['locale']?.toString());
+        : NumberFormat.simpleCurrency(
+            name: currency,
+            locale: currency == 'INR'
+                ? 'en_IN'
+                : session.bootstrap['locale']?.toString(),
+          );
     return Column(
       children: [
         for (final (label, value) in [
@@ -1238,10 +1331,12 @@ class _FormState extends State<RecordForm> {
           ('Tax', taxesTotal),
           (groupTax ? 'Total before tax group' : 'Estimated total', total),
         ])
-          Row(children: [
-            Expanded(child: Text(label)),
-            Text(formatter.format(value)),
-          ]),
+          Row(
+            children: [
+              Expanded(child: Text(label)),
+              Text(formatter.format(value)),
+            ],
+          ),
       ],
     );
   }
@@ -1273,91 +1368,102 @@ class _FormState extends State<RecordForm> {
           onBack: busy || step == 0 ? null : () => showStep(step - 1),
           onNext: step + 1 == sections.length ? null : nextStep,
           child: SingleChildScrollView(
-                controller: scroll,
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    for (final (index, section) in sections.indexed)
-                      Offstage(
-                        offstage: index != step,
-                        child: ExcludeFocus(
-                          excluding: index != step || busy,
-                          child: AbsorbPointer(
-                            absorbing: busy,
-                            child: Form(
-                              key: forms[index],
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                spacing: 4,
-                                children: formLayout(section.$2, index),
-                              ),
-                            ),
+            controller: scroll,
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              children: [
+                for (final (index, section) in sections.indexed)
+                  Offstage(
+                    offstage: index != step,
+                    child: ExcludeFocus(
+                      excluding: index != step || busy,
+                      child: AbsorbPointer(
+                        absorbing: busy,
+                        child: Form(
+                          key: forms[index],
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 4,
+                            children: formLayout(section.$2, index),
                           ),
                         ),
                       ),
-                  ],
-                ),
-              ),
-          actions: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-              child: Surface(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 8,
-                  children: [
-                    if (invoice && step == 2) invoiceTotal(context),
-                    if (draftFailed)
-                      Text(
-                        'Couldn’t save the draft on this device.',
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                    Row(
-                      spacing: 8,
-                      children: [
-                        OutlinedButton(
-                          onPressed: busy ? null : step > 0
-                              ? () => showStep(step - 1)
-                              : () => unawaited(leave()),
-                          child: Text(step > 0 ? 'Back' : 'Cancel'),
-                        ),
-                        if (step + 1 == sections.length && sections.length > 1)
-                          OutlinedButton(
-                            onPressed: busy ? null : () async {
-                              final saved = await writeDraft();
-                              if (context.mounted) {
-                                toast(context, saved ? 'Draft saved on this device.' : 'Draft storage is unavailable.');
-                              }
-                            },
-                            child: const Text('Save draft'),
-                          ),
-                        Expanded(
-                          child: GradientButton(
-                            step + 1 < sections.length
-                                ? 'Next'
-                                : 'Save',
-                            () {
-                              if (step + 1 == sections.length) {
-                                unawaited(save());
-                              } else {
-                                nextStep();
-                              }
-                            },
-                            busy: busy,
-                          ),
-                        ),
-                      ],
                     ),
-                    if (invoice && step + 1 == sections.length && session.feature('invoice_actions'))
-                      OutlinedButton(
-                        onPressed: busy ? null : () => unawaited(save(send: true)),
-                        child: const Text('Save and send'),
+                  ),
+              ],
+            ),
+          ),
+          actions: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: Surface(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 8,
+                children: [
+                  if (invoice && step == 2) invoiceTotal(context),
+                  if (draftFailed)
+                    Text(
+                      'Couldn’t save the draft on this device.',
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
                       ),
-                  ],
-                ),
+                    ),
+                  Row(
+                    spacing: 8,
+                    children: [
+                      OutlinedButton(
+                        onPressed: busy
+                            ? null
+                            : step > 0
+                            ? () => showStep(step - 1)
+                            : () => unawaited(leave()),
+                        child: Text(step > 0 ? 'Back' : 'Cancel'),
+                      ),
+                      if (step + 1 == sections.length && sections.length > 1)
+                        OutlinedButton(
+                          onPressed: busy
+                              ? null
+                              : () async {
+                                  final saved = await writeDraft();
+                                  if (context.mounted) {
+                                    toast(
+                                      context,
+                                      saved
+                                          ? 'Draft saved on this device.'
+                                          : 'Draft storage is unavailable.',
+                                    );
+                                  }
+                                },
+                          child: const Text('Save draft'),
+                        ),
+                      Expanded(
+                        child: GradientButton(
+                          step + 1 < sections.length ? 'Next' : 'Save',
+                          () {
+                            if (step + 1 == sections.length) {
+                              unawaited(save());
+                            } else {
+                              nextStep();
+                            }
+                          },
+                          busy: busy,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (invoice &&
+                      step + 1 == sections.length &&
+                      session.feature('invoice_actions'))
+                    OutlinedButton(
+                      onPressed: busy
+                          ? null
+                          : () => unawaited(save(send: true)),
+                      child: const Text('Save and send'),
+                    ),
+                ],
               ),
             ),
+          ),
         ),
       ),
     ),

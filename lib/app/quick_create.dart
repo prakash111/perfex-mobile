@@ -10,7 +10,9 @@ class QuickCreateSheet extends StatelessWidget {
   final String label;
 
   static Future<Object?> show(
-    BuildContext context, GenericResourceRepository repo, List<Json> fields,
+    BuildContext context,
+    GenericResourceRepository repo,
+    List<Json> fields,
     String label,
   ) async {
     final focused = FocusManager.instance.primaryFocus;
@@ -22,10 +24,12 @@ class QuickCreateSheet extends StatelessWidget {
       useSafeArea: true,
       showDragHandle: true,
       barrierColor: Theme.of(context).colorScheme.scrim.withValues(alpha: .62),
-      sheetAnimationStyle: reduced ? AnimationStyle.noAnimation : const AnimationStyle(
-        duration: Duration(milliseconds: 550),
-        reverseDuration: Duration(milliseconds: 350),
-      ),
+      sheetAnimationStyle: reduced
+          ? AnimationStyle.noAnimation
+          : const AnimationStyle(
+              duration: Duration(milliseconds: 550),
+              reverseDuration: Duration(milliseconds: 350),
+            ),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
       ),
