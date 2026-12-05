@@ -390,7 +390,8 @@ class _FormState extends State<RecordForm> {
             .whereType<Map>();
     final items = [
       for (final row in rows)
-        if (number(row['quantity']) != null && number(row['unit_price']) != null)
+        if (number(row['quantity']) != null &&
+            number(row['unit_price']) != null)
           {
             'quantity': number(row['quantity']),
             'unit_price': number(row['unit_price']),
@@ -398,7 +399,8 @@ class _FormState extends State<RecordForm> {
             'discount_value': number(row['discount_value']),
             'tax_group_id': optionValue(row['tax_group_id']),
             'taxes': [
-              for (final tax in (row['taxes'] as List? ?? const []).whereType<Map>())
+              for (final tax
+                  in (row['taxes'] as List? ?? const []).whereType<Map>())
                 if (tax['name'] is String && number(tax['rate']) != null)
                   {
                     'name': tax['name'],
@@ -412,7 +414,8 @@ class _FormState extends State<RecordForm> {
           },
     ];
     final payload = <String, dynamic>{
-      'currency': optionValue(values['currency']) ?? session.bootstrap['currency'],
+      'currency':
+          optionValue(values['currency']) ?? session.bootstrap['currency'],
       'tax_type': optionValue(values['tax_type']),
       'discount_type': optionValue(values['discount_type']),
       'items': items,
@@ -427,10 +430,17 @@ class _FormState extends State<RecordForm> {
 
     totalsTimer = Timer(const Duration(milliseconds: 500), () async {
       try {
-        final result = await session.call(
-          'flutter/v1/invoice-totals', method: 'POST', data: payload,
-        ) as Json;
-        if (!mounted || request != totalsRequestVersion || session.epoch != epoch) return;
+        final result =
+            await session.call(
+                  'flutter/v1/invoice-totals',
+                  method: 'POST',
+                  data: payload,
+                )
+                as Json;
+        if (!mounted ||
+            request != totalsRequestVersion ||
+            session.epoch != epoch)
+          return;
         setState(() => confirmedTotals = result);
       } catch (_) {
         // The local estimate remains visible if the preview request fails.
@@ -440,12 +450,16 @@ class _FormState extends State<RecordForm> {
 
   Future<void> loadInvoiceOptions() async {
     try {
-      final data = await session.call('flutter/v1/invoice-form-options') as Json;
+      final data =
+          await session.call('flutter/v1/invoice-form-options') as Json;
       if (!mounted) return;
       setState(() {
         invoiceOptions = data;
-        for (final group in (data['tax_groups'] as List? ?? []).whereType<Json>()) {
-          groupTaxes[group['id'].toString()] = (group['taxes'] as List? ?? []).whereType<Map>().toList();
+        for (final group
+            in (data['tax_groups'] as List? ?? []).whereType<Json>()) {
+          groupTaxes[group['id'].toString()] = (group['taxes'] as List? ?? [])
+              .whereType<Map>()
+              .toList();
         }
       });
     } catch (_) {
@@ -461,7 +475,12 @@ class _FormState extends State<RecordForm> {
       revision++;
       changed();
     } else {
-      toast(context, invoiceOptions.isEmpty ? 'Could not load saved invoice terms.' : 'No invoice terms template is configured.');
+      toast(
+        context,
+        invoiceOptions.isEmpty
+            ? 'Could not load saved invoice terms.'
+            : 'No invoice terms template is configured.',
+      );
     }
   }
 
@@ -1139,8 +1158,13 @@ class _FormState extends State<RecordForm> {
       ];
     }
     final named = <String, List<Json>>{
-      'Basics': [], 'Contact': [], 'Address': [], 'Pipeline': [],
-      'Dates and settings': [], 'Items': [], 'Notes': [],
+      'Basics': [],
+      'Contact': [],
+      'Address': [],
+      'Pipeline': [],
+      'Dates and settings': [],
+      'Items': [],
+      'Notes': [],
     };
     for (final field in writable) {
       final key = field['attribute'].toString();
@@ -1149,11 +1173,32 @@ class _FormState extends State<RecordForm> {
           ? 'Address'
           : repeats(field)
           ? 'Items'
-          : ['email', 'phone', 'company', 'contact', 'company_id', 'contact_id'].contains(key)
+          : [
+              'email',
+              'phone',
+              'company',
+              'contact',
+              'company_id',
+              'contact_id',
+            ].contains(key)
           ? 'Contact'
-          : ['status', 'status_id', 'stage', 'stage_id', 'pipeline_id', 'source', 'probability'].contains(key)
+          : [
+              'status',
+              'status_id',
+              'stage',
+              'stage_id',
+              'pipeline_id',
+              'source',
+              'probability',
+            ].contains(key)
           ? 'Pipeline'
-          : ['date', 'datetime'].contains(type) || ['priority', 'assignees', 'project_id', 'due_date'].contains(key)
+          : ['date', 'datetime'].contains(type) ||
+                [
+                  'priority',
+                  'assignees',
+                  'project_id',
+                  'due_date',
+                ].contains(key)
           ? 'Dates and settings'
           : ['note', 'notes', 'terms'].contains(key)
           ? 'Notes'
@@ -1163,8 +1208,10 @@ class _FormState extends State<RecordForm> {
     return [
       for (final entry in named.entries)
         for (var start = 0; start < entry.value.length; start += 6)
-          (start == 0 ? entry.key : '${entry.key} continued',
-            entry.value.skip(start).take(6).toList()),
+          (
+            start == 0 ? entry.key : '${entry.key} continued',
+            entry.value.skip(start).take(6).toList(),
+          ),
     ];
   }
 
@@ -1335,8 +1382,10 @@ class _FormState extends State<RecordForm> {
                 'Review invoice',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
-              if ((values['billing_name'] ?? values['customer'] ??
-                  (values['billing_party'] as Map?)?['id']) case final Object customer)
+              if ((values['billing_name'] ??
+                      values['customer'] ??
+                      (values['billing_party'] as Map?)?['id'])
+                  case final Object customer)
                 Text('Customer · ${optionLabel(customer)}'),
               for (final key in ['invoice_date', 'due_date'])
                 if (values[key] is String)
@@ -1380,13 +1429,15 @@ class _FormState extends State<RecordForm> {
       var taxTotal = 0.0;
       if (!['tax_inclusive', 'no_tax'].contains(values['tax_type'])) {
         final base = values['discount_type'] == 'after_tax' ? subtotal : net;
-        final explicit =
-            (line['taxes'] as List? ?? const []).whereType<Map>().toList();
+        final explicit = (line['taxes'] as List? ?? const [])
+            .whereType<Map>()
+            .toList();
         final groupId = optionValue(line['tax_group_id'])?.toString();
         final selectedGroup = groupTaxes[groupId];
         final taxes = explicit.isEmpty ? [...?selectedGroup] : explicit;
         taxes.sort((a, b) => number(a['order']).compareTo(number(b['order'])));
-        groupTax |= explicit.isEmpty && groupId != null && selectedGroup == null;
+        groupTax |=
+            explicit.isEmpty && groupId != null && selectedGroup == null;
         for (final tax in taxes) {
           if (tax['role'] == 'withheld') continue;
           final rate = number(tax['rate']);
@@ -1422,8 +1473,14 @@ class _FormState extends State<RecordForm> {
           ('Tax', preview?['tax_total'] as num? ?? taxesTotal),
           if ((preview?['withholding_total'] as num? ?? 0) > 0)
             ('Withheld tax', preview!['withholding_total'] as num),
-          (preview != null ? 'Total' : groupTax ? 'Total before tax group' : 'Estimated total',
-            preview?['total'] as num? ?? total),
+          (
+            preview != null
+                ? 'Total'
+                : groupTax
+                ? 'Total before tax group'
+                : 'Estimated total',
+            preview?['total'] as num? ?? total,
+          ),
         ])
           Row(
             children: [
