@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
-import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -252,7 +251,7 @@ class _InvoiceActionsState extends State<InvoiceActions> {
   }) => run(() async {
     final result = await session.call(
       source,
-      query: {if (language != null) 'locale': language},
+      query: language == null ? null : {'locale': language},
       options: Options(responseType: ResponseType.bytes),
     );
     if (!mounted) return;
@@ -548,8 +547,9 @@ class _InvoiceActionsState extends State<InvoiceActions> {
       return;
     }
     if (action == 'delete' &&
-        (!await confirm('Delete this attachment?') || !mounted))
+        (!await confirm('Delete this attachment?') || !mounted)) {
       return;
+    }
     await run(
       () async {
         await session.call(
@@ -617,8 +617,10 @@ class _InvoiceActionsState extends State<InvoiceActions> {
       await editNote(row);
       return;
     }
-    if (action == 'delete' && (!await confirm('Delete this note?') || !mounted))
+    if (action == 'delete' &&
+        (!await confirm('Delete this note?') || !mounted)) {
       return;
+    }
     await run(() async {
       await session.call(
         '$path/notes/${row['id']}',
