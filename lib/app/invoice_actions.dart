@@ -212,7 +212,10 @@ class _InvoiceActionsState extends State<InvoiceActions> {
 
   String? pendingRequest, pendingPayload;
 
-  Future<void> recordPayment(Json data, {String action = 'record-payment'}) async {
+  Future<void> recordPayment(
+    Json data, {
+    String action = 'record-payment',
+  }) async {
     final cacheKey = '$path/$action/submission';
     final payload = jsonEncode([action, data]);
     final cache = session.cache;
@@ -286,9 +289,9 @@ class _InvoiceActionsState extends State<InvoiceActions> {
       context,
       title: 'Apply credit note',
       allowClear: false,
-      load: (term) async => _rows(details?['credit_notes'])
-          .where((row) => matchesOption(row, term))
-          .toList(),
+      load: (term) async => _rows(
+        details?['credit_notes'],
+      ).where((row) => matchesOption(row, term)).toList(),
     );
     if (!mounted || credit == null) return;
     await run(() async {
@@ -645,7 +648,10 @@ class _InvoiceActionsState extends State<InvoiceActions> {
       if (_allowed(details, 'copy'))
         ('Copy invoice', () => execute('copy', 'Invoice copied')),
       if (_allowed(details, 'copy-to-credit'))
-        ('Create credit note', () => execute('copy-to-credit', 'Draft credit note created')),
+        (
+          'Create credit note',
+          () => execute('copy-to-credit', 'Draft credit note created'),
+        ),
       if (_rows(details?['credit_notes']).isNotEmpty)
         ('Apply credit note', applyCredit),
       if (_allowed(details, 'pdf')) ...[
@@ -665,7 +671,10 @@ class _InvoiceActionsState extends State<InvoiceActions> {
         ('Copy public link', () => publicLink(copy: true)),
       ],
       if (_allowed(details, 'refresh-rate'))
-        ('Refresh exchange rate', () => execute('refresh-rate', 'Exchange rate updated')),
+        (
+          'Refresh exchange rate',
+          () => execute('refresh-rate', 'Exchange rate updated'),
+        ),
       if (_allowed(details, 'reminders'))
         (
           details?['reminders'] == true
@@ -781,7 +790,8 @@ class _InvoiceActionsState extends State<InvoiceActions> {
         if (details?['customer_notes'] case final String value)
           'Customer notes': value,
         if (details?['terms'] case final String value) 'Terms': value,
-        if (details?['exchange_rate'] case final Object value) 'Exchange rate': value,
+        if (details?['exchange_rate'] case final Object value)
+          'Exchange rate': value,
         if (details?['last_viewed'] case final String value)
           'Last viewed': formatRecordDate(value, false, zone),
       },

@@ -530,8 +530,13 @@ class _CreditDialogState extends State<_CreditDialog> {
   Future<void> submit() async {
     final text = amount.text.trim().replaceAll(',', '.');
     final value = double.tryParse(text);
-    if (value == null || !value.isFinite || value <= 0 || value > widget.maximum) {
-      setState(() => error = 'Enter an amount above zero up to the available credit.');
+    if (value == null ||
+        !value.isFinite ||
+        value <= 0 ||
+        value > widget.maximum) {
+      setState(
+        () => error = 'Enter an amount above zero up to the available credit.',
+      );
       return;
     }
     setState(() {
