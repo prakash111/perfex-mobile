@@ -810,6 +810,14 @@ class _WorkspaceState extends State<Workspace> {
                 id: record!,
                 edit: openEdit,
                 reload: reload,
+                createTask: (type, refresh) => edit(
+                  'tasks',
+                  null,
+                  refresh,
+                  prefill: {
+                    'taskable': {'type': type, 'id': record},
+                  },
+                ),
                 builder: recordView,
               )
             : recordView();

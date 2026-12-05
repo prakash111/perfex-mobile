@@ -34,6 +34,7 @@ class InvoiceActions extends StatefulWidget {
     required this.edit,
     required this.reload,
     required this.builder,
+    this.createTask,
     super.key,
   });
 
@@ -41,6 +42,7 @@ class InvoiceActions extends StatefulWidget {
   final String id;
   final VoidCallback edit, reload;
   final Widget Function(InvoicePanels) builder;
+  final void Function(String type, VoidCallback refresh)? createTask;
 
   @override
   State<InvoiceActions> createState() => _InvoiceActionsState();
@@ -620,8 +622,17 @@ class _InvoiceActionsState extends State<InvoiceActions> {
           'Payments': payments(),
           'Files': files(),
           'Notes': notes(),
-          if (details?['tasks'] is List)
+          if (details?['tasks'] is List ||
+              details?['task_link_type'] is String)
             'Tasks': gaps([
+              if (details?['task_link_type'] case final String type)
+                ListTile(
+                  title: const Text('Add linked task'),
+                  leading: const Icon(Icons.add_task),
+                  onTap: busy ? null : () => widget.createTask?.call(type, () {
+                    unawaited(load());
+                  }),
+                ),
               if (_rows(details?['tasks']).isEmpty)
                 const ListTile(title: Text('No linked tasks')),
               for (final row in _rows(details?['tasks']))

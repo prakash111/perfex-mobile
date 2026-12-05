@@ -20,7 +20,7 @@ class _SendInvoiceDialog extends StatefulWidget {
 class _SendInvoiceDialogState extends State<_SendInvoiceDialog> {
   late final recipients = _rows(widget.config['recipients']);
   late final selected = {
-    if (recipients.length == 1) recipients.single['email'].toString(),
+    for (final row in recipients) row['email'].toString(),
   };
   final attachments = <Object>{};
   late bool attachPdf = widget.config['attach_pdf'] != false;
@@ -168,7 +168,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
   final form = GlobalKey<FormState>();
   late final amount = TextEditingController(
     text: (widget.refund
-        ? widget.existing?['remaining_refund']
+        ? (widget.existing?['remaining_refund'])
         : widget.existing?['amount'] ?? widget.facts['amount_due'])?.toString(),
   );
   late final reference = TextEditingController(text: widget.existing?['reference']?.toString());

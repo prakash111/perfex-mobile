@@ -29,18 +29,18 @@ class MainActivity : FlutterFragmentActivity() {
                 }
                 val directory = File(cacheDir, "document-preview").apply { mkdirs() }
                 directory.listFiles()?.forEach { it.delete() }
-                val file = File.createTempFile("invoice-", ".pdf", directory)
                 try {
+                    val file = File.createTempFile("invoice-", ".pdf", directory)
+                    previewFile = file
                     file.writeBytes(bytes)
                     val uri = FileProvider.getUriForFile(this, "$packageName.documents", file)
                     val intent = Intent(Intent.ACTION_VIEW)
                         .setDataAndType(uri, "application/pdf")
                         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    previewFile = file
                     documentResult = result
                     startActivityForResult(intent, PREVIEW_REQUEST)
                 } catch (_: Exception) {
-                    file.delete()
+                    previewFile?.delete()
                     previewFile = null
                     documentResult = null
                     result.error("preview", "Couldn’t open the PDF. Use Download PDF to save it.", null)
