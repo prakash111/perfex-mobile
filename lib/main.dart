@@ -101,15 +101,8 @@ class _MobileAppState extends ConsumerState<MobileApp> {
           s,
           AuthScreen(
             session,
-            openForgotPassword: () {
-              final next = s.uri.queryParameters['next'];
-              c.push(
-                Uri(
-                  path: '/forgot-password',
-                  queryParameters: {if (next != null) 'next': next},
-                ).toString(),
-              );
-            },
+            openForgotPassword: () =>
+                c.push(s.uri.replace(path: '/forgot-password').toString()),
           ),
         ),
       ),

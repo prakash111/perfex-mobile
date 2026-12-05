@@ -457,8 +457,9 @@ class Session extends ChangeNotifier {
       if (access is! String ||
           access.trim().isEmpty ||
           refresh is! String ||
-          refresh.trim().isEmpty)
+          refresh.trim().isEmpty) {
         return null;
+      }
       return data;
     } on FormatException {
       return null;
@@ -740,6 +741,26 @@ class Session extends ChangeNotifier {
     }
   }
 
+  int? _accessExpiry() {
+    final stored = _tokens['access_expires_at'];
+    if (stored is int) return stored;
+    final token = _tokens['access_token'];
+    if (token is! String) return null;
+    final parts = token.split('.');
+    if (parts.length != 3) return null;
+    try {
+      // Older installs did not persist expires_in. Read the JWT timestamp
+      // only to rule out an expired token during offline restore.
+      final payload = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+      );
+      final expires = payload is Map ? payload['exp'] : null;
+      return expires is int ? expires * 1000 : null;
+    } on FormatException {
+      return null;
+    }
+  }
+
   Future<void> resume({bool starting = false}) async {
     final current = epoch;
     final activeCache = cache ?? await openCache(_cacheKey);
@@ -758,8 +779,8 @@ class Session extends ChangeNotifier {
       if (e is TimeoutException) cancel?.cancel();
       if (current != epoch) return;
       if (!isOffline(e) && e is! TimeoutException) rethrow;
-      final expiresAt = _tokens['access_expires_at'];
-      if (expiresAt is int &&
+      final expiresAt = _accessExpiry();
+      if (expiresAt != null &&
           DateTime.now().millisecondsSinceEpoch >= expiresAt) {
         await clear();
         move(Stage.login);

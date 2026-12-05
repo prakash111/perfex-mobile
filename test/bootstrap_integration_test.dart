@@ -33,6 +33,7 @@ void main() {
     bool server = true,
     bool saved = false,
     bool expired = false,
+    bool expiredLegacyToken = false,
     bool offline = false,
     bool unreachable = false,
     bool invalid = false,
@@ -58,7 +59,9 @@ void main() {
                 'server': _host,
                 'cache_key': base64Encode(List.filled(32, 0)),
                 'tokens': {
-                  'access_token': 'access',
+                  'access_token': expiredLegacyToken
+                      ? 'header.eyJleHAiOjF9.signature'
+                      : 'access',
                   'refresh_token': 'refresh',
                 },
               }),
@@ -191,6 +194,21 @@ void main() {
     expect(location(tester), '/');
     expect(session.offline, isTrue);
   });
+
+  testWidgets(
+    'offline restore rejects an expired legacy token',
+    (tester) async {
+      final session = await launch(
+        tester,
+        saved: true,
+        offline: true,
+        expiredLegacyToken: true,
+      );
+      await settle(tester);
+      expect(location(tester), '/auth');
+      expect(await session.vault.read(key: 'session'), isNull);
+    },
+  );
 
   testWidgets('an unreachable first workspace opens server setup', (
     tester,
