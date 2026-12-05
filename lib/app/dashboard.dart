@@ -269,7 +269,7 @@ class DashboardContent extends StatelessWidget {
             ),
           ),
               ),
-              if (showKpis)
+              if (kpis != null && showKpis)
                 Positioned(
                   bottom: 0,
                   left: 0,

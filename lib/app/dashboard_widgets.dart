@@ -48,6 +48,7 @@ class DashboardHero extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final tint = colors.onPrimary.withValues(alpha: .14);
+    final chipFill = Color.alphaBlend(colors.shadow.withValues(alpha: .14), colors.primary);
     final radius = theme.extension<AppRadius>()!;
     final palette = theme.extension<AppColors>()!;
     final currency = payload?['currency']?.toString();
@@ -178,7 +179,7 @@ class DashboardHero extends StatelessWidget {
                                       : colors.onPrimary,
                                 ),
                                 side: BorderSide(color: tint),
-                                backgroundColor: Color.alphaBlend(tint, colors.primary),
+                                backgroundColor: chipFill,
                                 selectedColor: colors.onPrimary,
                                 selected: key == period,
                                 onSelected: (_) => onPeriod(key),
