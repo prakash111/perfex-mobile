@@ -48,7 +48,10 @@ class DashboardHero extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final tint = colors.onPrimary.withValues(alpha: .14);
-    final chipFill = Color.alphaBlend(colors.shadow.withValues(alpha: .14), colors.primary);
+    final chipFill = Color.alphaBlend(
+      colors.shadow.withValues(alpha: .14),
+      colors.primary,
+    );
     final radius = theme.extension<AppRadius>()!;
     final palette = theme.extension<AppColors>()!;
     final currency = payload?['currency']?.toString();
@@ -436,8 +439,8 @@ class KpiCard extends StatelessWidget {
             children: [
               Text(
                 title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
               ),
               Text(
