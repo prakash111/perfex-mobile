@@ -18,7 +18,7 @@ dependencies:
   isar_community: 3.4.1
   isar_community_flutter_libs: 3.4.1
   path_provider: 2.1.6
-  flutter_secure_storage: 9.2.4
+  flutter_secure_storage: 11.2.0
   local_auth: 2.3.0
   firebase_core: 5.2.0
   firebase_messaging: 17.1.0
