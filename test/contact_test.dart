@@ -214,9 +214,9 @@ void main() {
             selected = await pickRecord(
               context,
               title: 'Select agent',
-              load: (term) async => [agent]
-                  .where((option) => matchesOption(option, term))
-                  .toList(),
+              load: (term) async => [
+                agent,
+              ].where((option) => matchesOption(option, term)).toList(),
             );
           },
           child: const Text('Pick agent'),
@@ -269,7 +269,10 @@ void main() {
     final confirmation = find.widgetWithText(FilledButton, 'Set date');
     expect(confirmation.hitTestable(), findsOneWidget);
     final position = tester.getCenter(confirmation);
-    await tester.drag(find.byType(SingleChildScrollView).first, const Offset(0, -150));
+    await tester.drag(
+      find.byType(SingleChildScrollView).first,
+      const Offset(0, -150),
+    );
     await tester.pumpAndSettle();
     expect(tester.getCenter(confirmation), position);
     await tester.tap(confirmation);
@@ -385,7 +388,6 @@ class ContactFixture extends Session {
   }
 }
 
-
 class _PickerHost extends StatelessWidget {
   const _PickerHost({required this.opener});
 
@@ -398,7 +400,8 @@ class _PickerHost extends StatelessWidget {
       children: [
         Navigator(
           onGenerateRoute: (_) => MaterialPageRoute<void>(
-            builder: (context) => Scaffold(body: Center(child: opener(context))),
+            builder: (context) =>
+                Scaffold(body: Center(child: opener(context))),
           ),
         ),
         const Positioned(

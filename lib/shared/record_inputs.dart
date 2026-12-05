@@ -200,7 +200,8 @@ class _SearchRecordState extends State<SearchRecordSheet> {
           ),
           PinnedHeaderSliver(
             child: ColoredBox(
-              color: Theme.of(context).bottomSheetTheme.modalBackgroundColor ??
+              color:
+                  Theme.of(context).bottomSheetTheme.modalBackgroundColor ??
                   Theme.of(context).colorScheme.surfaceContainerLow,
               child: TextField(
                 onChanged: changeQuery,
@@ -320,8 +321,8 @@ class _PickerSheet extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, constraints) => ConstrainedBox(
             constraints: BoxConstraints(
-              maxHeight: limitHeight && keyboard == 0 &&
-                      constraints.maxHeight >= 560
+              maxHeight:
+                  limitHeight && keyboard == 0 && constraints.maxHeight >= 560
                   ? constraints.maxHeight * .72
                   : constraints.maxHeight,
             ),
