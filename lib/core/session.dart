@@ -239,6 +239,14 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
+  int taskAttention = 0;
+
+  void updateTaskAttention(int value) {
+    if (taskAttention == value) return;
+    taskAttention = value;
+    notifyListeners();
+  }
+
   bool startupVisible = true;
   bool startupDone = false;
   bool startupConfigChecked = false;
@@ -278,9 +286,10 @@ class Session extends ChangeNotifier {
     notifyListeners();
     try {
       if (!offline && feature('dashboard')) {
-        final data = await call('flutter/v1/dashboard');
+        const query = {'section': 'revenue', 'period': 'month'};
+        final data = await call('flutter/v1/dashboard', query: query);
         if (epoch == current) {
-          await cache?.put('flutter/v1/dashboard?{}', data);
+          await cache?.put('flutter/v1/dashboard?${jsonEncode(query)}', data);
         }
       }
     } catch (_) {
@@ -605,6 +614,7 @@ class Session extends ChangeNotifier {
     bootstrap = {};
     _inventorySuppressed = false;
     taskTimer = null;
+    taskAttention = 0;
     challenge = '';
     askPush = false;
     biometric = false;

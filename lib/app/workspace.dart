@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +9,7 @@ import '../shared/surfaces.dart';
 import '../shared/motion.dart';
 import '../shared/widgets.dart';
 import 'dashboard.dart';
+import 'quick_create.dart';
 import 'contact.dart';
 import 'form.dart';
 import 'inventory.dart';
@@ -61,7 +63,6 @@ class _WorkspaceState extends State<Workspace> {
   int page = 1;
   String? filter;
   late bool board = widget.startInBoard;
-  late Stream<dynamic> staffProfile = api.watch('me');
   int refresh = 0;
   int searchReset = 0;
   Session get session => widget.session;
@@ -73,9 +74,6 @@ class _WorkspaceState extends State<Workspace> {
   @override
   void didUpdateWidget(Workspace oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.session != oldWidget.session) {
-      staffProfile = api.watch('me');
-    }
     if (widget.section != oldWidget.section) {
       search = '';
       page = 1;
@@ -107,8 +105,24 @@ class _WorkspaceState extends State<Workspace> {
     }
   }
 
-  void openReport(String key) =>
-      context.push('/report/${Uri.encodeComponent(key)}');
+  void openReport(String key) {
+    final focused = FocusManager.instance.primaryFocus;
+    unawaited(context.push('/report/${Uri.encodeComponent(key)}').then((_) {
+      if (focused?.context?.mounted == true) focused?.requestFocus();
+    }));
+  }
+
+  Future<void> quickCreate(String resource) async {
+    final repository = GenericResourceRepository(api, resource);
+    try {
+      final fields = await repository.fields(false);
+      if (!mounted) return;
+      final saved = await QuickCreateSheet.show(context, repository, fields, createLabel(resource));
+      if (saved == true && mounted) setState(() => refresh++);
+    } catch (error) {
+      if (mounted) toast(context, errorText(error));
+    }
+  }
 
   Future<void> edit(
     String resource,
@@ -191,27 +205,24 @@ class _WorkspaceState extends State<Workspace> {
                 )
               : detail()
         : switch (current) {
-            'dashboard' => ReadPanel(
-              identity: (session.epoch, refresh),
-              load: () => api.watch('flutter/v1/dashboard'),
-              render: (data, reload) => DashboardContent(
-                data: data as Json,
-                onReport: openReport,
-                onRefresh: reload,
-                currency: session.bootstrap['currency']?.toString(),
-                onTask: menu.any((row) => row.name == 'tasks')
-                    ? (id) => open('tasks', id)
-                    : null,
-                actions: {
-                  for (final (key, title) in [
-                    ('leads', 'Lead'),
-                    ('invoices', 'Invoice'),
-                    ('tasks', 'Task'),
-                    ('expenses', 'Expense'),
-                  ])
-                    if (canCreate(key)) title: () => edit(key, null, reload),
-                },
-              ),
+            'dashboard' => DashboardWorkspace(
+              key: ValueKey((session.epoch, refresh)),
+              api: api,
+              clock: widget.clock,
+              onReport: openReport,
+              onRecord: open,
+              onSearch: () => context.push('/search'),
+              onNotifications: () => context.push('/notifications'),
+              onTimer: session.taskTimer != null && menu.any((row) => row.name == 'tasks')
+                  ? () => open('tasks', session.taskTimer!['task_id'])
+                  : null,
+              actions: {
+                for (final (key, title) in [
+                  ('leads', 'Lead'), ('invoices', 'Invoice'),
+                  ('tasks', 'Task'), ('expenses', 'Expense'),
+                ])
+                  if (canCreate(key)) title: () => unawaited(quickCreate(key)),
+              },
             ),
             'more' => more(),
             'inventory' => InventoryView(session: session),
@@ -229,8 +240,20 @@ class _WorkspaceState extends State<Workspace> {
               openReport: openReport,
             ),
           };
-    return Scaffold(
-      appBar: AppBar(
+    final hero = current == 'dashboard';
+    final darkIcons = Theme.of(context).colorScheme.onPrimary.computeLuminance() < .5;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: hero
+            ? (darkIcons ? Brightness.dark : Brightness.light)
+            : (Theme.of(context).brightness == Brightness.dark ? Brightness.light : Brightness.dark),
+        statusBarBrightness: hero
+            ? (darkIcons ? Brightness.light : Brightness.dark)
+            : Theme.of(context).brightness,
+      ),
+      child: Scaffold(
+      appBar: hero ? null : AppBar(
         automaticallyImplyLeading: current != 'dashboard',
         leading: current == 'contacts' && record != null
             ? IconButton(
@@ -244,69 +267,10 @@ class _WorkspaceState extends State<Workspace> {
                   }
                 },
               )
+            : record != null && context.canPop()
+            ? Focus(autofocus: true, child: const BackButton())
             : null,
-        title: current == 'dashboard'
-            ? StreamBuilder<dynamic>(
-                stream: staffProfile,
-                builder: (context, snapshot) {
-                  final profile = snapshot.data;
-                  final staff = profile is Map
-                      ? labelOf(profile['name'])
-                      : null;
-                  final initials = (staff ?? session.name)
-                      .split(RegExp(r'\s+'))
-                      .where((part) => part.isNotEmpty)
-                      .take(2)
-                      .map((part) => String.fromCharCode(part.runes.first))
-                      .join()
-                      .toUpperCase();
-                  final hour = widget.clock().hour;
-                  final greeting = hour < 12
-                      ? 'Good morning'
-                      : hour < 18
-                      ? 'Good afternoon'
-                      : 'Good evening';
-                  return Row(
-                    spacing: 10,
-                    children: [
-                      Container(
-                        alignment: Alignment.center,
-                        width: 39,
-                        height: 39,
-                        decoration: BoxDecoration(
-                          gradient: brandGradient(context),
-                          borderRadius: BorderRadius.circular(13),
-                        ),
-                        child: Text(
-                          initials,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: Colors.white,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              staff == null ? 'Workspace' : greeting,
-                              style: Theme.of(context).textTheme.labelSmall,
-                            ),
-                            Text(
-                              staff ?? session.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              )
-            : Text(label(current)),
+        title: Text(label(current)),
         actions: [
           if (session.taskTimer != null &&
               current != 'tasks' &&
@@ -363,6 +327,7 @@ class _WorkspaceState extends State<Workspace> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

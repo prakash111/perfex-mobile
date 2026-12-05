@@ -128,9 +128,13 @@ class _MobileAppState extends ConsumerState<MobileApp> {
           ),
         ),
       ),
-      StatefulShellRoute.indexedStack(
-        builder: (context, state, shell) =>
-            WorkspaceShell(session: session, shell: shell),
+      StatefulShellRoute(
+        pageBuilder: (context, state, shell) => SoftPushRoute(
+          key: state.pageKey,
+          child: WorkspaceShell(session: session, shell: shell),
+        ),
+        navigatorContainerBuilder: (context, shell, children) =>
+            FadeThroughTabs(index: shell.currentIndex, children: children),
         branches: [
           for (final tab in workspaceTabs)
             StatefulShellBranch(
@@ -152,31 +156,31 @@ class _MobileAppState extends ConsumerState<MobileApp> {
       ),
       GoRoute(
         path: '/resources/:resource/:id',
-        pageBuilder: (c, s) => _workspacePage(
-          s,
-          Workspace(
+        pageBuilder: (c, s) => SoftPushRoute(
+          key: s.pageKey,
+          child: EdgeBack(child: Workspace(
             session: session,
             section: s.pathParameters['resource'],
             record: s.pathParameters['id'],
-          ),
+          )),
         ),
       ),
       GoRoute(
         path: '/report/:id',
-        pageBuilder: (c, s) => _workspacePage(
-          s,
-          Workspace(
+        pageBuilder: (c, s) => SoftPushRoute(
+          key: s.pageKey,
+          child: EdgeBack(child: Workspace(
             session: session,
             section: 'report',
             record: s.pathParameters['id'],
-          ),
+          )),
         ),
       ),
       GoRoute(
         path: '/:section',
-        pageBuilder: (c, s) => _workspacePage(
-          s,
-          Workspace(session: session, section: s.pathParameters['section']),
+        pageBuilder: (c, s) => SoftPushRoute(
+          key: s.pageKey,
+          child: EdgeBack(child: Workspace(session: session, section: s.pathParameters['section'])),
         ),
       ),
     ],

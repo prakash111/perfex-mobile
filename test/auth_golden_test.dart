@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:perfex_mobile/app/auth.dart';
+import 'package:perfex_mobile/app/dashboard_widgets.dart';
+import 'package:perfex_mobile/app/navigation.dart';
+import 'package:perfex_mobile/app/splash.dart';
 import 'package:perfex_mobile/app/contact.dart';
 import 'package:perfex_mobile/app/conversation.dart';
 import 'package:perfex_mobile/app/form.dart';
@@ -144,7 +147,7 @@ void main() {
       ..server = 'https://crm.example.com'
       ..brand = {
         'name': 'Acme CRM',
-        'tagline': 'Your business, in your pocket',
+        'tagline': 'Work from anywhere',
       };
     await render(tester, AuthScreen(session));
     expect(find.text(session.name), findsOneWidget);
@@ -212,19 +215,50 @@ void main() {
     },
   );
 
-  testWidgets('Flutter intro keeps the monogram when the workspace is ready', (
-    tester,
-  ) async {
+  testWidgets('Cold startup consumes work then completes the orbit intro', (tester) async {
     final session = Session()
-      ..server = 'https://crm.example.com'
-      ..brand = {'name': 'ZooM CRM', 'tagline': 'Work from anywhere'};
-    await render(tester, AuthScreen(session));
+      ..brand = {'name': 'Acme CRM', 'tagline': 'Work from anywhere'};
+    await render(tester, StartupSplash(session));
+    await tester.pump(const Duration(milliseconds: 2400));
     expect(find.text('Work from anywhere'), findsOneWidget);
-    session.move(Stage.login);
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pump(const Duration(milliseconds: 250));
-    expect(find.text(session.name), findsOneWidget);
-    expect(find.text('Z'), findsOneWidget);
+    session.startupDone = true;
+    session.notifyNetwork();
+    await tester.pump(const Duration(seconds: 6));
+    await tester.pump();
+    expect(session.startupVisible, isFalse);
+  });
+
+  testWidgets('Slow startup exposes Retry and Change server', (tester) async {
+    final session = Session();
+    await render(tester, StartupSplash(session));
+    await tester.pump(const Duration(seconds: 6));
+    expect(find.text('Still connecting…'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('Change server'), findsOneWidget);
+  });
+
+  testWidgets('Floating navigation caps the task badge and selects a tab', (tester) async {
+    var selected = 0;
+    await render(tester, StatefulBuilder(
+      builder: (context, update) => Scaffold(
+        body: Align(
+          alignment: Alignment.bottomCenter,
+          child: FloatingWorkspaceNav(selected: selected, taskCount: 14,
+            onTap: (index) => update(() => selected = index)),
+        ),
+      ),
+    ));
+    expect(find.text('9+'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.task_alt));
+    await tester.pump(const Duration(milliseconds: 510));
+    expect(selected, 2);
+    await tester.pumpAndSettle();
+    await expectLater(find.byType(Scaffold), matchesGoldenFile('goldens/floating-nav-phone.png'));
+  });
+
+  testWidgets('A dashboard count-up displays Indian currency in reduced motion', (tester) async {
+    await render(tester, const Scaffold(body: CountUpAmount(125000, currency: 'INR')), variant: 'reduced-motion');
+    expect(find.textContaining('1,25,000'), findsOneWidget);
   });
 
   testWidgets('Dashboard displays live metric cards and navigation', (
@@ -238,11 +272,11 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('Due today'), findsOneWidget);
+    expect(find.text('TODAY'), findsOneWidget);
     expect(find.text('Invoice revenue'), findsOneWidget);
-    expect(find.text('USD 28,540'), findsNWidgets(2));
+    expect(find.byType(KpiCard), findsWidgets);
     expect(find.text('Review invoice'), findsOneWidget);
-    expect(find.text('More'), findsOneWidget);
+    await tester.pumpAndSettle();
     await expectLater(
       find.byType(Scaffold),
       matchesGoldenFile('goldens/dashboard-phone.png'),
@@ -334,36 +368,26 @@ class _PreviewSession extends Session {
     CancelToken? cancelToken,
   }) async => switch (path) {
     'me' => {'id': 1, 'name': 'Aman Kumar'},
-    'flutter/v1/dashboard' => {
-      'widgets': [
-        {
-          'report_id': 1,
-          'title': 'Revenue trend',
-          'visualization': 'line',
-          'totals': {
-            'sum:total': 'USD 28,540',
-            'sum:amount_paid': 'USD 24,260',
-          },
-          'chart': {
-            'series': [
-              {'field': 'v0', 'key': 'sum:total', 'label': 'Total billed'},
-            ],
-            'data': [
-              {'label': 'May', 'v0': 3500},
-              {'label': 'Jun', 'v0': 2000},
-              {'label': 'Jul', 'v0': 7200},
-              {'label': 'Aug', 'v0': 5300},
-              {'label': 'Sep', 'v0': 9100},
-              {'label': 'Oct', 'v0': 8200},
-              {'label': 'Nov', 'v0': 7800},
-              {'label': 'Dec', 'v0': 12540},
-            ],
-          },
-        },
-      ],
-      'due_today': [
-        if (hasDue) {'id': 1, 'title': 'Review invoice'},
-      ],
+    'flutter/v1/dashboard' => switch (query?['section']) {
+      'agenda' => {
+        'items': [
+          if (hasDue) {'id': 1, 'title': 'Review invoice', 'resource': 'tasks', 'tag': 'Task', 'time': '15:00'},
+        ],
+        'sources': ['tasks', 'leads', 'invoices'],
+        'task_attention_count': hasDue ? 1 : 0,
+      },
+      'insights' => {
+        'deals': {'report_id': 2, 'groups': [{'name': 'Qualified', 'count': 5}]},
+        'tasks': {'report_id': 3, 'groups': [{'name': 'Open', 'count': 2}]},
+      },
+      _ => {
+        'available': true, 'currency': 'USD', 'invoice_count': 2,
+        'report_id': 1, 'revenue': 24260, 'change_percent': 5.3,
+        'kpis': {'billed': 28540, 'paid': 24260, 'outstanding': 4280, 'overdue': 90},
+        'points': [
+          for (final value in [500, 900, 720, 1300, 1750]) {'value': value},
+        ],
+      },
     },
     'resources/leads' => {
       'data': [
@@ -522,6 +546,9 @@ void prototypeScreens() {
   for (final entry in screens.entries) {
     testWidgets('Prototype layout ${entry.key}', (tester) async {
       await render(tester, entry.value());
+      if (entry.key == 'splash-phone') {
+        await tester.pump(const Duration(milliseconds: 2450));
+      }
       if (entry.key == 'reports-phone' ||
           entry.key == 'dashboard-clear-phone') {
         await tester.pump();

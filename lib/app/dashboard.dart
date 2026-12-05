@@ -1,9 +1,13 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../core/session.dart';
 import '../shared/surfaces.dart';
 import '../shared/motion.dart';
-import '../shared/orbit.dart';
+import '../data/repository.dart';
+import 'dashboard_widgets.dart';
+import 'navigation.dart';
 import 'theme.dart';
 import '../shared/widgets.dart';
 
@@ -14,6 +18,114 @@ String? labelOf(Object? value) {
   return label.isEmpty || label == '—' ? null : label;
 }
 
+class DashboardWorkspace extends StatefulWidget {
+  const DashboardWorkspace({
+    required this.api, required this.clock, required this.onReport,
+    required this.onRecord, required this.onSearch, required this.onNotifications,
+    required this.actions, this.onTimer, super.key,
+  });
+  final CrmRepository api;
+  final DateTime Function() clock;
+  final ValueChanged<String> onReport;
+  final void Function(String, Object?) onRecord;
+  final VoidCallback onSearch, onNotifications;
+  final Map<String, VoidCallback> actions;
+  final VoidCallback? onTimer;
+
+  @override
+  State<DashboardWorkspace> createState() => _DashboardWorkspaceState();
+}
+
+class _DashboardWorkspaceState extends State<DashboardWorkspace> {
+  static const sections = ['revenue', 'agenda', 'insights'];
+  final data = <String, Json>{};
+  final requests = <String, int>{};
+  final errors = <String>{};
+  final pending = <String>{...sections};
+  String period = 'month';
+  bool updated = false;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final section in sections) {
+      unawaited(load(section));
+    }
+  }
+
+  Future<void> load(String section) async {
+    final generation = (requests[section] ?? 0) + 1;
+    requests[section] = generation;
+    if (mounted) {
+      setState(() {
+        pending.add(section);
+        errors.remove(section);
+      });
+    }
+    try {
+      await for (final payload in widget.api.watch(
+        'flutter/v1/dashboard',
+        query: {'section': section, if (section == 'revenue') 'period': period},
+      )) {
+        if (!mounted || requests[section] != generation) return;
+        if (payload is Json) {
+          setState(() => data[section] = payload);
+          if (section == 'agenda' && payload['task_attention_count'] is int) {
+            widget.api.session.updateTaskAttention(payload['task_attention_count'] as int);
+          }
+        }
+      }
+    } catch (_) {
+      if (mounted && requests[section] == generation) {
+        setState(() => errors.add(section));
+      }
+    } finally {
+      if (mounted && requests[section] == generation) {
+        setState(() => pending.remove(section));
+      }
+    }
+  }
+
+  Future<void> refresh() async {
+    await Future.wait(sections.map(load));
+    if (mounted && errors.isEmpty && !widget.api.session.offline) {
+      setState(() => updated = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final session = widget.api.session;
+    return DashboardContent(
+      data: data['revenue'] ?? const {},
+      agenda: data['agenda'],
+      insights: data['insights'],
+      pending: pending,
+      errors: errors,
+      onRetry: (section) => unawaited(load(section)),
+      onReport: widget.onReport,
+      onTask: (id) => widget.onRecord('tasks', id),
+      onRecord: widget.onRecord,
+      onSearch: widget.onSearch,
+      onNotifications: widget.onNotifications,
+      onTimer: widget.onTimer,
+      staff: (session.bootstrap['staff'] as Map?)?['name']?.toString() ?? session.name,
+      locale: session.bootstrap['locale']?.toString(),
+      hour: widget.clock().hour,
+      period: period,
+      onPeriod: (next) {
+        if (period == next) return;
+        setState(() => period = next);
+        unawaited(load('revenue'));
+      },
+      updated: updated,
+      onRefresh: refresh,
+      actions: widget.actions,
+      currency: session.bootstrap['currency']?.toString(),
+    );
+  }
+}
+
 class DashboardContent extends StatelessWidget {
   const DashboardContent({
     required this.data,
@@ -21,318 +133,260 @@ class DashboardContent extends StatelessWidget {
     required this.onTask,
     required this.onRefresh,
     this.actions = const {},
-    this.currency,
+    this.currency, this.agenda, this.insights, this.locale,
+    this.staff = 'Workspace', this.hour = 12,
+    this.period = 'month', this.onPeriod, this.onRecord, this.onSearch,
+    this.onNotifications, this.onTimer, this.onRetry,
+    this.pending = const {}, this.errors = const {}, this.updated = false,
     super.key,
   });
   final Json data;
-  final String? currency;
+  final Json? agenda, insights;
+  final String? currency, locale;
+  final String staff, period;
+  final int hour;
   final ValueChanged<String> onReport;
-  final ValueChanged<String>? onTask;
+  final ValueChanged<String>? onTask, onPeriod, onRetry;
+  final void Function(String, Object?)? onRecord;
   final Future<void> Function() onRefresh;
   final Map<String, VoidCallback> actions;
+  final VoidCallback? onSearch, onNotifications, onTimer;
+  final Set<String> pending, errors;
+  final bool updated;
+
+  num? number(Object? value) => value is num ? value : num.tryParse(value?.toString() ?? '');
+
+  Json? get revenue {
+    if (data.containsKey('available')) return data;
+    final report = rowsOf(data['widgets']).where((item) {
+      final totals = item['totals'];
+      return totals is Map && (totals.containsKey('sum:total') || totals.containsKey('revenue'));
+    }).firstOrNull;
+    if (report == null) return null;
+    final totals = report['totals'] as Map;
+    final chart = report['chart'] as Map?;
+    final key = rowsOf(chart?['series']).firstOrNull?['field'];
+    return {
+      'available': true,
+      'currency': (chart?['yFormat'] as Map?)?['currency'] ?? currency,
+      'report_id': report['report_id'],
+      'invoice_count': totals['count'],
+      'revenue': number(totals['sum:total'] ?? totals['revenue']),
+      'kpis': {
+        'billed': number(totals['sum:total']),
+        'paid': number(totals['sum:amount_paid']),
+        'outstanding': number(totals['sum:amount_due']),
+      },
+      'points': [
+        for (final row in rowsOf(chart?['data']))
+          if (number(row[key]) case final num value) {'value': value},
+      ],
+    };
+  }
+
+  VoidCallback? reportAction(Object? id) =>
+      id == null ? null : () => onReport(id.toString());
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final reports = rowsOf(data['widgets']);
-    final tasks = rowsOf(data['due_today']);
-    final revenue = reports.where((report) {
-      final totals = report['totals'] as Map?;
-      return totals?.containsKey('sum:total') == true ||
-          totals?.containsKey('revenue') == true;
-    }).toList();
-    final chartReport =
-        revenue
-            .where(
-              (report) => rowsOf((report['chart'] as Map?)?['data']).isNotEmpty,
-            )
-            .firstOrNull ??
-        revenue.firstOrNull;
-    final totals = chartReport?['totals'] as Map? ?? const {};
-    final chart = chartReport?['chart'] as Map?;
-    final currencyCode =
-        (chart?['yFormat'] as Map?)?['currency']?.toString() ?? currency;
-    final billed = _revenueLabel(
-      context,
-      totals['sum:total'] ?? totals['revenue'],
-      currencyCode,
-    );
-    final paid = _revenueLabel(
-      context,
-      totals['sum:amount_paid'],
-      currencyCode,
-    );
-    final series = rowsOf(chart?['series']);
-    final key =
-        (series.where((item) => item['key'] == 'sum:total').firstOrNull ??
-        series.firstOrNull)?['field'];
-    final buckets = rowsOf(chart?['data']);
-    final points = [
-      ...List.filled(math.max(0, 8 - buckets.length), 0.0),
-      for (final row in buckets.skip(math.max(0, buckets.length - 8)))
-        (double.tryParse(row[key].toString()) ?? 0).abs(),
-    ];
-    final peak = points.fold(0.0, math.max);
-    final reportId = chartReport?['report_id']?.toString();
+    final palette = theme.extension<AppColors>()!;
+    final visibility = TabVisibility.of(context);
+    Widget enter(int index, Widget child) =>
+        StaggeredEntrance(index: index, key: ValueKey((visibility, index)), child: child);
+    final revenueData = revenue;
+    final kpis = revenueData?['kpis'] as Map?;
+    final report = reportAction(revenueData?['report_id']);
+    final rows = rowsOf(agenda?['items'] ?? agenda?['due_today'] ?? data['due_today']);
+    final sources = agenda?['sources'] as List?;
+    final account = revenueData?['currency']?.toString() ?? currency;
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: ListView(
+        key: const PageStorageKey('dashboard-scroll'),
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: EdgeInsets.only(bottom: 130 + MediaQuery.viewPaddingOf(context).bottom),
         children: [
-          if (chartReport != null) ...[
-            Reveal(
-              child: Surface(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(18),
-                  child: OrbitArtwork(
-                    alignment: const Alignment(.92, -.1),
-                    child: Padding(
-                      padding: const EdgeInsets.all(4),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 8,
-                        children: [
-                          Text(
-                            'Invoice revenue',
-                            style: theme.textTheme.titleMedium,
-                          ),
-                          Row(
-                            spacing: 8,
-                            children: [
-                              Expanded(
-                                flex: 5,
-                                child: FittedBox(
-                                  alignment: Alignment.centerLeft,
-                                  fit: BoxFit.scaleDown,
-                                  child: _RevenueAmount(billed),
-                                ),
-                              ),
-                              if (buckets.isNotEmpty)
-                                Expanded(
-                                  flex: 3,
-                                  child: Semantics(
-                                    label:
-                                        'Invoice revenue by period, latest on the right',
-                                    child: SizedBox(
-                                      height: 48,
-                                      child: Row(
-                                        spacing: 4,
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.end,
-                                        children: [
-                                          for (final (index, value)
-                                              in points.indexed)
-                                            Expanded(
-                                              child: Container(
-                                                height: peak == 0
-                                                    ? 3
-                                                    : 3 + 45 * value / peak,
-                                                decoration: BoxDecoration(
-                                                  color: colors.primary
-                                                      .withValues(
-                                                        alpha:
-                                                            index ==
-                                                                points.length -
-                                                                    1
-                                                            ? 1
-                                                            : .48,
-                                                      ),
-                                                  borderRadius:
-                                                      BorderRadius.circular(5),
-                                                ),
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                          if (reportId != null)
-                            TextButton.icon(
-                              icon: const Icon(Icons.arrow_outward, size: 16),
-                              onPressed: () => onReport(reportId),
-                              label: const Text('Open report'),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Reveal(
-              order: 1,
-              child: Row(
-                spacing: 10,
-                children: [
-                  Expanded(child: MetricCard('Total billed', billed)),
-                  Expanded(child: MetricCard('Amount paid', paid)),
-                ],
-              ),
-            ),
-          ],
-          if (actions.isNotEmpty) ...[
-            const SizedBox(height: 15),
-            Text('Quick actions', style: theme.textTheme.titleSmall),
-            const SizedBox(height: 8),
-            Reveal(
-              order: 2,
-              child: Row(
-                spacing: 6,
-                children: [
-                  for (final (label, icon, color) in const [
-                    ('Lead', Icons.person_add_alt_outlined, zoomViolet),
-                    ('Invoice', Icons.receipt_long_outlined, zoomTeal),
-                    ('Task', Icons.task_alt, zoomAmber),
-                    ('Expense', Icons.payments_outlined, zoomCoral),
-                  ])
-                    if (actions[label] case final VoidCallback action)
-                      Expanded(
-                        child: Tooltip(
-                          message: 'New ${label.toLowerCase()}',
-                          child: Surface(
-                            padding: EdgeInsets.zero,
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(22),
-                              onTap: action,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 10,
-                                ),
-                                child: Column(
-                                  spacing: 6,
-                                  children: [
-                                    CircleAvatar(
-                                      radius: 16,
-                                      backgroundColor: color,
-                                      foregroundColor: zoomInk,
-                                      child: Icon(icon, size: 17),
-                                    ),
-                                    Text(
-                                      label,
-                                      style: theme.textTheme.labelMedium,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                ],
-              ),
-            ),
-          ],
-          const SizedBox(height: 16),
-          Text('Due today', style: theme.textTheme.titleSmall),
-          const SizedBox(height: 8),
-          if (tasks.isEmpty)
-            Reveal(
-              order: 3,
-              child: Surface(
+          enter(0, DashboardHero(
+            staff: staff, hour: hour, period: period,
+            onPeriod: onPeriod ?? (_) {},
+            onSearch: onSearch ?? () {}, onNotifications: onNotifications ?? () {},
+            unread: (agenda?['unread_count'] ?? data['unread_count']) as int? ?? 0,
+            payload: revenueData, pending: pending.contains('revenue'),
+            onRetry: () => onRetry?.call('revenue'), onReport: report,
+            onCreate: actions['Invoice'], onTimer: onTimer, locale: locale,
+          )),
+          if (kpis != null && revenueData?['invoice_count'] != 0)
+            Transform.translate(
+              offset: const Offset(0, -34),
+              child: enter(1, SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Row(
-                  spacing: 12,
+                  spacing: 8,
                   children: [
-                    OrbitArtwork(
-                      child: SizedBox.square(
-                        dimension: 54,
-                        child: Icon(Icons.done_all, color: colors.primary),
-                      ),
-                    ),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'All clear',
-                            style: TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          Text('You have no tasks due today.'),
-                        ],
-                      ),
-                    ),
+                    for (final (key, label) in [
+                      ('billed', 'Total billed'), ('paid', 'Amount paid'),
+                      ('outstanding', 'Outstanding'), ('overdue', 'Overdue'),
+                    ])
+                      if (number(kpis[key]) case final num value)
+                        KpiCard(label, dashboardAmount(value, account, locale), overdue: key == 'overdue', onTap: report),
                   ],
                 ),
-              ),
+              )),
             ),
-          for (final task in tasks)
-            RecordTile(
-              title: recordTitle(task),
-              icon: Icons.task_alt,
-              onTap: onTask == null
-                  ? null
-                  : () => onTask!(task['id'].toString()),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                if (updated) const Text('Updated just now'),
+                if (actions.isNotEmpty)
+                  enter(2, Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 6,
+                    children: [
+                      const _DashboardHeading('Quick actions'),
+                      Row(
+                        spacing: 6,
+                        children: [
+                          for (final (label, icon, color) in [
+                            ('Lead', Icons.person_add_alt_outlined, theme.colorScheme.primary),
+                            ('Invoice', Icons.receipt_long_outlined, palette.teal),
+                            ('Task', Icons.task_alt, palette.amber),
+                            ('Expense', Icons.payments_outlined, palette.coral),
+                          ])
+                            if (actions[label] case final VoidCallback action)
+                              Expanded(child: QuickActionTile(label, icon, color, action)),
+                        ],
+                      ),
+                    ],
+                  )),
+                enter(3, Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 6,
+                  children: [
+                    const _DashboardHeading('Today'),
+                    DashboardCard(child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (agenda == null && pending.contains('agenda')) const DashboardSkeleton()
+                        else if (agenda == null && errors.contains('agenda'))
+                          _DashboardError('Could not load today’s agenda.', () => onRetry?.call('agenda'))
+                        else if (rows.isEmpty && sources?.toSet().containsAll({'tasks', 'leads', 'invoices'}) == true) ...[
+                          Text('All clear', style: theme.textTheme.titleMedium),
+                          const Text('No tasks, follow-ups or invoices due today.'),
+                        ] else if (rows.isEmpty)
+                          const Text('No entries from the available agenda sources.'),
+                        for (final (index, row) in rows.indexed) ...[
+                          if (index > 0) const Divider(height: 1),
+                          AgendaRow(row, () {
+                            if (row['resource'] case final String resource) {
+                              onRecord?.call(resource, row['id']);
+                            } else {
+                              onTask?.call(row['id'].toString());
+                            }
+                          }),
+                        ],
+                      ],
+                    )),
+                  ],
+                )),
+                const _DashboardHeading('Insights'),
+                if (insights == null && pending.contains('insights'))
+                  const DashboardCard(child: DashboardSkeleton())
+                else if (insights == null && errors.contains('insights'))
+                  DashboardCard(child: _DashboardError('Could not load insights.', () => onRetry?.call('insights'))),
+                for (final (i, type, heading) in [
+                  (4, 'deals', 'Open deals by stage'),
+                  (5, 'tasks', 'Open tasks by status'),
+                ])
+                  if (insights?[type] case final Json insight)
+                    enter(i, _InsightCard(
+                      heading, rowsOf(insight['groups']), donut: type == 'tasks',
+                      onReport: reportAction(insight['report_id']), locale: locale,
+                    )),
+              ],
             ),
-          for (final report in reports)
-            if (report != chartReport && report['report_id'] != null)
-              RecordTile(
-                title: display(report['title']),
-                icon: Icons.bar_chart_outlined,
-                onTap: () => onReport(report['report_id'].toString()),
-              ),
+          ),
         ],
       ),
     );
   }
 }
 
-String _revenueLabel(BuildContext context, Object? raw, String? currency) {
-  final text = display(raw);
-  final number = num.tryParse(text);
-  if (number == null || !number.isFinite) return text;
-  final decimals = currency == 'JPY' ? 0 : 2;
-  final rounded = number.abs().toStringAsFixed(decimals).split('.');
-  final amount = MaterialLocalizations.of(
-    context,
-  ).formatDecimal(int.tryParse(rounded.first) ?? number.abs().round());
-  return [
-    ?currency,
-    '${number < 0 ? '−' : ''}$amount${rounded.length > 1 ? '.${rounded.last}' : ''}',
-  ].join(' ');
+class _DashboardHeading extends StatelessWidget {
+  const _DashboardHeading(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text.toUpperCase(),
+    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+      letterSpacing: .8,
+    ),
+  );
 }
 
-class _RevenueAmount extends StatelessWidget {
-  const _RevenueAmount(this.amount);
-  final String amount;
+class _DashboardError extends StatelessWidget {
+  const _DashboardError(this.text, this.retry);
+  final String text;
+  final VoidCallback retry;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [Text(text), TextButton(onPressed: retry, child: const Text('Retry'))],
+  );
+}
+
+class _InsightCard extends StatelessWidget {
+  const _InsightCard(this.title, this.groups, {required this.donut, this.onReport, this.locale});
+  final String title;
+  final List<Json> groups;
+  final bool donut;
+  final VoidCallback? onReport;
+  final String? locale;
 
   @override
   Widget build(BuildContext context) {
-    final text = amount;
-    final numeric = RegExp(r'[0-9][0-9,]*(?:\.[0-9]+)?').firstMatch(text);
-    final value = double.tryParse(numeric?.group(0)?.replaceAll(',', '') ?? '');
-    final style = Theme.of(context).textTheme.displaySmall?.copyWith(
-      fontSize: 40,
-      fontWeight: FontWeight.w700,
+    final colors = chartColors(context);
+    final counts = [for (final group in groups) (group['count'] as num).toInt()];
+    final legend = Wrap(
+      spacing: 10, runSpacing: 4,
+      children: [
+        for (final (index, group) in groups.indexed)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 5,
+            children: [
+              Icon(Icons.circle, size: 8, color: colors[index % colors.length]),
+              Text('${group['name']} ${NumberFormat.decimalPattern(locale).format(counts[index])}'),
+            ],
+          ),
+      ],
     );
-    if (value == null ||
-        !value.isFinite ||
-        MediaQuery.disableAnimationsOf(context)) {
-      return Text(text, style: style);
-    }
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: value),
-      duration: const Duration(milliseconds: 640),
-      curve: Curves.easeOutCubic,
-      builder: (context, current, _) => Text(
-        current == value
-            ? text
-            : text.replaceRange(
-                numeric!.start,
-                numeric.end,
-                MaterialLocalizations.of(
-                  context,
-                ).formatDecimal(current.round()),
-              ),
-        style: style,
-      ),
-    );
+    return DashboardCard(child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        Row(children: [
+          Expanded(child: Text(title, style: Theme.of(context).textTheme.titleSmall)),
+          if (onReport != null)
+            PressScale(child: TextButton(onPressed: onReport, child: const Text('Report →'))),
+        ]),
+        if (groups.isEmpty)
+          const Text('No open records')
+        else if (donut)
+          Row(spacing: 16, children: [DonutChart(counts, locale: locale), Expanded(child: legend)])
+        else ...[
+          StackedBar(counts),
+          legend,
+        ],
+      ],
+    ));
   }
 }
 
@@ -557,9 +611,13 @@ class ReportCard extends StatelessWidget {
                                       MediaQuery.disableAnimationsOf(context)
                                       ? Duration.zero
                                       : Duration(
-                                          milliseconds: 390 + index * 40,
+                                          milliseconds: 1250 + index * 60,
                                         ),
-                                  curve: Curves.easeOutCubic,
+                                  curve: Interval(
+                                    (550 + index * 60) / (1250 + index * 60),
+                                    1,
+                                    curve: zoomTransition,
+                                  ),
                                   builder: (_, height, _) =>
                                       FractionallySizedBox(
                                         widthFactor: .9,

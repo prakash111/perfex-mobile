@@ -23,16 +23,27 @@ class WorkspaceShell extends StatefulWidget {
 }
 
 class _WorkspaceShellState extends State<WorkspaceShell> {
-  late Stream<dynamic> dashboard =
-      CrmRepository(widget.session).watch('flutter/v1/dashboard');
-  int epoch = -1;
+  @override
+  void initState() {
+    super.initState();
+    if (widget.shell.currentIndex != 0) loadAttention();
+  }
+
+  Future<void> loadAttention() async {
+    try {
+      final data = await CrmRepository(widget.session)
+          .watch('flutter/v1/dashboard', query: {'section': 'agenda'})
+          .last;
+      if (mounted && data is Map && data['task_attention_count'] is int) {
+        widget.session.updateTaskAttention(data['task_attention_count'] as int);
+      }
+    } catch (_) {
+      // The dashboard can retry its agenda independently.
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (epoch != widget.session.epoch) {
-      epoch = widget.session.epoch;
-      dashboard = CrmRepository(widget.session).watch('flutter/v1/dashboard');
-    }
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -45,13 +56,11 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 520),
-                child: StreamBuilder<dynamic>(
-                  stream: dashboard,
-                  builder: (context, snapshot) => FloatingWorkspaceNav(
+                child: ListenableBuilder(
+                  listenable: widget.session,
+                  builder: (context, _) => FloatingWorkspaceNav(
                     selected: widget.shell.currentIndex,
-                    taskCount: (snapshot.data is Map
-                        ? snapshot.data['task_attention_count'] as int?
-                        : null) ?? 0,
+                    taskCount: widget.session.taskAttention,
                     onTap: (index) => widget.shell.goBranch(index),
                   ),
                 ),
@@ -216,4 +225,152 @@ class _PressScaleState extends State<PressScale> {
       ),
     );
   }
+}
+
+class TabVisibility extends InheritedWidget {
+  const TabVisibility(this.revision, {required super.child, super.key});
+  final int revision;
+
+  static int of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<TabVisibility>()?.revision ?? 0;
+
+  @override
+  bool updateShouldNotify(TabVisibility oldWidget) => oldWidget.revision != revision;
+}
+
+class FadeThroughTabs extends StatefulWidget {
+  const FadeThroughTabs({required this.index, required this.children, super.key});
+  final int index;
+  final List<Widget> children;
+
+  @override
+  State<FadeThroughTabs> createState() => _FadeThroughTabsState();
+}
+
+class _FadeThroughTabsState extends State<FadeThroughTabs>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController transition = AnimationController(
+    vsync: this, duration: const Duration(milliseconds: 550), value: 1,
+  );
+  late final List<int> revisions = List.filled(widget.children.length, 0);
+  int? previous;
+
+  @override
+  void didUpdateWidget(FadeThroughTabs oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index == widget.index) return;
+    previous = oldWidget.index;
+    revisions[widget.index]++;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      transition.value = 1;
+    } else {
+      transition.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    transition.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final direction = Directionality.of(context) == TextDirection.ltr ? 1 : -1;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        for (final (index, child) in widget.children.indexed)
+          AnimatedBuilder(
+            animation: transition,
+            child: TabVisibility(revisions[index], child: child),
+            builder: (context, child) {
+              final incoming = index == widget.index;
+              final moving = !transition.isCompleted;
+              final visible = incoming || moving && index == previous;
+              final color = incoming
+                  ? const Interval(.22, 1, curve: zoomTransition).transform(transition.value)
+                  : 1 - const Interval(0, .75, curve: zoomTransition).transform(transition.value);
+              final delta = previous != null && widget.index < previous! ? -30.0 : 30.0;
+              final travel = zoomTransition.transform(transition.value);
+              return Offstage(
+                offstage: !visible,
+                child: TickerMode(
+                  enabled: visible,
+                  child: IgnorePointer(
+                    ignoring: !incoming || moving,
+                    child: ExcludeSemantics(
+                      excluding: !incoming,
+                      child: Opacity(
+                        opacity: color,
+                        child: Transform.translate(
+                          offset: Offset(direction * delta * (incoming ? 1 - travel : -travel), 0),
+                          child: child,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+      ],
+    );
+  }
+}
+
+class SoftPushRoute extends CustomTransitionPage<void> {
+  SoftPushRoute({required super.child, super.key})
+    : super(
+        transitionDuration: const Duration(milliseconds: 550),
+        reverseTransitionDuration: const Duration(milliseconds: 550),
+        transitionsBuilder: _transition,
+      );
+
+  static Widget _transition(
+    BuildContext context, Animation<double> animation,
+    Animation<double> secondaryAnimation, Widget child,
+  ) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    final incoming = animation.drive(CurveTween(curve: zoomTransition));
+    final outgoing = secondaryAnimation.drive(CurveTween(curve: zoomTransition));
+    final lead = Directionality.of(context) == TextDirection.ltr ? 1.0 : -1.0;
+    return SlideTransition(
+      position: incoming.drive(Tween(begin: Offset(lead, 0), end: Offset.zero)),
+      child: SlideTransition(
+        position: outgoing.drive(Tween(begin: Offset.zero, end: Offset(-.05 * lead, 0))),
+        child: ScaleTransition(
+          scale: outgoing.drive(Tween(begin: 1.0, end: .93)),
+          child: FadeTransition(
+            opacity: outgoing.drive(Tween(begin: 1.0, end: .45)),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class EdgeBack extends StatelessWidget {
+  const EdgeBack({required this.child, super.key});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      child,
+      if (context.canPop())
+        PositionedDirectional(
+          start: 0, top: 78, bottom: 0, width: 20,
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onHorizontalDragEnd: (details) {
+              final sign = Directionality.of(context) == TextDirection.ltr ? 1 : -1;
+              if ((details.primaryVelocity ?? 0) * sign > 140) context.pop();
+            },
+          ),
+        ),
+    ],
+  );
 }
