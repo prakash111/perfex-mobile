@@ -152,9 +152,14 @@ class _WorkspaceAssistantState extends State<WorkspaceAssistant> {
       failure = null;
     });
     try {
-      final response = await widget.session.call(path, cancelToken: cancellation);
+      final response = await widget.session.call(
+        path,
+        cancelToken: cancellation,
+      );
       if (!mounted) return;
-      setState(() => status = response is Map ? response['status'] as String? : null);
+      setState(
+        () => status = response is Map ? response['status'] as String? : null,
+      );
     } catch (error) {
       if (!mounted) return;
       setState(() {
@@ -183,7 +188,9 @@ class _WorkspaceAssistantState extends State<WorkspaceAssistant> {
       retryMessage = null;
     });
     try {
-      final history = messages.skip(messages.length > 8 ? messages.length - 8 : 0);
+      final history = messages.skip(
+        messages.length > 8 ? messages.length - 8 : 0,
+      );
       final response = await widget.session.call(
         path,
         method: 'POST',
@@ -192,7 +199,10 @@ class _WorkspaceAssistantState extends State<WorkspaceAssistant> {
           'message': text,
           'history': [
             for (final entry in history)
-              {'role': entry.outgoing ? 'user' : 'assistant', 'text': entry.text},
+              {
+                'role': entry.outgoing ? 'user' : 'assistant',
+                'text': entry.text,
+              },
           ],
         },
       );
@@ -201,16 +211,20 @@ class _WorkspaceAssistantState extends State<WorkspaceAssistant> {
         throw const FormatException('The assistant returned an empty reply.');
       }
       if (!mounted) return;
-      setState(() => messages.addAll([
-        (outgoing: true, text: text),
-        (outgoing: false, text: reply),
-      ]));
+      setState(
+        () => messages.addAll([
+          (outgoing: true, text: text),
+          (outgoing: false, text: reply),
+        ]),
+      );
     } catch (error) {
       if (!mounted) return;
       final data = error is DioException ? error.response?.data : null;
       final code = data is Map ? data['code'] : null;
       setState(() {
-        if (code == 'disabled' || code == 'restricted' || code == 'provider_not_configured') {
+        if (code == 'disabled' ||
+            code == 'restricted' ||
+            code == 'provider_not_configured') {
           status = code as String;
         } else {
           failure = errorText(error);
@@ -227,21 +241,40 @@ class _WorkspaceAssistantState extends State<WorkspaceAssistant> {
     if (loading) return const Center(child: CircularProgressIndicator());
     final ready = status == 'ready';
     final (title, message) = switch (status) {
-      'disabled' => ('AI Assistant is off', 'Ask your CRM administrator to enable the AI Assistant.'),
-      'restricted' => ('AI Assistant access restricted', 'Ask your CRM administrator to grant AI access to your staff role.'),
-      'provider_not_configured' => ('AI provider needs setup', 'Ask your CRM administrator to configure an AI text provider in Settings.'),
-      _ => ('AI Assistant unavailable', failure ?? 'Couldn’t check the assistant. Try again.'),
+      'disabled' => (
+        'AI Assistant is off',
+        'Ask your CRM administrator to enable the AI Assistant.',
+      ),
+      'restricted' => (
+        'AI Assistant access restricted',
+        'Ask your CRM administrator to grant AI access to your staff role.',
+      ),
+      'provider_not_configured' => (
+        'AI provider needs setup',
+        'Ask your CRM administrator to configure an AI text provider in Settings.',
+      ),
+      _ => (
+        'AI Assistant unavailable',
+        failure ?? 'Couldn’t check the assistant. Try again.',
+      ),
     };
     return AssistantLayout(
       enabled: ready,
-      unavailable: ready ? null : StatePanel(
-        title,
-        icon: Icons.auto_awesome_outlined,
-        message: message,
-        action: refresh,
-      ),
-      intro: 'Draft a message, turn notes into a checklist, or summarize text you share here.',
-      prompts: const ['Draft a payment reminder', 'Draft a follow-up', 'Create a task checklist'],
+      unavailable: ready
+          ? null
+          : StatePanel(
+              title,
+              icon: Icons.auto_awesome_outlined,
+              message: message,
+              action: refresh,
+            ),
+      intro:
+          'Draft a message, turn notes into a checklist, or summarize text you share here.',
+      prompts: const [
+        'Draft a payment reminder',
+        'Draft a follow-up',
+        'Create a task checklist',
+      ],
       waiting: pending != null,
       entries: [
         ...messages,
@@ -306,15 +339,20 @@ class _AssistantLayoutState extends State<AssistantLayout> {
           padding: const EdgeInsets.all(16),
           children: [
             if (!widget.enabled)
-              widget.unavailable ?? const StatePanel(
-                'AI Assistant is off',
-                icon: Icons.auto_awesome_outlined,
-                message:
-                    'Ask your CRM administrator to enable the AI Assistant.',
-              )
+              widget.unavailable ??
+                  const StatePanel(
+                    'AI Assistant is off',
+                    icon: Icons.auto_awesome_outlined,
+                    message:
+                        'Ask your CRM administrator to enable the AI Assistant.',
+                  )
             else ...[
               if (widget.entries.isEmpty && widget.intro != null)
-                StatePanel('AI Assistant', icon: Icons.auto_awesome_outlined, message: widget.intro),
+                StatePanel(
+                  'AI Assistant',
+                  icon: Icons.auto_awesome_outlined,
+                  message: widget.intro,
+                ),
               for (final (index, entry) in widget.entries.indexed)
                 Align(
                   alignment: entry.outgoing

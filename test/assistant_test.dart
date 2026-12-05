@@ -51,7 +51,10 @@ void main() {
     await tester.tap(find.byIcon(Icons.send_rounded));
     await tester.pumpAndSettle();
     expect(find.text('A short draft.'), findsOneWidget);
-    expect(session.requests.single, {'message': 'Draft a reminder', 'history': []});
+    expect(session.requests.single, {
+      'message': 'Draft a reminder',
+      'history': [],
+    });
 
     await tester.enterText(field, 'Make it shorter');
     await tester.tap(find.byIcon(Icons.send_rounded));
