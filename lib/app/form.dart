@@ -102,7 +102,10 @@ class _FormState extends State<RecordForm> {
   bool busy = false;
   int revision = 0;
   late int step = widget.initialStep.clamp(0, sections.length - 1);
-  Timer? autosave;
+  Timer? autosave, totalsTimer;
+  Json? confirmedTotals;
+  String? totalsRequestKey;
+  int totalsRequestVersion = 0;
   final scroll = ScrollController();
   Json errors = {};
   final fieldAnchors = <String, GlobalKey>{};
@@ -114,12 +117,16 @@ class _FormState extends State<RecordForm> {
   void initState() {
     super.initState();
     if (drafts && cache != null) unawaited(restoreDraft());
-    if (invoice) unawaited(loadInvoiceOptions());
+    if (invoice) {
+      unawaited(loadInvoiceOptions());
+      queueTotals();
+    }
   }
 
   @override
   void dispose() {
     autosave?.cancel();
+    totalsTimer?.cancel();
     if (drafts && dirty && !closing) unawaited(writeDraft());
     scroll.dispose();
     super.dispose();
@@ -134,6 +141,7 @@ class _FormState extends State<RecordForm> {
         dirty = true;
         revision++;
       });
+      if (invoice) queueTotals();
     } catch (_) {
       if (mounted) setState(() => draftFailed = true);
     }
@@ -158,6 +166,7 @@ class _FormState extends State<RecordForm> {
 
   void changed() {
     setState(() => dirty = true);
+    if (invoice) queueTotals();
     if (drafts) {
       autosave?.cancel();
       autosave = Timer(
@@ -372,6 +381,61 @@ class _FormState extends State<RecordForm> {
         ),
       ),
     );
+  }
+
+  void queueTotals() {
+    double? number(Object? value) => double.tryParse(value?.toString() ?? '');
+    final rows =
+        (values['line_items'] as List? ?? values['items'] as List? ?? const [])
+            .whereType<Map>();
+    final items = [
+      for (final row in rows)
+        if (number(row['quantity']) != null && number(row['unit_price']) != null)
+          {
+            'quantity': number(row['quantity']),
+            'unit_price': number(row['unit_price']),
+            'discount_type': optionValue(row['discount_type']),
+            'discount_value': number(row['discount_value']),
+            'tax_group_id': optionValue(row['tax_group_id']),
+            'taxes': [
+              for (final tax in (row['taxes'] as List? ?? const []).whereType<Map>())
+                if (tax['name'] is String && number(tax['rate']) != null)
+                  {
+                    'name': tax['name'],
+                    'rate': number(tax['rate']),
+                    'type': optionValue(tax['type']),
+                    'order': tax['order'],
+                    'role': optionValue(tax['role']),
+                    'is_compound': tax['is_compound'] == true,
+                  },
+            ],
+          },
+    ];
+    final payload = <String, dynamic>{
+      'currency': optionValue(values['currency']) ?? session.bootstrap['currency'],
+      'tax_type': optionValue(values['tax_type']),
+      'discount_type': optionValue(values['discount_type']),
+      'items': items,
+    };
+    final key = jsonEncode(payload);
+    if (key == totalsRequestKey) return;
+    totalsTimer?.cancel();
+    totalsRequestKey = key;
+    final request = ++totalsRequestVersion;
+    confirmedTotals = null;
+    if (items.isEmpty || session.offline) return;
+
+    totalsTimer = Timer(const Duration(milliseconds: 500), () async {
+      try {
+        final result = await session.call(
+          'flutter/v1/invoice-totals', method: 'POST', data: payload,
+        ) as Json;
+        if (!mounted || request != totalsRequestVersion || session.epoch != epoch) return;
+        setState(() => confirmedTotals = result);
+      } catch (_) {
+        // The local estimate remains visible if the preview request fails.
+      }
+    });
   }
 
   Future<void> loadInvoiceOptions() async {
@@ -1324,7 +1388,7 @@ class _FormState extends State<RecordForm> {
         taxes.sort((a, b) => number(a['order']).compareTo(number(b['order'])));
         groupTax |= explicit.isEmpty && groupId != null && selectedGroup == null;
         for (final tax in taxes) {
-          if (tax['role'] == 'withholding') continue;
+          if (tax['role'] == 'withheld') continue;
           final rate = number(tax['rate']);
           taxTotal += tax['type'] == 'fixed'
               ? rate
@@ -1349,13 +1413,17 @@ class _FormState extends State<RecordForm> {
                 ? 'en_IN'
                 : session.bootstrap['locale']?.toString(),
           );
+    final preview = confirmedTotals;
     return Column(
       children: [
         for (final (label, value) in [
-          ('Subtotal', billed),
-          ('Discount', discounted),
-          ('Tax', taxesTotal),
-          (groupTax ? 'Total before tax group' : 'Estimated total', total),
+          ('Subtotal', preview?['subtotal'] as num? ?? billed),
+          ('Discount', preview?['discount_total'] as num? ?? discounted),
+          ('Tax', preview?['tax_total'] as num? ?? taxesTotal),
+          if ((preview?['withholding_total'] as num? ?? 0) > 0)
+            ('Withheld tax', preview!['withholding_total'] as num),
+          (preview != null ? 'Total' : groupTax ? 'Total before tax group' : 'Estimated total',
+            preview?['total'] as num? ?? total),
         ])
           Row(
             children: [
