@@ -11,7 +11,10 @@ const amber = zoomAmber;
 LinearGradient brandGradient(BuildContext context) => LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: [Theme.of(context).colorScheme.primaryContainer, Theme.of(context).colorScheme.surface],
+  colors: [
+    Theme.of(context).colorScheme.primaryContainer,
+    Theme.of(context).colorScheme.surface,
+  ],
 );
 
 class Surface extends StatelessWidget {
@@ -64,30 +67,32 @@ class GradientButton extends StatelessWidget {
   final bool busy, complete;
 
   @override
-  Widget build(BuildContext context) => PressScale(child: FilledButton(
-    onPressed: busy || onPressed == null
-        ? null
-        : () {
-            HapticFeedback.selectionClick();
-            onPressed!();
-          },
-    child: AnimatedSwitcher(
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 170),
-      child: complete
-          ? const Icon(
-              Icons.check_rounded,
-              semanticLabel: 'Credentials accepted',
-            )
-          : busy
-          ? const SizedBox.square(
-              dimension: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+  Widget build(BuildContext context) => PressScale(
+    child: FilledButton(
+      onPressed: busy || onPressed == null
+          ? null
+          : () {
+              HapticFeedback.selectionClick();
+              onPressed!();
+            },
+      child: AnimatedSwitcher(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 170),
+        child: complete
+            ? const Icon(
+                Icons.check_rounded,
+                semanticLabel: 'Credentials accepted',
+              )
+            : busy
+            ? const SizedBox.square(
+                dimension: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+      ),
     ),
-  ));
+  );
 }
 
 class SquareIcon extends StatelessWidget {

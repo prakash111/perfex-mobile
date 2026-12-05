@@ -20,9 +20,15 @@ String? labelOf(Object? value) {
 
 class DashboardWorkspace extends StatefulWidget {
   const DashboardWorkspace({
-    required this.api, required this.clock, required this.onReport,
-    required this.onRecord, required this.onSearch, required this.onNotifications,
-    required this.actions, this.onTimer, super.key,
+    required this.api,
+    required this.clock,
+    required this.onReport,
+    required this.onRecord,
+    required this.onSearch,
+    required this.onNotifications,
+    required this.actions,
+    this.onTimer,
+    super.key,
   });
   final CrmRepository api;
   final DateTime Function() clock;
@@ -71,7 +77,9 @@ class _DashboardWorkspaceState extends State<DashboardWorkspace> {
         if (payload is Json) {
           setState(() => data[section] = payload);
           if (section == 'agenda' && payload['task_attention_count'] is int) {
-            widget.api.session.updateTaskAttention(payload['task_attention_count'] as int);
+            widget.api.session.updateTaskAttention(
+              payload['task_attention_count'] as int,
+            );
           }
         }
       }
@@ -109,7 +117,9 @@ class _DashboardWorkspaceState extends State<DashboardWorkspace> {
       onSearch: widget.onSearch,
       onNotifications: widget.onNotifications,
       onTimer: widget.onTimer,
-      staff: (session.bootstrap['staff'] as Map?)?['name']?.toString() ?? session.name,
+      staff:
+          (session.bootstrap['staff'] as Map?)?['name']?.toString() ??
+          session.name,
       locale: session.bootstrap['locale']?.toString(),
       avatar: (session.bootstrap['staff'] as Map?)?['avatar_url']?.toString(),
       hour: widget.clock().hour,
@@ -134,11 +144,23 @@ class DashboardContent extends StatelessWidget {
     required this.onTask,
     required this.onRefresh,
     this.actions = const {},
-    this.currency, this.agenda, this.insights, this.locale, this.avatar,
-    this.staff = 'Workspace', this.hour = 12,
-    this.period = 'month', this.onPeriod, this.onRecord, this.onSearch,
-    this.onNotifications, this.onTimer, this.onRetry,
-    this.pending = const {}, this.errors = const {}, this.updated = false,
+    this.currency,
+    this.agenda,
+    this.insights,
+    this.locale,
+    this.avatar,
+    this.staff = 'Workspace',
+    this.hour = 12,
+    this.period = 'month',
+    this.onPeriod,
+    this.onRecord,
+    this.onSearch,
+    this.onNotifications,
+    this.onTimer,
+    this.onRetry,
+    this.pending = const {},
+    this.errors = const {},
+    this.updated = false,
     super.key,
   });
   final Json data;
@@ -155,13 +177,15 @@ class DashboardContent extends StatelessWidget {
   final Set<String> pending, errors;
   final bool updated;
 
-  num? number(Object? value) => value is num ? value : num.tryParse(value?.toString() ?? '');
+  num? number(Object? value) =>
+      value is num ? value : num.tryParse(value?.toString() ?? '');
 
   Json? get revenue {
     if (data.containsKey('available')) return data;
     final report = rowsOf(data['widgets']).where((item) {
       final totals = item['totals'];
-      return totals is Map && (totals.containsKey('sum:total') || totals.containsKey('revenue'));
+      return totals is Map &&
+          (totals.containsKey('sum:total') || totals.containsKey('revenue'));
     }).firstOrNull;
     if (report == null) return null;
     final totals = report['totals'] as Map;
@@ -193,12 +217,17 @@ class DashboardContent extends StatelessWidget {
     final theme = Theme.of(context);
     final palette = theme.extension<AppColors>()!;
     final visibility = TabVisibility.of(context);
-    Widget enter(int index, Widget child) =>
-        StaggeredEntrance(index: index, key: ValueKey((visibility, index)), child: child);
+    Widget enter(int index, Widget child) => StaggeredEntrance(
+      index: index,
+      key: ValueKey((visibility, index)),
+      child: child,
+    );
     final revenueData = revenue;
     final kpis = revenueData?['kpis'] as Map?;
     final report = reportAction(revenueData?['report_id']);
-    final rows = rowsOf(agenda?['items'] ?? agenda?['due_today'] ?? data['due_today']);
+    final rows = rowsOf(
+      agenda?['items'] ?? agenda?['due_today'] ?? data['due_today'],
+    );
     final sources = agenda?['sources'] as List?;
     final account = revenueData?['currency']?.toString() ?? currency;
     return RefreshIndicator(
@@ -206,35 +235,61 @@ class DashboardContent extends StatelessWidget {
       child: ListView(
         key: const PageStorageKey('dashboard-scroll'),
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: EdgeInsets.only(bottom: 130 + MediaQuery.viewPaddingOf(context).bottom),
+        padding: EdgeInsets.only(
+          bottom: 130 + MediaQuery.viewPaddingOf(context).bottom,
+        ),
         children: [
-          enter(0, DashboardHero(
-            staff: staff, hour: hour, period: period, avatar: avatar,
-            onPeriod: onPeriod ?? (_) {},
-            onSearch: onSearch ?? () {}, onNotifications: onNotifications ?? () {},
-            unread: (agenda?['unread_count'] ?? data['unread_count']) as int? ?? 0,
-            payload: revenueData, pending: pending.contains('revenue'), failed: errors.contains('revenue'),
-            onRetry: () => onRetry?.call('revenue'), onReport: report,
-            onCreate: actions['Invoice'], onTimer: onTimer, locale: locale,
-          )),
+          enter(
+            0,
+            DashboardHero(
+              staff: staff,
+              hour: hour,
+              period: period,
+              avatar: avatar,
+              onPeriod: onPeriod ?? (_) {},
+              onSearch: onSearch ?? () {},
+              onNotifications: onNotifications ?? () {},
+              unread:
+                  (agenda?['unread_count'] ?? data['unread_count']) as int? ??
+                  0,
+              payload: revenueData,
+              pending: pending.contains('revenue'),
+              failed: errors.contains('revenue'),
+              onRetry: () => onRetry?.call('revenue'),
+              onReport: report,
+              onCreate: actions['Invoice'],
+              onTimer: onTimer,
+              locale: locale,
+            ),
+          ),
           if (kpis != null && revenueData?['invoice_count'] != 0)
             Transform.translate(
               offset: const Offset(0, -34),
-              child: enter(1, SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  spacing: 8,
-                  children: [
-                    for (final (key, label) in [
-                      ('billed', 'Total billed'), ('paid', 'Amount paid'),
-                      ('outstanding', 'Outstanding'), ('overdue', 'Overdue'),
-                    ])
-                      if (number(kpis[key]) case final num value)
-                        KpiCard(label, dashboardAmount(value, account, locale), overdue: key == 'overdue', onTap: report),
-                  ],
+              child: enter(
+                1,
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    spacing: 8,
+                    children: [
+                      for (final (key, label) in [
+                        ('billed', 'Total billed'),
+                        ('paid', 'Amount paid'),
+                        ('outstanding', 'Outstanding'),
+                        ('overdue', 'Overdue'),
+                      ])
+                        if (number(kpis[key]) case final num value)
+                          KpiCard(
+                            label,
+                            dashboardAmount(value, account, locale),
+                            overdue: key == 'overdue',
+                            onTap: report,
+                          ),
+                    ],
+                  ),
                 ),
-              )),
+              ),
             ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -244,70 +299,127 @@ class DashboardContent extends StatelessWidget {
               children: [
                 if (updated) const Text('Updated just now'),
                 if (actions.isNotEmpty)
-                  enter(2, Column(
+                  enter(
+                    2,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 6,
+                      children: [
+                        const _DashboardHeading('Quick actions'),
+                        Row(
+                          spacing: 6,
+                          children: [
+                            for (final (label, icon, color) in [
+                              (
+                                'Lead',
+                                Icons.person_add_alt_outlined,
+                                theme.colorScheme.primary,
+                              ),
+                              (
+                                'Invoice',
+                                Icons.receipt_long_outlined,
+                                palette.teal,
+                              ),
+                              ('Task', Icons.task_alt, palette.amber),
+                              (
+                                'Expense',
+                                Icons.payments_outlined,
+                                palette.coral,
+                              ),
+                            ])
+                              if (actions[label] case final VoidCallback action)
+                                Expanded(
+                                  child: QuickActionTile(
+                                    label,
+                                    icon,
+                                    color,
+                                    action,
+                                  ),
+                                ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                enter(
+                  3,
+                  Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: 6,
                     children: [
-                      const _DashboardHeading('Quick actions'),
-                      Row(
-                        spacing: 6,
-                        children: [
-                          for (final (label, icon, color) in [
-                            ('Lead', Icons.person_add_alt_outlined, theme.colorScheme.primary),
-                            ('Invoice', Icons.receipt_long_outlined, palette.teal),
-                            ('Task', Icons.task_alt, palette.amber),
-                            ('Expense', Icons.payments_outlined, palette.coral),
-                          ])
-                            if (actions[label] case final VoidCallback action)
-                              Expanded(child: QuickActionTile(label, icon, color, action)),
-                        ],
+                      const _DashboardHeading('Today'),
+                      DashboardCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (agenda == null && pending.contains('agenda'))
+                              const DashboardSkeleton()
+                            else if (agenda == null &&
+                                errors.contains('agenda'))
+                              _DashboardError(
+                                'Could not load today’s agenda.',
+                                () => onRetry?.call('agenda'),
+                              )
+                            else if (rows.isEmpty &&
+                                sources?.toSet().containsAll({
+                                      'tasks',
+                                      'leads',
+                                      'invoices',
+                                    }) ==
+                                    true) ...[
+                              Text(
+                                'All clear',
+                                style: theme.textTheme.titleMedium,
+                              ),
+                              const Text(
+                                'No tasks, follow-ups or invoices due today.',
+                              ),
+                            ] else if (rows.isEmpty)
+                              const Text(
+                                'No entries from the available agenda sources.',
+                              ),
+                            for (final (index, row) in rows.indexed) ...[
+                              if (index > 0) const Divider(height: 1),
+                              AgendaRow(row, () {
+                                if (row['resource']
+                                    case final String resource) {
+                                  onRecord?.call(resource, row['id']);
+                                } else {
+                                  onTask?.call(row['id'].toString());
+                                }
+                              }),
+                            ],
+                          ],
+                        ),
                       ),
                     ],
-                  )),
-                enter(3, Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 6,
-                  children: [
-                    const _DashboardHeading('Today'),
-                    DashboardCard(child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (agenda == null && pending.contains('agenda')) const DashboardSkeleton()
-                        else if (agenda == null && errors.contains('agenda'))
-                          _DashboardError('Could not load today’s agenda.', () => onRetry?.call('agenda'))
-                        else if (rows.isEmpty && sources?.toSet().containsAll({'tasks', 'leads', 'invoices'}) == true) ...[
-                          Text('All clear', style: theme.textTheme.titleMedium),
-                          const Text('No tasks, follow-ups or invoices due today.'),
-                        ] else if (rows.isEmpty)
-                          const Text('No entries from the available agenda sources.'),
-                        for (final (index, row) in rows.indexed) ...[
-                          if (index > 0) const Divider(height: 1),
-                          AgendaRow(row, () {
-                            if (row['resource'] case final String resource) {
-                              onRecord?.call(resource, row['id']);
-                            } else {
-                              onTask?.call(row['id'].toString());
-                            }
-                          }),
-                        ],
-                      ],
-                    )),
-                  ],
-                )),
+                  ),
+                ),
                 const _DashboardHeading('Insights'),
                 if (insights == null && pending.contains('insights'))
                   const DashboardCard(child: DashboardSkeleton())
                 else if (insights == null && errors.contains('insights'))
-                  DashboardCard(child: _DashboardError('Could not load insights.', () => onRetry?.call('insights'))),
+                  DashboardCard(
+                    child: _DashboardError(
+                      'Could not load insights.',
+                      () => onRetry?.call('insights'),
+                    ),
+                  ),
                 for (final (i, type, heading) in [
                   (4, 'deals', 'Open deals by stage'),
                   (5, 'tasks', 'Open tasks by status'),
                 ])
                   if (insights?[type] case final Json insight)
-                    enter(i, _InsightCard(
-                      heading, rowsOf(insight['groups']), donut: type == 'tasks',
-                      onReport: reportAction(insight['report_id']), locale: locale,
-                    )),
+                    enter(
+                      i,
+                      _InsightCard(
+                        heading,
+                        rowsOf(insight['groups']),
+                        donut: type == 'tasks',
+                        onReport: reportAction(insight['report_id']),
+                        locale: locale,
+                      ),
+                    ),
               ],
             ),
           ),
@@ -339,12 +451,21 @@ class _DashboardError extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
-    children: [Text(text), TextButton(onPressed: retry, child: const Text('Retry'))],
+    children: [
+      Text(text),
+      TextButton(onPressed: retry, child: const Text('Retry')),
+    ],
   );
 }
 
 class _InsightCard extends StatelessWidget {
-  const _InsightCard(this.title, this.groups, {required this.donut, this.onReport, this.locale});
+  const _InsightCard(
+    this.title,
+    this.groups, {
+    required this.donut,
+    this.onReport,
+    this.locale,
+  });
   final String title;
   final List<Json> groups;
   final bool donut;
@@ -354,9 +475,12 @@ class _InsightCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = chartColors(context);
-    final counts = [for (final group in groups) (group['count'] as num).toInt()];
+    final counts = [
+      for (final group in groups) (group['count'] as num).toInt(),
+    ];
     final legend = Wrap(
-      spacing: 10, runSpacing: 4,
+      spacing: 10,
+      runSpacing: 4,
       children: [
         for (final (index, group) in groups.indexed)
           Row(
@@ -364,30 +488,52 @@ class _InsightCard extends StatelessWidget {
             spacing: 5,
             children: [
               Icon(Icons.circle, size: 8, color: colors[index % colors.length]),
-              Text('${group['name']} ${NumberFormat.decimalPattern(locale).format(counts[index])}'),
+              Text(
+                '${group['name']} ${NumberFormat.decimalPattern(locale).format(counts[index])}',
+              ),
             ],
           ),
       ],
     );
-    return DashboardCard(child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 8,
-      children: [
-        Row(children: [
-          Expanded(child: Text(title, style: Theme.of(context).textTheme.titleSmall)),
-          if (onReport != null)
-            PressScale(child: TextButton(onPressed: onReport, child: const Text('Report →'))),
-        ]),
-        if (groups.isEmpty)
-          const Text('No open records')
-        else if (donut)
-          Row(spacing: 16, children: [DonutChart(counts, locale: locale), Expanded(child: legend)])
-        else ...[
-          StackedBar(counts),
-          legend,
+    return DashboardCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 8,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+              ),
+              if (onReport != null)
+                PressScale(
+                  child: TextButton(
+                    onPressed: onReport,
+                    child: const Text('Report →'),
+                  ),
+                ),
+            ],
+          ),
+          if (groups.isEmpty)
+            const Text('No open records')
+          else if (donut)
+            Row(
+              spacing: 16,
+              children: [
+                DonutChart(counts, locale: locale),
+                Expanded(child: legend),
+              ],
+            )
+          else ...[
+            StackedBar(counts),
+            legend,
+          ],
         ],
-      ],
-    ));
+      ),
+    );
   }
 }
 
