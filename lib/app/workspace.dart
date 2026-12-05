@@ -107,9 +107,11 @@ class _WorkspaceState extends State<Workspace> {
 
   void openReport(String key) {
     final focused = FocusManager.instance.primaryFocus;
-    unawaited(context.push('/report/${Uri.encodeComponent(key)}').then((_) {
-      if (focused?.context?.mounted == true) focused?.requestFocus();
-    }));
+    unawaited(
+      context.push('/report/${Uri.encodeComponent(key)}').then((_) {
+        if (focused?.context?.mounted == true) focused?.requestFocus();
+      }),
+    );
   }
 
   Future<void> quickCreate(String resource) async {
@@ -117,11 +119,22 @@ class _WorkspaceState extends State<Workspace> {
     try {
       final fields = await repository.fields(false);
       if (!mounted) return;
-      final saved = await QuickCreateSheet.show(context, repository, fields, createLabel(resource));
+      final saved = await QuickCreateSheet.show(
+        context,
+        repository,
+        fields,
+        createLabel(resource),
+      );
       if (!mounted) return;
       if (saved is Json && resource == 'invoices') {
-        await edit(resource, null, () => setState(() => refresh++),
-          prefill: saved, fieldsOverride: fields, initialStep: 1);
+        await edit(
+          resource,
+          null,
+          () => setState(() => refresh++),
+          prefill: saved,
+          fieldsOverride: fields,
+          initialStep: 1,
+        );
       } else if (saved == true) {
         setState(() => refresh++);
       }
@@ -221,13 +234,17 @@ class _WorkspaceState extends State<Workspace> {
               onRecord: open,
               onSearch: () => context.push('/search'),
               onNotifications: () => context.push('/notifications'),
-              onTimer: session.taskTimer != null && menu.any((row) => row.name == 'tasks')
+              onTimer:
+                  session.taskTimer != null &&
+                      menu.any((row) => row.name == 'tasks')
                   ? () => open('tasks', session.taskTimer!['task_id'])
                   : null,
               actions: {
                 for (final (key, title) in [
-                  ('leads', 'Lead'), ('invoices', 'Invoice'),
-                  ('tasks', 'Task'), ('expenses', 'Expense'),
+                  ('leads', 'Lead'),
+                  ('invoices', 'Invoice'),
+                  ('tasks', 'Task'),
+                  ('expenses', 'Expense'),
                 ])
                   if (canCreate(key)) title: () => unawaited(quickCreate(key)),
               },
@@ -249,93 +266,109 @@ class _WorkspaceState extends State<Workspace> {
             ),
           };
     final hero = current == 'dashboard';
-    final darkIcons = Theme.of(context).colorScheme.onPrimary.computeLuminance() < .5;
+    final darkIcons =
+        Theme.of(context).colorScheme.onPrimary.computeLuminance() < .5;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
         statusBarIconBrightness: hero
             ? (darkIcons ? Brightness.dark : Brightness.light)
-            : (Theme.of(context).brightness == Brightness.dark ? Brightness.light : Brightness.dark),
+            : (Theme.of(context).brightness == Brightness.dark
+                  ? Brightness.light
+                  : Brightness.dark),
         statusBarBrightness: hero
             ? (darkIcons ? Brightness.light : Brightness.dark)
             : Theme.of(context).brightness,
       ),
       child: Scaffold(
-      appBar: hero ? null : AppBar(
-        automaticallyImplyLeading: current != 'dashboard',
-        leading: current == 'contacts' && record != null
-            ? IconButton(
-                tooltip: 'Back to Contacts',
-                icon: const Icon(Icons.arrow_back),
-                onPressed: () {
-                  if (context.canPop()) {
-                    context.pop();
-                  } else {
-                    context.go('/contacts');
-                  }
-                },
-              )
-            : record != null && Navigator.of(context).canPop()
-            ? Focus(autofocus: true, child: const BackButton())
-            : null,
-        title: Text(label(current)),
-        actions: [
-          if (session.taskTimer != null &&
-              current != 'tasks' &&
-              menu.any((row) => row.name == 'tasks'))
-            SquareIcon(
-              Icons.timer_outlined,
-              'Open running task timer',
-              () => open('tasks', session.taskTimer!['task_id']),
-            ),
-          if (available && (record == null || hasMaster) && canCreate(current))
-            SquareIcon(
-              Icons.add,
-              'New ${createLabel(current).toLowerCase()}',
-              () => edit(current, null, () => setState(() => refresh++)),
-            ),
-          if (current != 'search')
-            SquareIcon(Icons.search, 'Search', () => context.push('/search')),
-          if (current != 'notifications')
-            SquareIcon(
-              Icons.notifications_outlined,
-              'Notifications',
-              () => context.push('/notifications'),
-            ),
-          if (current == 'deals' && record == null)
-            SquareIcon(
-              board ? Icons.view_list_outlined : Icons.view_kanban_outlined,
-              board ? 'List view' : 'Pipeline board',
-              () => setState(() => board = !board),
-            ),
-          const SizedBox(width: 10),
-        ],
-      ),
-      body: Column(
-        children: [
-          if (session.offline)
-            FutureBuilder<dynamic>(
-              future: session.cache?.read('outbox'),
-              builder: (context, snapshot) => OfflineNotice(
-                pending: snapshot.data is List
-                    ? (snapshot.data as List).length
-                    : 0,
-                onSync: sync,
+        appBar: hero
+            ? null
+            : AppBar(
+                automaticallyImplyLeading: current != 'dashboard',
+                leading: current == 'contacts' && record != null
+                    ? IconButton(
+                        tooltip: 'Back to Contacts',
+                        icon: const Icon(Icons.arrow_back),
+                        onPressed: () {
+                          if (context.canPop()) {
+                            context.pop();
+                          } else {
+                            context.go('/contacts');
+                          }
+                        },
+                      )
+                    : record != null && Navigator.of(context).canPop()
+                    ? Focus(autofocus: true, child: const BackButton())
+                    : null,
+                title: Text(label(current)),
+                actions: [
+                  if (session.taskTimer != null &&
+                      current != 'tasks' &&
+                      menu.any((row) => row.name == 'tasks'))
+                    SquareIcon(
+                      Icons.timer_outlined,
+                      'Open running task timer',
+                      () => open('tasks', session.taskTimer!['task_id']),
+                    ),
+                  if (available &&
+                      (record == null || hasMaster) &&
+                      canCreate(current))
+                    SquareIcon(
+                      Icons.add,
+                      'New ${createLabel(current).toLowerCase()}',
+                      () =>
+                          edit(current, null, () => setState(() => refresh++)),
+                    ),
+                  if (current != 'search')
+                    SquareIcon(
+                      Icons.search,
+                      'Search',
+                      () => context.push('/search'),
+                    ),
+                  if (current != 'notifications')
+                    SquareIcon(
+                      Icons.notifications_outlined,
+                      'Notifications',
+                      () => context.push('/notifications'),
+                    ),
+                  if (current == 'deals' && record == null)
+                    SquareIcon(
+                      board
+                          ? Icons.view_list_outlined
+                          : Icons.view_kanban_outlined,
+                      board ? 'List view' : 'Pipeline board',
+                      () => setState(() => board = !board),
+                    ),
+                  const SizedBox(width: 10),
+                ],
+              ),
+        body: Column(
+          children: [
+            if (session.offline)
+              FutureBuilder<dynamic>(
+                future: session.cache?.read('outbox'),
+                builder: (context, snapshot) => OfflineNotice(
+                  pending: snapshot.data is List
+                      ? (snapshot.data as List).length
+                      : 0,
+                  onSync: sync,
+                ),
+              ),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(
+                  bottom:
+                      widget.inTab &&
+                          current != 'dashboard' &&
+                          MediaQuery.viewInsetsOf(context).bottom == 0
+                      ? 100 + MediaQuery.viewPaddingOf(context).bottom
+                      : 0,
+                ),
+                child: body,
               ),
             ),
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(
-                bottom: widget.inTab && current != 'dashboard' &&
-                    MediaQuery.viewInsetsOf(context).bottom == 0
-                    ? 100 + MediaQuery.viewPaddingOf(context).bottom
-                    : 0,
-              ),
-              child: body,
-            ),
-          ),
-        ],
-      ),
+          ],
+        ),
       ),
     );
   }

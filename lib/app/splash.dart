@@ -16,7 +16,11 @@ class StartupMark extends StatelessWidget {
     return Hero(
       tag: 'startup-z',
       child: Material(
-        color: avatar ? colors.onPrimary : dark ? zoomViolet : zoomLightPrimary,
+        color: avatar
+            ? colors.onPrimary
+            : dark
+            ? zoomViolet
+            : zoomLightPrimary,
         borderRadius: BorderRadius.circular(size * 30 / 96),
         child: SizedBox.square(
           dimension: size,
@@ -24,7 +28,11 @@ class StartupMark extends StatelessWidget {
             child: Text(
               'Z',
               style: TextStyle(
-                color: avatar ? colors.primary : dark ? zoomInk : colors.onPrimary,
+                color: avatar
+                    ? colors.primary
+                    : dark
+                    ? zoomInk
+                    : colors.onPrimary,
                 fontFamily: zoomHeading,
                 fontSize: size * 46 / 96,
                 fontWeight: FontWeight.w700,
@@ -61,7 +69,11 @@ class _StartupSplashState extends State<StartupSplash>
     super.initState();
     session.addListener(workChanged);
     timing.addListener(workChanged);
-    timing.animateTo(600, duration: const Duration(minutes: 10), curve: Curves.linear);
+    timing.animateTo(
+      600,
+      duration: const Duration(minutes: 10),
+      curve: Curves.linear,
+    );
     startRecoveryTimer();
   }
 
@@ -94,14 +106,16 @@ class _StartupSplashState extends State<StartupSplash>
     } else if (timing.value >= start && convergence == null) {
       convergence = timing.value;
       final duration = finish - start;
-      timing.animateTo(
-        convergence! + duration,
-        duration: Duration(milliseconds: (duration * 1000).round()),
-      ).then((_) {
-        if (!mounted || exiting) return;
-        exiting = true;
-        session.finishStartup();
-      });
+      timing
+          .animateTo(
+            convergence! + duration,
+            duration: Duration(milliseconds: (duration * 1000).round()),
+          )
+          .then((_) {
+            if (!mounted || exiting) return;
+            exiting = true;
+            session.finishStartup();
+          });
     }
   }
 
@@ -141,7 +155,9 @@ class _StartupSplashState extends State<StartupSplash>
                 child: CustomPaint(
                   painter: _StartupOrbits(
                     timing,
-                    seconds: () => reduced ? 3.6 : timing.value * (session.warmStartup ? 3.6 : 1),
+                    seconds: () => reduced
+                        ? 3.6
+                        : timing.value * (session.warmStartup ? 3.6 : 1),
                     collapse: () => reduced ? 0 : finishPhase,
                     line: rings,
                     dots: [mark, palette.teal, palette.amber, palette.coral],
@@ -154,10 +170,18 @@ class _StartupSplashState extends State<StartupSplash>
                   child: const StartupMark(),
                   builder: (context, child) {
                     final t = seconds(reduced);
-                    final pop = phase(t, 1, 1.9, const Cubic(.34, 1.56, .64, 1));
+                    final pop = phase(
+                      t,
+                      1,
+                      1.9,
+                      const Cubic(.34, 1.56, .64, 1),
+                    );
                     final pulse = math.sin(finishPhase * math.pi) * .20;
                     if (t < 1) {
-                      return Opacity(opacity: 1 - phase(t, .85, 1), child: child);
+                      return Opacity(
+                        opacity: 1 - phase(t, .85, 1),
+                        child: child,
+                      );
                     }
                     return Transform.rotate(
                       angle: (1 - pop) * -.42,
@@ -190,10 +214,21 @@ class _StartupSplashState extends State<StartupSplash>
                                 child: Wrap(
                                   alignment: WrapAlignment.center,
                                   children: [
-                                    for (final (index, letter) in session.name.characters.indexed)
+                                    for (final (index, letter)
+                                        in session.name.characters.indexed)
                                       appear(
-                                        phase(seconds(reduced), 1.9 + index * .06, 2.5 + index * .06, zoomTransition),
-                                        Text(letter, style: Theme.of(context).textTheme.headlineMedium),
+                                        phase(
+                                          seconds(reduced),
+                                          1.9 + index * .06,
+                                          2.5 + index * .06,
+                                          zoomTransition,
+                                        ),
+                                        Text(
+                                          letter,
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.headlineMedium,
+                                        ),
                                       ),
                                   ],
                                 ),
@@ -203,8 +238,17 @@ class _StartupSplashState extends State<StartupSplash>
                           if (session.tagline.isNotEmpty)
                             AnimatedBuilder(
                               animation: timing,
-                              child: Text(session.tagline, textAlign: TextAlign.center, style: TextStyle(color: colors.onSurfaceVariant)),
-                              builder: (context, child) => appear(phase(seconds(reduced), 2.8, 3.6), child!),
+                              child: Text(
+                                session.tagline,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: colors.onSurfaceVariant,
+                                ),
+                              ),
+                              builder: (context, child) => appear(
+                                phase(seconds(reduced), 2.8, 3.6),
+                                child!,
+                              ),
                             ),
                           AnimatedBuilder(
                             animation: timing,
@@ -218,14 +262,23 @@ class _StartupSplashState extends State<StartupSplash>
                                 semanticsLabel: 'Workspace startup',
                               ),
                             ),
-                            builder: (context, child) => appear(phase(seconds(reduced), 2.9, 3.1), child!),
+                            builder: (context, child) => appear(
+                              phase(seconds(reduced), 2.9, 3.1),
+                              child!,
+                            ),
                           ),
                           if (showRecovery && !session.startupDone) ...[
                             const Text('Still connecting…'),
                             Wrap(
                               children: [
-                                TextButton(onPressed: retry, child: const Text('Retry')),
-                                TextButton(onPressed: session.changeStartupServer, child: const Text('Change server')),
+                                TextButton(
+                                  onPressed: retry,
+                                  child: const Text('Retry'),
+                                ),
+                                TextButton(
+                                  onPressed: session.changeStartupServer,
+                                  child: const Text('Change server'),
+                                ),
                               ],
                             ),
                           ],
@@ -248,17 +301,31 @@ class _StartupSplashState extends State<StartupSplash>
   double get finishPhase {
     final start = convergence;
     if (start == null) return 0;
-    return ((timing.value - start) / (session.warmStartup ? .45 : 1.6)).clamp(0.0, 1.0);
+    return ((timing.value - start) / (session.warmStartup ? .45 : 1.6)).clamp(
+      0.0,
+      1.0,
+    );
   }
 
   Widget appear(double value, Widget child) => Opacity(
     opacity: value,
-    child: Transform.translate(offset: Offset(0, 18 * (1 - value)), child: child),
+    child: Transform.translate(
+      offset: Offset(0, 18 * (1 - value)),
+      child: child,
+    ),
   );
 }
 
-double phase(double second, double start, double end, [Curve curve = Curves.easeOut]) =>
-    Interval(0, 1, curve: curve).transform(((second - start) / (end - start)).clamp(0.0, 1.0));
+double phase(
+  double second,
+  double start,
+  double end, [
+  Curve curve = Curves.easeOut,
+]) => Interval(
+  0,
+  1,
+  curve: curve,
+).transform(((second - start) / (end - start)).clamp(0.0, 1.0));
 
 class _StartupOrbits extends CustomPainter {
   _StartupOrbits(
@@ -282,20 +349,32 @@ class _StartupOrbits extends CustomPainter {
     final inward = Curves.easeIn.transform((collapse() * 1.78).clamp(0.0, 1.0));
     for (var i = 0; i < 4; i++) {
       final radius = (70 + 40 * i) * scale;
-      final path = Path()..addArc(
-        Rect.fromCircle(center: center, radius: radius),
-        -math.pi / 2, 2 * math.pi,
-      );
+      final path = Path()
+        ..addArc(
+          Rect.fromCircle(center: center, radius: radius),
+          -math.pi / 2,
+          2 * math.pi,
+        );
       final metric = path.computeMetrics().first;
-      final drawn = phase(t, .1 + i * .15, 1.4 + i * .15, const Cubic(.3,.7,.2,1));
+      final drawn = phase(
+        t,
+        .1 + i * .15,
+        1.4 + i * .15,
+        const Cubic(.3, .7, .2, 1),
+      );
       canvas.drawPath(
         metric.extractPath(0, drawn * metric.length),
-        Paint()..color = line..style = PaintingStyle.stroke..strokeWidth = 1.5 * scale,
+        Paint()
+          ..color = line
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5 * scale,
       );
       final opacity = phase(t, .9 + i * .2, 1.4 + i * .2) * (1 - inward);
-      final angle = -math.pi / 2 + (i.isEven ? 1 : -1) * t * 2 * math.pi / (6 + i * 2);
+      final angle =
+          -math.pi / 2 + (i.isEven ? 1 : -1) * t * 2 * math.pi / (6 + i * 2);
       canvas.drawCircle(
-        center + Offset(math.cos(angle), math.sin(angle)) * radius * (1 - inward),
+        center +
+            Offset(math.cos(angle), math.sin(angle)) * radius * (1 - inward),
         i.isEven ? 7 * scale : 8 * scale,
         Paint()..color = dots[i].withValues(alpha: opacity),
       );
@@ -311,7 +390,10 @@ class _StartupOrbits extends CustomPainter {
           Rect.fromCenter(center: center, width: 96 * grow, height: 96 * grow),
           Radius.circular(30 * grow),
         ),
-        Paint()..color = dots.first.withValues(alpha: .7 * (1 - ripple))..style = PaintingStyle.stroke..strokeWidth = 2,
+        Paint()
+          ..color = dots.first.withValues(alpha: .7 * (1 - ripple))
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
       );
     }
   }

@@ -175,9 +175,7 @@ class _AuthState extends State<AuthScreen> {
                                     context,
                                   ).textTheme.headlineSmall,
                                 ),
-                                const Text(
-                                  'Enter your CRM address',
-                                ),
+                                const Text('Enter your CRM address'),
                               ],
                             ),
                           ),
@@ -293,70 +291,69 @@ class _AuthState extends State<AuthScreen> {
     return Scaffold(
       resizeToAvoidBottomInset: true,
       body: SafeArea(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 460),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.fromLTRB(18, 12, 18, 10),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            spacing: 8,
-                            children: [
-                              OrbitArtwork(
-                                child: Center(
-                                  child: workspaceMark(compact ? 40 : 72),
-                                ),
-                              ),
-                              Text(
-                                session.name,
-                                textAlign: TextAlign.center,
-                                style: compact
-                                    ? text.titleLarge
-                                    : text.headlineMedium,
-                              ),
-                              if (tagline.isNotEmpty && !compact)
-                                Text(tagline, textAlign: TextAlign.center),
-                              Surface(
-                                padding: const EdgeInsets.all(16),
-                                child: AutofillGroup(
-                                  child: Form(
-                                    key: credentials,
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      spacing: 10,
-                                      children: [
-                                        ...loginFields(context),
-                                        if (!compact) loginActions(),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              if (!compact) serverButton(),
-                            ],
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(18, 12, 18, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 8,
+                      children: [
+                        OrbitArtwork(
+                          child: Center(
+                            child: workspaceMark(compact ? 40 : 72),
                           ),
                         ),
-                      ),
-                      if (compact)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(18, 4, 18, 4),
-                          child: GradientButton(
-                            'Sign in',
-                            signIn,
-                            busy: busy,
-                            complete: accepted,
+                        Text(
+                          session.name,
+                          textAlign: TextAlign.center,
+                          style: compact
+                              ? text.titleLarge
+                              : text.headlineMedium,
+                        ),
+                        if (tagline.isNotEmpty && !compact)
+                          Text(tagline, textAlign: TextAlign.center),
+                        Surface(
+                          padding: const EdgeInsets.all(16),
+                          child: AutofillGroup(
+                            child: Form(
+                              key: credentials,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                spacing: 10,
+                                children: [
+                                  ...loginFields(context),
+                                  if (!compact) loginActions(),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
-                    ],
+                        if (!compact) serverButton(),
+                      ],
+                    ),
                   ),
                 ),
-              ),
+                if (compact)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 4, 18, 4),
+                    child: GradientButton(
+                      'Sign in',
+                      signIn,
+                      busy: busy,
+                      complete: accepted,
+                    ),
+                  ),
+              ],
             ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -370,11 +367,12 @@ class _AuthState extends State<AuthScreen> {
           : Hero(
               tag: 'startup-z',
               child: Image.network(
-              logo.toString(),
-              width: size,
-              height: size,
-              fit: BoxFit.contain,
-              errorBuilder: (context, error, stackTrace) => ZoomMonogram(size: size),
+                logo.toString(),
+                width: size,
+                height: size,
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) =>
+                    ZoomMonogram(size: size),
               ),
             ),
     );

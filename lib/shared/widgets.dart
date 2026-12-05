@@ -259,8 +259,14 @@ String display(dynamic v) {
   if (v == null) return '—';
   if (v is Map) {
     return display(
-      v['label'] ?? v['name'] ?? v['title'] ?? v['display_name'] ??
-      v['formatted'] ?? v['value'] ?? v['id'] ?? '',
+      v['label'] ??
+          v['name'] ??
+          v['title'] ??
+          v['display_name'] ??
+          v['formatted'] ??
+          v['value'] ??
+          v['id'] ??
+          '',
     );
   }
   if (v is List) return v.map(display).join(', ');
