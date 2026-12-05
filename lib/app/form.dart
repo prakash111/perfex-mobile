@@ -743,9 +743,8 @@ class _FormState extends State<RecordForm> {
     }
     return Padding(
       key: fieldAnchors.putIfAbsent(path, GlobalKey.new),
-      key: ValueKey('$path/$parent/$revision'),
       padding: const EdgeInsets.symmetric(vertical: 6),
-      child: result,
+      child: KeyedSubtree(key: ValueKey('$path/$parent/$revision'), child: result),
     );
   }
 

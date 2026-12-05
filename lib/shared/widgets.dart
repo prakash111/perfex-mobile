@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import '../core/session.dart';
 import 'motion.dart';
 import 'orbit.dart';
@@ -252,20 +253,21 @@ class StatusBadge extends StatelessWidget {
 String pretty(String key) => key
     .replaceAll('_', ' ')
     .replaceFirstMapped(RegExp(r'^.'), (m) => m[0]!.toUpperCase());
+final _isoDisplayDate = RegExp(r'^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}[^ ]*)?$');
+
 String display(dynamic v) {
   if (v == null) return '—';
   if (v is Map) {
-    return (v['label'] ??
-            v['name'] ??
-            v['title'] ??
-            v['display_name'] ??
-            v['formatted'] ??
-            v['value'] ??
-            v['id'] ??
-            '')
-        .toString();
+    return display(
+      v['label'] ?? v['name'] ?? v['title'] ?? v['display_name'] ??
+      v['formatted'] ?? v['value'] ?? v['id'] ?? '',
+    );
   }
   if (v is List) return v.map(display).join(', ');
+  if (v is String && _isoDisplayDate.hasMatch(v)) {
+    final date = DateTime.tryParse(v);
+    if (date != null) return DateFormat('d MMM yyyy').format(date);
+  }
   return v.toString();
 }
 
