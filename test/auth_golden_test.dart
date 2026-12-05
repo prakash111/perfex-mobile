@@ -308,7 +308,10 @@ void main() {
   });
 
   testWidgets('Floating navigation hides when the keyboard covers the viewport', (tester) async {
-    await render(tester, Scaffold(body: FloatingWorkspaceNav(selected: 0, taskCount: 0, onTap: (_) {})));
+    await render(tester, Scaffold(
+      resizeToAvoidBottomInset: false,
+      body: FloatingWorkspaceNav(selected: 0, taskCount: 0, onTap: (_) {}),
+    ));
     expect(find.text('Home'), findsOneWidget);
     tester.view.viewInsets = const FakeViewPadding(bottom: 320);
     addTearDown(tester.view.resetViewInsets);
