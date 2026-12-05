@@ -50,7 +50,7 @@ class InvoiceActions extends StatefulWidget {
 class _InvoiceActionsState extends State<InvoiceActions> {
   Json? details;
   Object? failure;
-  bool loading = true, busy = false;
+  bool loading = true, busy = false, formOpen = false;
 
   Session get session => widget.session;
   String get path => 'flutter/v1/invoices/${Uri.encodeComponent(widget.id)}';
@@ -105,6 +105,19 @@ class _InvoiceActionsState extends State<InvoiceActions> {
     }
   }
 
+  Future<bool?> actionForm(WidgetBuilder builder) async {
+    setState(() => formOpen = true);
+    try {
+      return await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: builder,
+      );
+    } finally {
+      if (mounted) setState(() => formOpen = false);
+    }
+  }
+
   Future<bool> confirm(String title, {String? details}) async =>
       await showDialog<bool>(
         context: context,
@@ -135,10 +148,8 @@ class _InvoiceActionsState extends State<InvoiceActions> {
       return;
     }
     final label = payment == null ? 'Send invoice' : 'Email payment receipt';
-    final sent = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => _SendInvoiceDialog(
+    final sent = await actionForm(
+      (context) => _SendInvoiceDialog(
         label: label,
         config: config,
         invoice: payment == null,
@@ -168,10 +179,8 @@ class _InvoiceActionsState extends State<InvoiceActions> {
         : existing != null
         ? 'Edit payment'
         : 'Record payment';
-    final saved = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => _PaymentDialog(
+    final saved = await actionForm(
+      (context) => _PaymentDialog(
         label: label,
         facts: details ?? {},
         existing: existing,
@@ -294,10 +303,8 @@ class _InvoiceActionsState extends State<InvoiceActions> {
     );
     if (!mounted || credit == null) return;
     await run(() async {
-      final applied = await showDialog<bool>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => _CreditDialog(
+      final applied = await actionForm(
+        (_) => _CreditDialog(
           title: optionLabel(credit),
           maximum: num.tryParse(credit['amount'].toString()) ?? 0,
           currency: currency,
@@ -695,7 +702,7 @@ class _InvoiceActionsState extends State<InvoiceActions> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (loading || busy) const LinearProgressIndicator(),
+        if (loading || (busy && !formOpen)) const LinearProgressIndicator(),
         if (failure != null)
           TextButton.icon(
             onPressed: loading ? null : load,
