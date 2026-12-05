@@ -94,13 +94,13 @@ class GenericResourceRepository {
                   .last
               as List)
           .cast<Json>();
-  Future<void> save(Json data, {String? id}) {
+  Future<String?> save(Json data, {String? id}) {
     final s = api.session, cache = s.cache!, epoch = s.epoch;
     return serialized(s, () async {
       if (epoch != s.epoch) throw StateError('Session changed');
       if (id == null) {
-        await guardedWrite(s, path, data);
-        return;
+        final created = await guardedWrite(s, path, data);
+        return created is Map ? created['id']?.toString() : null;
       }
       final target = '$path/${Uri.encodeComponent(id)}';
       final jobs = List<Json>.from(
@@ -110,7 +110,7 @@ class GenericResourceRepository {
         try {
           final updated = await s.call(target, method: 'PATCH', data: data);
           await cache.put(api.key(target, null), updated);
-          return;
+          return id;
         } on DioException catch (e) {
           if (!isOffline(e)) rethrow;
         }
@@ -119,6 +119,7 @@ class GenericResourceRepository {
       await cache.put('outbox', jobs);
       s.offline = true;
       s.notifyNetwork();
+      return id;
     });
   }
 }
@@ -131,14 +132,15 @@ Future<T> serialized<T>(Session s, Future<T> Function() work) {
 }
 
 // Keep the receipt through a process restart when the server outcome is unknown.
-Future<void> guardedWrite(Session session, String path, Json body) async {
+Future<dynamic> guardedWrite(Session session, String path, Json body) async {
   final cache = session.cache!, key = 'reconcile/$path';
   if (await cache.read(key) != null) {
     throw const FormatException('Check the server record before trying again.');
   }
   await cache.put(key, true);
+  final dynamic result;
   try {
-    await session.call(path, method: 'POST', data: body);
+    result = await session.call(path, method: 'POST', data: body);
   } on DioException catch (e) {
     if (e.response != null && e.response!.statusCode! < 500) {
       await cache.put(key, null);
@@ -149,6 +151,7 @@ Future<void> guardedWrite(Session session, String path, Json body) async {
     );
   }
   await cache.put(key, null);
+  return result;
 }
 
 Future<List<String>> syncEdits(CrmRepository api) {
