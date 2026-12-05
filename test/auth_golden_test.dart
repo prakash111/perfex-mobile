@@ -2,7 +2,13 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:perfex_mobile/app/auth.dart';
+import 'package:perfex_mobile/app/dashboard.dart';
+import 'package:perfex_mobile/app/dashboard_widgets.dart';
+import 'package:perfex_mobile/app/quick_create.dart';
+import 'package:perfex_mobile/app/navigation.dart';
+import 'package:perfex_mobile/app/splash.dart';
 import 'package:perfex_mobile/app/contact.dart';
 import 'package:perfex_mobile/app/conversation.dart';
 import 'package:perfex_mobile/app/form.dart';
@@ -107,7 +113,7 @@ void main() {
       ),
     );
     expect(find.text('Cancel'), findsOneWidget);
-    expect(find.text('Save'), findsOneWidget);
+    expect(find.text('Next'), findsOneWidget);
     await expectLater(
       find.byType(Scaffold),
       matchesGoldenFile('goldens/contact-edit-phone.png'),
@@ -142,10 +148,7 @@ void main() {
     final session = Session()
       ..stage = Stage.login
       ..server = 'https://crm.example.com'
-      ..brand = {
-        'name': 'Acme CRM',
-        'tagline': 'Your business, in your pocket',
-      };
+      ..brand = {'name': 'Acme CRM', 'tagline': 'Work from anywhere'};
     await render(tester, AuthScreen(session));
     expect(find.text(session.name), findsOneWidget);
     expect(find.text('Sign in'), findsOneWidget);
@@ -212,19 +215,278 @@ void main() {
     },
   );
 
-  testWidgets('Flutter intro keeps the monogram when the workspace is ready', (
+  testWidgets('Cold startup consumes work then completes the orbit intro', (
     tester,
   ) async {
     final session = Session()
-      ..server = 'https://crm.example.com'
-      ..brand = {'name': 'ZooM CRM', 'tagline': 'Work from anywhere'};
-    await render(tester, AuthScreen(session));
+      ..brand = {'name': 'Acme CRM', 'tagline': 'Work from anywhere'};
+    await render(tester, StartupSplash(session));
+    await tester.pump(const Duration(milliseconds: 2400));
     expect(find.text('Work from anywhere'), findsOneWidget);
-    session.move(Stage.login);
-    await tester.pump(const Duration(milliseconds: 500));
-    await tester.pump(const Duration(milliseconds: 250));
-    expect(find.text(session.name), findsOneWidget);
-    expect(find.text('Z'), findsOneWidget);
+    session.startupDone = true;
+    session.notifyNetwork();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(session.startupVisible, isFalse);
+  });
+
+  testWidgets(
+    'Warm startup completes within two seconds with cached identity',
+    (tester) async {
+      final session = _WarmSession()
+        ..startupDone = true
+        ..brand = {'app_name': 'Acme CRM', 'tagline': 'Cached workspace'};
+      await render(tester, StartupSplash(session), variant: 'light');
+      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pump(const Duration(milliseconds: 480));
+      await tester.pump();
+      expect(session.startupVisible, isFalse);
+    },
+  );
+
+  testWidgets('Quick-create sheet opens and cancels', (tester) async {
+    await render(
+      tester,
+      Scaffold(
+        body: Builder(
+          builder: (context) => FilledButton(
+            onPressed: () => QuickCreateSheet.show(
+              context,
+              GenericResourceRepository(
+                CrmRepository(_PrototypeSession()),
+                'leads',
+              ),
+              _leadFields,
+              'Lead',
+            ),
+            child: const Text('Quick-create'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Quick-create'));
+    await tester.pumpAndSettle();
+    expect(find.byType(QuickCreateSheet), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(find.byType(QuickCreateSheet), findsNothing);
+  });
+
+  testWidgets(
+    'Tab fade keeps both branches mounted and supports reduced motion',
+    (tester) async {
+      var selected = 0;
+      late StateSetter update;
+      await render(
+        tester,
+        StatefulBuilder(
+          builder: (context, setState) {
+            update = setState;
+            return Scaffold(
+              body: FadeThroughTabs(
+                index: selected,
+                children: const [
+                  Center(child: Text('First page')),
+                  Center(child: Text('Second page')),
+                ],
+              ),
+            );
+          },
+        ),
+        variant: 'reduced-motion',
+      );
+      update(() => selected = 1);
+      await tester.pump();
+      expect(find.text('Second page'), findsOneWidget);
+      expect(find.text('First page', skipOffstage: false), findsOneWidget);
+    },
+  );
+
+  testWidgets('Slow startup exposes Retry and Change server', (tester) async {
+    final session = Session();
+    await render(tester, StartupSplash(session));
+    await tester.pump(const Duration(seconds: 6));
+    expect(find.text('Still connecting…'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('Change server'), findsOneWidget);
+  });
+
+  testWidgets('Floating navigation caps the task badge and selects a tab', (
+    tester,
+  ) async {
+    var selected = 0;
+    await render(
+      tester,
+      StatefulBuilder(
+        builder: (context, update) => Scaffold(
+          body: Align(
+            alignment: Alignment.bottomCenter,
+            child: FloatingWorkspaceNav(
+              selected: selected,
+              taskCount: 14,
+              onTap: (index) => update(() => selected = index),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('9+'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.task_alt));
+    await tester.pump(const Duration(milliseconds: 510));
+    expect(selected, 2);
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(Scaffold),
+      matchesGoldenFile('goldens/floating-nav-phone.png'),
+    );
+  });
+
+  testWidgets(
+    'Floating navigation hides when the keyboard covers the viewport',
+    (tester) async {
+      await render(
+        tester,
+        Scaffold(
+          resizeToAvoidBottomInset: false,
+          body: FloatingWorkspaceNav(selected: 0, taskCount: 0, onTap: (_) {}),
+        ),
+      );
+      expect(find.text('Home'), findsOneWidget);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pump();
+      expect(find.text('Home'), findsNothing);
+    },
+  );
+
+  testWidgets('A pushed detail reverses back to the dashboard route', (
+    tester,
+  ) async {
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          pageBuilder: (context, state) => SoftPushRoute(
+            key: state.pageKey,
+            child: Scaffold(
+              body: TextButton(
+                onPressed: () => context.push('/sample-detail'),
+                child: const Text('Open detail'),
+              ),
+            ),
+          ),
+        ),
+        GoRoute(
+          path: '/sample-detail',
+          pageBuilder: (context, state) => SoftPushRoute(
+            key: state.pageKey,
+            child: Scaffold(
+              body: TextButton(
+                onPressed: context.pop,
+                child: const Text('Close detail'),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.tap(find.text('Open detail'));
+    await tester.pumpAndSettle();
+    expect(find.text('Close detail'), findsOneWidget);
+    await tester.tap(find.text('Close detail'));
+    await tester.pumpAndSettle();
+    expect(find.text('Open detail'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Invoice edit opens with customer data and moves to date settings',
+    (tester) async {
+      final session = _PrototypeSession();
+      await render(
+        tester,
+        RecordForm(
+          GenericResourceRepository(CrmRepository(session), 'invoices'),
+          [
+            ..._invoiceFields,
+            {
+              'attribute': 'invoice_date',
+              'label': 'Invoice date',
+              'type': 'date',
+            },
+          ],
+          {'id': 4, 'billing_city': 'Mumbai', 'invoice_date': '2026-12-11'},
+          resourceLabel: 'Invoice',
+        ),
+      );
+      expect(find.text('Mumbai'), findsOneWidget);
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      expect(find.text('Step 2 of 4 · Dates and settings'), findsOneWidget);
+      expect(find.text('11 Dec 2026'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Dashboard isolates a loading agenda from a revenue error', (
+    tester,
+  ) async {
+    var retry = '';
+    await render(
+      tester,
+      Scaffold(
+        body: DashboardContent(
+          data: const {},
+          pending: const {'agenda'},
+          errors: const {'revenue'},
+          onReport: (_) {},
+          onTask: null,
+          onRefresh: () async {},
+          onRetry: (section) => retry = section,
+        ),
+      ),
+      variant: 'reduced-motion',
+    );
+    expect(find.byType(DashboardSkeleton), findsOneWidget);
+    await tester.tap(find.text('Retry'));
+    expect(retry, 'revenue');
+  });
+
+  testWidgets(
+    'A dashboard count-up displays Indian currency in reduced motion',
+    (tester) async {
+      await render(
+        tester,
+        const Scaffold(body: CountUpAmount(125000, currency: 'INR')),
+        variant: 'reduced-motion',
+      );
+      expect(find.textContaining('1,25,000'), findsOneWidget);
+    },
+  );
+
+  testWidgets('Changing the revenue period counts to the new amount', (
+    tester,
+  ) async {
+    var amount = 100;
+    late StateSetter update;
+    await render(
+      tester,
+      StatefulBuilder(
+        builder: (context, setState) {
+          update = setState;
+          return Scaffold(body: CountUpAmount(amount, currency: 'INR'));
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('100.00'), findsOneWidget);
+    update(() => amount = 500);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.textContaining('500.00'), findsNothing);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('500.00'), findsOneWidget);
   });
 
   testWidgets('Dashboard displays live metric cards and navigation', (
@@ -238,16 +500,43 @@ void main() {
       ),
     );
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.text('Due today'), findsOneWidget);
+    expect(find.text('TODAY'), findsOneWidget);
     expect(find.text('Invoice revenue'), findsOneWidget);
-    expect(find.text('USD 28,540'), findsNWidgets(2));
+    expect(find.byType(KpiCard), findsWidgets);
     expect(find.text('Review invoice'), findsOneWidget);
-    expect(find.text('More'), findsOneWidget);
+    await tester.pumpAndSettle();
     await expectLater(
       find.byType(Scaffold),
       matchesGoldenFile('goldens/dashboard-phone.png'),
     );
   });
+
+  testWidgets(
+    'Dashboard renders the empty revenue state at 360 dp in light mode',
+    (tester) async {
+      await render(
+        tester,
+        Scaffold(
+          body: DashboardContent(
+            data: const {'available': true, 'invoice_count': 0},
+            onReport: (_) {},
+            onTask: null,
+            onRefresh: () async {},
+            actions: {'Invoice': () {}},
+          ),
+        ),
+        variant: 'light-small',
+      );
+      expect(find.text('No invoices yet'), findsOneWidget);
+      expect(find.textContaining('Create invoice'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpAndSettle();
+      await expectLater(
+        find.byType(Scaffold),
+        matchesGoldenFile('goldens/dashboard-empty-light.png'),
+      );
+    },
+  );
 
   testWidgets('Leads list displays search, status pills and records', (
     tester,
@@ -273,6 +562,8 @@ Future<void> render(
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = variant == 'tablet'
       ? const Size(820, 1180)
+      : variant == 'light-small'
+      ? const Size(360, 800)
       : const Size(390, 844);
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
@@ -280,7 +571,7 @@ Future<void> render(
     MaterialApp(
       theme: appTheme(
         zoomViolet,
-        variant == 'light' ? Brightness.light : Brightness.dark,
+        variant.startsWith('light') ? Brightness.light : Brightness.dark,
       ),
       home: Builder(
         builder: (context) => MediaQuery(
@@ -294,6 +585,11 @@ Future<void> render(
   );
   await tester.pump(const Duration(milliseconds: 150));
   await tester.pump(const Duration(milliseconds: 550));
+}
+
+class _WarmSession extends Session {
+  @override
+  bool get warmStartup => true;
 }
 
 class _PreviewSession extends Session {
@@ -334,36 +630,52 @@ class _PreviewSession extends Session {
     CancelToken? cancelToken,
   }) async => switch (path) {
     'me' => {'id': 1, 'name': 'Aman Kumar'},
-    'flutter/v1/dashboard' => {
-      'widgets': [
-        {
-          'report_id': 1,
-          'title': 'Revenue trend',
-          'visualization': 'line',
-          'totals': {
-            'sum:total': 'USD 28,540',
-            'sum:amount_paid': 'USD 24,260',
-          },
-          'chart': {
-            'series': [
-              {'field': 'v0', 'key': 'sum:total', 'label': 'Total billed'},
-            ],
-            'data': [
-              {'label': 'May', 'v0': 3500},
-              {'label': 'Jun', 'v0': 2000},
-              {'label': 'Jul', 'v0': 7200},
-              {'label': 'Aug', 'v0': 5300},
-              {'label': 'Sep', 'v0': 9100},
-              {'label': 'Oct', 'v0': 8200},
-              {'label': 'Nov', 'v0': 7800},
-              {'label': 'Dec', 'v0': 12540},
-            ],
-          },
+    'flutter/v1/dashboard' => switch (query?['section']) {
+      'agenda' => {
+        'items': [
+          if (hasDue)
+            {
+              'id': 1,
+              'title': 'Review invoice',
+              'resource': 'tasks',
+              'tag': 'Task',
+              'time': '15:00',
+            },
+        ],
+        'sources': ['tasks', 'leads', 'invoices'],
+        'task_attention_count': hasDue ? 1 : 0,
+      },
+      'insights' => {
+        'deals': {
+          'report_id': 2,
+          'groups': [
+            {'name': 'Qualified', 'count': 5},
+          ],
         },
-      ],
-      'due_today': [
-        if (hasDue) {'id': 1, 'title': 'Review invoice'},
-      ],
+        'tasks': {
+          'report_id': 3,
+          'groups': [
+            {'name': 'Open', 'count': 2},
+          ],
+        },
+      },
+      _ => {
+        'available': true,
+        'currency': 'USD',
+        'invoice_count': 2,
+        'report_id': 1,
+        'revenue': 24260,
+        'change_percent': 5.3,
+        'kpis': {
+          'billed': 28540,
+          'paid': 24260,
+          'outstanding': 4280,
+          'overdue': 90,
+        },
+        'points': [
+          for (final value in [500, 900, 720, 1300, 1750]) {'value': value},
+        ],
+      },
     },
     'resources/leads' => {
       'data': [
@@ -522,6 +834,9 @@ void prototypeScreens() {
   for (final entry in screens.entries) {
     testWidgets('Prototype layout ${entry.key}', (tester) async {
       await render(tester, entry.value());
+      if (entry.key == 'splash-phone') {
+        await tester.pump(const Duration(milliseconds: 2450));
+      }
       if (entry.key == 'reports-phone' ||
           entry.key == 'dashboard-clear-phone') {
         await tester.pump();

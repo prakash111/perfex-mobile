@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -7,7 +6,7 @@ import '../shared/surfaces.dart';
 import '../shared/motion.dart';
 import '../shared/orbit.dart';
 import '../shared/widgets.dart';
-import 'theme.dart';
+import 'splash.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen(this.session, {super.key});
@@ -26,10 +25,6 @@ class _AuthState extends State<AuthScreen> {
   bool busy = false;
   bool accepted = false;
   String? loginError;
-  bool showingIntro = true;
-  Timer? introTimer;
-  Timer? connectionTimer;
-  bool slowConnection = false;
   bool get reduceMotion => MediaQuery.disableAnimationsOf(context);
   bool recovery = false;
   bool showPassword = false;
@@ -42,33 +37,14 @@ class _AuthState extends State<AuthScreen> {
   void initState() {
     super.initState();
     address.text = session.server;
-    showingIntro = session.stage == Stage.splash;
-    if (showingIntro) {
-      trackConnection();
-      introTimer = Timer(const Duration(milliseconds: 1150), () {
-        if (mounted) setState(() => showingIntro = false);
-      });
-    }
   }
 
   @override
   void dispose() {
-    introTimer?.cancel();
-    connectionTimer?.cancel();
     for (final controller in [address, email, password, code]) {
       controller.dispose();
     }
     super.dispose();
-  }
-
-  void trackConnection() {
-    connectionTimer?.cancel();
-    slowConnection = false;
-    connectionTimer = Timer(const Duration(seconds: 6), () {
-      if (mounted && session.stage == Stage.splash) {
-        setState(() => slowConnection = true);
-      }
-    });
   }
 
   Future<void> run(Future<void> Function() action) async {
@@ -145,9 +121,7 @@ class _AuthState extends State<AuthScreen> {
     listenable: session,
     builder: (context, _) {
       final stage = session.stage;
-      if (stage == Stage.splash || showingIntro) {
-        return loginLayout(splash: true);
-      }
+      if (stage == Stage.splash) return StartupSplash(session);
 
       if (stage == Stage.login && resetPage) {
         return ResetPasswordScreen(
@@ -200,9 +174,7 @@ class _AuthState extends State<AuthScreen> {
                                     context,
                                   ).textTheme.headlineSmall,
                                 ),
-                                const Text(
-                                  'Enter your Perfex CRM Next address',
-                                ),
+                                const Text('Enter your CRM address'),
                               ],
                             ),
                           ),
@@ -259,7 +231,7 @@ class _AuthState extends State<AuthScreen> {
                                                 'Workspace',
                                                 discovery!['name']
                                                         ?.toString() ??
-                                                    'Perfex CRM',
+                                                    'Workspace',
                                               ),
                                               _ServerLine(
                                                 'REST API',
@@ -311,194 +283,96 @@ class _AuthState extends State<AuthScreen> {
     },
   );
 
-  Widget loginLayout({bool splash = false}) {
+  Widget loginLayout() {
     final compact = MediaQuery.viewInsetsOf(context).bottom > 0;
     final tagline = session.tagline;
     final text = Theme.of(context).textTheme;
     return Scaffold(
-      backgroundColor: splash ? zoomInk : null,
       resizeToAvoidBottomInset: true,
-      body: splash
-          ? LayoutBuilder(
-              builder: (context, layout) => Stack(
-                fit: StackFit.expand,
-                children: [
-                  Center(
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(begin: 0, end: 1),
-                      duration: reduceMotion
-                          ? Duration.zero
-                          : const Duration(milliseconds: 750),
-                      builder: (context, phase, child) => OrbitArtwork(
-                        phase: phase,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: RadialGradient(
-                              colors: [
-                                zoomViolet.withValues(alpha: .17 * phase),
-                                Colors.transparent,
-                              ],
-                            ),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(18, 12, 18, 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 8,
+                      children: [
+                        OrbitArtwork(
+                          child: Center(
+                            child: workspaceMark(compact ? 40 : 72),
                           ),
-                          child: child,
                         ),
-                      ),
-                      child: const Hero(
-                        tag: 'workspace-mark',
-                        child: Image(
-                          image: AssetImage('assets/branding/zoom-splash.png'),
-                          width: 288,
-                          height: 288,
+                        Text(
+                          session.name,
+                          textAlign: TextAlign.center,
+                          style: compact
+                              ? text.titleLarge
+                              : text.headlineMedium,
                         ),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: layout.maxHeight / 2 + 62,
-                    left: 16,
-                    right: 16,
-                    bottom: 0,
-                    child: SafeArea(
-                      top: false,
-                      child: SingleChildScrollView(
-                        child: Column(
-                          spacing: 8,
-                          children: [
-                            Text(
-                              session.name,
-                              textAlign: TextAlign.center,
-                              style: text.headlineSmall?.copyWith(
-                                color: zoomText,
-                              ),
-                            ),
-                            if (tagline.isNotEmpty)
-                              Text(
-                                tagline,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(color: zoomMuted),
-                              ),
-                            const SizedBox(
-                              width: 132,
-                              child: LinearProgressIndicator(
-                                semanticsLabel: 'Connecting to your workspace',
-                                minHeight: 3,
-                                color: zoomViolet,
-                                backgroundColor: zoomOutline,
-                              ),
-                            ),
-                            if (slowConnection) ...[
-                              const Text(
-                                'Still connecting…',
-                                style: TextStyle(color: zoomText),
-                              ),
-                              Wrap(
-                                alignment: WrapAlignment.center,
+                        if (tagline.isNotEmpty && !compact)
+                          Text(tagline, textAlign: TextAlign.center),
+                        Surface(
+                          padding: const EdgeInsets.all(16),
+                          child: AutofillGroup(
+                            child: Form(
+                              key: credentials,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                spacing: 10,
                                 children: [
-                                  TextButton(
-                                    onPressed: busy
-                                        ? null
-                                        : () => run(() async {
-                                            setState(trackConnection);
-                                            await session.retry();
-                                          }),
-                                    child: const Text('Retry'),
-                                  ),
-                                  TextButton(
-                                    onPressed: changeServer,
-                                    child: const Text('Change server'),
-                                  ),
+                                  ...loginFields(context),
+                                  if (!compact) loginActions(),
                                 ],
                               ),
-                            ],
-                          ],
+                            ),
+                          ),
                         ),
-                      ),
+                        if (!compact) serverButton(),
+                      ],
                     ),
                   ),
-                ],
-              ),
-            )
-          : SafeArea(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 460),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(
-                        child: SingleChildScrollView(
-                          padding: const EdgeInsets.fromLTRB(18, 12, 18, 10),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            spacing: 8,
-                            children: [
-                              OrbitArtwork(
-                                child: Center(
-                                  child: workspaceMark(compact ? 40 : 72),
-                                ),
-                              ),
-                              Text(
-                                session.name,
-                                textAlign: TextAlign.center,
-                                style: compact
-                                    ? text.titleLarge
-                                    : text.headlineMedium,
-                              ),
-                              if (tagline.isNotEmpty && !compact)
-                                Text(tagline, textAlign: TextAlign.center),
-                              Surface(
-                                padding: const EdgeInsets.all(16),
-                                child: AutofillGroup(
-                                  child: Form(
-                                    key: credentials,
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.stretch,
-                                      spacing: 10,
-                                      children: [
-                                        ...loginFields(context),
-                                        if (!compact) loginActions(),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              if (!compact) serverButton(),
-                            ],
-                          ),
-                        ),
-                      ),
-                      if (compact)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(18, 4, 18, 4),
-                          child: GradientButton(
-                            'Sign in',
-                            signIn,
-                            busy: busy,
-                            complete: accepted,
-                          ),
-                        ),
-                    ],
-                  ),
                 ),
-              ),
+                if (compact)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 4, 18, 4),
+                    child: GradientButton(
+                      'Sign in',
+                      signIn,
+                      busy: busy,
+                      complete: accepted,
+                    ),
+                  ),
+              ],
             ),
+          ),
+        ),
+      ),
     );
   }
 
   Widget workspaceMark(double size) {
-    final fallback = ZoomMonogram(size: size);
+    final fallback = StartupMark(size: size);
     final logo = session.logo;
     return ClipRRect(
       borderRadius: BorderRadius.circular(size / 4),
       child: logo == null
           ? fallback
-          : Image.network(
-              logo.toString(),
-              width: size,
-              height: size,
-              fit: BoxFit.contain,
-              errorBuilder: (context, error, stackTrace) => fallback,
+          : Hero(
+              tag: 'startup-z',
+              child: Image.network(
+                logo.toString(),
+                width: size,
+                height: size,
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) =>
+                    ZoomMonogram(size: size),
+              ),
             ),
     );
   }

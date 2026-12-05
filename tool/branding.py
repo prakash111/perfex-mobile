@@ -74,22 +74,6 @@ def artwork(url, platform):
     )
 
 
-    if platform in ("android", "ios"):
-        splash = Path("assets/branding/zoom-splash.png")
-        if platform == "android":
-            subprocess.run([
-                "convert", str(path), "-resize", "336x336", "-background", "none",
-                "-gravity", "center", "-extent", "1152x1152", f"PNG32:{splash}",
-            ], check=True)
-        else:
-            resized = path.with_name("branding-splash-mark.png")
-            subprocess.run(["sips", "-Z", "336", str(path), "--out", str(resized)],
-                           check=True, stdout=subprocess.DEVNULL)
-            subprocess.run(["sips", "--padToHeightWidth", "1152", "1152", "--padColor", "0A0D1C",
-                            str(resized), "--out", str(splash)],
-                           check=True, stdout=subprocess.DEVNULL)
-
-
 def native_name(platform):
     name = os.environ["APP_NAME"]
     if platform == "android":

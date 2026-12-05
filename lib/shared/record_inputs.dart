@@ -415,10 +415,10 @@ tz.Location _location(String? name) {
 
 String formatRecordDate(String value, bool withTime, String? zone) {
   final parsed = DateTime.tryParse(value);
-  if (!withTime || parsed == null) return value;
+  if (parsed == null) return value;
+  if (!withTime) return DateFormat('d MMM yyyy').format(parsed);
   final local = tz.TZDateTime.from(parsed, _location(zone));
-  final time = local.toIso8601String().split('T');
-  return '${time.first} ${time.last.substring(0, 5)}';
+  return DateFormat('d MMM yyyy HH:mm').format(local);
 }
 
 String datePayload(DateTime day, TimeOfDay? time, String? zone) {

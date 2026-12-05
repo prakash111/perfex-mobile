@@ -54,7 +54,7 @@ class ZoomMonogram extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-    label: 'ZooM CRM',
+    label: 'Workspace monogram',
     image: true,
     child: Container(
       width: size,

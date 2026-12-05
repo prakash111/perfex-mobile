@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'app/theme.dart';
+import 'app/splash.dart';
+import 'app/navigation.dart';
 import 'app/auth.dart';
 import 'app/workspace.dart';
 import 'app/push.dart';
@@ -74,9 +76,22 @@ class _MobileAppState extends ConsumerState<MobileApp> {
     }
   }
 
+  String? startupDestination;
   late final GoRouter router = GoRouter(
     refreshListenable: session,
     redirect: (c, state) {
+      if (session.startupVisible && state.uri.path != '/splash') {
+        if (!['/', '/auth', '/push'].contains(state.uri.path)) {
+          startupDestination = state.uri.toString();
+        }
+        return '/splash';
+      }
+      if (state.uri.path == '/splash' && !session.startupVisible) {
+        if (session.stage != Stage.ready) return '/auth';
+        final destination = startupDestination;
+        startupDestination = null;
+        return destination ?? '/';
+      }
       if (session.stage != Stage.ready) {
         return state.uri.path == '/auth' ? null : '/auth';
       }
@@ -94,6 +109,10 @@ class _MobileAppState extends ConsumerState<MobileApp> {
     },
     routes: [
       GoRoute(
+        path: '/splash',
+        pageBuilder: (c, s) => _workspacePage(s, StartupSplash(session)),
+      ),
+      GoRoute(
         path: '/auth',
         pageBuilder: (c, s) => _workspacePage(s, AuthScreen(session)),
       ),
@@ -109,37 +128,68 @@ class _MobileAppState extends ConsumerState<MobileApp> {
           ),
         ),
       ),
-      GoRoute(
-        path: '/',
-        pageBuilder: (c, s) => _workspacePage(s, Workspace(session: session)),
+      StatefulShellRoute(
+        pageBuilder: (context, state, shell) => SoftPushRoute(
+          key: state.pageKey,
+          child: WorkspaceShell(session: session, shell: shell),
+        ),
+        navigatorContainerBuilder: (context, shell, children) =>
+            FadeThroughTabs(index: shell.currentIndex, children: children),
+        branches: [
+          for (final tab in workspaceTabs)
+            StatefulShellBranch(
+              routes: [
+                GoRoute(
+                  path: tab.$1,
+                  pageBuilder: (context, state) => NoTransitionPage<void>(
+                    key: state.pageKey,
+                    child: Workspace(
+                      session: session,
+                      section: tab.$1 == '/' ? null : tab.$1.substring(1),
+                      inTab: true,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+        ],
       ),
       GoRoute(
         path: '/resources/:resource/:id',
-        pageBuilder: (c, s) => _workspacePage(
-          s,
-          Workspace(
-            session: session,
-            section: s.pathParameters['resource'],
-            record: s.pathParameters['id'],
+        pageBuilder: (c, s) => SoftPushRoute(
+          key: s.pageKey,
+          child: EdgeBack(
+            child: Workspace(
+              session: session,
+              section: s.pathParameters['resource'],
+              record: s.pathParameters['id'],
+            ),
           ),
         ),
       ),
       GoRoute(
         path: '/report/:id',
-        pageBuilder: (c, s) => _workspacePage(
-          s,
-          Workspace(
-            session: session,
-            section: 'report',
-            record: s.pathParameters['id'],
+        pageBuilder: (c, s) => SoftPushRoute(
+          key: s.pageKey,
+          child: EdgeBack(
+            child: Workspace(
+              session: session,
+              section: 'report',
+              record: s.pathParameters['id'],
+            ),
           ),
         ),
       ),
       GoRoute(
         path: '/:section',
-        pageBuilder: (c, s) => _workspacePage(
-          s,
-          Workspace(session: session, section: s.pathParameters['section']),
+        pageBuilder: (c, s) => SoftPushRoute(
+          key: s.pageKey,
+          child: EdgeBack(
+            child: Workspace(
+              session: session,
+              section: s.pathParameters['section'],
+            ),
+          ),
         ),
       ),
     ],
@@ -183,7 +233,7 @@ class _MobileAppState extends ConsumerState<MobileApp> {
         themeMode: switch (session.brightness) {
           Brightness.dark => ThemeMode.dark,
           Brightness.light => ThemeMode.light,
-          null => ThemeMode.dark,
+          null => ThemeMode.system,
         },
         routerConfig: router,
       );

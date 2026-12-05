@@ -51,8 +51,6 @@ dev_dependencies:
   flutter_native_splash: 2.4.8
 flutter:
   uses-material-design: true
-  assets:
-    - assets/branding/zoom-splash.png
   fonts:
     - family: Inter
       fonts:

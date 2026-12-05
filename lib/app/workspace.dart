@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +9,7 @@ import '../shared/surfaces.dart';
 import '../shared/motion.dart';
 import '../shared/widgets.dart';
 import 'dashboard.dart';
+import 'quick_create.dart';
 import 'contact.dart';
 import 'form.dart';
 import 'inventory.dart';
@@ -44,11 +46,12 @@ class Workspace extends StatefulWidget {
     this.record,
     this.clock = DateTime.now,
     this.startInBoard = false,
+    this.inTab = false,
     super.key,
   });
   final Session session;
   final DateTime Function() clock;
-  final bool startInBoard;
+  final bool startInBoard, inTab;
   final String? section, record;
 
   @override
@@ -60,7 +63,6 @@ class _WorkspaceState extends State<Workspace> {
   int page = 1;
   String? filter;
   late bool board = widget.startInBoard;
-  late Stream<dynamic> staffProfile = api.watch('me');
   int refresh = 0;
   int searchReset = 0;
   Session get session => widget.session;
@@ -72,20 +74,12 @@ class _WorkspaceState extends State<Workspace> {
   @override
   void didUpdateWidget(Workspace oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.session != oldWidget.session) {
-      staffProfile = api.watch('me');
-    }
     if (widget.section != oldWidget.section) {
       search = '';
       page = 1;
       filter = null;
       board = widget.startInBoard;
     }
-  }
-
-  void go(String name) {
-    HapticFeedback.selectionClick();
-    context.go(name == 'dashboard' ? '/' : '/${Uri.encodeComponent(name)}');
   }
 
   String createLabel(String resource) => switch (resource) {
@@ -111,8 +105,43 @@ class _WorkspaceState extends State<Workspace> {
     }
   }
 
-  void openReport(String key) =>
-      context.push('/report/${Uri.encodeComponent(key)}');
+  void openReport(String key) {
+    final focused = FocusManager.instance.primaryFocus;
+    unawaited(
+      context.push('/report/${Uri.encodeComponent(key)}').then((_) {
+        if (focused?.context?.mounted == true) focused?.requestFocus();
+      }),
+    );
+  }
+
+  Future<void> quickCreate(String resource) async {
+    final repository = GenericResourceRepository(api, resource);
+    try {
+      final fields = await repository.fields(false);
+      if (!mounted) return;
+      final saved = await QuickCreateSheet.show(
+        context,
+        repository,
+        fields,
+        createLabel(resource),
+      );
+      if (!mounted) return;
+      if (saved is Json && resource == 'invoices') {
+        await edit(
+          resource,
+          null,
+          () => setState(() => refresh++),
+          prefill: saved,
+          fieldsOverride: fields,
+          initialStep: 1,
+        );
+      } else if (saved == true) {
+        setState(() => refresh++);
+      }
+    } catch (error) {
+      if (mounted) toast(context, errorText(error));
+    }
+  }
 
   Future<void> edit(
     String resource,
@@ -120,6 +149,7 @@ class _WorkspaceState extends State<Workspace> {
     VoidCallback reload, {
     Json prefill = const {},
     List<Json>? fieldsOverride,
+    int initialStep = 0,
   }) async {
     final repository = GenericResourceRepository(api, resource);
     try {
@@ -135,6 +165,7 @@ class _WorkspaceState extends State<Workspace> {
             row,
             resourceLabel: label,
             prefill: prefill,
+            initialStep: initialStep,
           ),
         ),
       );
@@ -175,8 +206,6 @@ class _WorkspaceState extends State<Workspace> {
         current != 'inventory' && menu.any((entry) => entry.name == current);
     final width = MediaQuery.sizeOf(context).width;
     final hasMaster = available && record != null && width >= 1000;
-    const navigation = ['dashboard', 'leads', 'tasks', 'invoices', 'more'];
-    final colors = Theme.of(context).colorScheme;
     String label(String key) => switch (key) {
       'dashboard' => 'Home',
       'notification-preferences' => 'Notification settings',
@@ -184,9 +213,6 @@ class _WorkspaceState extends State<Workspace> {
       _ =>
         menu.where((row) => row.name == key).firstOrNull?.label ?? pretty(key),
     };
-    final navIndex = navigation.contains(current)
-        ? navigation.indexOf(current)
-        : navigation.indexOf('more');
     final body = available
         ? record == null
               ? listing()
@@ -200,27 +226,28 @@ class _WorkspaceState extends State<Workspace> {
                 )
               : detail()
         : switch (current) {
-            'dashboard' => ReadPanel(
-              identity: (session.epoch, refresh),
-              load: () => api.watch('flutter/v1/dashboard'),
-              render: (data, reload) => DashboardContent(
-                data: data as Json,
-                onReport: openReport,
-                onRefresh: reload,
-                currency: session.bootstrap['currency']?.toString(),
-                onTask: menu.any((row) => row.name == 'tasks')
-                    ? (id) => open('tasks', id)
-                    : null,
-                actions: {
-                  for (final (key, title) in [
-                    ('leads', 'Lead'),
-                    ('invoices', 'Invoice'),
-                    ('tasks', 'Task'),
-                    ('expenses', 'Expense'),
-                  ])
-                    if (canCreate(key)) title: () => edit(key, null, reload),
-                },
-              ),
+            'dashboard' => DashboardWorkspace(
+              key: ValueKey((session.epoch, refresh)),
+              api: api,
+              clock: widget.clock,
+              onReport: openReport,
+              onRecord: open,
+              onSearch: () => context.push('/search'),
+              onNotifications: () => context.push('/notifications'),
+              onTimer:
+                  session.taskTimer != null &&
+                      menu.any((row) => row.name == 'tasks')
+                  ? () => open('tasks', session.taskTimer!['task_id'])
+                  : null,
+              actions: {
+                for (final (key, title) in [
+                  ('leads', 'Lead'),
+                  ('invoices', 'Invoice'),
+                  ('tasks', 'Task'),
+                  ('expenses', 'Expense'),
+                ])
+                  if (canCreate(key)) title: () => unawaited(quickCreate(key)),
+              },
             ),
             'more' => more(),
             'inventory' => InventoryView(session: session),
@@ -238,220 +265,111 @@ class _WorkspaceState extends State<Workspace> {
               openReport: openReport,
             ),
           };
-    return Scaffold(
-      appBar: AppBar(
-        automaticallyImplyLeading: current != 'dashboard',
-        leading: current == 'contacts' && record != null
-            ? IconButton(
-                tooltip: 'Back to Contacts',
-                icon: const Icon(Icons.arrow_back),
-                onPressed: () {
-                  if (context.canPop()) {
-                    context.pop();
-                  } else {
-                    context.go('/contacts');
-                  }
-                },
-              )
-            : null,
-        title: current == 'dashboard'
-            ? StreamBuilder<dynamic>(
-                stream: staffProfile,
-                builder: (context, snapshot) {
-                  final profile = snapshot.data;
-                  final staff = profile is Map
-                      ? labelOf(profile['name'])
-                      : null;
-                  final initials = (staff ?? session.name)
-                      .split(RegExp(r'\s+'))
-                      .where((part) => part.isNotEmpty)
-                      .take(2)
-                      .map((part) => String.fromCharCode(part.runes.first))
-                      .join()
-                      .toUpperCase();
-                  final hour = widget.clock().hour;
-                  final greeting = hour < 12
-                      ? 'Good morning'
-                      : hour < 18
-                      ? 'Good afternoon'
-                      : 'Good evening';
-                  return Row(
-                    spacing: 10,
-                    children: [
-                      Container(
-                        alignment: Alignment.center,
-                        width: 39,
-                        height: 39,
-                        decoration: BoxDecoration(
-                          gradient: brandGradient(context),
-                          borderRadius: BorderRadius.circular(13),
-                        ),
-                        child: Text(
-                          initials,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: Colors.white,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              staff == null ? 'Workspace' : greeting,
-                              style: Theme.of(context).textTheme.labelSmall,
-                            ),
-                            Text(
-                              staff ?? session.name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  );
-                },
-              )
-            : Text(label(current)),
-        actions: [
-          if (session.taskTimer != null &&
-              current != 'tasks' &&
-              menu.any((row) => row.name == 'tasks'))
-            SquareIcon(
-              Icons.timer_outlined,
-              'Open running task timer',
-              () => open('tasks', session.taskTimer!['task_id']),
-            ),
-          if (available && (record == null || hasMaster) && canCreate(current))
-            SquareIcon(
-              Icons.add,
-              'New ${createLabel(current).toLowerCase()}',
-              () => edit(current, null, () => setState(() => refresh++)),
-            ),
-          if (current != 'search')
-            SquareIcon(Icons.search, 'Search', () => context.push('/search')),
-          if (current != 'notifications')
-            SquareIcon(
-              Icons.notifications_outlined,
-              'Notifications',
-              () => context.push('/notifications'),
-            ),
-          if (current == 'deals' && record == null)
-            SquareIcon(
-              board ? Icons.view_list_outlined : Icons.view_kanban_outlined,
-              board ? 'List view' : 'Pipeline board',
-              () => setState(() => board = !board),
-            ),
-          const SizedBox(width: 10),
-        ],
+    final hero = current == 'dashboard';
+    final darkIcons =
+        Theme.of(context).colorScheme.onPrimary.computeLuminance() < .5;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: hero
+            ? (darkIcons ? Brightness.dark : Brightness.light)
+            : (Theme.of(context).brightness == Brightness.dark
+                  ? Brightness.light
+                  : Brightness.dark),
+        statusBarBrightness: hero
+            ? (darkIcons ? Brightness.light : Brightness.dark)
+            : Theme.of(context).brightness,
       ),
-      body: Column(
-        children: [
-          if (session.offline)
-            FutureBuilder<dynamic>(
-              future: session.cache?.read('outbox'),
-              builder: (context, snapshot) => OfflineNotice(
-                pending: snapshot.data is List
-                    ? (snapshot.data as List).length
-                    : 0,
-                onSync: sync,
+      child: Scaffold(
+        appBar: hero
+            ? null
+            : AppBar(
+                automaticallyImplyLeading: current != 'dashboard',
+                leading: current == 'contacts' && record != null
+                    ? IconButton(
+                        tooltip: 'Back to Contacts',
+                        icon: const Icon(Icons.arrow_back),
+                        onPressed: () {
+                          if (context.canPop()) {
+                            context.pop();
+                          } else {
+                            context.go('/contacts');
+                          }
+                        },
+                      )
+                    : record != null && Navigator.of(context).canPop()
+                    ? Focus(autofocus: true, child: const BackButton())
+                    : null,
+                title: Text(label(current)),
+                actions: [
+                  if (session.taskTimer != null &&
+                      current != 'tasks' &&
+                      menu.any((row) => row.name == 'tasks'))
+                    SquareIcon(
+                      Icons.timer_outlined,
+                      'Open running task timer',
+                      () => open('tasks', session.taskTimer!['task_id']),
+                    ),
+                  if (available &&
+                      (record == null || hasMaster) &&
+                      canCreate(current))
+                    SquareIcon(
+                      Icons.add,
+                      'New ${createLabel(current).toLowerCase()}',
+                      () =>
+                          edit(current, null, () => setState(() => refresh++)),
+                    ),
+                  if (current != 'search')
+                    SquareIcon(
+                      Icons.search,
+                      'Search',
+                      () => context.push('/search'),
+                    ),
+                  if (current != 'notifications')
+                    SquareIcon(
+                      Icons.notifications_outlined,
+                      'Notifications',
+                      () => context.push('/notifications'),
+                    ),
+                  if (current == 'deals' && record == null)
+                    SquareIcon(
+                      board
+                          ? Icons.view_list_outlined
+                          : Icons.view_kanban_outlined,
+                      board ? 'List view' : 'Pipeline board',
+                      () => setState(() => board = !board),
+                    ),
+                  const SizedBox(width: 10),
+                ],
               ),
-            ),
-          Expanded(
-            child: width >= 700
-                ? Row(
-                    children: [
-                      NavigationRail(
-                        selectedIndex: navIndex,
-                        labelType: NavigationRailLabelType.all,
-                        onDestinationSelected: (i) => go(navigation[i]),
-                        destinations: [
-                          for (final key in navigation)
-                            NavigationRailDestination(
-                              icon: Icon(sectionIcon(key)),
-                              label: Text(label(key)),
-                            ),
-                        ],
-                      ),
-                      const VerticalDivider(width: 1),
-                      Expanded(child: body),
-                    ],
-                  )
-                : body,
-          ),
-        ],
-      ),
-      bottomNavigationBar: width < 700
-          ? SafeArea(
-              minimum: const EdgeInsets.fromLTRB(12, 0, 12, 9),
-              child: Material(
-                color: colors.surface,
-                shape: StadiumBorder(
-                  side: BorderSide(color: colors.outlineVariant),
-                ),
-                clipBehavior: Clip.antiAlias,
-                child: Padding(
-                  padding: const EdgeInsets.all(5),
-                  child: Row(
-                    children: [
-                      for (final (index, destination) in navigation.indexed)
-                        Expanded(
-                          child: Semantics(
-                            selected: navIndex == index,
-                            button: true,
-                            child: InkWell(
-                              onTap: () => go(destination),
-                              borderRadius: BorderRadius.circular(40),
-                              child: Ink(
-                                decoration: ShapeDecoration(
-                                  color: navIndex == index
-                                      ? colors.primary
-                                      : Colors.transparent,
-                                  shape: const StadiumBorder(),
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 6,
-                                  ),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    spacing: 3,
-                                    children: [
-                                      Icon(
-                                        sectionIcon(destination),
-                                        size: 21,
-                                        color: navIndex == index
-                                            ? colors.onPrimary
-                                            : colors.onSurfaceVariant,
-                                      ),
-                                      Text(
-                                        label(destination),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: navIndex == index
-                                              ? colors.onPrimary
-                                              : colors.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
+        body: Column(
+          children: [
+            if (session.offline)
+              FutureBuilder<dynamic>(
+                future: session.cache?.read('outbox'),
+                builder: (context, snapshot) => OfflineNotice(
+                  pending: snapshot.data is List
+                      ? (snapshot.data as List).length
+                      : 0,
+                  onSync: sync,
                 ),
               ),
-            )
-          : null,
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(
+                  bottom:
+                      widget.inTab &&
+                          current != 'dashboard' &&
+                          MediaQuery.viewInsetsOf(context).bottom == 0
+                      ? 100 + MediaQuery.viewPaddingOf(context).bottom
+                      : 0,
+                ),
+                child: body,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

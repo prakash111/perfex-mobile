@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../app/theme.dart';
+import '../app/navigation.dart';
 import 'motion.dart';
 
 const violet = zoomViolet;
@@ -10,7 +11,10 @@ const amber = zoomAmber;
 LinearGradient brandGradient(BuildContext context) => LinearGradient(
   begin: Alignment.topLeft,
   end: Alignment.bottomRight,
-  colors: [const Color(0xff27204f), const Color(0xff141a33)],
+  colors: [
+    Theme.of(context).colorScheme.primaryContainer,
+    Theme.of(context).colorScheme.surface,
+  ],
 );
 
 class Surface extends StatelessWidget {
@@ -25,10 +29,11 @@ class Surface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final radius = theme.extension<AppRadius>()?.large ?? 24;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(radius),
         border: Border.all(
           color: theme.colorScheme.outlineVariant.withValues(alpha: .45),
         ),
@@ -42,7 +47,7 @@ class Surface extends StatelessWidget {
       ),
       child: Material(
         type: MaterialType.transparency,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(radius),
         child: Padding(padding: padding, child: child),
       ),
     );
@@ -62,28 +67,30 @@ class GradientButton extends StatelessWidget {
   final bool busy, complete;
 
   @override
-  Widget build(BuildContext context) => FilledButton(
-    onPressed: busy || onPressed == null
-        ? null
-        : () {
-            HapticFeedback.selectionClick();
-            onPressed!();
-          },
-    child: AnimatedSwitcher(
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 170),
-      child: complete
-          ? const Icon(
-              Icons.check_rounded,
-              semanticLabel: 'Credentials accepted',
-            )
-          : busy
-          ? const SizedBox.square(
-              dimension: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+  Widget build(BuildContext context) => PressScale(
+    child: FilledButton(
+      onPressed: busy || onPressed == null
+          ? null
+          : () {
+              HapticFeedback.selectionClick();
+              onPressed!();
+            },
+      child: AnimatedSwitcher(
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 170),
+        child: complete
+            ? const Icon(
+                Icons.check_rounded,
+                semanticLabel: 'Credentials accepted',
+              )
+            : busy
+            ? const SizedBox.square(
+                dimension: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+      ),
     ),
   );
 }
