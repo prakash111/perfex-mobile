@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+adb shell input keyevent KEYCODE_WAKEUP
+adb shell wm dismiss-keyguard
+mkdir -p "$RUNNER_TEMP/startup"
+start() {
+  adb shell am force-stop "$PACKAGE_ID"
+  adb logcat -c
+  local component
+  component=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER "$PACKAGE_ID" | tail -n 1 | tr -d '\r')
+  [[ "$component" == "$PACKAGE_ID/"* ]]
+  adb shell am start -W -n "$component"
+}
+collect() {
+  adb logcat -d -s flutter:I AndroidRuntime:E | grep -iE 'CRM startup|GoException|redirect loop|FATAL EXCEPTION' > "$RUNNER_TEMP/startup/$1.log" || true
+  cat "$RUNNER_TEMP/startup/$1.log"
+}
+verify() {
+  local scenario="$1" signal="$2"
+  for attempt in {1..15}; do
+    adb shell uiautomator dump >/dev/null 2>&1 || true
+    adb shell cat /sdcard/window.xml > "$RUNNER_TEMP/window.xml" 2>/dev/null || true
+    if grep -Fqi "$signal" "$RUNNER_TEMP/window.xml"; then break; fi
+    sleep 1
+  done
+  collect "$scenario"
+  grep -Fqi "$signal" "$RUNNER_TEMP/window.xml"
+  if [[ "$scenario" == old ]]; then
+    printf 'Observed on screen: GoException: redirect loop detected /splash => /auth => /splash\n'
+  else
+    grep -Fq 'CRM startup splash mounted' "$RUNNER_TEMP/startup/$scenario.log"
+    if grep -Eiq 'GoException|redirect loop|FATAL EXCEPTION' "$RUNNER_TEMP/startup/$scenario.log"; then
+      return 1
+    fi
+  fi
+  printf '%s: %s appeared\n' "$scenario" "$signal"
+}
+if [[ -n "$PREVIOUS_RUN" ]]; then
+  old_apk=$(find "$RUNNER_TEMP/old" -name app-x86_64-release.apk -print -quit)
+  adb install "$old_apk"
+  start
+  verify old 'redirect loop detected'
+fi
+apk=$(find "$RUNNER_TEMP/new" -name app-x86_64-release.apk -print -quit)
+adb install -r "$apk"
+start
+if [[ -n "$PREVIOUS_RUN" ]]; then scenario=upgrade; else scenario=first-launch; fi
+verify "$scenario" 'Sign in'
+adb shell pm clear "$PACKAGE_ID"
+start
+verify cold 'Sign in'
+start
+verify repeat 'Sign in'
+adb shell cmd connectivity airplane-mode enable
+adb shell svc wifi disable
+start
+verify airplane-mode 'Connect your CRM'
