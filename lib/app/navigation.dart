@@ -413,8 +413,8 @@ class _FadeThroughTabsState extends State<FadeThroughTabs>
 class SoftPushRoute extends CustomTransitionPage<void> {
   const SoftPushRoute({required super.child, super.key})
     : super(
-        transitionDuration: Duration(milliseconds: 550),
-        reverseTransitionDuration: Duration(milliseconds: 550),
+        transitionDuration: const Duration(milliseconds: 550),
+        reverseTransitionDuration: const Duration(milliseconds: 550),
         transitionsBuilder: _transition,
       );
 
