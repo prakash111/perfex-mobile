@@ -195,20 +195,19 @@ void main() {
     expect(session.offline, isTrue);
   });
 
-  testWidgets(
-    'offline restore rejects an expired legacy token',
-    (tester) async {
-      final session = await launch(
-        tester,
-        saved: true,
-        offline: true,
-        expiredLegacyToken: true,
-      );
-      await settle(tester);
-      expect(location(tester), '/auth');
-      expect(await session.vault.read(key: 'session'), isNull);
-    },
-  );
+  testWidgets('offline restore rejects an expired legacy token', (
+    tester,
+  ) async {
+    final session = await launch(
+      tester,
+      saved: true,
+      offline: true,
+      expiredLegacyToken: true,
+    );
+    await settle(tester);
+    expect(location(tester), '/auth');
+    expect(await session.vault.read(key: 'session'), isNull);
+  });
 
   testWidgets('an unreachable first workspace opens server setup', (
     tester,
