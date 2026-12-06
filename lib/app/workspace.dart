@@ -6,6 +6,11 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/extension_registry.dart';
 import '../core/session.dart';
 import '../data/repository.dart';
+import '../extensions/mobile_parity/mobile_parity_client.dart';
+import '../extensions/mobile_parity/p2_collaboration_and_modules.dart';
+import '../shared/app_scaffold.dart';
+import '../shared/formatters.dart';
+import '../shared/record_action_registry.dart';
 import '../shared/surfaces.dart';
 import '../shared/motion.dart';
 import '../shared/rich_text_field.dart';
@@ -16,6 +21,7 @@ import 'contact.dart';
 import 'form.dart';
 import 'inventory.dart';
 import 'invoice_actions.dart';
+import 'invoices_screen.dart';
 import 'navigation.dart';
 import 'workspace_tools.dart';
 import 'theme.dart';
@@ -53,22 +59,28 @@ class Workspace extends StatefulWidget {
     this.clock = DateTime.now,
     this.startInBoard = false,
     this.inTab = false,
+    this.parentRoute,
     super.key,
   });
   final Session session;
   final DateTime Function() clock;
   final bool startInBoard, inTab;
-  final String? section, record;
+  final String? section, record, parentRoute;
 
   @override
   State<Workspace> createState() => _WorkspaceState();
 }
 
-class _WorkspaceState extends State<Workspace> {
+class _SectionFilterState {
   String search = '';
   int page = 1;
   String? filter;
-  late bool board = widget.startInBoard;
+  bool? board;
+}
+
+class _WorkspaceState extends State<Workspace> {
+  final Map<String, _SectionFilterState> _sectionStates = {};
+  final Map<String, ScrollController> _scrollControllers = {};
   int refresh = 0;
   int searchReset = 0;
   Session get session => widget.session;
@@ -77,15 +89,30 @@ class _WorkspaceState extends State<Workspace> {
   CrmRepository get api => CrmRepository(session);
   GenericResourceRepository get repo => GenericResourceRepository(api, current);
 
+  _SectionFilterState get _secState =>
+      _sectionStates.putIfAbsent(current, _SectionFilterState.new);
+
+  String get search => _secState.search;
+  set search(String v) => _secState.search = v;
+
+  int get page => _secState.page;
+  set page(int v) => _secState.page = v;
+
+  String? get filter => _secState.filter;
+  set filter(String? v) => _secState.filter = v;
+
+  bool get board => _secState.board ?? widget.startInBoard;
+  set board(bool v) => _secState.board = v;
+
+  ScrollController _controllerFor(String key) =>
+      _scrollControllers.putIfAbsent(key, ScrollController.new);
+
   @override
-  void didUpdateWidget(Workspace oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.section != oldWidget.section) {
-      search = '';
-      page = 1;
-      filter = null;
-      board = widget.startInBoard;
+  void dispose() {
+    for (final c in _scrollControllers.values) {
+      c.dispose();
     }
+    super.dispose();
   }
 
   String createLabel(String resource) => switch (resource) {
@@ -235,189 +262,230 @@ class _WorkspaceState extends State<Workspace> {
                 pretty(key),
         };
     final extensionSection =
-        available ||
-            current == 'dashboard' ||
-            current == 'more' ||
+        current == 'dashboard' ||
             current == 'inventory' ||
-            current == 'report'
+            current == 'report' ||
+            (available &&
+                current != 'billing_items' &&
+                current != 'billing-items')
         ? null
         : AppExtensionRegistry.instance.sectionOverride(
             current,
             context,
             session,
           );
-    final body = available
-        ? record == null
-              ? listing()
-              : hasMaster
-              ? Row(
-                  children: [
-                    Expanded(child: listing()),
-                    const VerticalDivider(width: 1),
-                    Expanded(child: detail()),
-                  ],
-                )
-              : detail()
-        : switch (current) {
-            'dashboard' => DashboardWorkspace(
-              key: ValueKey((session.epoch, refresh)),
-              api: api,
-              clock: widget.clock,
-              onReport: openReport,
-              onRecord: open,
-              onSearch: () => context.push('/search'),
-              onNotifications: () => context.push('/notifications'),
-              onTimer:
-                  session.taskTimer != null &&
-                      menu.any((row) => row.name == 'tasks')
-                  ? () => open('tasks', session.taskTimer!['task_id'])
-                  : null,
-              actions: {
-                for (final (key, title) in [
-                  ('leads', 'Lead'),
-                  ('invoices', 'Invoice'),
-                  ('tasks', 'Task'),
-                  ('expenses', 'Expense'),
-                ])
-                  if (canCreate(key)) title: () => unawaited(quickCreate(key)),
-              },
-              onAddDeal: canCreate('deals')
-                  ? () => unawaited(quickCreate('deals'))
-                  : null,
-            ),
-            'more' => more(),
-            'inventory' => InventoryView(session: session),
-            'leads' || 'tasks' || 'invoices' => const StatePanel(
-              'Access restricted',
-              message: 'Ask your administrator to give you access.',
-              icon: Icons.lock_outline,
-            ),
-            'report' => reportPage(
-              api,
-              record,
-              clock: widget.clock,
-              onCreateInvoice: canCreate('invoices')
-                  ? () =>
-                        edit('invoices', null, () => setState(() => refresh++))
-                  : null,
-            ),
-            _ => WorkspaceTools(
-              session: session,
-              clock: widget.clock,
-              section: current,
-              openRecord: open,
-              openReport: openReport,
-            ),
-          };
+    final body =
+        extensionSection ??
+        (available
+            ? record == null
+                  ? listing()
+                  : hasMaster
+                  ? Row(
+                      children: [
+                        Expanded(child: listing()),
+                        const VerticalDivider(width: 1),
+                        Expanded(child: detail()),
+                      ],
+                    )
+                  : detail()
+            : switch (current) {
+                'dashboard' => DashboardWorkspace(
+                  key: ValueKey((session.epoch, refresh)),
+                  api: api,
+                  clock: widget.clock,
+                  onReport: openReport,
+                  onRecord: open,
+                  onSearch: () => context.push('/search'),
+                  onNotifications: () => context.push('/notifications'),
+                  onTimer:
+                      session.taskTimer != null &&
+                          menu.any((row) => row.name == 'tasks')
+                      ? () => open('tasks', session.taskTimer!['task_id'])
+                      : null,
+                  actions: {
+                    for (final (key, title) in [
+                      ('leads', 'Lead'),
+                      ('invoices', 'Invoice'),
+                      ('tasks', 'Task'),
+                      ('expenses', 'Expense'),
+                    ])
+                      if (canCreate(key))
+                        title: () => unawaited(quickCreate(key)),
+                  },
+                  onAddDeal: canCreate('deals')
+                      ? () => unawaited(quickCreate('deals'))
+                      : null,
+                ),
+                'more' => more(),
+                'inventory' => InventoryView(session: session),
+                'leads' || 'tasks' || 'invoices' => const StatePanel(
+                  'Access restricted',
+                  message: 'Ask your administrator to give you access.',
+                  icon: Icons.lock_outline,
+                ),
+                'report' => reportPage(
+                  api,
+                  record,
+                  clock: widget.clock,
+                  onCreateInvoice: canCreate('invoices')
+                      ? () => edit(
+                          'invoices',
+                          null,
+                          () => setState(() => refresh++),
+                        )
+                      : null,
+                ),
+                _ => WorkspaceTools(
+                  session: session,
+                  clock: widget.clock,
+                  section: current,
+                  openRecord: open,
+                  openReport: openReport,
+                ),
+              });
     final hero = current == 'dashboard';
+    final isTabRoot =
+        widget.inTab &&
+        record == null &&
+        const {
+          'dashboard',
+          'leads',
+          'tasks',
+          'invoices',
+          'more',
+        }.contains(current);
+    final fallbackParent = isTabRoot
+        ? null
+        : record != null
+        ? (const {'leads', 'tasks', 'invoices'}.contains(current)
+              ? '/$current'
+              : '/more/$current')
+        : (current == 'search' || current == 'notifications')
+        ? '/'
+        : (widget.parentRoute ?? '/more');
+    final hasInlineSearch =
+        (available && record == null) ||
+        current == 'inventory' ||
+        current == 'billing_items' ||
+        current == 'billing-items' ||
+        current == 'more' ||
+        current == 'search';
+    final selfManagingExtScreen = extensionSection != null && current != 'more';
     final darkIcons =
         Theme.of(context).colorScheme.onPrimary.computeLuminance() < .5;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: hero
-            ? (darkIcons ? Brightness.dark : Brightness.light)
-            : (Theme.of(context).brightness == Brightness.dark
-                  ? Brightness.light
-                  : Brightness.dark),
-        statusBarBrightness: hero
-            ? (darkIcons ? Brightness.light : Brightness.dark)
-            : Theme.of(context).brightness,
-      ),
-      child: Scaffold(
-        appBar: hero || current == 'report' || extensionSection != null
-            ? null
-            : AppBar(
-                automaticallyImplyLeading: current != 'dashboard',
-                leading: current == 'contacts' && record != null
-                    ? IconButton(
-                        tooltip: 'Back to Contacts',
-                        icon: const Icon(Icons.arrow_back),
-                        onPressed: () {
-                          if (context.canPop()) {
-                            context.pop();
-                          } else {
-                            context.go('/contacts');
-                          }
-                        },
-                      )
-                    : record != null && Navigator.of(context).canPop()
-                    ? Focus(autofocus: true, child: const BackButton())
-                    : null,
-                title: Text(label(current)),
-                actions: [
-                  if (session.taskTimer != null &&
-                      current != 'tasks' &&
-                      menu.any((row) => row.name == 'tasks'))
-                    SquareIcon(
-                      Icons.timer_outlined,
-                      'Open running task timer',
-                      () => open('tasks', session.taskTimer!['task_id']),
-                    ),
-                  if (available &&
-                      (record == null || hasMaster) &&
-                      canCreate(current))
-                    SquareIcon(
-                      Icons.add,
-                      'New ${createLabel(current).toLowerCase()}',
-                      () =>
-                          edit(current, null, () => setState(() => refresh++)),
-                    ),
-                  if (current != 'search')
-                    SquareIcon(
-                      Icons.search,
-                      'Search',
-                      () => context.push('/search'),
-                    ),
-                  if (current != 'notifications')
-                    SquareIcon(
-                      Icons.notifications_outlined,
-                      'Notifications',
-                      () => context.push('/notifications'),
-                    ),
-                  ...AppExtensionRegistry.instance.widgetSlots(
-                    'appbar_action',
-                    context,
-                    session,
-                  ),
-                  if (current == 'deals' && record == null)
-                    SquareIcon(
-                      board
-                          ? Icons.view_list_outlined
-                          : Icons.view_kanban_outlined,
-                      board ? 'List view' : 'Pipeline board',
-                      () => setState(() => board = !board),
-                    ),
-                  const SizedBox(width: 10),
-                ],
+    final overlay = SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: hero
+          ? (darkIcons ? Brightness.dark : Brightness.light)
+          : (Theme.of(context).brightness == Brightness.dark
+                ? Brightness.light
+                : Brightness.dark),
+      statusBarBrightness: hero
+          ? (darkIcons ? Brightness.light : Brightness.dark)
+          : Theme.of(context).brightness,
+    );
+    if (selfManagingExtScreen) {
+      return AnnotatedRegion<SystemUiOverlayStyle>(value: overlay, child: body);
+    }
+    if (available && current == 'invoices' && record == null && !hasMaster) {
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: overlay,
+        child: InvoicesScreen(
+          key: ValueKey((session.epoch, refresh)),
+          session: session,
+          inTab: widget.inTab,
+          onCreateInvoice: () =>
+              edit('invoices', null, () => setState(() => refresh++)),
+          onOpenInvoice: (id) => open('invoices', id),
+          trailingActions: [
+            if (session.taskTimer != null &&
+                menu.any((row) => row.name == 'tasks'))
+              SquareIcon(
+                Icons.timer_outlined,
+                'Open running task timer',
+                () => open('tasks', session.taskTimer!['task_id']),
               ),
-        body: Column(
-          children: [
-            if (session.offline)
-              FutureBuilder<dynamic>(
-                future: session.cache?.read('outbox'),
-                builder: (context, snapshot) => OfflineNotice(
-                  pending: snapshot.data is List
-                      ? (snapshot.data as List).length
-                      : 0,
-                  onSync: sync,
-                ),
-              ),
-            Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(
-                  bottom:
-                      widget.inTab &&
-                          current != 'dashboard' &&
-                          MediaQuery.viewInsetsOf(context).bottom == 0
-                      ? 100 + MediaQuery.viewPaddingOf(context).bottom
-                      : 0,
-                ),
-                child: body,
-              ),
+            SquareIcon(
+              Icons.notifications_outlined,
+              'Notifications',
+              () => context.push('/notifications'),
             ),
           ],
         ),
+      );
+    }
+    return AppScaffold(
+      title: label(current),
+      isTabRoot: isTabRoot,
+      parentRoute: fallbackParent,
+      hideAppBar: hero || current == 'report',
+      inTab: widget.inTab && !hero,
+      hasInlineSearch: hasInlineSearch,
+      statusBarStyle: overlay,
+      onBackPressed: current == 'contacts' && record != null
+          ? () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go('/more/contacts');
+              }
+            }
+          : null,
+      actions: [
+        if (session.taskTimer != null &&
+            current != 'tasks' &&
+            menu.any((row) => row.name == 'tasks'))
+          SquareIcon(
+            Icons.timer_outlined,
+            'Open running task timer',
+            () => open('tasks', session.taskTimer!['task_id']),
+          ),
+        if (!hasInlineSearch && current != 'search')
+          SquareIcon(Icons.search, 'Search CRM', () => context.push('/search')),
+        if (current != 'notifications' &&
+            current != 'billing_items' &&
+            current != 'billing-items')
+          SquareIcon(
+            Icons.notifications_outlined,
+            'Notifications',
+            () => context.push('/notifications'),
+          ),
+        ...AppExtensionRegistry.instance.widgetSlots(
+          'appbar_action',
+          context,
+          session,
+        ),
+        if (current == 'deals' && record == null)
+          SquareIcon(
+            board ? Icons.view_list_outlined : Icons.view_kanban_outlined,
+            board ? 'List view' : 'Pipeline board',
+            () => setState(() => board = !board),
+          ),
+      ],
+      floatingActionButton:
+          available && (record == null || hasMaster) && canCreate(current)
+          ? FloatingActionButton.extended(
+              heroTag: 'fab-$current',
+              onPressed: () =>
+                  edit(current, null, () => setState(() => refresh++)),
+              icon: const Icon(Icons.add_rounded),
+              label: Text('Add ${createLabel(current)}'),
+            )
+          : null,
+      body: Column(
+        children: [
+          if (session.offline)
+            FutureBuilder<dynamic>(
+              future: session.cache?.read('outbox'),
+              builder: (context, snapshot) => OfflineNotice(
+                pending: snapshot.data is List
+                    ? (snapshot.data as List).length
+                    : 0,
+                onSync: sync,
+              ),
+            ),
+          Expanded(child: body),
+        ],
       ),
     );
   }
@@ -471,11 +539,13 @@ class _WorkspaceState extends State<Workspace> {
               return pipeline(groups, reload);
             }
             return ListView(
+              key: PageStorageKey('workspace-list-$current'),
+              controller: _controllerFor(current),
               padding: EdgeInsets.fromLTRB(
                 16,
                 2,
                 16,
-                widget.inTab ? dockedNavClearance(context) : 24,
+                (widget.inTab ? dockedNavClearance(context) : 24) + 72,
               ),
               children: [
                 if (current == 'tasks' && session.taskTimer != null)
@@ -605,6 +675,8 @@ class _WorkspaceState extends State<Workspace> {
     num outstanding = 0, overdue = 0;
     var available = false;
     for (final row in invoices) {
+      final status = statusOf(row)?.toLowerCase() ?? '';
+      if (status == 'draft' || status == 'cancelled') continue;
       final raw = row['amount_due'];
       final balance = raw is Map ? raw['value'] ?? raw['amount'] : raw;
       final value = num.tryParse(balance?.toString() ?? '');
@@ -628,15 +700,15 @@ class _WorkspaceState extends State<Workspace> {
           child: Row(
             children: [
               for (final (title, number, accent) in [
-                ('Outstanding on page', outstanding, false),
-                ('Overdue on page', overdue, true),
+                ('Outstanding', outstanding, false),
+                ('Overdue', overdue, true),
               ])
                 Expanded(
                   child: Column(
                     spacing: 4,
                     children: [
                       Text(
-                        '${currency.isEmpty ? '' : '$currency '}${number.toStringAsFixed(2)}',
+                        MoneyFormatter.format(number, currency: currency),
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
                           color: accent ? const Color(0xffb91c1c) : null,
@@ -684,18 +756,40 @@ class _WorkspaceState extends State<Workspace> {
       'unpaid' || 'high' || 'part paid' => const Color(0xffa65b08),
       _ => null,
     };
-    final title = recordTitle(row);
+    final isNumberedDoc = const {
+      'invoices',
+      'credit_notes',
+      'documents',
+    }.contains(current);
+    final isMoneyMod = const {
+      'invoices',
+      'credit_notes',
+      'documents',
+      'expenses',
+      'deals',
+    }.contains(current);
+    final title = isNumberedDoc
+        ? DocumentNumberFormatter.format(row, fallbackLabel: recordTitle(row))
+        : recordTitle(row);
     final subtitle = labelOf(
       row['subtitle'] ??
+          row['customer_name'] ??
           row['company'] ??
           row['customer'] ??
           row['bill_to'] ??
           row['due_date'] ??
           row['email'],
     );
-    final total = current == 'invoices'
-        ? labelOf(row['formatted_total'] ?? row['total'])
-        : null;
+    final total = isMoneyMod
+        ? MoneyFormatter.formattedFromRow(row) ??
+              MoneyFormatter.format(
+                row['total'] ?? row['amount'],
+                currency:
+                    row['currency']?.toString() ??
+                    session.bootstrap['currency']?.toString(),
+                symbol: row['currency_symbol']?.toString(),
+              )
+        : labelOf(row['formatted_total']);
     return RecordTile(
       title: title,
       subtitle: subtitle,
@@ -1073,6 +1167,25 @@ class RecordDetail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final currencyCode =
+        (invoice?.currency ??
+                row['currency'] ??
+                session.bootstrap['currency'] ??
+                '')
+            .toString();
+    final bill = const {
+      'invoices',
+      'credit_notes',
+      'documents',
+      'expenses',
+    }.contains(resource);
+    final isNumberedDoc = const {
+      'invoices',
+      'credit_notes',
+      'documents',
+    }.contains(resource);
+    final hasMoney = bill || resource == 'deals';
+
     List<MapEntry<String, dynamic>> listEntries(Object? raw) {
       if (raw is! List) return [];
       return [
@@ -1086,27 +1199,72 @@ class RecordDetail extends StatelessWidget {
                         item['payment_method'],
                   ) ??
                   (index + 1).toString(),
-              item['formatted_total'] ??
-                  item['total'] ??
-                  item['amount'] ??
-                  item['filename'] ??
-                  item,
+              MoneyFormatter.formattedFromRow(
+                    Map<String, dynamic>.from(item),
+                  ) ??
+                  (item['total'] != null || item['amount'] != null
+                      ? MoneyFormatter.format(
+                          item['total'] ?? item['amount'],
+                          currency:
+                              item['currency']?.toString() ?? currencyCode,
+                        )
+                      : (item['filename'] ?? item)),
             )
           else
             MapEntry((index + 1).toString(), item),
       ];
     }
 
-    final bill = resource == 'invoices' || resource == 'credit_notes';
+    final moneyKeys = {
+      'amount',
+      'amount_paid',
+      'amount_due',
+      'balance',
+      'total',
+      'total_tax',
+      'subtotal',
+      'tax_total',
+      'discount_total',
+    };
+    const internalKeys = {
+      'is_compound',
+      'order',
+      'role',
+      'classification',
+      'metadata',
+    };
+    final formattedDocNumber = isNumberedDoc
+        ? DocumentNumberFormatter.format(
+            row,
+            fallbackLabel: invoice?.formattedNumber ?? recordTitle(row),
+          )
+        : recordTitle(row);
+    String formatEntryValue(String key, dynamic val) {
+      if (hasMoney && moneyKeys.contains(key)) {
+        final serverKey = 'formatted_$key';
+        final serverStr = row[serverKey]?.toString().trim();
+        return MoneyFormatter.format(
+          val,
+          currency: currencyCode,
+          formatted: (serverStr != null && serverStr.isNotEmpty)
+              ? serverStr
+              : null,
+        );
+      }
+      return display(val);
+    }
+
     final sections = <String, List<MapEntry<String, dynamic>>>{
       'Overview': row.entries
           .where(
             (entry) =>
                 entry.value != null &&
                 entry.value is! List &&
+                !internalKeys.contains(entry.key) &&
                 (bill
                     ? [
                         'date',
+                        'invoice_date',
                         'issue_date',
                         'due_date',
                         'amount_paid',
@@ -1140,10 +1298,88 @@ class RecordDetail extends StatelessWidget {
     }
     final recordId = row['id']?.toString() ?? '';
     final effectiveHost = host ?? ExtensionHostContext(session: session);
-    final extActions = AppExtensionRegistry.instance.recordActions(
+    final rawExtActions = AppExtensionRegistry.instance.recordActions(
       session,
       resource,
     );
+    final aiActions = rawExtActions.where((a) => a.id == 'ai-assist').toList();
+    final otherExtActions = rawExtActions
+        .where(
+          (a) =>
+              a.id != 'ai-assist' &&
+              !(a.id == 'parity-workflow-actions' &&
+                  RecordActionRegistry.unifiedWorkflowResources.contains(
+                    resource,
+                  )),
+        )
+        .toList();
+    final nonInvoiceWorkflowActions = invoicePanels != null
+        ? const <RecordActionDef>[]
+        : RecordActionRegistry.workflowActionsForRecord(
+            resource: resource,
+            row: row,
+            onWorkflow: (act) async {
+              final id = int.tryParse(recordId);
+              if (id == null) return;
+              final client = MobileParityClient(session);
+              try {
+                switch (resource) {
+                  case 'documents':
+                    await client.documentAction(id, act);
+                  case 'credit_notes':
+                    await client.creditNoteAction(id, act);
+                  case 'expenses':
+                    await client.expenseAction(id, act);
+                  case 'deals':
+                    await client.dealAction(id, act);
+                  case 'tickets':
+                    await client.ticketAction(id, act);
+                  case 'tasks':
+                    await client.taskAction(id, act);
+                  case 'leads':
+                    await client.leadAction(id, act);
+                  case 'contacts':
+                    if (act == 'bookmark') {
+                      await client.toggleContactBookmark(id);
+                    }
+                }
+                onReload();
+              } catch (e) {
+                if (context.mounted) toast(context, errorText(e));
+              }
+            },
+            onViewPdf:
+                (resource == 'documents' || resource == 'credit_notes') &&
+                    int.tryParse(recordId) != null
+                ? () {
+                    final seg = resource == 'documents'
+                        ? 'documents'
+                        : 'credit-notes';
+                    unawaited(
+                      launchUrl(
+                        Uri.parse(
+                          '${session.server}/api/mobile/$seg/$recordId/actions/pdf',
+                        ),
+                        mode: LaunchMode.externalApplication,
+                      ),
+                    );
+                  }
+                : null,
+            onStatement:
+                (resource == 'contacts' || resource == 'companies') &&
+                    int.tryParse(recordId) != null
+                ? () {
+                    unawaited(
+                      P2PartyStatementSheet.show(
+                        context,
+                        session,
+                        resource,
+                        int.parse(recordId),
+                      ),
+                    );
+                  }
+                : null,
+          );
     final extSlots = AppExtensionRegistry.instance.recordSlots(
       session,
       resource,
@@ -1165,8 +1401,19 @@ class RecordDetail extends StatelessWidget {
       sections.putIfAbsent(name, () => []);
     }
     final amount = bill
-        ? labelOf(row['formatted_total'] ?? row['total'])
-        : null;
+        ? (row['formatted_total']?.toString() ??
+              invoicePanels?.formattedTotal ??
+              MoneyFormatter.format(
+                row['total'] ?? row['amount'],
+                currency: currencyCode,
+              ))
+        : (resource == 'deals' && row['amount'] != null
+              ? MoneyFormatter.format(
+                  row['amount'],
+                  currency: currencyCode,
+                  formatted: row['formatted_total']?.toString(),
+                )
+              : null);
     final status = labelOf(row['status']);
     final paid = num.tryParse(row['amount_paid']?.toString() ?? '');
     final total = num.tryParse(row['total']?.toString() ?? '');
@@ -1178,13 +1425,35 @@ class RecordDetail extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 10,
           children: [
-            if (bill)
-              Text(
-                recordTitle(row),
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-              ),
+            Row(
+              children: [
+                if (bill)
+                  Expanded(
+                    child: Text(
+                      formattedDocNumber,
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  )
+                else
+                  const Spacer(),
+                for (final aiAction in aiActions)
+                  ActionChip(
+                    tooltip: aiAction.label,
+                    avatar: Icon(aiAction.icon, size: 16),
+                    label: Text(aiAction.label),
+                    visualDensity: VisualDensity.compact,
+                    onPressed: () => aiAction.onTap(
+                      context,
+                      effectiveHost,
+                      resource,
+                      recordId,
+                      row,
+                    ),
+                  ),
+              ],
+            ),
             Reveal(
               child: MetricCard(
                 amount == null
@@ -1192,8 +1461,8 @@ class RecordDetail extends StatelessWidget {
                     : labelOf(
                             row['customer'] ?? row['company'] ?? row['bill_to'],
                           ) ??
-                          recordTitle(row),
-                amount ?? recordTitle(row),
+                          formattedDocNumber,
+                amount ?? formattedDocNumber,
                 subtitle: status,
                 progress: paid != null && total != null && total > 0
                     ? (paid / total).clamp(0.0, 1.0)
@@ -1267,7 +1536,12 @@ class RecordDetail extends StatelessWidget {
                                           ),
                                           Expanded(
                                             child: Text(
-                                              display(entry.value),
+                                              hasMoney
+                                                  ? formatEntryValue(
+                                                      entry.key,
+                                                      entry.value,
+                                                    )
+                                                  : display(entry.value),
                                               textAlign: TextAlign.end,
                                               style: const TextStyle(
                                                 fontWeight: FontWeight.w600,
@@ -1285,32 +1559,7 @@ class RecordDetail extends StatelessWidget {
               ),
             ),
             if (invoicePanels != null)
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 8,
-                children: [
-                  if (extActions.isNotEmpty)
-                    Wrap(
-                      spacing: 8,
-                      children: [
-                        for (final action in extActions)
-                          OutlinedButton.icon(
-                            onPressed: () => action.onTap(
-                              context,
-                              effectiveHost,
-                              resource,
-                              recordId,
-                              row,
-                            ),
-                            icon: Icon(action.icon, size: 18),
-                            label: Text(action.label),
-                          ),
-                      ],
-                    ),
-                  invoicePanels.footer,
-                ],
-              )
+              invoicePanels.footer
             else
               Row(
                 children: [
@@ -1324,7 +1573,7 @@ class RecordDetail extends StatelessWidget {
                     SquareIcon(Icons.refresh, 'Reload', onReload),
                   const SizedBox(width: 6),
                   Expanded(child: GradientButton('Edit record', onEdit)),
-                  for (final action in extActions) ...[
+                  for (final action in otherExtActions) ...[
                     const SizedBox(width: 6),
                     SquareIcon(
                       action.icon,
@@ -1336,6 +1585,36 @@ class RecordDetail extends StatelessWidget {
                         recordId,
                         row,
                       ),
+                    ),
+                  ],
+                  if (nonInvoiceWorkflowActions.isNotEmpty) ...[
+                    const SizedBox(width: 6),
+                    PopupMenuButton<int>(
+                      tooltip: RecordActionRegistry.sheetTitleForResource(
+                        resource,
+                      ),
+                      onSelected: (idx) =>
+                          nonInvoiceWorkflowActions[idx].onTap(),
+                      itemBuilder: (_) => [
+                        for (final (idx, act)
+                            in nonInvoiceWorkflowActions.indexed)
+                          PopupMenuItem(
+                            value: idx,
+                            child: Row(
+                              spacing: 8,
+                              children: [
+                                Icon(
+                                  act.icon,
+                                  size: 18,
+                                  color: act.destructive
+                                      ? Theme.of(context).colorScheme.error
+                                      : null,
+                                ),
+                                Text(act.label),
+                              ],
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                   if (resource == 'invoices')

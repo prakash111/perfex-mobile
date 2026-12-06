@@ -389,8 +389,208 @@ class MobileParityClient {
     int partyId, {
     String period = 'this_month',
   }) => _get('statements/$partyType/$partyId', query: {'period': period});
-  Future<Json> listRecurringInvoices() => _get('recurring-invoices');
   Future<Json> listRecurringExpenses() => _get('recurring-expenses');
   Future<Json> toggleContactBookmark(int contactId) =>
       _post('contacts/$contactId/bookmark');
+
+  // Inventory Parity
+  Future<Json> inventoryMeta() => _get('inventory/meta');
+  Future<Json> inventoryStock({
+    String q = '',
+    int? warehouseId,
+    String? bucket,
+    bool lowStock = false,
+    String? asOf,
+    String sort = 'name',
+    int page = 1,
+  }) => _get(
+    'inventory/stock',
+    query: {
+      'page': page,
+      'sort': sort,
+      if (q.trim().isNotEmpty) 'q': q.trim(),
+      'warehouse_id': ?warehouseId,
+      if (bucket != null && bucket.isNotEmpty) 'bucket': bucket,
+      if (lowStock) 'low_stock': 1,
+      if (asOf != null && asOf.isNotEmpty) 'as_of': asOf,
+    },
+  );
+  Future<Json> inventoryMovements({
+    String q = '',
+    int? warehouseId,
+    String? type,
+    int page = 1,
+  }) => _get(
+    'inventory/movements',
+    query: {
+      'page': page,
+      if (q.trim().isNotEmpty) 'q': q.trim(),
+      'warehouse_id': ?warehouseId,
+      if (type != null && type.isNotEmpty) 'type': type,
+    },
+  );
+  Future<Json> inventoryItems({
+    String q = '',
+    String status = 'all',
+    int page = 1,
+  }) => _get(
+    'inventory/items',
+    query: {
+      'page': page,
+      'status': status,
+      if (q.trim().isNotEmpty) 'q': q.trim(),
+    },
+  );
+  Future<Json> saveInventoryItem(Json data) =>
+      _post('inventory/items', data: data);
+  Future<Json> saveReorderLevel(int itemId, int warehouseId, String qty) =>
+      _post(
+        'inventory/items/$itemId/reorder',
+        data: {'warehouse_id': warehouseId, 'quantity': qty},
+      );
+  Future<Json> inventoryWarehouses() => _get('inventory/warehouses');
+  Future<Json> createWarehouse(Json data) =>
+      _post('inventory/warehouses', data: data);
+  Future<Json> updateWarehouse(int id, Json data) =>
+      _patch('inventory/warehouses/$id', data: data);
+  Future<Json> inventoryStaff() => _get('inventory/staff');
+  Future<Json> saveInventoryStaff(Json data) =>
+      _post('inventory/staff', data: data);
+  Future<Json> inventoryOperations({
+    int? warehouseId,
+    String? type,
+    String? state,
+    int page = 1,
+  }) => _get(
+    'inventory/operations',
+    query: {
+      'page': page,
+      'warehouse_id': ?warehouseId,
+      if (type != null && type.isNotEmpty) 'type': type,
+      if (state != null && state.isNotEmpty) 'state': state,
+    },
+  );
+  Future<Json> getInventoryOperation(int id) =>
+      _get('inventory/operations/$id');
+  Future<Json> createInventoryOperation(Json data) =>
+      _post('inventory/operations', data: data);
+  Future<Json> transitionInventoryOperation(int id, Json data) =>
+      _post('inventory/operations/$id/transition', data: data);
+  Future<Json> startCycleCount(int warehouseId, List<int> itemIds) => _post(
+    'inventory/counts/start',
+    data: {'warehouse_id': warehouseId, 'items': itemIds},
+  );
+  Future<Json> submitCycleCount(String token, Json data) =>
+      _post('inventory/counts/$token/submit', data: data);
+
+  // Billing Items Parity
+  Future<Json> listBillingItems({
+    String q = '',
+    String? type,
+    bool? isActive,
+    int? taxGroupId,
+    String sort = 'name',
+    int page = 1,
+  }) => _get(
+    'billing-items',
+    query: {
+      'page': page,
+      'sort': sort,
+      if (q.trim().isNotEmpty) 'q': q.trim(),
+      if (type != null && type.isNotEmpty) 'type': type,
+      if (isActive != null) 'is_active': isActive ? 1 : 0,
+      'tax_group_id': ?taxGroupId,
+    },
+  );
+  Future<Json> billingItemOptions() => _get('billing-items/options');
+  Future<Json> createBillingItem(Json data) =>
+      _post('billing-items', data: data);
+  Future<Json> updateBillingItem(int id, Json data) =>
+      _patch('billing-items/$id', data: data);
+  Future<void> deleteBillingItem(int id) => _delete('billing-items/$id');
+
+  // Invoices & Recurring Invoices Parity
+  Future<Json> invoicesMeta() => _get('invoices/meta');
+
+  Future<Json> listInvoices({
+    String q = '',
+    String? status,
+    String? view,
+    String? invoiceDateFrom,
+    String? invoiceDateTo,
+    String? dueDateFrom,
+    String? dueDateTo,
+    String? customerKey,
+    String? saleAgentId,
+    int? dealId,
+    int? projectId,
+    String? currency,
+    String? amountMin,
+    String? amountMax,
+    bool overdueOnly = false,
+    String sort = 'invoice_date',
+    String dir = 'desc',
+    int page = 1,
+    int perPage = 20,
+  }) => _get(
+    'invoices',
+    query: {
+      'page': page,
+      'per_page': perPage,
+      'sort': sort,
+      'dir': dir,
+      if (q.trim().isNotEmpty) 'q': q.trim(),
+      if (status != null && status.isNotEmpty && status != 'all')
+        'status': status,
+      if (view != null && view.isNotEmpty) 'view': view,
+      if (invoiceDateFrom != null && invoiceDateFrom.isNotEmpty)
+        'invoice_date_from': invoiceDateFrom,
+      if (invoiceDateTo != null && invoiceDateTo.isNotEmpty)
+        'invoice_date_to': invoiceDateTo,
+      if (dueDateFrom != null && dueDateFrom.isNotEmpty)
+        'due_date_from': dueDateFrom,
+      if (dueDateTo != null && dueDateTo.isNotEmpty) 'due_date_to': dueDateTo,
+      if (customerKey != null && customerKey.isNotEmpty)
+        'customer_key': customerKey,
+      if (saleAgentId != null && saleAgentId.isNotEmpty)
+        'sale_agent_id': saleAgentId,
+      'deal_id': ?dealId,
+      'project_id': ?projectId,
+      if (currency != null && currency.isNotEmpty) 'currency': currency,
+      if (amountMin != null && amountMin.trim().isNotEmpty)
+        'amount_min': amountMin.trim(),
+      if (amountMax != null && amountMax.trim().isNotEmpty)
+        'amount_max': amountMax.trim(),
+      if (overdueOnly) 'overdue_only': 1,
+    },
+  );
+
+  Future<Json> bulkDeleteInvoices(List<int> ids) =>
+      _post('invoices/bulk-delete', data: {'ids': ids});
+
+  Future<Json> listRecurringInvoices({
+    String q = '',
+    String status = 'all',
+    String sort = 'next_recurring_date',
+    String dir = 'desc',
+    int page = 1,
+  }) => _get(
+    'recurring-invoices',
+    query: {
+      'page': page,
+      'status': status,
+      'sort': sort,
+      'dir': dir,
+      if (q.trim().isNotEmpty) 'q': q.trim(),
+    },
+  );
+
+  Future<Json> createRecurringInvoice(Json data) =>
+      _post('recurring-invoices', data: data);
+
+  Future<Json> toggleRecurringInvoice(int id) =>
+      _post('recurring-invoices/$id/toggle');
+
+  Future<void> deleteRecurringInvoice(int id) =>
+      _delete('recurring-invoices/$id');
 }

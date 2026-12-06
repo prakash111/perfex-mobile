@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/session.dart';
+import '../../shared/app_scaffold.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'mobile_parity_client.dart';
@@ -104,17 +105,16 @@ class _AutomationsListScreenState extends State<AutomationsListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Automations'),
-        actions: [
-          IconButton(
-            tooltip: 'New Automation',
-            icon: const Icon(Icons.add),
-            onPressed: () => _openWizard(null),
-          ),
-        ],
-      ),
+    return AppScaffold(
+      title: 'Automations',
+      parentRoute: '/more',
+      actions: [
+        IconButton(
+          tooltip: 'New Automation',
+          icon: const Icon(Icons.add),
+          onPressed: () => _openWizard(null),
+        ),
+      ],
       body: _loading
           ? const SkeletonList()
           : _error != null
@@ -233,131 +233,129 @@ class _AutomationDetailScreenState extends State<AutomationDetailScreen> {
     final a = _automation;
     final editableOnMobile = a?['editable_on_mobile'] != false;
     final webUrl = a?['edit_on_web_url']?.toString();
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) Navigator.of(context).pop(_changed);
+    return AppScaffold(
+      title: a?['name']?.toString() ?? 'Automation',
+      parentRoute: '/more/ext/parity/automations',
+      onBackPressed: () {
+        if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop(_changed);
+        }
       },
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(a?['name']?.toString() ?? 'Automation'),
-          actions: [
-            if (a != null && editableOnMobile)
-              IconButton(
-                tooltip: 'Edit Wizard',
-                icon: const Icon(Icons.edit_outlined),
-                onPressed: () async {
-                  final saved = await Navigator.of(context).push<bool>(
-                    MaterialPageRoute<bool>(
-                      builder: (_) => AutomationWizardScreen(
-                        session: widget.session,
-                        options: widget.options ?? const {},
-                        existing: a,
-                      ),
-                    ),
-                  );
-                  if (saved == true) {
-                    _changed = true;
-                    unawaited(_load());
-                  }
-                },
-              ),
-          ],
-        ),
-        body: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _error != null
-            ? StatePanel(
-                'Unable to load automation',
-                message: _error,
-                action: _load,
-              )
-            : a == null
-            ? const StatePanel('Automation not found')
-            : ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  Surface(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 8,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                a['name']?.toString() ?? '',
-                                style: Theme.of(context).textTheme.titleMedium
-                                    ?.copyWith(fontWeight: FontWeight.w800),
-                              ),
-                            ),
-                            Switch(
-                              value: a['enabled'] == true,
-                              onChanged: (v) async {
-                                await MobileParityClient(
-                                  widget.session,
-                                ).toggleAutomation(
-                                  widget.automationId,
-                                  enabled: v,
-                                );
-                                _changed = true;
-                                unawaited(_load());
-                              },
-                            ),
-                          ],
-                        ),
-                        if ((a['description'] ?? '').toString().isNotEmpty)
-                          Text(a['description'].toString()),
-                        Text(
-                          'Module: ${a['subject_key'] ?? ''} · Runs: ${a['executions_count'] ?? 0}',
-                        ),
-                      ],
-                    ),
+      actions: [
+        if (a != null && editableOnMobile)
+          IconButton(
+            tooltip: 'Edit Wizard',
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: () async {
+              final saved = await Navigator.of(context).push<bool>(
+                MaterialPageRoute<bool>(
+                  builder: (_) => AutomationWizardScreen(
+                    session: widget.session,
+                    options: widget.options ?? const {},
+                    existing: a,
                   ),
-                  const SizedBox(height: 12),
-                  Row(
+                ),
+              );
+              if (saved == true) {
+                _changed = true;
+                unawaited(_load());
+              }
+            },
+          ),
+      ],
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+          ? StatePanel(
+              'Unable to load automation',
+              message: _error,
+              action: _load,
+            )
+          : a == null
+          ? const StatePanel('Automation not found')
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Surface(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: 8,
                     children: [
-                      OutlinedButton.icon(
-                        onPressed: _testRun,
-                        icon: const Icon(Icons.play_arrow_outlined),
-                        label: const Text('Dry-Run Test'),
-                      ),
-                      if (!editableOnMobile && webUrl != null)
-                        OutlinedButton.icon(
-                          onPressed: () => launchUrl(
-                            Uri.parse(webUrl),
-                            mode: LaunchMode.externalApplication,
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              a['name']?.toString() ?? '',
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(fontWeight: FontWeight.w800),
+                            ),
                           ),
-                          icon: const Icon(Icons.open_in_new),
-                          label: const Text('Edit on web'),
-                        ),
+                          Switch(
+                            value: a['enabled'] == true,
+                            onChanged: (v) async {
+                              await MobileParityClient(
+                                widget.session,
+                              ).toggleAutomation(
+                                widget.automationId,
+                                enabled: v,
+                              );
+                              _changed = true;
+                              unawaited(_load());
+                            },
+                          ),
+                        ],
+                      ),
+                      if ((a['description'] ?? '').toString().isNotEmpty)
+                        Text(a['description'].toString()),
+                      Text(
+                        'Module: ${a['subject_key'] ?? ''} · Runs: ${a['executions_count'] ?? 0}',
+                      ),
                     ],
                   ),
-                  if (_testResult != null) ...[
-                    const SizedBox(height: 10),
-                    Surface(
-                      child: Text(
-                        'Dry-run checked: would_execute=${_testResult!['would_execute']} (${(_testResult!['actions_planned'] as List? ?? const []).length} planned actions)',
-                      ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  spacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _testRun,
+                      icon: const Icon(Icons.play_arrow_outlined),
+                      label: const Text('Dry-Run Test'),
                     ),
-                  ],
-                  const SizedBox(height: 16),
-                  Text(
-                    'Recent Execution Logs',
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                  const SizedBox(height: 6),
-                  for (final log in (a['logs'] as List? ?? const []))
-                    if (log is Map)
-                      RecordTile(
-                        title: log['message']?.toString() ?? '',
-                        subtitle:
-                            '${log['level'] ?? ''} · ${log['created_at'] ?? ''}',
+                    if (!editableOnMobile && webUrl != null)
+                      OutlinedButton.icon(
+                        onPressed: () => launchUrl(
+                          Uri.parse(webUrl),
+                          mode: LaunchMode.externalApplication,
+                        ),
+                        icon: const Icon(Icons.open_in_new),
+                        label: const Text('Edit on web'),
                       ),
+                  ],
+                ),
+                if (_testResult != null) ...[
+                  const SizedBox(height: 10),
+                  Surface(
+                    child: Text(
+                      'Dry-run checked: would_execute=${_testResult!['would_execute']} (${(_testResult!['actions_planned'] as List? ?? const []).length} planned actions)',
+                    ),
+                  ),
                 ],
-              ),
-      ),
+                const SizedBox(height: 16),
+                Text(
+                  'Recent Execution Logs',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 6),
+                for (final log in (a['logs'] as List? ?? const []))
+                  if (log is Map)
+                    RecordTile(
+                      title: log['message']?.toString() ?? '',
+                      subtitle:
+                          '${log['level'] ?? ''} · ${log['created_at'] ?? ''}',
+                    ),
+              ],
+            ),
     );
   }
 }
@@ -467,12 +465,9 @@ class _AutomationWizardScreenState extends State<AutomationWizardScreen> {
         if (a is Map) Map<String, dynamic>.from(a),
     ];
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.existing == null ? 'New Automation' : 'Edit Automation',
-        ),
-      ),
+    return AppScaffold(
+      title: widget.existing == null ? 'New Automation' : 'Edit Automation',
+      dirty: _nameCtrl.text.trim().isNotEmpty,
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 import '../../core/session.dart';
+import '../../shared/app_scaffold.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'mobile_parity_client.dart';
@@ -251,32 +252,31 @@ class _OnboardingChecklistScreenState extends State<OnboardingChecklistScreen> {
     ];
     final percent = (_data?['percent'] as num?)?.toInt() ?? 0;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Workspace Onboarding'),
-        actions: [
-          if (_data?['completed'] == true)
-            TextButton(
-              onPressed: () async {
-                final updated = await MobileParityClient(
-                  widget.session,
-                ).resetOnboarding();
-                if (mounted) setState(() => _data = updated);
-              },
-              child: const Text('Reset'),
-            )
-          else if (_data != null)
-            TextButton(
-              onPressed: () async {
-                final updated = await MobileParityClient(
-                  widget.session,
-                ).finishOnboarding();
-                if (mounted) setState(() => _data = updated);
-              },
-              child: const Text('Finish'),
-            ),
-        ],
-      ),
+    return AppScaffold(
+      title: 'Workspace Onboarding',
+      parentRoute: '/more',
+      actions: [
+        if (_data?['completed'] == true)
+          TextButton(
+            onPressed: () async {
+              final updated = await MobileParityClient(
+                widget.session,
+              ).resetOnboarding();
+              if (mounted) setState(() => _data = updated);
+            },
+            child: const Text('Reset'),
+          )
+        else if (_data != null)
+          TextButton(
+            onPressed: () async {
+              final updated = await MobileParityClient(
+                widget.session,
+              ).finishOnboarding();
+              if (mounted) setState(() => _data = updated);
+            },
+            child: const Text('Finish'),
+          ),
+      ],
       body: _loading
           ? const SkeletonList()
           : _error != null

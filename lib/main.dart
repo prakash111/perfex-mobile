@@ -170,20 +170,79 @@ class _MobileAppState extends ConsumerState<MobileApp> {
                     ),
                   ),
                   routes: [
-                    if (tab.$1 == '/more')
+                    if (tab.$1 == '/more') ...[
+                      GoRoute(
+                        path: 'ext/:id',
+                        pageBuilder: (c, s) => SoftPushRoute(
+                          key: s.pageKey,
+                          child: EdgeBack(
+                            parentRoute: '/more',
+                            child:
+                                AppExtensionRegistry.instance
+                                    .resolveExtensionRoute(
+                                      c,
+                                      session,
+                                      s.uri.replace(
+                                        path: '/ext/${s.pathParameters['id']}',
+                                      ),
+                                      s.pathParameters,
+                                    ) ??
+                                const Scaffold(body: SizedBox.shrink()),
+                          ),
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'ext/:id/:sub',
+                        pageBuilder: (c, s) => SoftPushRoute(
+                          key: s.pageKey,
+                          child: EdgeBack(
+                            parentRoute: '/more',
+                            child:
+                                AppExtensionRegistry.instance.resolveExtensionRoute(
+                                  c,
+                                  session,
+                                  s.uri.replace(
+                                    path:
+                                        '/ext/${s.pathParameters['id']}/${s.pathParameters['sub']}',
+                                  ),
+                                  s.pathParameters,
+                                ) ??
+                                const Scaffold(body: SizedBox.shrink()),
+                          ),
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'report/:id',
+                        pageBuilder: (c, s) => SoftPushRoute(
+                          key: s.pageKey,
+                          child: EdgeBack(
+                            parentRoute: '/more/reports',
+                            child: Workspace(
+                              session: session,
+                              section: 'report',
+                              record: s.pathParameters['id'],
+                              inTab: true,
+                              parentRoute: '/more/reports',
+                            ),
+                          ),
+                        ),
+                      ),
                       GoRoute(
                         path: ':section',
                         pageBuilder: (c, s) => SoftPushRoute(
                           key: s.pageKey,
                           child: EdgeBack(
+                            parentRoute: '/more',
                             child: Workspace(
                               session: session,
                               section: s.pathParameters['section'],
                               inTab: true,
+                              parentRoute: '/more',
                             ),
                           ),
                         ),
                       ),
+                    ],
                   ],
                 ),
               ],
@@ -192,26 +251,36 @@ class _MobileAppState extends ConsumerState<MobileApp> {
       ),
       GoRoute(
         path: '/resources/:resource/:id',
-        pageBuilder: (c, s) => SoftPushRoute(
-          key: s.pageKey,
-          child: EdgeBack(
-            child: Workspace(
-              session: session,
-              section: s.pathParameters['resource'],
-              record: s.pathParameters['id'],
+        pageBuilder: (c, s) {
+          final res = s.pathParameters['resource'] ?? '';
+          final fallback = const {'leads', 'tasks', 'invoices'}.contains(res)
+              ? '/$res'
+              : '/more/$res';
+          return SoftPushRoute(
+            key: s.pageKey,
+            child: EdgeBack(
+              parentRoute: fallback,
+              child: Workspace(
+                session: session,
+                section: res,
+                record: s.pathParameters['id'],
+                parentRoute: fallback,
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
       GoRoute(
         path: '/report/:id',
         pageBuilder: (c, s) => SoftPushRoute(
           key: s.pageKey,
           child: EdgeBack(
+            parentRoute: '/more/reports',
             child: Workspace(
               session: session,
               section: 'report',
               record: s.pathParameters['id'],
+              parentRoute: '/more/reports',
             ),
           ),
         ),
@@ -221,6 +290,7 @@ class _MobileAppState extends ConsumerState<MobileApp> {
         pageBuilder: (c, s) => SoftPushRoute(
           key: s.pageKey,
           child: EdgeBack(
+            parentRoute: '/more',
             child:
                 AppExtensionRegistry.instance.resolveExtensionRoute(
                   c,
@@ -237,6 +307,7 @@ class _MobileAppState extends ConsumerState<MobileApp> {
         pageBuilder: (c, s) => SoftPushRoute(
           key: s.pageKey,
           child: EdgeBack(
+            parentRoute: '/more',
             child:
                 AppExtensionRegistry.instance.resolveExtensionRoute(
                   c,
@@ -252,20 +323,28 @@ class _MobileAppState extends ConsumerState<MobileApp> {
         session,
         (s, child) => SoftPushRoute(
           key: s.pageKey,
-          child: EdgeBack(child: child),
+          child: EdgeBack(parentRoute: '/more', child: child),
         ),
       ),
       GoRoute(
         path: '/:section',
-        pageBuilder: (c, s) => SoftPushRoute(
-          key: s.pageKey,
-          child: EdgeBack(
-            child: Workspace(
-              session: session,
-              section: s.pathParameters['section'],
+        pageBuilder: (c, s) {
+          final sec = s.pathParameters['section'] ?? '';
+          final fallback = (sec == 'search' || sec == 'notifications')
+              ? '/'
+              : '/more';
+          return SoftPushRoute(
+            key: s.pageKey,
+            child: EdgeBack(
+              parentRoute: fallback,
+              child: Workspace(
+                session: session,
+                section: sec,
+                parentRoute: fallback,
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     ],
   );

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
 import '../../core/session.dart';
+import '../../shared/app_scaffold.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'mobile_parity_client.dart';
@@ -264,18 +265,16 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
         if (s is Map) Map<String, dynamic>.from(s),
     ];
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Profile & Preferences'),
-        actions: [
-          IconButton(
-            tooltip: 'Switch Workspace / Server',
-            icon: const Icon(Icons.workspaces_outline),
-            onPressed: () =>
-                WorkspaceSwitcherSheet.show(context, widget.session),
-          ),
-        ],
-      ),
+    return AppScaffold(
+      title: 'Profile & Preferences',
+      parentRoute: '/more',
+      actions: [
+        IconButton(
+          tooltip: 'Switch Workspace / Server',
+          icon: const Icon(Icons.workspaces_outline),
+          onPressed: () => WorkspaceSwitcherSheet.show(context, widget.session),
+        ),
+      ],
       body: _loading
           ? const SkeletonList()
           : _error != null

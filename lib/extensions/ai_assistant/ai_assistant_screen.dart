@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/extension_registry.dart';
 import '../../core/session.dart';
+import '../../shared/app_scaffold.dart';
 import '../../shared/motion.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
@@ -746,42 +747,39 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     final colors = theme.colorScheme;
     final ready = _status?.isReady ?? false;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.pickMode && widget.targetFieldLabel != null
-              ? 'Draft ${widget.targetFieldLabel}'
-              : 'AI Assistant',
-        ),
-        actions: [
-          Semantics(
-            label: 'Templates and options',
-            button: true,
-            child: IconButton(
-              tooltip: 'Templates & options',
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              onPressed: ready ? _openTemplateSheet : null,
-              icon: const Icon(Icons.tune),
-            ),
-          ),
-          Semantics(
-            label: 'AI history',
-            button: true,
-            child: IconButton(
-              tooltip: 'AI history',
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              onPressed: _openHistory,
-              icon: const Icon(Icons.history),
-            ),
-          ),
-          IconButton(
-            tooltip: 'New chat',
+    return AppScaffold(
+      title: widget.pickMode && widget.targetFieldLabel != null
+          ? 'Draft ${widget.targetFieldLabel}'
+          : 'AI Assistant',
+      parentRoute: '/more',
+      actions: [
+        Semantics(
+          label: 'Templates and options',
+          button: true,
+          child: IconButton(
+            tooltip: 'Templates & options',
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            onPressed: _streaming ? null : _newConversation,
-            icon: const Icon(Icons.add_comment_outlined),
+            onPressed: ready ? _openTemplateSheet : null,
+            icon: const Icon(Icons.tune),
           ),
-        ],
-      ),
+        ),
+        Semantics(
+          label: 'AI history',
+          button: true,
+          child: IconButton(
+            tooltip: 'AI history',
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            onPressed: _openHistory,
+            icon: const Icon(Icons.history),
+          ),
+        ),
+        IconButton(
+          tooltip: 'New chat',
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          onPressed: _streaming ? null : _newConversation,
+          icon: const Icon(Icons.add_comment_outlined),
+        ),
+      ],
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : Column(

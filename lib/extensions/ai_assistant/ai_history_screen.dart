@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/session.dart';
+import '../../shared/app_scaffold.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'ai_client.dart';
@@ -156,18 +157,18 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
       grouped.putIfAbsent(item.dateGroup, () => []).add(item);
     }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('AI history'),
-        actions: [
-          IconButton(
-            tooltip: 'Clear history',
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            onPressed: _items.isEmpty ? null : _clearAll,
-            icon: const Icon(Icons.delete_sweep_outlined),
-          ),
-        ],
-      ),
+    return AppScaffold(
+      title: 'AI history',
+      parentRoute: '/more',
+      hasInlineSearch: true,
+      actions: [
+        IconButton(
+          tooltip: 'Clear history',
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+          onPressed: _items.isEmpty ? null : _clearAll,
+          icon: const Icon(Icons.delete_sweep_outlined),
+        ),
+      ],
       body: RefreshIndicator(
         onRefresh: () => _load(),
         child: ListView(

@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../core/session.dart';
+import 'formatters.dart';
 import 'motion.dart';
 import 'orbit.dart';
 import 'rich_text_field.dart';
@@ -282,15 +283,13 @@ String display(dynamic v) {
   return v.toString();
 }
 
-String recordTitle(Json row) => display(
-  row['display_name'] ??
-      row['name'] ??
-      row['title'] ??
-      row['formatted_number'] ??
-      row['subject'] ??
-      row['email'] ??
-      row['id'],
-);
+String recordTitle(Json row) {
+  final doc = DocumentNumberFormatter.format(row, idPrefix: null);
+  if (doc.isNotEmpty && doc != row['id']?.toString()) return doc;
+  final email = row['email']?.toString().trim();
+  return (email != null && email.isNotEmpty) ? email : doc;
+}
+
 void toast(BuildContext c, String message) =>
     ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(message)));
 

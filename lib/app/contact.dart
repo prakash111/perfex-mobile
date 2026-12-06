@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../core/extension_registry.dart';
 import '../core/session.dart';
 import '../data/repository.dart';
+import '../shared/formatters.dart';
 import '../shared/record_inputs.dart';
 import '../shared/surfaces.dart';
 import '../shared/widgets.dart';
@@ -560,10 +561,10 @@ class _ContactDetailState extends State<ContactDetail> {
               for (final entry in metrics.skip(index).take(2))
                 Expanded(
                   child: MetricCard(
-                    currency != null && entry.key != 'tickets'
-                        ? '${labels[entry.key]} ($currency)'
-                        : labels[entry.key] ?? pretty(entry.key.toString()),
-                    display(entry.value),
+                    labels[entry.key] ?? pretty(entry.key.toString()),
+                    (entry.key == 'outstanding' || entry.key == 'paid')
+                        ? MoneyFormatter.format(entry.value, currency: currency)
+                        : display(entry.value),
                   ),
                 ),
               if (index == metrics.length - 1)
@@ -1120,18 +1121,51 @@ class _ContactDetailState extends State<ContactDetail> {
     List<Json> items, {
     ValueChanged<Json>? onOpen,
   }) => [
-    for (final item in items)
-      RecordTile(
-        title: recordTitle(item),
-        subtitle: labelOf(
-          item['subtitle'] ?? item['due_date'] ?? item['email'],
-        ),
-        trailing: labelOf(item['status']) == null
-            ? null
-            : Pill(display(item['status'])),
-        onTap: () =>
-            onOpen == null ? widget.open(resource, item['id']) : onOpen(item),
-      ),
+    for (final item in items) ...[
+      () {
+        final formattedAmount = MoneyFormatter.formattedFromRow(item);
+        final statusStr = labelOf(item['status']);
+        final numTitle =
+            const {
+              'invoices',
+              'credit_notes',
+              'documents',
+              'proposals',
+              'estimates',
+            }.contains(resource)
+            ? DocumentNumberFormatter.format(
+                item,
+                fallbackLabel: recordTitle(item),
+              )
+            : recordTitle(item);
+        return RecordTile(
+          title: numTitle,
+          subtitle: labelOf(
+            item['subtitle'] ??
+                item['customer_name'] ??
+                item['due_date'] ??
+                item['email'],
+          ),
+          trailing: (formattedAmount == null && statusStr == null)
+              ? null
+              : Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  spacing: 3,
+                  children: [
+                    if (formattedAmount != null)
+                      Text(
+                        formattedAmount,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    if (statusStr != null) Pill(display(item['status'])),
+                  ],
+                ),
+          onTap: () =>
+              onOpen == null ? widget.open(resource, item['id']) : onOpen(item),
+        );
+      }(),
+    ],
   ];
 
   Widget rows(

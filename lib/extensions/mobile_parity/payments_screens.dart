@@ -6,6 +6,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../app/theme.dart';
 import '../../core/session.dart';
 import '../../data/repository.dart';
+import '../../shared/app_scaffold.dart';
+import '../../shared/formatters.dart';
 import '../../shared/record_inputs.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
@@ -111,18 +113,18 @@ class _PaymentsListScreenState extends State<PaymentsListScreen> {
     final canCreate =
         widget.session.bootstrap['permissions']?['invoices']?['view_any'] ==
         true;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Payments'),
-        actions: [
-          if (canCreate)
-            IconButton(
-              tooltip: 'Record payment',
-              icon: const Icon(Icons.add),
-              onPressed: () => _openRecordSheet(null),
-            ),
-        ],
-      ),
+    return AppScaffold(
+      title: 'Payments',
+      parentRoute: '/more',
+      hasInlineSearch: true,
+      actions: [
+        if (canCreate)
+          IconButton(
+            tooltip: 'Record payment',
+            icon: const Icon(Icons.add),
+            onPressed: () => _openRecordSheet(null),
+          ),
+      ],
       body: Column(
         children: [
           if (_summary != null)
@@ -140,7 +142,11 @@ class _PaymentsListScreenState extends State<PaymentsListScreen> {
                           style: Theme.of(context).textTheme.labelMedium,
                         ),
                         Text(
-                          _summary!['formatted_total']?.toString() ?? '0.00',
+                          _summary!['formatted_total']?.toString() ??
+                              MoneyFormatter.format(
+                                _summary!['total_amount'] ?? 0,
+                                currency: _summary!['currency']?.toString(),
+                              ),
                           style: Theme.of(context).textTheme.titleLarge
                               ?.copyWith(fontWeight: FontWeight.w800),
                         ),
@@ -224,9 +230,20 @@ class _PaymentsListScreenState extends State<PaymentsListScreen> {
                       itemBuilder: (ctx, i) {
                         final p = _payments[i];
                         final id = p['id'] as int;
+                        final amt = MoneyFormatter.format(
+                          p['amount'],
+                          currency: p['currency']?.toString(),
+                          formatted: p['formatted_amount']?.toString(),
+                          symbol: p['currency_symbol']?.toString(),
+                        );
+                        final invNum = DocumentNumberFormatter.format({
+                          'formatted_number':
+                              p['formatted_invoice_number'] ??
+                              p['invoice_number'],
+                          'id': p['invoice_id'],
+                        }, idPrefix: 'INV #');
                         return RecordTile(
-                          title:
-                              '${p['formatted_amount'] ?? p['amount']} · ${p['invoice_number'] ?? ''}',
+                          title: invNum.isEmpty ? amt : '$amt · $invNum',
                           subtitle:
                               '${p['customer_name'] ?? 'Customer'} · ${p['payment_method'] ?? ''} · ${p['payment_date'] ?? ''}',
                           trailing: Pill(
@@ -406,112 +423,110 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
   Widget build(BuildContext context) {
     final p = _payment;
     final perms = p?['permissions'] as Map?;
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) Navigator.of(context).pop(_changed);
+    return AppScaffold(
+      title: p == null
+          ? 'Payment'
+          : 'Payment · ${MoneyFormatter.format(p['amount'], currency: p['currency']?.toString(), formatted: p['formatted_amount']?.toString(), symbol: p['currency_symbol']?.toString())}',
+      parentRoute: '/more/ext/parity/payments',
+      onBackPressed: () {
+        if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop(_changed);
+        }
       },
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(p == null ? 'Payment' : 'Payment #${p['id']}'),
-          actions: [
-            if (perms?['update'] == true && p != null)
-              IconButton(
-                tooltip: 'Edit',
-                icon: const Icon(Icons.edit_outlined),
-                onPressed: () async {
-                  final saved = await RecordPaymentSheet.show(
-                    context,
-                    widget.session,
-                    options: widget.options,
-                    existing: p,
-                  );
-                  if (saved == true) {
-                    _changed = true;
-                    unawaited(_load());
-                  }
-                },
-              ),
-            if (perms?['delete'] == true)
-              IconButton(
-                tooltip: 'Delete',
-                icon: const Icon(Icons.delete_outline),
-                onPressed: _delete,
-              ),
-          ],
-        ),
-        body: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _error != null
-            ? StatePanel(
-                'Unable to load payment',
-                message: _error,
-                action: _load,
-              )
-            : p == null
-            ? const StatePanel('Payment not found')
-            : ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  Surface(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 8,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              p['formatted_amount']?.toString() ?? '',
-                              style: Theme.of(context).textTheme.headlineSmall
-                                  ?.copyWith(fontWeight: FontWeight.w800),
-                            ),
-                            Pill(
-                              p['status_label']?.toString() ?? '',
-                              color: zoomTeal,
-                            ),
-                          ],
-                        ),
-                        Text('Invoice: ${p['invoice_number'] ?? ''}'),
-                        if (p['customer_name'] != null)
-                          Text('Customer: ${p['customer_name']}'),
-                        Text('Method: ${p['payment_method'] ?? ''}'),
-                        Text('Date: ${p['payment_date'] ?? ''}'),
-                        if ((p['reference'] ?? '').toString().isNotEmpty)
-                          Text('Reference: ${p['reference']}'),
-                        if ((p['notes'] ?? '').toString().isNotEmpty)
-                          Text('Notes: ${p['notes']}'),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
+      actions: [
+        if (perms?['update'] == true && p != null)
+          IconButton(
+            tooltip: 'Edit',
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: () async {
+              final saved = await RecordPaymentSheet.show(
+                context,
+                widget.session,
+                options: widget.options,
+                existing: p,
+              );
+              if (saved == true) {
+                _changed = true;
+                unawaited(_load());
+              }
+            },
+          ),
+        if (perms?['delete'] == true)
+          IconButton(
+            tooltip: 'Delete',
+            icon: const Icon(Icons.delete_outline),
+            onPressed: _delete,
+          ),
+      ],
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+          ? StatePanel('Unable to load payment', message: _error, action: _load)
+          : p == null
+          ? const StatePanel('Payment not found')
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Surface(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: 8,
-                    runSpacing: 8,
                     children: [
-                      if (perms?['view_receipt'] == true) ...[
-                        OutlinedButton.icon(
-                          onPressed: _openReceiptPdf,
-                          icon: const Icon(Icons.picture_as_pdf_outlined),
-                          label: const Text('Receipt PDF'),
-                        ),
-                        OutlinedButton.icon(
-                          onPressed: _emailReceipt,
-                          icon: const Icon(Icons.email_outlined),
-                          label: const Text('Email Receipt'),
-                        ),
-                      ],
-                      if (perms?['refund'] == true)
-                        OutlinedButton.icon(
-                          onPressed: _refund,
-                          icon: const Icon(Icons.undo_rounded),
-                          label: const Text('Refund'),
-                        ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            p['formatted_amount']?.toString() ?? '',
+                            style: Theme.of(context).textTheme.headlineSmall
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                          Pill(
+                            p['status_label']?.toString() ?? '',
+                            color: zoomTeal,
+                          ),
+                        ],
+                      ),
+                      Text(
+                        'Invoice: ${DocumentNumberFormatter.format({'formatted_number': p['formatted_invoice_number'] ?? p['invoice_number'], 'id': p['invoice_id']})}',
+                      ),
+                      if (p['customer_name'] != null)
+                        Text('Customer: ${p['customer_name']}'),
+                      Text('Method: ${p['payment_method'] ?? ''}'),
+                      Text('Date: ${p['payment_date'] ?? ''}'),
+                      if ((p['reference'] ?? '').toString().isNotEmpty)
+                        Text('Reference: ${p['reference']}'),
+                      if ((p['notes'] ?? '').toString().isNotEmpty)
+                        Text('Notes: ${p['notes']}'),
                     ],
                   ),
-                ],
-              ),
-      ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (perms?['view_receipt'] == true) ...[
+                      OutlinedButton.icon(
+                        onPressed: _openReceiptPdf,
+                        icon: const Icon(Icons.picture_as_pdf_outlined),
+                        label: const Text('Receipt PDF'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: _emailReceipt,
+                        icon: const Icon(Icons.email_outlined),
+                        label: const Text('Email Receipt'),
+                      ),
+                    ],
+                    if (perms?['refund'] == true)
+                      OutlinedButton.icon(
+                        onPressed: _refund,
+                        icon: const Icon(Icons.undo_rounded),
+                        label: const Text('Refund'),
+                      ),
+                  ],
+                ),
+              ],
+            ),
     );
   }
 }
@@ -539,10 +554,8 @@ class RecordPaymentSheet extends StatefulWidget {
     Json? existing,
     int? initialInvoiceId,
     String? initialInvoiceLabel,
-  }) => showModalBottomSheet<bool>(
+  }) => showAppSheet<bool>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
     builder: (_) => RecordPaymentSheet(
       session: session,
       options: options,
@@ -646,142 +659,115 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
       for (final m in (_loadedOptions?['payment_methods'] as List? ?? const []))
         if (m is Map) Map<String, dynamic>.from(m),
     ];
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        12,
-        16,
-        16 + MediaQuery.viewInsetsOf(context).bottom,
+    return AppSheetFrame(
+      title: widget.existing == null ? 'Record Payment' : 'Edit Payment',
+      icon: Icons.payments_outlined,
+      footer: GradientButton(
+        widget.existing == null ? 'Record Payment' : 'Save Changes',
+        _saving ? null : _save,
+        busy: _saving,
       ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 10,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    widget.existing == null ? 'Record Payment' : 'Edit Payment',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close),
-                ),
-              ],
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [
+          if (_error != null)
+            Text(
+              _error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
-            if (_error != null)
-              Text(
-                _error!,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            if (widget.existing == null)
-              ListTile(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(
-                    color: Theme.of(context).colorScheme.outlineVariant,
-                  ),
-                ),
-                title: const Text('Invoice *'),
-                subtitle: Text(_invoiceLabel ?? 'Tap to select invoice'),
-                trailing: const Icon(Icons.search),
-                onTap: () async {
-                  final picked = await pickRecord(
-                    context,
-                    title: 'Select Invoice',
-                    load: (q) => searchRecords(
-                      CrmRepository(widget.session),
-                      'invoices',
-                      q,
-                    ),
-                  );
-                  if (picked != null) {
-                    setState(() {
-                      _invoiceId = picked['id'] as int?;
-                      _invoiceLabel =
-                          picked['invoice_number']?.toString() ??
-                          '#${picked['id']}';
-                      if (_amountController.text.isEmpty &&
-                          picked['amount_due'] != null) {
-                        _amountController.text = picked['amount_due']
-                            .toString();
-                      }
-                    });
-                  }
-                },
-              ),
-            TextField(
-              controller: _amountController,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
-              decoration: const InputDecoration(labelText: 'Amount *'),
-            ),
+          if (widget.existing == null)
             ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
                 side: BorderSide(
                   color: Theme.of(context).colorScheme.outlineVariant,
                 ),
               ),
-              title: const Text('Payment Date'),
-              subtitle: Text(_date),
-              trailing: const Icon(Icons.calendar_today_outlined),
+              title: const Text('Invoice *'),
+              subtitle: Text(_invoiceLabel ?? 'Tap to select invoice'),
+              trailing: const Icon(Icons.search),
               onTap: () async {
-                final picked = await pickRecordDate(
+                final picked = await pickRecord(
                   context,
-                  title: 'Payment Date',
-                  time: false,
-                  value: _date,
+                  title: 'Select Invoice',
+                  load: (q) => searchRecords(
+                    CrmRepository(widget.session),
+                    'invoices',
+                    q,
+                  ),
                 );
                 if (picked != null) {
-                  setState(() => _date = picked);
+                  setState(() {
+                    _invoiceId = picked['id'] as int?;
+                    _invoiceLabel = DocumentNumberFormatter.format(picked);
+                    if (_amountController.text.isEmpty &&
+                        picked['amount_due'] != null) {
+                      _amountController.text = picked['amount_due'].toString();
+                    }
+                  });
                 }
               },
             ),
-            if (methods.isNotEmpty)
-              DropdownButtonFormField<int>(
-                initialValue: _paymentMethodId,
-                decoration: const InputDecoration(labelText: 'Payment Method'),
-                items: [
-                  for (final m in methods)
-                    DropdownMenuItem(
-                      value: m['id'] as int,
-                      child: Text(m['name'].toString()),
-                    ),
-                ],
-                onChanged: (v) => setState(() => _paymentMethodId = v),
+          TextField(
+            controller: _amountController,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(labelText: 'Amount *'),
+          ),
+          ListTile(
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(
+                color: Theme.of(context).colorScheme.outlineVariant,
               ),
-            TextField(
-              controller: _refController,
-              decoration: const InputDecoration(labelText: 'Reference'),
             ),
-            TextField(
-              controller: _notesController,
-              maxLines: 2,
-              decoration: const InputDecoration(labelText: 'Notes'),
+            title: const Text('Payment Date'),
+            subtitle: Text(_date),
+            trailing: const Icon(Icons.calendar_today_outlined),
+            onTap: () async {
+              final picked = await pickRecordDate(
+                context,
+                title: 'Payment Date',
+                time: false,
+                value: _date,
+              );
+              if (picked != null) {
+                setState(() => _date = picked);
+              }
+            },
+          ),
+          if (methods.isNotEmpty)
+            DropdownButtonFormField<int>(
+              initialValue: _paymentMethodId,
+              decoration: const InputDecoration(labelText: 'Payment Method'),
+              items: [
+                for (final m in methods)
+                  DropdownMenuItem(
+                    value: m['id'] as int,
+                    child: Text(m['name'].toString()),
+                  ),
+              ],
+              onChanged: (v) => setState(() => _paymentMethodId = v),
             ),
-            if (widget.existing == null)
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Email receipt to customer'),
-                value: _sendReceipt,
-                onChanged: (v) => setState(() => _sendReceipt = v),
-              ),
-            GradientButton(
-              widget.existing == null ? 'Record Payment' : 'Save Changes',
-              _saving ? null : _save,
-              busy: _saving,
+          TextField(
+            controller: _refController,
+            decoration: const InputDecoration(labelText: 'Reference'),
+          ),
+          TextField(
+            controller: _notesController,
+            maxLines: 2,
+            decoration: const InputDecoration(labelText: 'Notes'),
+          ),
+          if (widget.existing == null)
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Email receipt to customer'),
+              value: _sendReceipt,
+              onChanged: (v) => setState(() => _sendReceipt = v),
             ),
-          ],
-        ),
+        ],
       ),
     );
   }

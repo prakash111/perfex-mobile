@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/extension_registry.dart';
+import '../../shared/formatters.dart';
 import 'ai_assistant_screen.dart';
 import 'ai_client.dart';
 import 'ai_history_screen.dart';
@@ -30,20 +31,8 @@ const _aiInsertableAttributes = {
   'body',
 };
 
-String _titleOfRow(Map row) {
-  for (final k in const [
-    'display_name',
-    'name',
-    'title',
-    'subject',
-    'number',
-    'invoice_number',
-  ]) {
-    final v = row[k]?.toString();
-    if (v != null && v.trim().isNotEmpty) return v.trim();
-  }
-  return '#${row['id'] ?? ''}';
-}
+String _titleOfRow(Map row) =>
+    DocumentNumberFormatter.format(Map<String, dynamic>.from(row));
 
 /// Registers the isolated AI Assistant extension into [AppExtensionRegistry].
 void registerAiAssistantExtension() {
