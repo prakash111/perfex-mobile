@@ -11,6 +11,7 @@ import '../shared/record_inputs.dart';
 import '../shared/surfaces.dart';
 import '../shared/widgets.dart';
 import 'dashboard.dart';
+import 'quote_wizard_screen.dart';
 
 typedef ContactCreate = Future<void> Function(String resource, Json prefill);
 
@@ -463,6 +464,15 @@ class _ContactDetailState extends State<ContactDetail> {
                       'contact_id': {'id': id, 'name': model['name']},
                     });
                     if (mounted) setState(() => revision++);
+                  case 'quote':
+                    final saved = await openQuoteWizard(
+                      context,
+                      session,
+                      entityType: 'contact',
+                      entityId: int.tryParse(id),
+                      lockBillingParty: true,
+                    );
+                    if (saved != null && mounted) setState(() => revision++);
                   case 'portal':
                     await showModalBottomSheet<void>(
                       context: context,
@@ -503,6 +513,11 @@ class _ContactDetailState extends State<ContactDetail> {
                   const PopupMenuItem(
                     value: 'deal',
                     child: Text('Create deal'),
+                  ),
+                if (canCreate('documents'))
+                  const PopupMenuItem(
+                    value: 'quote',
+                    child: Text('Create quote'),
                   ),
                 if (permissions && model['portal'] != null)
                   const PopupMenuItem(
@@ -918,7 +933,7 @@ class _ContactDetailState extends State<ContactDetail> {
   List<Widget> sales(Json model, Json contact) {
     final options = [
       if (model['show_deals'] != false) 'Deals',
-      if (model['documents'] == true) ...['Proposals', 'Estimates'],
+      if (model['documents'] == true) ...['Quotes', 'Estimates'],
     ];
     final choice = options.contains(selection)
         ? selection
@@ -926,19 +941,23 @@ class _ContactDetailState extends State<ContactDetail> {
     return [
       heading(
         'Sales',
-        label: choice == 'Deals' ? 'Create deal' : 'New document',
+        label: choice == 'Deals' ? 'Create deal' : 'Create quote',
         action: choice == 'Deals' && canCreate('deals')
             ? () => createRelated('deals', {
                 'contact_id': {'id': id, 'name': recordTitle(contact)},
               })
             : choice != 'Deals' && canCreate('documents')
-            ? () => createRelated('documents', {
-                'type': choice == 'Estimates' ? 'estimate' : 'proposal',
-                'billing_party': {
-                  'type': 'contact',
-                  'id': {'id': id, 'name': model['name']},
-                },
-              })
+            ? () async {
+                final saved = await openQuoteWizard(
+                  context,
+                  session,
+                  entityType: 'contact',
+                  entityId: int.tryParse(id),
+                  initialType: choice == 'Estimates' ? 'estimate' : 'quote',
+                  lockBillingParty: true,
+                );
+                if (saved != null && mounted) setState(() => revision++);
+              }
             : null,
       ),
       if (options.length > 1)
@@ -1138,12 +1157,16 @@ class _ContactDetailState extends State<ContactDetail> {
                 fallbackLabel: recordTitle(item),
               )
             : recordTitle(item);
+        final formattedDue = item['due_date'] != null
+            ? formatRecordDate(item['due_date'].toString(), false, null)
+            : null;
         return RecordTile(
           title: numTitle,
           subtitle: labelOf(
             item['subtitle'] ??
                 item['customer_name'] ??
-                item['due_date'] ??
+                item['billing_name'] ??
+                formattedDue ??
                 item['email'],
           ),
           trailing: (formattedAmount == null && statusStr == null)

@@ -12,7 +12,10 @@ import '../shared/app_scaffold.dart';
 import '../shared/formatters.dart';
 import '../shared/record_action_registry.dart';
 import '../shared/record_inputs.dart';
+import '../shared/record_payment_sheet.dart';
+import '../shared/surfaces.dart';
 import '../shared/widgets.dart';
+import 'theme.dart';
 
 part 'invoice_action_dialogs.dart';
 
@@ -23,6 +26,7 @@ typedef InvoicePanels = ({
   String? formattedNumber,
   String? formattedTotal,
   String? currency,
+  String? statusLabel,
 });
 
 List<Json> _rows(Object? value) =>
@@ -173,39 +177,83 @@ class _InvoiceActionsState extends State<InvoiceActions> {
     }
   }, refresh: false);
 
-  Future<void> payment({Json? existing, bool refund = false}) => run(() async {
-    final label = refund
-        ? 'Record refund'
-        : existing != null
-        ? 'Edit payment'
-        : 'Record payment';
-    final saved = await actionForm(
-      (context) => _PaymentDialog(
-        label: label,
-        facts: details ?? {},
-        existing: existing,
-        refund: refund,
-        zone: zone,
-        submit: (data) async {
-          if (existing != null) {
-            final action = refund ? 'record-refund' : 'edit';
-            await session.call(
-              '$path/payments/${existing['id']}/$action',
-              method: 'POST',
-              data: data,
-            );
-          } else {
-            await recordPayment(data);
-          }
-        },
-      ),
-    );
-    if (saved == true && mounted) {
-      toast(context, refund ? 'Refund recorded' : 'Payment saved');
-      await load();
-      if (mounted) widget.reload();
+  Future<void> payment({Json? existing, bool refund = false}) async {
+    if (existing != null || refund) {
+      await run(() async {
+        final label = refund ? 'Record refund' : 'Edit payment';
+        final saved = await actionForm(
+          (context) => _PaymentDialog(
+            label: label,
+            facts: details ?? {},
+            existing: existing,
+            refund: refund,
+            zone: zone,
+            submit: (data) async {
+              final action = refund ? 'record-refund' : 'edit';
+              await session.call(
+                '$path/payments/${existing!['id']}/$action',
+                method: 'POST',
+                data: data,
+              );
+            },
+          ),
+        );
+        if (saved == true && mounted) {
+          toast(context, refund ? 'Refund recorded' : 'Payment saved');
+          BillingRefreshBus.instance.notifyPaymentRecorded();
+          await load();
+          if (mounted) widget.reload();
+        }
+      }, refresh: false);
+      return;
     }
-  }, refresh: false);
+
+    final d = details ?? const <String, dynamic>{};
+    final dueRaw = d['amount_due'];
+    final due = dueRaw is num
+        ? dueRaw.toDouble()
+        : double.tryParse(dueRaw?.toString() ?? '') ?? 0.0;
+    final idNum = int.tryParse(widget.id) ?? 0;
+    final locked = LockedPaymentInvoice(
+      id: idNum,
+      formattedNumber: d['formatted_number']?.toString() ?? '#$idNum',
+      amountDue: due,
+      formattedAmountDue: d['formatted_amount_due']?.toString(),
+      currency: d['currency']?.toString(),
+      status: d['status']?.toString(),
+      statusLabel: d['status_label']?.toString(),
+      acceptedPaymentMethods: [
+        for (final m in (d['payment_method_options'] as List? ?? const []))
+          if (m is Map) Map<String, dynamic>.from(m),
+      ],
+    );
+    final result = await RecordPaymentSheet.show(
+      context,
+      session,
+      lockedInvoice: locked,
+    );
+    if (result == null || !mounted) return;
+    session.invalidateReports();
+    await load();
+    if (!mounted) return;
+    widget.reload();
+    toast(
+      context,
+      'Payment ${result.formattedAmount} recorded',
+      action: result.canViewReceipt && result.paymentId > 0
+          ? SnackBarAction(
+              label: 'View receipt',
+              onPressed: () => unawaited(
+                document(
+                  '$path/payments/${result.paymentId}/receipt',
+                  'payment-receipt-${result.paymentId}.pdf',
+                  preview: true,
+                ),
+              ),
+            )
+          : null,
+    );
+  }
 
   String newRequestId() {
     final random = Random.secure();
@@ -370,49 +418,151 @@ class _InvoiceActionsState extends State<InvoiceActions> {
     children: children,
   );
 
-  Widget payments() => gaps([
-    if (_rows(details?['payments']).isEmpty)
-      const ListTile(title: Text('No payments recorded')),
-    for (final row in _rows(details?['payments']))
-      ListTile(
-        leading: const Icon(Icons.payments_outlined),
-        title: Text(
-          '${MoneyFormatter.format(row['amount'], currency: currency, formatted: row['formatted_amount']?.toString())} · ${row['status'] ?? ''}',
-        ),
-        subtitle: Text(
-          [
-            if (row['date'] is String)
-              formatRecordDate(row['date'] as String, false, zone),
-            if (row['method_label'] != null) row['method_label'],
-            if (row['reference'] != null) row['reference'],
-          ].join(' · '),
-        ),
-        onTap: busy ? null : () => paymentDetails(row),
-        trailing: const Icon(Icons.chevron_right),
-      ),
-    if (details?['amount_paid'] != null)
-      ListTile(
-        title: const Text('Paid'),
-        trailing: Text(
-          MoneyFormatter.format(
-            details!['amount_paid'],
-            currency: currency,
-            formatted: details!['formatted_amount_paid']?.toString(),
+  Widget payments() {
+    final d = details;
+    final rows = _rows(d?['payments']);
+    final canRecord = _allowed(d, 'record-payment');
+    final reason = d?['record_payment_reason']?.toString();
+    final totalNum = num.tryParse(d?['total']?.toString() ?? '') ?? 0;
+    final dueNum =
+        num.tryParse((d?['amount_due'] ?? d?['balance'])?.toString() ?? '') ??
+        0;
+    final paidNum = totalNum > 0 ? (totalNum - dueNum).clamp(0, totalNum) : 0;
+    final progress = totalNum > 0
+        ? (paidNum / totalNum).toDouble().clamp(0.0, 1.0)
+        : 0.0;
+    final paidStr = MoneyFormatter.format(
+      d?['amount_paid'] ?? paidNum,
+      currency: currency,
+      formatted: d?['formatted_amount_paid']?.toString(),
+    );
+    final dueStr = MoneyFormatter.format(
+      d?['amount_due'] ?? d?['balance'] ?? dueNum,
+      currency: currency,
+      formatted: d?['formatted_amount_due']?.toString(),
+    );
+
+    return gaps([
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        child: Surface(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Paid',
+                          style: Theme.of(context).textTheme.labelMedium,
+                        ),
+                        Text(
+                          paidStr,
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        'Amount due',
+                        style: Theme.of(context).textTheme.labelMedium,
+                      ),
+                      Text(
+                        dueStr,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: dueNum > 0 ? zoomViolet : zoomTeal,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              LinearProgressIndicator(
+                value: progress,
+                minHeight: 6,
+                borderRadius: BorderRadius.circular(4),
+              ),
+              if (rows.isNotEmpty && canRecord)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton.tonalIcon(
+                    onPressed: busy ? null : () => unawaited(payment()),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: const Text('Record payment'),
+                  ),
+                )
+              else if (rows.isNotEmpty &&
+                  !canRecord &&
+                  (reason ?? '').isNotEmpty)
+                Text(
+                  reason!,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+            ],
           ),
         ),
       ),
-    if (details?['balance'] != null || details?['amount_due'] != null)
-      ListTile(
-        title: const Text('Amount due'),
-        trailing: Text(
-          MoneyFormatter.format(
-            details!['amount_due'] ?? details!['balance'],
-            currency: currency,
-            formatted: details!['formatted_amount_due']?.toString(),
+      if (rows.isEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+          child: Column(
+            spacing: 10,
+            children: [
+              const Text(
+                'No payments recorded yet',
+                style: TextStyle(fontWeight: FontWeight.w700),
+              ),
+              if (canRecord)
+                GradientButton(
+                  'Record first payment',
+                  busy ? null : () => unawaited(payment()),
+                )
+              else if ((reason ?? '').isNotEmpty)
+                Text(
+                  reason!,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+            ],
           ),
         ),
-      ),
-  ]);
+      for (final row in rows)
+        ListTile(
+          leading: const Icon(Icons.payments_outlined),
+          title: Text(
+            '${MoneyFormatter.format(row['amount'], currency: currency, formatted: row['formatted_amount']?.toString())} · ${pretty((row['status'] ?? '').toString())}',
+          ),
+          subtitle: Text(
+            [
+              if (row['date'] is String)
+                formatRecordDate(row['date'] as String, false, zone),
+              if ((row['method_label'] ??
+                      row['method'] ??
+                      row['payment_method']) !=
+                  null)
+                (row['method_label'] ?? row['method'] ?? row['payment_method'])
+                    .toString(),
+              if ((row['reference'] ?? '').toString().isNotEmpty)
+                row['reference'].toString(),
+            ].join(' · '),
+          ),
+          onTap: busy ? null : () => paymentDetails(row),
+          trailing: const Icon(Icons.chevron_right),
+        ),
+    ]);
+  }
 
   Future<void> paymentDetails(Json row) async {
     final action = await showModalBottomSheet<String>(
@@ -711,15 +861,36 @@ class _InvoiceActionsState extends State<InvoiceActions> {
             icon: const Icon(Icons.refresh),
             label: const Text('Retry loading invoice actions'),
           ),
+        if (primary != null &&
+            !primary.enabled &&
+            (primary.disabledReason ?? '').isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              primary.disabledReason!,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
         Row(
           spacing: 8,
           children: [
             if (primary != null)
               Expanded(
-                child: FilledButton(
-                  onPressed: busy ? null : primary.onTap,
-                  child: Text(primary.label),
-                ),
+                child: primary.enabled
+                    ? FilledButton(
+                        onPressed: busy ? null : primary.onTap,
+                        child: Text(primary.label),
+                      )
+                    : Tooltip(
+                        message: primary.disabledReason ?? '',
+                        child: FilledButton(
+                          onPressed: null,
+                          child: Text(primary.label),
+                        ),
+                      ),
               ),
             if (secondary != null)
               Expanded(
@@ -769,6 +940,7 @@ class _InvoiceActionsState extends State<InvoiceActions> {
       formattedNumber: details?['formatted_number']?.toString(),
       formattedTotal: details?['formatted_total']?.toString(),
       currency: details?['currency']?.toString(),
+      statusLabel: details?['status_label']?.toString(),
       tabs: {
         if (details != null) ...{
           'Payments': payments(),

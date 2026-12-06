@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/extension_registry.dart';
-import '../../shared/formatters.dart';
+import '../../shared/record_inputs.dart';
 import 'ai_assistant_screen.dart';
 import 'ai_client.dart';
 import 'ai_history_screen.dart';
@@ -31,8 +31,49 @@ const _aiInsertableAttributes = {
   'body',
 };
 
-String _titleOfRow(Map row) =>
-    DocumentNumberFormatter.format(Map<String, dynamic>.from(row));
+String singularAiRecordNoun(String? resource) {
+  final mod = (resource ?? '').toLowerCase().trim();
+  return switch (mod) {
+    'leads' || 'lead' => 'lead',
+    'contacts' || 'contact' => 'contact',
+    'companies' || 'company' => 'company',
+    'invoices' || 'invoice' => 'invoice',
+    'documents' || 'document' || 'quotes' || 'quote' => 'quote',
+    'deals' || 'deal' => 'deal',
+    'tasks' || 'task' => 'task',
+    'projects' || 'project' => 'project',
+    'tickets' || 'ticket' => 'ticket',
+    _ => 'record',
+  };
+}
+
+/// Shared display-name resolver for `"Ask AI about <name>"` across every record type.
+/// Uses `first_name + last_name` -> `display_name` / `formatted_number` / `name` /
+/// `title` / `subject` -> `company` -> `email` -> `'this <type>'` (never raw `#3`).
+String resolveAiRecordLabel(Map row, {String? resource}) {
+  final map = Map<String, dynamic>.from(row);
+  final resolved = recordOptionTitle(map, resource: resource).trim();
+  final idStr = map['id']?.toString().trim();
+  final looksLikeRawId =
+      resolved.isEmpty ||
+      resolved == '#$idStr' ||
+      resolved == 'Record #$idStr' ||
+      resolved == idStr ||
+      RegExp(r'^#?\d+$').hasMatch(resolved);
+  if (!looksLikeRawId) return resolved;
+
+  for (final key in const [
+    'company',
+    'company_name',
+    'customer_name',
+    'billing_name',
+    'email',
+  ]) {
+    final val = map[key]?.toString().trim() ?? '';
+    if (val.isNotEmpty && val != '—') return val;
+  }
+  return 'this ${singularAiRecordNoun(resource)}';
+}
 
 /// Registers the isolated AI Assistant extension into [AppExtensionRegistry].
 void registerAiAssistantExtension() {
@@ -150,7 +191,10 @@ void registerAiAssistantExtension() {
                         : AiRecordAttachment(
                             relType: resource,
                             relId: id,
-                            label: _titleOfRow(row),
+                            label: resolveAiRecordLabel(
+                              row,
+                              resource: resource,
+                            ),
                           ),
                   ),
                 ),
@@ -171,7 +215,7 @@ void registerAiAssistantExtension() {
                 host: host,
                 relType: resource,
                 relId: recordId,
-                recordLabel: _titleOfRow(row),
+                recordLabel: resolveAiRecordLabel(row, resource: resource),
                 shrinkWrap: resource == 'contacts',
               ),
         ),

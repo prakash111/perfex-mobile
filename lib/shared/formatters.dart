@@ -20,6 +20,13 @@ class DocumentNumberFormatter {
       'display_name',
       'document_number',
       'invoice_number',
+      'estimate_number',
+      'proposal_number',
+      'credit_note_number',
+      'contract_number',
+      'expense_number',
+      'ticket_number',
+      'quote_number',
     ]) {
       final raw = row[key]?.toString().trim();
       if (raw != null && raw.isNotEmpty) {
@@ -42,12 +49,23 @@ class DocumentNumberFormatter {
       return numVal;
     }
 
+    final fullName = row['full_name']?.toString().trim();
+    if (fullName != null && fullName.isNotEmpty) return fullName;
+
+    final first = row['first_name']?.toString().trim() ?? '';
+    final last = row['last_name']?.toString().trim() ?? '';
+    final combinedName = '$first $last'.trim();
+    if (combinedName.isNotEmpty) return combinedName;
+
     for (final key in const ['name', 'title', 'subject']) {
       final raw = row[key]?.toString().trim();
       if (raw != null && raw.isNotEmpty) {
         return raw;
       }
     }
+
+    final email = row['email']?.toString().trim();
+    if (email != null && email.isNotEmpty) return email;
 
     final id = row['id']?.toString().trim();
     if (id != null && id.isNotEmpty) {

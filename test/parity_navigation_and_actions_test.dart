@@ -607,25 +607,39 @@ void main() {
     );
 
     test(
-      'resolveInvoice hides Record payment on paid, draft, cancelled & deduplicates IDs',
+      'resolveInvoice enables Record payment on draft/unpaid, disables on paid & cancelled with reason, and deduplicates IDs',
       () {
-        for (final status in ['paid', 'draft', 'cancelled']) {
+        for (final status in ['paid', 'cancelled']) {
           final due = status == 'paid' ? 0 : 100;
           final resolved = callResolveInvoice(
             row: {'status': status, 'amount_due': due},
             details: {
               'status': status,
               'amount_due': due,
-              'actions': {'record-payment': true, 'send': true, 'edit': true},
+              'actions': {'record-payment': false, 'send': true, 'edit': true},
             },
           );
-          expect(resolved.allIds, isNot(contains('record-payment')));
+          expect(resolved.primaryFooter?.id, 'record-payment');
+          expect(resolved.primaryFooter?.enabled, isFalse);
+          expect(resolved.primaryFooter?.disabledReason, isNotEmpty);
           expect(
             resolved.allIds.toSet().length,
             resolved.allIds.length,
             reason: 'Zero duplicates allowed',
           );
         }
+
+        // Draft with amount_due > 0 allows Record payment (CRM web issues draft on payment)
+        final draft = callResolveInvoice(
+          row: {'status': 'draft', 'amount_due': 475},
+          details: {
+            'status': 'draft',
+            'amount_due': 475,
+            'actions': {'record-payment': true, 'send': true, 'edit': true},
+          },
+        );
+        expect(draft.primaryFooter?.id, 'record-payment');
+        expect(draft.primaryFooter?.enabled, isTrue);
 
         // Unpaid with amount_due > 0 puts record-payment ONLY in primaryFooter
         final active = callResolveInvoice(

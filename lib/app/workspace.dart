@@ -11,6 +11,7 @@ import '../extensions/mobile_parity/p2_collaboration_and_modules.dart';
 import '../shared/app_scaffold.dart';
 import '../shared/formatters.dart';
 import '../shared/record_action_registry.dart';
+import '../shared/record_inputs.dart';
 import '../shared/surfaces.dart';
 import '../shared/motion.dart';
 import '../shared/rich_text_field.dart';
@@ -18,11 +19,13 @@ import '../shared/widgets.dart';
 import 'dashboard.dart';
 import 'quick_create.dart';
 import 'contact.dart';
+import 'documents_screen.dart';
 import 'form.dart';
 import 'inventory.dart';
 import 'invoice_actions.dart';
 import 'invoices_screen.dart';
 import 'navigation.dart';
+import 'quote_wizard_screen.dart';
 import 'workspace_tools.dart';
 import 'theme.dart';
 
@@ -148,14 +151,24 @@ class _WorkspaceState extends State<Workspace> {
   }
 
   Future<void> quickCreate(String resource) async {
+    if (resource == 'documents' || resource == 'quote') {
+      final saved = await openQuoteWizard(
+        context,
+        session,
+        initialType: 'quote',
+      );
+      if (saved != null && mounted) setState(() => refresh++);
+      return;
+    }
+    if (resource == 'invoices') {
+      await edit(resource, null, () => setState(() => refresh++));
+      return;
+    }
     final repository = GenericResourceRepository(api, resource);
     try {
-      final fields = await repository.fields(false);
-      if (!mounted) return;
-      final saved = await QuickCreateSheet.show(
+      final saved = await QuickCreateSheet.showLoading(
         context,
         repository,
-        fields,
         createLabel(resource),
       );
       if (!mounted) return;
@@ -165,7 +178,6 @@ class _WorkspaceState extends State<Workspace> {
           null,
           () => setState(() => refresh++),
           prefill: saved,
-          fieldsOverride: fields,
           initialStep: 1,
         );
       } else if (saved == true) {
@@ -184,13 +196,30 @@ class _WorkspaceState extends State<Workspace> {
     List<Json>? fieldsOverride,
     int initialStep = 0,
   }) async {
+    if (resource == 'documents') {
+      final saved = await openQuoteWizard(
+        context,
+        session,
+        documentId: int.tryParse(row?['id']?.toString() ?? ''),
+        initialType:
+            row?['type']?.toString() ?? prefill['type']?.toString() ?? 'quote',
+        initialPrefill: prefill.isEmpty ? null : prefill,
+        lockBillingParty: prefill['billing_party_locked'] == true,
+      );
+      if (saved != null && mounted) {
+        reload();
+      }
+      return;
+    }
     final repository = GenericResourceRepository(api, resource);
     try {
       final fields = fieldsOverride ?? await repository.fields(row != null);
       if (!mounted) return;
       final label = createLabel(resource);
-      final saved = await Navigator.push<bool>(
-        context,
+      final nav =
+          rootNavigatorKey.currentState ??
+          Navigator.of(context, rootNavigator: true);
+      final saved = await nav.push<bool>(
         MaterialPageRoute(
           builder: (_) => RecordForm(
             repository,
@@ -305,6 +334,7 @@ class _WorkspaceState extends State<Workspace> {
                   actions: {
                     for (final (key, title) in [
                       ('leads', 'Lead'),
+                      ('documents', 'Quote'),
                       ('invoices', 'Invoice'),
                       ('tasks', 'Task'),
                       ('expenses', 'Expense'),
@@ -760,24 +790,33 @@ class _WorkspaceState extends State<Workspace> {
       'invoices',
       'credit_notes',
       'documents',
+      'estimates',
+      'proposals',
+      'expenses',
+      'contracts',
+      'tickets',
     }.contains(current);
     final isMoneyMod = const {
       'invoices',
       'credit_notes',
       'documents',
+      'estimates',
+      'proposals',
       'expenses',
       'deals',
     }.contains(current);
     final title = isNumberedDoc
         ? DocumentNumberFormatter.format(row, fallbackLabel: recordTitle(row))
         : recordTitle(row);
+    final rawDue = labelOf(row['due_date']);
     final subtitle = labelOf(
       row['subtitle'] ??
           row['customer_name'] ??
           row['company'] ??
           row['customer'] ??
           row['bill_to'] ??
-          row['due_date'] ??
+          row['billing_name'] ??
+          (rawDue != null ? formatRecordDate(rawDue, false, null) : null) ??
           row['email'],
     );
     final total = isMoneyMod
@@ -928,6 +967,13 @@ class _WorkspaceState extends State<Workspace> {
       );
 
   Widget detail() {
+    if (current == 'documents' && int.tryParse(record ?? '') != null) {
+      return DocumentDetailScreen(
+        key: ValueKey('doc_detail_$record'),
+        session: session,
+        documentId: int.parse(record!),
+      );
+    }
     if (current == 'contacts' && session.feature('contact_detail')) {
       return ContactDetail(
         key: ValueKey(record),
@@ -1234,10 +1280,12 @@ class RecordDetail extends StatelessWidget {
       'metadata',
     };
     final formattedDocNumber = isNumberedDoc
-        ? DocumentNumberFormatter.format(
-            row,
-            fallbackLabel: invoice?.formattedNumber ?? recordTitle(row),
-          )
+        ? (invoice?.formattedNumber?.trim().isNotEmpty == true
+              ? invoice!.formattedNumber!.trim()
+              : DocumentNumberFormatter.format(
+                  row,
+                  fallbackLabel: recordTitle(row),
+                ))
         : recordTitle(row);
     String formatEntryValue(String key, dynamic val) {
       if (hasMoney && moneyKeys.contains(key)) {
@@ -1250,6 +1298,16 @@ class RecordDetail extends StatelessWidget {
               ? serverStr
               : null,
         );
+      }
+      if (const {
+            'date',
+            'invoice_date',
+            'issue_date',
+            'due_date',
+          }.contains(key) &&
+          val is String &&
+          val.trim().isNotEmpty) {
+        return formatRecordDate(val, false, null);
       }
       return display(val);
     }
@@ -1414,7 +1472,18 @@ class RecordDetail extends StatelessWidget {
                   formatted: row['formatted_total']?.toString(),
                 )
               : null);
-    final status = labelOf(row['status']);
+    final status = invoicePanels?.statusLabel?.trim().isNotEmpty == true
+        ? invoicePanels!.statusLabel!.trim()
+        : (labelOf(row['status']) != null
+              ? pretty(labelOf(row['status'])!)
+              : null);
+    final customerHeading = labelOf(
+      row['billing_name'] ??
+          row['customer_name'] ??
+          row['customer'] ??
+          row['company'] ??
+          row['bill_to'],
+    );
     final paid = num.tryParse(row['amount_paid']?.toString() ?? '');
     final total = num.tryParse(row['total']?.toString() ?? '');
     return DefaultTabController(
@@ -1429,11 +1498,34 @@ class RecordDetail extends StatelessWidget {
               children: [
                 if (bill)
                   Expanded(
-                    child: Text(
-                      formattedDocNumber,
-                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
+                    child: Row(
+                      spacing: 8,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            formattedDocNumber,
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                        if (status != null)
+                          Pill(
+                            status,
+                            icon: switch (status.toLowerCase()) {
+                              'paid' => Icons.check_circle_outline,
+                              'overdue' => Icons.warning_amber_rounded,
+                              'cancelled' => Icons.cancel_outlined,
+                              'partially paid' => Icons.timelapse_outlined,
+                              _ => Icons.edit_note_outlined,
+                            },
+                            color: switch (status.toLowerCase()) {
+                              'paid' => zoomTeal,
+                              'overdue' || 'cancelled' => zoomCoral,
+                              'partially paid' || 'unpaid' => zoomAmber,
+                              _ => null,
+                            },
+                          ),
+                      ],
                     ),
                   )
                 else
@@ -1458,12 +1550,9 @@ class RecordDetail extends StatelessWidget {
               child: MetricCard(
                 amount == null
                     ? pretty(resource)
-                    : labelOf(
-                            row['customer'] ?? row['company'] ?? row['bill_to'],
-                          ) ??
-                          formattedDocNumber,
+                    : (customerHeading ?? pretty(resource)),
                 amount ?? formattedDocNumber,
-                subtitle: status,
+                subtitle: bill ? null : status,
                 progress: paid != null && total != null && total > 0
                     ? (paid / total).clamp(0.0, 1.0)
                     : null,
@@ -1573,6 +1662,31 @@ class RecordDetail extends StatelessWidget {
                     SquareIcon(Icons.refresh, 'Reload', onReload),
                   const SizedBox(width: 6),
                   Expanded(child: GradientButton('Edit record', onEdit)),
+                  if (const {
+                        'companies',
+                        'leads',
+                        'deals',
+                        'projects',
+                      }.contains(resource) &&
+                      session.bootstrap['permissions']?['documents']?['create'] ==
+                          true &&
+                      int.tryParse(recordId) != null) ...[
+                    const SizedBox(width: 6),
+                    SquareIcon(
+                      Icons.request_quote_outlined,
+                      'Create quote',
+                      () async {
+                        final saved = await openQuoteWizard(
+                          context,
+                          session,
+                          entityType: resource,
+                          entityId: int.parse(recordId),
+                          lockBillingParty: true,
+                        );
+                        if (saved != null) onReload();
+                      },
+                    ),
+                  ],
                   for (final action in otherExtActions) ...[
                     const SizedBox(width: 6),
                     SquareIcon(

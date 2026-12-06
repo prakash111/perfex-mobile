@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/navigation.dart';
+import '../../app/quote_wizard_screen.dart';
 import '../../app/theme.dart';
 import '../../core/extension_registry.dart';
 import '../../core/session.dart';
 import '../../shared/app_scaffold.dart';
+import '../../shared/quick_create_controller.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'mobile_parity_client.dart';
@@ -42,6 +44,9 @@ void openParityModule(BuildContext context, Session session, String key) {
   switch (key) {
     case 'payments':
       context.push('/more/ext/parity/payments');
+      return;
+    case 'documents':
+      context.push('/more/ext/parity/documents');
       return;
     case 'users':
       context.push('/more/ext/parity/users');
@@ -331,11 +336,65 @@ class GlobalQuickCreateSheet extends StatelessWidget {
 
   final Session session;
 
-  static Future<void> show(BuildContext context, Session session) =>
-      showAppSheet<void>(
-        context: context,
+  static Future<void> show(
+    BuildContext context,
+    Session session, {
+    NavigatorState? rootNavigatorOverride,
+  }) async {
+    final chosen = await QuickCreateController.instance.runSheet<String>(
+      context: context,
+      rootNavigatorOverride:
+          rootNavigatorOverride ?? rootNavigatorKey.currentState,
+      debugLabel: 'global_quick_create',
+      show: (nav) => showAppSheet<String>(
+        context: nav.context,
+        allowOverlap: true,
         builder: (_) => GlobalQuickCreateSheet(session: session),
-      );
+      ),
+    );
+    if (chosen == null || chosen.isEmpty) return;
+    final targetContext = rootNavigatorKey.currentContext ?? context;
+    if (!targetContext.mounted) return;
+    switch (chosen) {
+      case 'quote':
+        unawaited(
+          openQuoteWizard(targetContext, session, initialType: 'quote'),
+        );
+      case 'documents':
+        final docType = await showDocumentTypePickerSheet(
+          targetContext,
+          session,
+        );
+        if (docType != null && targetContext.mounted) {
+          unawaited(
+            openQuoteWizard(targetContext, session, initialType: docType),
+          );
+        }
+      case 'payments':
+        unawaited(
+          GoRouter.of(targetContext).push('/ext/parity/payments?create=1'),
+        );
+      case 'users':
+        unawaited(
+          GoRouter.of(targetContext).push('/ext/parity/users?create=1'),
+        );
+      case 'automations':
+        unawaited(
+          GoRouter.of(targetContext).push('/ext/parity/automations?create=1'),
+        );
+      default:
+        final host = AppExtensionRegistry.instance.hostActions;
+        if (host != null && session.menu.any((m) => m.name == chosen)) {
+          unawaited(host.openForm(targetContext, chosen));
+        } else {
+          unawaited(
+            GoRouter.of(
+              targetContext,
+            ).push('/ext/parity/schema?module=$chosen&create=1'),
+          );
+        }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -344,6 +403,10 @@ class GlobalQuickCreateSheet extends StatelessWidget {
       title: 'Quick Create',
       subtitle: 'Global create menu',
       icon: Icons.bolt_rounded,
+      footer: OutlinedButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Close'),
+      ),
       child: items.isEmpty
           ? const Padding(
               padding: EdgeInsets.all(16),
@@ -364,27 +427,7 @@ class GlobalQuickCreateSheet extends StatelessWidget {
                 final key = item['key']?.toString() ?? '';
                 return InkWell(
                   borderRadius: BorderRadius.circular(14),
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    switch (key) {
-                      case 'payments':
-                        context.push('/ext/parity/payments?create=1');
-                      case 'users':
-                        context.push('/ext/parity/users?create=1');
-                      case 'automations':
-                        context.push('/ext/parity/automations?create=1');
-                      default:
-                        final host = AppExtensionRegistry.instance.hostActions;
-                        if (host != null &&
-                            session.menu.any((m) => m.name == key)) {
-                          unawaited(host.openForm(context, key));
-                        } else {
-                          context.push(
-                            '/ext/parity/schema?module=$key&create=1',
-                          );
-                        }
-                    }
-                  },
+                  onTap: () => Navigator.of(ctx).pop(key),
                   child: Surface(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
@@ -653,14 +696,36 @@ class _ModuleGrid extends StatelessWidget {
                           color: theme.colorScheme.primary,
                         ),
                         Expanded(
-                          child: Text(
-                            item['label']?.toString() ?? '',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13.5,
-                            ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                item['label']?.toString() ?? '',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13.5,
+                                ),
+                              ),
+                              if (item['doc_types'] is List &&
+                                  (item['doc_types'] as List).isNotEmpty)
+                                Text(
+                                  (item['doc_types'] as List)
+                                      .whereType<Map>()
+                                      .map(
+                                        (t) => t['plural_label'] ?? t['label'],
+                                      )
+                                      .where((v) => v != null)
+                                      .join(' · '),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                            ],
                           ),
                         ),
                         if ((item['badge_count'] as int? ?? 0) > 0)

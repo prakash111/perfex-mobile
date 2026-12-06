@@ -25,14 +25,22 @@ class FormWizard extends StatelessWidget {
       children: [
         if (multi)
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 7,
               children: [
-                Text('Step ${index + 1} of ${steps.length} · ${steps[index]}'),
+                Text(
+                  'Step ${index + 1} of ${steps.length} · ${steps[index]}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                ),
                 LinearProgressIndicator(
                   value: (index + 1) / steps.length,
+                  minHeight: 5,
                   borderRadius: BorderRadius.circular(4),
                   semanticsLabel: 'Form progress',
                 ),

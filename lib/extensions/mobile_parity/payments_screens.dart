@@ -5,13 +5,15 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/theme.dart';
 import '../../core/session.dart';
-import '../../data/repository.dart';
 import '../../shared/app_scaffold.dart';
 import '../../shared/formatters.dart';
 import '../../shared/record_inputs.dart';
+import '../../shared/record_payment_sheet.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'mobile_parity_client.dart';
+
+export '../../shared/record_payment_sheet.dart';
 
 class PaymentsListScreen extends StatefulWidget {
   const PaymentsListScreen({
@@ -41,7 +43,18 @@ class _PaymentsListScreenState extends State<PaymentsListScreen> {
   @override
   void initState() {
     super.initState();
+    BillingRefreshBus.instance.addListener(_onBillingRefresh);
     unawaited(_init());
+  }
+
+  @override
+  void dispose() {
+    BillingRefreshBus.instance.removeListener(_onBillingRefresh);
+    super.dispose();
+  }
+
+  void _onBillingRefresh() {
+    if (mounted) unawaited(_load());
   }
 
   Future<void> _init() async {
@@ -99,13 +112,37 @@ class _PaymentsListScreenState extends State<PaymentsListScreen> {
   }
 
   Future<void> _openRecordSheet(Json? existing) async {
-    final saved = await RecordPaymentSheet.show(
+    final result = await RecordPaymentSheet.show(
       context,
       widget.session,
       options: _options,
       existing: existing,
     );
-    if (saved == true && mounted) unawaited(_load());
+    if (result != null && mounted) {
+      toast(
+        context,
+        'Payment ${result.formattedAmount} recorded',
+        action:
+            result.canViewReceipt &&
+                result.invoiceId > 0 &&
+                result.paymentId > 0
+            ? SnackBarAction(
+                label: 'View receipt',
+                onPressed: () {
+                  final url =
+                      '${widget.session.server}/api/mobile/payments/${result.paymentId}/receipt';
+                  unawaited(
+                    launchUrl(
+                      Uri.parse(url),
+                      mode: LaunchMode.externalApplication,
+                    ),
+                  );
+                },
+              )
+            : null,
+      );
+      unawaited(_load());
+    }
   }
 
   @override
@@ -242,10 +279,17 @@ class _PaymentsListScreenState extends State<PaymentsListScreen> {
                               p['invoice_number'],
                           'id': p['invoice_id'],
                         }, idPrefix: 'INV #');
+                        final dateText = p['payment_date'] != null
+                            ? formatRecordDate(
+                                p['payment_date'].toString(),
+                                false,
+                                null,
+                              )
+                            : '';
                         return RecordTile(
                           title: invNum.isEmpty ? amt : '$amt · $invNum',
                           subtitle:
-                              '${p['customer_name'] ?? 'Customer'} · ${p['payment_method'] ?? ''} · ${p['payment_date'] ?? ''}',
+                              '${p['customer_name'] ?? 'Customer'} · ${p['payment_method'] ?? ''} · $dateText',
                           trailing: Pill(
                             p['status_label']?.toString() ??
                                 p['status']?.toString() ??
@@ -445,7 +489,7 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
                 options: widget.options,
                 existing: p,
               );
-              if (saved == true) {
+              if (saved != null) {
                 _changed = true;
                 unawaited(_load());
               }
@@ -492,7 +536,9 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
                       if (p['customer_name'] != null)
                         Text('Customer: ${p['customer_name']}'),
                       Text('Method: ${p['payment_method'] ?? ''}'),
-                      Text('Date: ${p['payment_date'] ?? ''}'),
+                      Text(
+                        'Date: ${p['payment_date'] != null ? formatRecordDate(p['payment_date'].toString(), false, null) : ''}',
+                      ),
                       if ((p['reference'] ?? '').toString().isNotEmpty)
                         Text('Reference: ${p['reference']}'),
                       if ((p['notes'] ?? '').toString().isNotEmpty)
@@ -527,248 +573,6 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
                 ),
               ],
             ),
-    );
-  }
-}
-
-class RecordPaymentSheet extends StatefulWidget {
-  const RecordPaymentSheet({
-    required this.session,
-    this.options,
-    this.existing,
-    this.initialInvoiceId,
-    this.initialInvoiceLabel,
-    super.key,
-  });
-
-  final Session session;
-  final Json? options;
-  final Json? existing;
-  final int? initialInvoiceId;
-  final String? initialInvoiceLabel;
-
-  static Future<bool?> show(
-    BuildContext context,
-    Session session, {
-    Json? options,
-    Json? existing,
-    int? initialInvoiceId,
-    String? initialInvoiceLabel,
-  }) => showAppSheet<bool>(
-    context: context,
-    builder: (_) => RecordPaymentSheet(
-      session: session,
-      options: options,
-      existing: existing,
-      initialInvoiceId: initialInvoiceId,
-      initialInvoiceLabel: initialInvoiceLabel,
-    ),
-  );
-
-  @override
-  State<RecordPaymentSheet> createState() => _RecordPaymentSheetState();
-}
-
-class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
-  final _amountController = TextEditingController();
-  final _refController = TextEditingController();
-  final _notesController = TextEditingController();
-  int? _invoiceId;
-  String? _invoiceLabel;
-  int? _paymentMethodId;
-  String _date = DateTime.now().toIso8601String().split('T').first;
-  bool _sendReceipt = true;
-  bool _saving = false;
-  Json? _loadedOptions;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadedOptions = widget.options;
-    final ex = widget.existing;
-    if (ex != null) {
-      _invoiceId = ex['invoice_id'] as int?;
-      _invoiceLabel = ex['invoice_number']?.toString();
-      _amountController.text = (ex['amount'] ?? '').toString();
-      _date = ex['payment_date']?.toString() ?? _date;
-      _refController.text = ex['reference']?.toString() ?? '';
-      _notesController.text = ex['notes']?.toString() ?? '';
-    } else {
-      _invoiceId = widget.initialInvoiceId;
-      _invoiceLabel = widget.initialInvoiceLabel;
-    }
-    if (_loadedOptions == null) {
-      unawaited(
-        MobileParityClient(widget.session).paymentOptions().then((opt) {
-          if (mounted) setState(() => _loadedOptions = opt);
-        }),
-      );
-    }
-  }
-
-  @override
-  void dispose() {
-    _amountController.dispose();
-    _refController.dispose();
-    _notesController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _save() async {
-    final amount = double.tryParse(_amountController.text.trim());
-    if (widget.existing == null && _invoiceId == null) {
-      setState(() => _error = 'Please select an invoice.');
-      return;
-    }
-    if (amount == null || amount <= 0) {
-      setState(() => _error = 'Enter a valid positive amount.');
-      return;
-    }
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-    try {
-      final client = MobileParityClient(widget.session);
-      final payload = <String, dynamic>{
-        if (widget.existing == null) 'invoice_id': _invoiceId,
-        'amount': amount,
-        'payment_date': _date,
-        'payment_method_id': ?_paymentMethodId,
-        'reference': _refController.text.trim(),
-        'notes': _notesController.text.trim(),
-        if (widget.existing == null) 'send_receipt': _sendReceipt,
-      };
-      if (widget.existing != null) {
-        await client.updatePayment(widget.existing!['id'] as int, payload);
-      } else {
-        await client.createPayment(payload);
-      }
-      if (mounted) Navigator.of(context).pop(true);
-    } catch (e) {
-      if (mounted) setState(() => _error = errorText(e));
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final methods = [
-      for (final m in (_loadedOptions?['payment_methods'] as List? ?? const []))
-        if (m is Map) Map<String, dynamic>.from(m),
-    ];
-    return AppSheetFrame(
-      title: widget.existing == null ? 'Record Payment' : 'Edit Payment',
-      icon: Icons.payments_outlined,
-      footer: GradientButton(
-        widget.existing == null ? 'Record Payment' : 'Save Changes',
-        _saving ? null : _save,
-        busy: _saving,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 10,
-        children: [
-          if (_error != null)
-            Text(
-              _error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          if (widget.existing == null)
-            ListTile(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(
-                  color: Theme.of(context).colorScheme.outlineVariant,
-                ),
-              ),
-              title: const Text('Invoice *'),
-              subtitle: Text(_invoiceLabel ?? 'Tap to select invoice'),
-              trailing: const Icon(Icons.search),
-              onTap: () async {
-                final picked = await pickRecord(
-                  context,
-                  title: 'Select Invoice',
-                  load: (q) => searchRecords(
-                    CrmRepository(widget.session),
-                    'invoices',
-                    q,
-                  ),
-                );
-                if (picked != null) {
-                  setState(() {
-                    _invoiceId = picked['id'] as int?;
-                    _invoiceLabel = DocumentNumberFormatter.format(picked);
-                    if (_amountController.text.isEmpty &&
-                        picked['amount_due'] != null) {
-                      _amountController.text = picked['amount_due'].toString();
-                    }
-                  });
-                }
-              },
-            ),
-          TextField(
-            controller: _amountController,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: const InputDecoration(labelText: 'Amount *'),
-          ),
-          ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(
-                color: Theme.of(context).colorScheme.outlineVariant,
-              ),
-            ),
-            title: const Text('Payment Date'),
-            subtitle: Text(_date),
-            trailing: const Icon(Icons.calendar_today_outlined),
-            onTap: () async {
-              final picked = await pickRecordDate(
-                context,
-                title: 'Payment Date',
-                time: false,
-                value: _date,
-              );
-              if (picked != null) {
-                setState(() => _date = picked);
-              }
-            },
-          ),
-          if (methods.isNotEmpty)
-            DropdownButtonFormField<int>(
-              initialValue: _paymentMethodId,
-              decoration: const InputDecoration(labelText: 'Payment Method'),
-              items: [
-                for (final m in methods)
-                  DropdownMenuItem(
-                    value: m['id'] as int,
-                    child: Text(m['name'].toString()),
-                  ),
-              ],
-              onChanged: (v) => setState(() => _paymentMethodId = v),
-            ),
-          TextField(
-            controller: _refController,
-            decoration: const InputDecoration(labelText: 'Reference'),
-          ),
-          TextField(
-            controller: _notesController,
-            maxLines: 2,
-            decoration: const InputDecoration(labelText: 'Notes'),
-          ),
-          if (widget.existing == null)
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Email receipt to customer'),
-              value: _sendReceipt,
-              onChanged: (v) => setState(() => _sendReceipt = v),
-            ),
-        ],
-      ),
     );
   }
 }

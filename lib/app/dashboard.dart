@@ -363,37 +363,74 @@ class DashboardContent extends StatelessWidget {
                       spacing: 4,
                       children: [
                         const _DashboardHeading('Quick actions'),
-                        Row(
-                          spacing: 6,
-                          children: [
-                            for (final (label, icon, color) in [
-                              (
-                                'Lead',
-                                Icons.person_add_alt_outlined,
-                                theme.colorScheme.primary,
-                              ),
-                              (
-                                'Invoice',
-                                Icons.receipt_long_outlined,
-                                palette.teal,
-                              ),
-                              ('Task', Icons.task_alt, palette.amber),
-                              (
-                                'Expense',
-                                Icons.payments_outlined,
-                                palette.coral,
-                              ),
-                            ])
-                              if (actions[label] case final VoidCallback action)
-                                Expanded(
-                                  child: QuickActionTile(
-                                    label,
-                                    icon,
-                                    color,
-                                    action,
-                                  ),
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final visibleTiles = [
+                              for (final (label, icon, color) in [
+                                (
+                                  'Lead',
+                                  Icons.person_add_alt_outlined,
+                                  theme.colorScheme.primary,
                                 ),
-                          ],
+                                (
+                                  'Quote',
+                                  Icons.request_quote_outlined,
+                                  theme.colorScheme.secondary,
+                                ),
+                                (
+                                  'Invoice',
+                                  Icons.receipt_long_outlined,
+                                  palette.teal,
+                                ),
+                                ('Task', Icons.task_alt, palette.amber),
+                                (
+                                  'Expense',
+                                  Icons.payments_outlined,
+                                  palette.coral,
+                                ),
+                              ])
+                                if (actions[label]
+                                    case final VoidCallback action)
+                                  (label, icon, color, action),
+                            ];
+                            if (visibleTiles.length <= 4 &&
+                                constraints.maxWidth >= 320) {
+                              return Row(
+                                spacing: 6,
+                                children: [
+                                  for (final (label, icon, color, action)
+                                      in visibleTiles)
+                                    Expanded(
+                                      child: QuickActionTile(
+                                        label,
+                                        icon,
+                                        color,
+                                        action,
+                                      ),
+                                    ),
+                                ],
+                              );
+                            }
+                            return SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                spacing: 6,
+                                children: [
+                                  for (final (label, icon, color, action)
+                                      in visibleTiles)
+                                    SizedBox(
+                                      width: 82,
+                                      child: QuickActionTile(
+                                        label,
+                                        icon,
+                                        color,
+                                        action,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            );
+                          },
                         ),
                         if (extraActions.isNotEmpty) ...[
                           const SizedBox(height: 6),

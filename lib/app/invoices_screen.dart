@@ -10,6 +10,7 @@ import '../data/repository.dart';
 import '../extensions/mobile_parity/mobile_parity_client.dart';
 import '../shared/app_scaffold.dart';
 import '../shared/formatters.dart';
+import '../shared/record_payment_sheet.dart';
 import '../shared/surfaces.dart';
 import '../shared/widgets.dart';
 import 'theme.dart';
@@ -106,13 +107,19 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     super.initState();
     _scrollCtrl.addListener(_onScroll);
     _recurringScrollCtrl.addListener(_onRecurringScroll);
+    BillingRefreshBus.instance.addListener(_onBillingRefresh);
     unawaited(_bootstrap());
+  }
+
+  void _onBillingRefresh() {
+    if (mounted) unawaited(_loadInvoices());
   }
 
   void _update(VoidCallback fn) => setState(fn);
 
   @override
   void dispose() {
+    BillingRefreshBus.instance.removeListener(_onBillingRefresh);
     _debounce?.cancel();
     _searchCtrl.dispose();
     _recurringSearchCtrl.dispose();

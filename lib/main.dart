@@ -90,6 +90,7 @@ class _MobileAppState extends ConsumerState<MobileApp> {
   }
 
   late final GoRouter router = GoRouter(
+    navigatorKey: rootNavigatorKey,
     initialLocation: '/splash',
     refreshListenable: session.navigation,
     redirect: (_, state) =>

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/extension_registry.dart';
+import '../../app/quote_wizard_screen.dart';
 import '../../shared/formatters.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
@@ -142,6 +143,31 @@ class _AiDraftReviewCardState extends State<AiDraftReviewCard> {
   }
 
   Future<void> _editInForm() async {
+    if (_draft.resourceType == 'documents') {
+      final session = widget.host?.session ?? widget.client.session;
+      final saved = await openQuoteWizard(
+        context,
+        session,
+        initialType: _draft.fields['type']?.toString() ?? 'quote',
+        initialPrefill: AiJson.from(_draft.fields),
+        lockBillingParty: false,
+      );
+      if (saved != null && mounted) {
+        final createdId = (saved['id'] as num?)?.toInt();
+        final createdNumber = DocumentNumberFormatter.format(
+          saved,
+          fallbackLabel: createdId != null ? '#$createdId' : 'Created',
+        );
+        final next = _draft.copyWith(
+          createdRecordId: createdId,
+          createdRecordNumber: createdNumber,
+        );
+        setState(() => _draft = next);
+        widget.onUpdated?.call(next);
+        toast(context, 'Created $createdNumber');
+      }
+      return;
+    }
     final openForm =
         widget.host?.openForm ??
         ((res, {prefill = const {}, initialStep = 0}) async {
@@ -434,29 +460,42 @@ class _AiDraftReviewCardState extends State<AiDraftReviewCard> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              SizedBox(
-                height: 44,
-                child: FilledButton.icon(
-                  onPressed: widget.canCreate && !_creating
-                      ? _createRecord
-                      : null,
-                  icon: _creating
-                      ? const SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.check),
-                  label: const Text('Create'),
+              if (_draft.resourceType == 'documents')
+                SizedBox(
+                  height: 44,
+                  child: FilledButton.icon(
+                    onPressed: (widget.canCreate && !_creating)
+                        ? _editInForm
+                        : null,
+                    icon: const Icon(Icons.rate_review_outlined),
+                    label: const Text('Review in Quote Wizard'),
+                  ),
+                )
+              else ...[
+                SizedBox(
+                  height: 44,
+                  child: FilledButton.icon(
+                    onPressed: widget.canCreate && !_creating
+                        ? _createRecord
+                        : null,
+                    icon: _creating
+                        ? const SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.check),
+                    label: const Text('Create'),
+                  ),
                 ),
-              ),
-              SizedBox(
-                height: 44,
-                child: OutlinedButton.icon(
-                  onPressed: _creating ? null : _editInForm,
-                  icon: const Icon(Icons.edit_outlined),
-                  label: const Text('Edit in form'),
+                SizedBox(
+                  height: 44,
+                  child: OutlinedButton.icon(
+                    onPressed: _creating ? null : _editInForm,
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text('Edit in form'),
+                  ),
                 ),
-              ),
+              ],
               SizedBox(
                 height: 44,
                 child: TextButton(
