@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../../app/theme.dart';
 import '../../core/session.dart';
 import '../../data/repository.dart';
+import '../../shared/app_scaffold.dart';
+import '../../shared/formatters.dart';
 import '../../shared/record_inputs.dart';
 import '../../shared/rich_text_field.dart';
 import '../../shared/surfaces.dart';
@@ -161,20 +163,7 @@ class _SchemaModuleScreenState extends State<SchemaModuleScreen> {
     }
   }
 
-  String _titleOf(Json row) {
-    for (final k in const [
-      'name',
-      'full_name',
-      'title',
-      'subject',
-      'invoice_number',
-      'document_number',
-    ]) {
-      final v = row[k]?.toString();
-      if (v != null && v.trim().isNotEmpty) return v.trim();
-    }
-    return '#${row['id'] ?? ''}';
-  }
+  String _titleOf(Json row) => DocumentNumberFormatter.format(row);
 
   @override
   Widget build(BuildContext context) {
@@ -189,41 +178,39 @@ class _SchemaModuleScreenState extends State<SchemaModuleScreen> {
         if (f is Map) Map<String, dynamic>.from(f),
     ];
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          _selectedIds.isEmpty ? title : '${_selectedIds.length} selected',
-        ),
-        actions: [
-          if (_selectedIds.isNotEmpty)
-            for (final b in bulkActions)
-              IconButton(
-                tooltip: b['label']?.toString() ?? '',
-                icon: Icon(
-                  b['destructive'] == true
-                      ? Icons.delete_outline
-                      : Icons.done_all,
-                ),
-                onPressed: () => _runBulkAction(b['key'].toString()),
-              ),
-          if (filters.isNotEmpty)
+    return AppScaffold(
+      title: _selectedIds.isEmpty ? title : '${_selectedIds.length} selected',
+      parentRoute: '/more',
+      hasInlineSearch: _schema?['list']?['searchable'] == true,
+      actions: [
+        if (_selectedIds.isNotEmpty)
+          for (final b in bulkActions)
             IconButton(
-              tooltip: 'Filters',
-              icon: Badge(
-                isLabelVisible: _activeFilters.isNotEmpty,
-                label: Text('${_activeFilters.length}'),
-                child: const Icon(Icons.filter_list_rounded),
+              tooltip: b['label']?.toString() ?? '',
+              icon: Icon(
+                b['destructive'] == true
+                    ? Icons.delete_outline
+                    : Icons.done_all,
               ),
-              onPressed: () => _showFilterSheet(filters),
+              onPressed: () => _runBulkAction(b['key'].toString()),
             ),
-          if (canCreate)
-            IconButton(
-              tooltip: 'New',
-              icon: const Icon(Icons.add),
-              onPressed: () => _openForm(null),
+        if (filters.isNotEmpty)
+          IconButton(
+            tooltip: 'Filters',
+            icon: Badge(
+              isLabelVisible: _activeFilters.isNotEmpty,
+              label: Text('${_activeFilters.length}'),
+              child: const Icon(Icons.filter_list_rounded),
             ),
-        ],
-      ),
+            onPressed: () => _showFilterSheet(filters),
+          ),
+        if (canCreate)
+          IconButton(
+            tooltip: 'New',
+            icon: const Icon(Icons.add),
+            onPressed: () => _openForm(null),
+          ),
+      ],
       body: Column(
         children: [
           if (_schema?['list']?['searchable'] == true)
@@ -282,6 +269,7 @@ class _SchemaModuleScreenState extends State<SchemaModuleScreen> {
                           child: RecordTile(
                             title: _titleOf(row),
                             subtitle:
+                                row['customer_name']?.toString() ??
                                 row['status']?.toString() ??
                                 row['frequency']?.toString() ??
                                 row['email']?.toString() ??
@@ -290,6 +278,13 @@ class _SchemaModuleScreenState extends State<SchemaModuleScreen> {
                                 ? const Icon(
                                     Icons.check_circle,
                                     color: zoomViolet,
+                                  )
+                                : MoneyFormatter.formattedFromRow(row) != null
+                                ? Text(
+                                    MoneyFormatter.formattedFromRow(row)!,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   )
                                 : null,
                             onTap: () async {
@@ -305,10 +300,8 @@ class _SchemaModuleScreenState extends State<SchemaModuleScreen> {
                               }
                               if (id != null &&
                                   _schema?['is_core_resource'] == true) {
-                                await showModalBottomSheet<void>(
+                                await showAppSheet<void>(
                                   context: context,
-                                  isScrollControlled: true,
-                                  useSafeArea: true,
                                   builder: (_) => _SchemaRecordDetailSheet(
                                     session: widget.session,
                                     moduleKey: widget.moduleKey,
@@ -336,35 +329,24 @@ class _SchemaModuleScreenState extends State<SchemaModuleScreen> {
   }
 
   Future<void> _showFilterSheet(List<Json> filters) async {
-    await showModalBottomSheet<void>(
+    await showAppSheet<void>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (ctx) => Padding(
-        padding: const EdgeInsets.all(16),
+      builder: (ctx) => AppSheetFrame(
+        title: 'Filters',
+        icon: Icons.filter_list_rounded,
+        footer: TextButton(
+          onPressed: () {
+            setState(() => _activeFilters.clear());
+            Navigator.of(ctx).pop();
+            unawaited(_load());
+          },
+          child: const Text('Clear all'),
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 10,
+          spacing: 6,
           children: [
-            Row(
-              children: [
-                const Expanded(
-                  child: Text(
-                    'Filters',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                  ),
-                ),
-                TextButton(
-                  onPressed: () {
-                    setState(() => _activeFilters.clear());
-                    Navigator.of(ctx).pop();
-                    unawaited(_load());
-                  },
-                  child: const Text('Clear all'),
-                ),
-              ],
-            ),
             for (final filter in filters.take(8))
               ListTile(
                 dense: true,
@@ -432,9 +414,7 @@ class _SchemaRecordDetailSheet extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    row['name']?.toString() ??
-                        row['title']?.toString() ??
-                        '#$id',
+                    DocumentNumberFormatter.format(row, idPrefix: '#'),
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
@@ -493,7 +473,27 @@ class _SchemaRecordDetailSheet extends StatelessWidget {
                                 ),
                                 Expanded(
                                   flex: 3,
-                                  child: Text(entry.value.toString()),
+                                  child: Text(
+                                    const {
+                                          'total',
+                                          'amount',
+                                          'subtotal',
+                                          'tax_total',
+                                          'discount_total',
+                                          'amount_due',
+                                          'amount_paid',
+                                          'unit_price',
+                                        }.contains(entry.key)
+                                        ? MoneyFormatter.format(
+                                            entry.value,
+                                            currency: row['currency']
+                                                ?.toString(),
+                                            formatted:
+                                                row['formatted_${entry.key}']
+                                                    ?.toString(),
+                                          )
+                                        : entry.value.toString(),
+                                  ),
                                 ),
                               ],
                             ),
@@ -602,12 +602,9 @@ class _SchemaRecordFormWizardState extends State<SchemaRecordFormWizard> {
     final pageFields = pages.isEmpty ? const <Json>[] : pages[_step];
     final isLast = _step >= pages.length - 1;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          '${widget.existing == null ? 'New' : 'Edit'} ${widget.label}',
-        ),
-      ),
+    return AppScaffold(
+      title: '${widget.existing == null ? 'New' : 'Edit'} ${widget.label}',
+      dirty: _values.isNotEmpty,
       body: Column(
         children: [
           if (pages.length > 1)

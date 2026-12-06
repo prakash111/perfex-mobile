@@ -300,7 +300,9 @@ class _PaymentDialogState extends State<_PaymentDialog> {
                       widget.existing?['amount_editable'] != false),
               decoration: InputDecoration(
                 labelText: 'Amount',
-                prefixText: currency.isEmpty ? null : '$currency ',
+                prefixText: currency.isEmpty
+                    ? null
+                    : '${currency.toUpperCase() == 'INR' ? '₹' : currency} ',
                 helperText: 'Maximum $formattedLimit',
                 errorText: issue('amount'),
               ),
@@ -563,7 +565,9 @@ class _CreditDialogState extends State<_CreditDialog> {
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       decoration: InputDecoration(
         labelText: 'Amount to apply',
-        prefixText: '${widget.currency} ',
+        prefixText: widget.currency.isEmpty
+            ? null
+            : '${widget.currency.toUpperCase() == 'INR' ? '₹' : widget.currency} ',
         errorText: error,
       ),
     ),

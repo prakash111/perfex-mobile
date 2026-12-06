@@ -7,6 +7,7 @@ import '../../app/navigation.dart';
 import '../../app/theme.dart';
 import '../../core/extension_registry.dart';
 import '../../core/session.dart';
+import '../../shared/app_scaffold.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'mobile_parity_client.dart';
@@ -40,43 +41,53 @@ IconData parityIcon(String? icon) => switch (icon) {
 void openParityModule(BuildContext context, Session session, String key) {
   switch (key) {
     case 'payments':
-      context.push('/ext/parity/payments');
+      context.push('/more/ext/parity/payments');
       return;
     case 'users':
-      context.push('/ext/parity/users');
+      context.push('/more/ext/parity/users');
       return;
     case 'automations':
-      context.push('/ext/parity/automations');
+      context.push('/more/ext/parity/automations');
       return;
     case 'onboarding':
-      context.push('/ext/parity/onboarding');
+      context.push('/more/ext/parity/onboarding');
       return;
     case 'profile':
-      context.push('/ext/parity/profile');
+    case 'settings':
+      context.push('/more/ext/parity/profile');
       return;
     case 'inbox':
-      context.push('/ext/parity/inbox');
+      context.push('/more/ext/parity/inbox');
       return;
     case 'recurring_invoices':
     case 'recurring_expenses':
-      context.push('/ext/parity/schema?module=$key');
+      context.push('/more/ext/parity/schema?module=$key');
       return;
+    case 'ai':
     case 'ai_assistant':
-      context.go('/ai');
+      context.push('/more/ai');
       return;
     case 'dashboard':
       context.go('/');
       return;
-    case 'settings':
-      context.push('/ext/parity/profile');
+    case 'leads':
+    case 'tasks':
+    case 'invoices':
+      context.go('/$key');
       return;
     default:
       final encoded = Uri.encodeComponent(key);
       if (session.menu.any((row) => row.name == key) ||
-          ['calendar', 'reports', 'inventory'].contains(key)) {
-        context.go('/$encoded');
+          [
+            'calendar',
+            'reports',
+            'inventory',
+            'billing_items',
+            'billing-items',
+          ].contains(key)) {
+        context.push('/more/$encoded');
       } else {
-        context.push('/ext/parity/schema?module=$encoded');
+        context.push('/more/ext/parity/schema?module=$encoded');
       }
   }
 }
@@ -146,10 +157,8 @@ class WorkspaceSwitcherSheet extends StatefulWidget {
   final Session session;
 
   static Future<void> show(BuildContext context, Session session) =>
-      showModalBottomSheet<void>(
+      showAppSheet<void>(
         context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
         builder: (_) => WorkspaceSwitcherSheet(session: session),
       );
 
@@ -194,36 +203,36 @@ class _WorkspaceSwitcherSheetState extends State<WorkspaceSwitcherSheet> {
         widget.session.bootstrap['currency']?.toString() ??
         'USD';
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        12,
-        16,
-        16 + MediaQuery.viewInsetsOf(context).bottom,
+    return AppSheetFrame(
+      title: 'Workspaces & Server',
+      icon: Icons.workspaces_outline,
+      footer: TextField(
+        controller: _urlController,
+        keyboardType: TextInputType.url,
+        decoration: InputDecoration(
+          labelText: 'Connect another CRM URL',
+          hintText: 'https://crm.example.com',
+          errorText: _error,
+          suffixIcon: IconButton(
+            tooltip: 'Connect',
+            onPressed: _switching
+                ? null
+                : () => _switchToServer(_urlController.text),
+            icon: _switching
+                ? const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.arrow_forward),
+          ),
+        ),
+        onSubmitted: _switching ? null : _switchToServer,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 12,
         children: [
-          Row(
-            children: [
-              const Icon(Icons.workspaces_outline),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Workspaces & Server',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              IconButton(
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close),
-              ),
-            ],
-          ),
           Surface(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -252,7 +261,7 @@ class _WorkspaceSwitcherSheetState extends State<WorkspaceSwitcherSheet> {
                   child: TextButton.icon(
                     onPressed: () {
                       Navigator.of(context).pop();
-                      context.push('/ext/parity/profile');
+                      context.push('/more/ext/parity/profile');
                     },
                     icon: const Icon(Icons.manage_accounts_outlined, size: 18),
                     label: const Text('Profile & Preferences'),
@@ -279,29 +288,6 @@ class _WorkspaceSwitcherSheetState extends State<WorkspaceSwitcherSheet> {
                       : () => _switchToServer(item['server'].toString()),
                 ),
           ],
-          const Divider(height: 1),
-          TextField(
-            controller: _urlController,
-            keyboardType: TextInputType.url,
-            decoration: InputDecoration(
-              labelText: 'Connect another CRM URL',
-              hintText: 'https://crm.example.com',
-              errorText: _error,
-              suffixIcon: IconButton(
-                tooltip: 'Connect',
-                onPressed: _switching
-                    ? null
-                    : () => _switchToServer(_urlController.text),
-                icon: _switching
-                    ? const SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.arrow_forward),
-              ),
-            ),
-            onSubmitted: _switching ? null : _switchToServer,
-          ),
         ],
       ),
     );
@@ -334,7 +320,7 @@ class GlobalQuickCreateButton extends StatelessWidget {
     }
     return IconButton(
       tooltip: 'Quick create',
-      icon: const Icon(Icons.add_circle_outline),
+      icon: const Icon(Icons.bolt_outlined),
       onPressed: () => GlobalQuickCreateSheet.show(context, session),
     );
   }
@@ -346,118 +332,89 @@ class GlobalQuickCreateSheet extends StatelessWidget {
   final Session session;
 
   static Future<void> show(BuildContext context, Session session) =>
-      showModalBottomSheet<void>(
+      showAppSheet<void>(
         context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
         builder: (_) => GlobalQuickCreateSheet(session: session),
       );
 
   @override
   Widget build(BuildContext context) {
     final items = MobileParityState.instance.quickCreateItems;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 10,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.bolt_rounded),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Quick Create',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              IconButton(
-                onPressed: () => Navigator.of(context).pop(),
-                icon: const Icon(Icons.close),
-              ),
-            ],
-          ),
-          if (items.isEmpty)
-            const Padding(
+    return AppSheetFrame(
+      title: 'Quick Create',
+      subtitle: 'Global create menu',
+      icon: Icons.bolt_rounded,
+      child: items.isEmpty
+          ? const Padding(
               padding: EdgeInsets.all(16),
               child: Text('No quick-create permissions enabled for your role.'),
             )
-          else
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 420),
-              child: GridView.builder(
-                shrinkWrap: true,
-                itemCount: items.length,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 2,
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                  childAspectRatio: 2.8,
-                ),
-                itemBuilder: (ctx, i) {
-                  final item = items[i];
-                  final key = item['key']?.toString() ?? '';
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(14),
-                    onTap: () {
-                      Navigator.of(context).pop();
-                      switch (key) {
-                        case 'payments':
-                          context.push('/ext/parity/payments?create=1');
-                        case 'users':
-                          context.push('/ext/parity/users?create=1');
-                        case 'automations':
-                          context.push('/ext/parity/automations?create=1');
-                        default:
-                          final host =
-                              AppExtensionRegistry.instance.hostActions;
-                          if (host != null &&
-                              session.menu.any((m) => m.name == key)) {
-                            unawaited(host.openForm(context, key));
-                          } else {
-                            context.push(
-                              '/ext/parity/schema?module=$key&create=1',
-                            );
-                          }
-                      }
-                    },
-                    child: Surface(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      child: Row(
-                        spacing: 8,
-                        children: [
-                          Icon(
-                            parityIcon(item['icon']?.toString()),
-                            size: 20,
-                            color: Theme.of(context).colorScheme.primary,
-                          ),
-                          Expanded(
-                            child: Text(
-                              item['label']?.toString() ?? key,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: 13,
-                              ),
+          : GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: items.length,
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 2,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                childAspectRatio: 2.8,
+              ),
+              itemBuilder: (ctx, i) {
+                final item = items[i];
+                final key = item['key']?.toString() ?? '';
+                return InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () {
+                    Navigator.of(context).pop();
+                    switch (key) {
+                      case 'payments':
+                        context.push('/ext/parity/payments?create=1');
+                      case 'users':
+                        context.push('/ext/parity/users?create=1');
+                      case 'automations':
+                        context.push('/ext/parity/automations?create=1');
+                      default:
+                        final host = AppExtensionRegistry.instance.hostActions;
+                        if (host != null &&
+                            session.menu.any((m) => m.name == key)) {
+                          unawaited(host.openForm(context, key));
+                        } else {
+                          context.push(
+                            '/ext/parity/schema?module=$key&create=1',
+                          );
+                        }
+                    }
+                  },
+                  child: Surface(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      spacing: 8,
+                      children: [
+                        Icon(
+                          parityIcon(item['icon']?.toString()),
+                          size: 20,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                        Expanded(
+                          child: Text(
+                            item['label']?.toString() ?? key,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
-                  );
-                },
-              ),
+                  ),
+                );
+              },
             ),
-        ],
-      ),
     );
   }
 }
@@ -811,31 +768,35 @@ class _ParityGlobalSearchScreenState extends State<ParityGlobalSearchScreen> {
       'users',
       'automations',
     ];
-    return Scaffold(
-      appBar: AppBar(
-        title: TextField(
-          controller: _controller,
-          autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'Search all CRM modules...',
-            border: InputBorder.none,
-          ),
-          onChanged: _scheduleSearch,
-          onSubmitted: (_) => _runSearch(),
-        ),
-        actions: [
-          if (_controller.text.isNotEmpty)
-            IconButton(
-              icon: const Icon(Icons.clear),
-              onPressed: () {
-                _controller.clear();
-                _scheduleSearch('');
-              },
-            ),
-        ],
-      ),
+    return AppScaffold(
+      title: 'Global search',
+      parentRoute: '/more',
+      hasInlineSearch: true,
       body: Column(
         children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
+            child: TextField(
+              controller: _controller,
+              autofocus: true,
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search),
+                hintText: 'Search all CRM modules...',
+                suffixIcon: _controller.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Clear search',
+                        icon: const Icon(Icons.clear),
+                        onPressed: () {
+                          _controller.clear();
+                          _scheduleSearch('');
+                        },
+                      ),
+              ),
+              onChanged: _scheduleSearch,
+              onSubmitted: (_) => _runSearch(),
+            ),
+          ),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -904,6 +865,18 @@ class _ParityGlobalSearchScreenState extends State<ParityGlobalSearchScreen> {
                             RecordTile(
                               title: item['title']?.toString() ?? '',
                               subtitle: item['subtitle']?.toString() ?? '',
+                              trailing:
+                                  item['formatted_total']?.toString() != null &&
+                                      item['formatted_total']
+                                          .toString()
+                                          .isNotEmpty
+                                  ? Text(
+                                      item['formatted_total'].toString(),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    )
+                                  : null,
                               onTap: () {
                                 final mod = item['route_key']?.toString() ?? '';
                                 final id = item['id'];

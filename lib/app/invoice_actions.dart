@@ -8,6 +8,9 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/session.dart';
+import '../shared/app_scaffold.dart';
+import '../shared/formatters.dart';
+import '../shared/record_action_registry.dart';
 import '../shared/record_inputs.dart';
 import '../shared/widgets.dart';
 
@@ -17,6 +20,9 @@ typedef InvoicePanels = ({
   Widget footer,
   Map<String, Widget> tabs,
   Map<String, Object?> overview,
+  String? formattedNumber,
+  String? formattedTotal,
+  String? currency,
 });
 
 List<Json> _rows(Object? value) =>
@@ -120,22 +126,14 @@ class _InvoiceActionsState extends State<InvoiceActions> {
   }
 
   Future<bool> confirm(String title, {String? details}) async =>
-      await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: Text(title),
-          content: details == null ? null : Text(details),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Confirm'),
-            ),
-          ],
-        ),
+      await showAppConfirmDialog(
+        context,
+        title: title,
+        message: details ?? 'Please confirm this action.',
+        confirmLabel: 'Confirm',
+        destructive:
+            title.toLowerCase().contains('delete') ||
+            title.toLowerCase().contains('cancel'),
       ) ??
       false;
 
@@ -378,7 +376,9 @@ class _InvoiceActionsState extends State<InvoiceActions> {
     for (final row in _rows(details?['payments']))
       ListTile(
         leading: const Icon(Icons.payments_outlined),
-        title: Text('${row['formatted_amount']} · ${row['status']}'),
+        title: Text(
+          '${MoneyFormatter.format(row['amount'], currency: currency, formatted: row['formatted_amount']?.toString())} · ${row['status'] ?? ''}',
+        ),
         subtitle: Text(
           [
             if (row['date'] is String)
@@ -393,12 +393,24 @@ class _InvoiceActionsState extends State<InvoiceActions> {
     if (details?['amount_paid'] != null)
       ListTile(
         title: const Text('Paid'),
-        trailing: Text(details!['amount_paid'].toString()),
+        trailing: Text(
+          MoneyFormatter.format(
+            details!['amount_paid'],
+            currency: currency,
+            formatted: details!['formatted_amount_paid']?.toString(),
+          ),
+        ),
       ),
-    if (details?['balance'] != null)
+    if (details?['balance'] != null || details?['amount_due'] != null)
       ListTile(
         title: const Text('Amount due'),
-        trailing: Text(details!['balance'].toString()),
+        trailing: Text(
+          MoneyFormatter.format(
+            details!['amount_due'] ?? details!['balance'],
+            currency: currency,
+            formatted: details!['formatted_amount_due']?.toString(),
+          ),
+        ),
       ),
   ]);
 
@@ -416,8 +428,10 @@ class _InvoiceActionsState extends State<InvoiceActions> {
             mainAxisSize: MainAxisSize.min,
             children: [
               ListTile(
-                title: Text('Payment · ${row['formatted_amount']}'),
-                subtitle: Text(row['status'].toString()),
+                title: Text(
+                  'Payment · ${MoneyFormatter.format(row['amount'], currency: currency, formatted: row['formatted_amount']?.toString())}',
+                ),
+                subtitle: Text(row['status']?.toString() ?? ''),
               ),
               for (final (label, field) in [
                 ('Reference', 'reference'),
@@ -428,12 +442,18 @@ class _InvoiceActionsState extends State<InvoiceActions> {
                 if (row[field] case final Object value)
                   ListTile(
                     title: Text(label),
-                    subtitle: Text(value.toString()),
+                    subtitle: Text(
+                      field == 'fee'
+                          ? MoneyFormatter.format(value, currency: currency)
+                          : value.toString(),
+                    ),
                   ),
               for (final refund in _rows(row['refunds']))
                 ListTile(
-                  title: Text('Refund · ${refund['amount']}'),
-                  subtitle: Text(refund['status'].toString()),
+                  title: Text(
+                    'Refund · ${MoneyFormatter.format(refund['amount'], currency: currency, formatted: refund['formatted_amount']?.toString())}',
+                  ),
+                  subtitle: Text(refund['status']?.toString() ?? ''),
                 ),
               for (final (key, label) in [
                 ('edit', 'Edit payment'),
@@ -641,65 +661,45 @@ class _InvoiceActionsState extends State<InvoiceActions> {
 
   @override
   Widget build(BuildContext context) {
-    final controls = <(String, VoidCallback)>[
-      if (_allowed(details, 'edit') && _allowed(details, 'send'))
-        ('Edit invoice', widget.edit),
-      if (_allowed(details, 'mark-as-sent'))
-        (
-          'Mark as sent',
-          () => execute('mark-as-sent', 'Invoice marked as sent'),
+    final resolved = RecordActionRegistry.resolveInvoice(
+      row: details ?? const {},
+      details: details,
+      onRecordPayment: () => unawaited(payment()),
+      onSend: () => unawaited(send()),
+      onEdit: widget.edit,
+      onMarkAsSent: () =>
+          unawaited(execute('mark-as-sent', 'Invoice marked as sent')),
+      onSendOverdueNotice: () =>
+          unawaited(execute('send-overdue-notice', 'Overdue notice sent')),
+      onCancel: () => unawaited(execute('cancel', 'Invoice cancelled')),
+      onCopy: () => unawaited(execute('copy', 'Invoice copied')),
+      onCopyToCredit: () =>
+          unawaited(execute('copy-to-credit', 'Draft credit note created')),
+      onApplyCredit: () => unawaited(applyCredit()),
+      onViewPdf: () => unawaited(
+        document('$path/pdf', 'invoice-${widget.id}.pdf', preview: true),
+      ),
+      onDownloadPdf: () =>
+          unawaited(document('$path/pdf', 'invoice-${widget.id}.pdf')),
+      onPdfIn: () => unawaited(pdfIn()),
+      onViewPublic: () => unawaited(publicLink()),
+      onCopyPublic: () => unawaited(publicLink(copy: true)),
+      onRefreshRate: () =>
+          unawaited(execute('refresh-rate', 'Exchange rate updated')),
+      onToggleReminders: () => unawaited(
+        execute(
+          'reminders',
+          'Invoice reminders updated',
+          data: {'enabled': details?['reminders'] != true},
         ),
-      if (_allowed(details, 'send-overdue-notice'))
-        (
-          'Send overdue notice',
-          () => execute('send-overdue-notice', 'Overdue notice sent'),
-        ),
-      if (_allowed(details, 'cancel'))
-        ('Cancel invoice', () => execute('cancel', 'Invoice cancelled')),
-      if (_allowed(details, 'copy'))
-        ('Copy invoice', () => execute('copy', 'Invoice copied')),
-      if (_allowed(details, 'copy-to-credit'))
-        (
-          'Create credit note',
-          () => execute('copy-to-credit', 'Draft credit note created'),
-        ),
-      if (_rows(details?['credit_notes']).isNotEmpty)
-        ('Apply credit note', applyCredit),
-      if (_allowed(details, 'pdf')) ...[
-        (
-          'View PDF',
-          () =>
-              document('$path/pdf', 'invoice-${widget.id}.pdf', preview: true),
-        ),
-        (
-          'Download PDF',
-          () => document('$path/pdf', 'invoice-${widget.id}.pdf'),
-        ),
-      ],
-      if (_allowed(details, 'pdf-in')) ('Download PDF in…', pdfIn),
-      if (details?['public_url'] is String) ...[
-        ('View public invoice', publicLink),
-        ('Copy public link', () => publicLink(copy: true)),
-      ],
-      if (_allowed(details, 'refresh-rate'))
-        (
-          'Refresh exchange rate',
-          () => execute('refresh-rate', 'Exchange rate updated'),
-        ),
-      if (_allowed(details, 'reminders'))
-        (
-          details?['reminders'] == true
-              ? 'Disable reminders'
-              : 'Enable reminders',
-          () => execute(
-            'reminders',
-            'Invoice reminders updated',
-            data: {'enabled': details?['reminders'] != true},
-          ),
-        ),
-      if (_allowed(details, 'delete'))
-        ('Delete invoice', () => execute('delete', 'Invoice deleted')),
-    ];
+      ),
+      onDelete: () => unawaited(execute('delete', 'Invoice deleted')),
+    );
+
+    final primary = resolved.primaryFooter;
+    final secondary = resolved.secondaryFooter;
+    final overflow = resolved.overflowActions;
+
     final footer = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -714,35 +714,50 @@ class _InvoiceActionsState extends State<InvoiceActions> {
         Row(
           spacing: 8,
           children: [
-            if (_allowed(details, 'record-payment'))
+            if (primary != null)
               Expanded(
                 child: FilledButton(
-                  onPressed: busy ? null : payment,
-                  child: const Text('Record payment'),
+                  onPressed: busy ? null : primary.onTap,
+                  child: Text(primary.label),
                 ),
               ),
-            if (_allowed(details, 'send'))
+            if (secondary != null)
               Expanded(
                 child: OutlinedButton(
-                  onPressed: busy ? null : send,
-                  child: const Text('Send invoice'),
-                ),
-              )
-            else if (_allowed(details, 'edit'))
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: busy ? null : widget.edit,
-                  child: const Text('Edit invoice'),
+                  onPressed: busy ? null : secondary.onTap,
+                  child: Text(secondary.label),
                 ),
               ),
-            if (controls.isNotEmpty)
+            if (overflow.isNotEmpty)
               PopupMenuButton<int>(
                 enabled: !busy,
                 tooltip: 'Invoice actions',
-                onSelected: (index) => controls[index].$2(),
+                onSelected: (index) => overflow[index].onTap(),
                 itemBuilder: (_) => [
-                  for (final (index, (label, _)) in controls.indexed)
-                    PopupMenuItem(value: index, child: Text(label)),
+                  for (final (index, item) in overflow.indexed)
+                    PopupMenuItem(
+                      value: index,
+                      child: Row(
+                        spacing: 10,
+                        children: [
+                          Icon(
+                            item.icon,
+                            size: 18,
+                            color: item.destructive
+                                ? Theme.of(context).colorScheme.error
+                                : null,
+                          ),
+                          Text(
+                            item.label,
+                            style: item.destructive
+                                ? TextStyle(
+                                    color: Theme.of(context).colorScheme.error,
+                                  )
+                                : null,
+                          ),
+                        ],
+                      ),
+                    ),
                 ],
               ),
           ],
@@ -751,6 +766,9 @@ class _InvoiceActionsState extends State<InvoiceActions> {
     );
     return widget.builder((
       footer: footer,
+      formattedNumber: details?['formatted_number']?.toString(),
+      formattedTotal: details?['formatted_total']?.toString(),
+      currency: details?['currency']?.toString(),
       tabs: {
         if (details != null) ...{
           'Payments': payments(),

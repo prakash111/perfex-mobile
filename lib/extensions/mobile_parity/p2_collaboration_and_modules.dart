@@ -5,11 +5,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/theme.dart';
 import '../../core/session.dart';
+import '../../shared/app_scaffold.dart';
+import '../../shared/formatters.dart';
+import '../../shared/record_action_registry.dart';
 import '../../shared/rich_text_field.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'mobile_parity_client.dart';
-import 'payments_screens.dart';
 
 class RecordCollabSlot extends StatefulWidget {
   const RecordCollabSlot({
@@ -335,8 +337,9 @@ class _P2InboxScreenState extends State<P2InboxScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Inbox & Conversations')),
+    return AppScaffold(
+      title: 'Inbox & Conversations',
+      parentRoute: '/more',
       body: Column(
         children: [
           SingleChildScrollView(
@@ -454,31 +457,30 @@ class _ConversationThreadScreenState extends State<_ConversationThreadScreen> {
       for (final m in (_conv?['messages'] as List? ?? const []))
         if (m is Map) Map<String, dynamic>.from(m),
     ];
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_conv?['subject']?.toString() ?? 'Conversation'),
-        actions: [
-          PopupMenuButton<String>(
-            onSelected: (status) async {
-              await MobileParityClient(widget.session).setConversationStatus(
-                widget.conversationId,
-                status,
-                snoozedUntil: status == 'snoozed'
-                    ? DateTime.now()
-                          .add(const Duration(days: 1))
-                          .toIso8601String()
-                    : null,
-              );
-              unawaited(_load());
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'open', child: Text('Mark Open')),
-              PopupMenuItem(value: 'snoozed', child: Text('Snooze 24h')),
-              PopupMenuItem(value: 'done', child: Text('Mark Done')),
-            ],
-          ),
-        ],
-      ),
+    return AppScaffold(
+      title: _conv?['subject']?.toString() ?? 'Conversation',
+      parentRoute: '/more/ext/parity/inbox',
+      actions: [
+        PopupMenuButton<String>(
+          onSelected: (status) async {
+            await MobileParityClient(widget.session).setConversationStatus(
+              widget.conversationId,
+              status,
+              snoozedUntil: status == 'snoozed'
+                  ? DateTime.now()
+                        .add(const Duration(days: 1))
+                        .toIso8601String()
+                  : null,
+            );
+            unawaited(_load());
+          },
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: 'open', child: Text('Mark Open')),
+            PopupMenuItem(value: 'snoozed', child: Text('Snooze 24h')),
+            PopupMenuItem(value: 'done', child: Text('Mark Done')),
+          ],
+        ),
+      ],
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView.builder(
@@ -534,10 +536,8 @@ class P2PartyStatementSheet extends StatefulWidget {
     Session session,
     String partyType,
     int partyId,
-  ) => showModalBottomSheet<void>(
+  ) => showAppSheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
     builder: (_) => P2PartyStatementSheet(
       session: session,
       partyType: partyType,
@@ -641,7 +641,7 @@ class _P2PartyStatementSheetState extends State<P2PartyStatementSheet> {
                     'Range: ${_data!['start_date']} to ${_data!['end_date']}',
                   ),
                   Text(
-                    'Balance Due: ${_data!['summary']?['balance_due'] ?? 0} ${_data!['currency'] ?? ''}',
+                    'Balance Due: ${_data!['summary']?['formatted_balance_due'] ?? MoneyFormatter.format(_data!['summary']?['balance_due'] ?? 0, currency: _data!['currency']?.toString(), symbol: _data!['currency_symbol']?.toString())}',
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   Text(
@@ -664,156 +664,71 @@ Future<void> runWorkflowActionSheet(
   Json row,
 ) async {
   final client = MobileParityClient(session);
-  await showModalBottomSheet<void>(
+  final actions = RecordActionRegistry.workflowActionsForRecord(
+    resource: resource,
+    row: row,
+    onWorkflow: (act) async {
+      switch (resource) {
+        case 'leads':
+          await client.leadAction(recordId, act);
+        case 'deals':
+          await client.dealAction(recordId, act);
+        case 'tasks':
+          await client.taskAction(recordId, act);
+        case 'documents':
+          await client.documentAction(recordId, act);
+        case 'credit_notes':
+          await client.creditNoteAction(recordId, act);
+        case 'expenses':
+          await client.expenseAction(recordId, act);
+        case 'contacts':
+          await client.toggleContactBookmark(recordId);
+      }
+    },
+    onViewPdf: () {
+      final seg = resource == 'credit_notes' ? 'credit-notes' : 'documents';
+      unawaited(
+        launchUrl(
+          Uri.parse('${session.server}/api/mobile/$seg/$recordId/actions/pdf'),
+          mode: LaunchMode.externalApplication,
+        ),
+      );
+    },
+    onStatement: () {
+      unawaited(
+        P2PartyStatementSheet.show(context, session, resource, recordId),
+      );
+    },
+  );
+  await showAppSheet<void>(
     context: context,
-    useSafeArea: true,
-    builder: (ctx) => Padding(
-      padding: const EdgeInsets.all(16),
+    builder: (ctx) => AppSheetFrame(
+      title: RecordActionRegistry.sheetTitleForResource(resource),
+      icon: Icons.tune_rounded,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 8,
         children: [
-          Text(
-            'Workflow Actions ($resource #$recordId)',
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-          ),
-          if (resource == 'invoices')
-            ListTile(
-              leading: const Icon(Icons.payments_outlined),
-              title: const Text('Record Payment'),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                unawaited(
-                  RecordPaymentSheet.show(
-                    context,
-                    session,
-                    initialInvoiceId: recordId,
-                    initialInvoiceLabel: row['invoice_number']?.toString(),
-                  ),
-                );
-              },
-            ),
-          if (resource == 'leads') ...[
-            for (final (act, lbl, ico) in const [
-              ('convert', 'Convert Lead', Icons.check_circle_outline),
-              ('lost', 'Mark Lost', Icons.cancel_outlined),
-              ('archive', 'Archive Lead', Icons.archive_outlined),
-              ('reopen', 'Reopen Lead', Icons.refresh),
-            ])
+          if (actions.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('No actions available for the current status.'),
+            )
+          else
+            for (final act in actions)
               ListTile(
-                leading: Icon(ico),
-                title: Text(lbl),
-                onTap: () async {
-                  await client.leadAction(recordId, act);
-                  if (ctx.mounted) Navigator.of(ctx).pop();
+                leading: Icon(
+                  act.icon,
+                  color: act.destructive
+                      ? Theme.of(ctx).colorScheme.error
+                      : null,
+                ),
+                title: Text(act.label),
+                onTap: () {
+                  Navigator.of(ctx).pop();
+                  act.onTap();
                 },
               ),
-          ],
-          if (resource == 'deals') ...[
-            for (final (act, lbl, ico) in const [
-              ('won', 'Mark Won', Icons.emoji_events_outlined),
-              ('lost', 'Mark Lost', Icons.cancel_outlined),
-              ('reopen', 'Reopen Deal', Icons.refresh),
-            ])
-              ListTile(
-                leading: Icon(ico),
-                title: Text(lbl),
-                onTap: () async {
-                  await client.dealAction(recordId, act);
-                  if (ctx.mounted) Navigator.of(ctx).pop();
-                },
-              ),
-          ],
-          if (resource == 'tasks') ...[
-            for (final (act, lbl, ico) in const [
-              ('complete', 'Mark Completed', Icons.task_alt),
-              ('reopen', 'Reopen Task', Icons.refresh),
-              ('copy', 'Duplicate Task', Icons.copy_outlined),
-              (
-                'toggle_follow',
-                'Toggle Follow',
-                Icons.notifications_active_outlined,
-              ),
-            ])
-              ListTile(
-                leading: Icon(ico),
-                title: Text(lbl),
-                onTap: () async {
-                  await client.taskAction(recordId, act);
-                  if (ctx.mounted) Navigator.of(ctx).pop();
-                },
-              ),
-          ],
-          if (resource == 'documents') ...[
-            ListTile(
-              leading: const Icon(Icons.receipt_long_outlined),
-              title: const Text('Convert to Invoice'),
-              onTap: () async {
-                await client.documentAction(recordId, 'convert_to_invoice');
-                if (ctx.mounted) Navigator.of(ctx).pop();
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.picture_as_pdf_outlined),
-              title: const Text('Open PDF'),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                unawaited(
-                  launchUrl(
-                    Uri.parse(
-                      '${session.server}/api/mobile/documents/$recordId/actions/pdf',
-                    ),
-                    mode: LaunchMode.externalApplication,
-                  ),
-                );
-              },
-            ),
-          ],
-          if (resource == 'expenses')
-            for (final (act, lbl, ico) in const [
-              ('submit', 'Submit Expense', Icons.send_outlined),
-              ('approve', 'Approve Expense', Icons.verified_outlined),
-              (
-                'convert_to_invoice',
-                'Convert to Invoice',
-                Icons.receipt_long_outlined,
-              ),
-            ])
-              ListTile(
-                leading: Icon(ico),
-                title: Text(lbl),
-                onTap: () async {
-                  await client.expenseAction(recordId, act);
-                  if (ctx.mounted) Navigator.of(ctx).pop();
-                },
-              ),
-          if (resource == 'contacts' || resource == 'companies') ...[
-            ListTile(
-              leading: const Icon(Icons.summarize_outlined),
-              title: const Text('Customer Statement'),
-              onTap: () {
-                Navigator.of(ctx).pop();
-                unawaited(
-                  P2PartyStatementSheet.show(
-                    context,
-                    session,
-                    resource,
-                    recordId,
-                  ),
-                );
-              },
-            ),
-            if (resource == 'contacts')
-              ListTile(
-                leading: const Icon(Icons.bookmark_outline),
-                title: const Text('Toggle Contact Bookmark'),
-                onTap: () async {
-                  await client.toggleContactBookmark(recordId);
-                  if (ctx.mounted) Navigator.of(ctx).pop();
-                },
-              ),
-          ],
         ],
       ),
     ),

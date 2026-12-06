@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../core/extension_registry.dart';
 import 'automations_screens.dart';
+import 'billing_items_screen.dart';
 import 'mobile_parity_client.dart';
 import 'more_and_search_screens.dart';
 import 'onboarding_screens.dart';
@@ -106,6 +108,34 @@ void registerMobileParityExtension() {
         ExtensionSectionOverride(
           section: 'more',
           builder: (context, session) => ParityMoreScreen(session: session),
+        ),
+        ExtensionSectionOverride(
+          section: 'billing_items',
+          builder: (context, session) => BillingItemsScreen(
+            session: session,
+            inTab:
+                GoRouter.maybeOf(context)
+                    ?.routeInformationProvider
+                    .value
+                    .uri
+                    .path
+                    .startsWith('/more') ??
+                false,
+          ),
+        ),
+        ExtensionSectionOverride(
+          section: 'billing-items',
+          builder: (context, session) => BillingItemsScreen(
+            session: session,
+            inTab:
+                GoRouter.maybeOf(context)
+                    ?.routeInformationProvider
+                    .value
+                    .uri
+                    .path
+                    .startsWith('/more') ??
+                false,
+          ),
         ),
       ],
       widgetSlots: [

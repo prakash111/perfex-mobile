@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/extension_registry.dart';
+import '../../shared/formatters.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'ai_client.dart';
@@ -118,9 +119,10 @@ class _AiDraftReviewCardState extends State<AiDraftReviewCard> {
       );
       if (!mounted) return;
       final createdId = (result['id'] as num?)?.toInt();
-      final createdNumber =
-          result['number']?.toString() ??
-          (createdId != null ? '#$createdId' : 'Created');
+      final createdNumber = DocumentNumberFormatter.format(
+        result,
+        fallbackLabel: createdId != null ? '#$createdId' : 'Created',
+      );
       final next = _draft.copyWith(
         createdRecordId: createdId,
         createdRecordNumber: createdNumber,

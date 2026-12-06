@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
 import '../../core/session.dart';
+import '../../shared/app_scaffold.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'mobile_parity_client.dart';
@@ -107,17 +108,17 @@ class _UsersListScreenState extends State<UsersListScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Users & Staff'),
-        actions: [
-          IconButton(
-            tooltip: 'Add / Invite User',
-            icon: const Icon(Icons.person_add_outlined),
-            onPressed: () => _openWizard(null),
-          ),
-        ],
-      ),
+    return AppScaffold(
+      title: 'Users & Staff',
+      parentRoute: '/more',
+      hasInlineSearch: true,
+      actions: [
+        IconButton(
+          tooltip: 'Add / Invite User',
+          icon: const Icon(Icons.person_add_outlined),
+          onPressed: () => _openWizard(null),
+        ),
+      ],
       body: Column(
         children: [
           Padding(
@@ -361,117 +362,112 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
   Widget build(BuildContext context) {
     final u = _user;
     final active = u?['is_active'] != false;
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) Navigator.of(context).pop(_changed);
+    return AppScaffold(
+      title: u?['name']?.toString() ?? 'User',
+      parentRoute: '/more/ext/parity/users',
+      onBackPressed: () {
+        if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop(_changed);
+        }
       },
-      child: Scaffold(
-        appBar: AppBar(
-          title: Text(u?['name']?.toString() ?? 'User'),
-          actions: [
-            if (u != null)
-              IconButton(
-                tooltip: 'Edit',
-                icon: const Icon(Icons.edit_outlined),
-                onPressed: () async {
-                  final saved = await Navigator.of(context).push<bool>(
-                    MaterialPageRoute<bool>(
-                      builder: (_) => UserFormWizard(
-                        session: widget.session,
-                        options: widget.options ?? const {},
-                        existing: u,
+      actions: [
+        if (u != null)
+          IconButton(
+            tooltip: 'Edit',
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: () async {
+              final saved = await Navigator.of(context).push<bool>(
+                MaterialPageRoute<bool>(
+                  builder: (_) => UserFormWizard(
+                    session: widget.session,
+                    options: widget.options ?? const {},
+                    existing: u,
+                  ),
+                ),
+              );
+              if (saved == true) {
+                _changed = true;
+                unawaited(_load());
+              }
+            },
+          ),
+      ],
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+          ? StatePanel('Unable to load user', message: _error, action: _load)
+          : u == null
+          ? const StatePanel('User not found')
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Surface(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 8,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              u['name']?.toString() ?? '',
+                              style: Theme.of(context).textTheme.titleLarge
+                                  ?.copyWith(fontWeight: FontWeight.w800),
+                            ),
+                          ),
+                          Pill(
+                            active ? 'Active' : 'Inactive',
+                            color: active ? zoomTeal : zoomCoral,
+                          ),
+                        ],
                       ),
-                    ),
-                  );
-                  if (saved == true) {
-                    _changed = true;
-                    unawaited(_load());
-                  }
-                },
-              ),
-          ],
-        ),
-        body: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _error != null
-            ? StatePanel('Unable to load user', message: _error, action: _load)
-            : u == null
-            ? const StatePanel('User not found')
-            : ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  Surface(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 8,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      Text(u['email']?.toString() ?? ''),
+                      Text(
+                        'Locale: ${u['locale'] ?? 'en'} · Timezone: ${u['timezone'] ?? 'Default'}',
+                      ),
+                      Text(
+                        'API Access: ${u['access_api'] == true ? 'Enabled' : 'Disabled'}',
+                      ),
+                      if ((u['roles'] as List? ?? const []).isNotEmpty)
+                        Wrap(
+                          spacing: 6,
                           children: [
-                            Expanded(
-                              child: Text(
-                                u['name']?.toString() ?? '',
-                                style: Theme.of(context).textTheme.titleLarge
-                                    ?.copyWith(fontWeight: FontWeight.w800),
-                              ),
-                            ),
-                            Pill(
-                              active ? 'Active' : 'Inactive',
-                              color: active ? zoomTeal : zoomCoral,
-                            ),
+                            for (final r in (u['roles'] as List))
+                              Pill(r.toString(), color: zoomViolet),
                           ],
                         ),
-                        Text(u['email']?.toString() ?? ''),
-                        Text(
-                          'Locale: ${u['locale'] ?? 'en'} · Timezone: ${u['timezone'] ?? 'Default'}',
-                        ),
-                        Text(
-                          'API Access: ${u['access_api'] == true ? 'Enabled' : 'Disabled'}',
-                        ),
-                        if ((u['roles'] as List? ?? const []).isNotEmpty)
-                          Wrap(
-                            spacing: 6,
-                            children: [
-                              for (final r in (u['roles'] as List))
-                                Pill(r.toString(), color: zoomViolet),
-                            ],
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      OutlinedButton.icon(
-                        onPressed: _toggleStatus,
-                        icon: Icon(
-                          active
-                              ? Icons.block_outlined
-                              : Icons.check_circle_outline,
-                        ),
-                        label: Text(active ? 'Deactivate' : 'Activate'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: _sendPasswordReset,
-                        icon: const Icon(Icons.lock_reset_outlined),
-                        label: const Text('Reset Password'),
-                      ),
-                      OutlinedButton.icon(
-                        onPressed: _deleteUser,
-                        icon: const Icon(
-                          Icons.delete_outline,
-                          color: zoomCoral,
-                        ),
-                        label: const Text('Delete'),
-                      ),
                     ],
                   ),
-                ],
-              ),
-      ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _toggleStatus,
+                      icon: Icon(
+                        active
+                            ? Icons.block_outlined
+                            : Icons.check_circle_outline,
+                      ),
+                      label: Text(active ? 'Deactivate' : 'Activate'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _sendPasswordReset,
+                      icon: const Icon(Icons.lock_reset_outlined),
+                      label: const Text('Reset Password'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _deleteUser,
+                      icon: const Icon(Icons.delete_outline, color: zoomCoral),
+                      label: const Text('Delete'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
     );
   }
 }
@@ -587,10 +583,10 @@ class _UserFormWizardState extends State<UserFormWizard> {
         if (t is Map) Map<String, dynamic>.from(t),
     ];
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.existing == null ? 'Add Staff Member' : 'Edit User'),
-      ),
+    return AppScaffold(
+      title: widget.existing == null ? 'Add Staff Member' : 'Edit User',
+      dirty:
+          _nameCtrl.text.trim().isNotEmpty || _emailCtrl.text.trim().isNotEmpty,
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [

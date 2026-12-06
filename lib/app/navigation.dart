@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import '../core/session.dart';
 import '../data/repository.dart';
+import '../shared/app_scaffold.dart';
 import 'theme.dart';
 
 const double dockedNavHeight = 72.0;
@@ -57,28 +59,90 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        widget.shell,
-        if (MediaQuery.viewInsetsOf(context).bottom == 0)
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: ListenableBuilder(
-              listenable: widget.session,
-              builder: (context, _) => DockedWorkspaceNav(
-                selected: widget.shell.currentIndex,
-                taskCount: widget.session.taskAttention,
-                onTap: (index) => widget.shell.goBranch(
-                  index,
-                  initialLocation: index == widget.shell.currentIndex,
+    final location = GoRouterState.of(context).uri.path;
+    final atTabRoot = const {
+      '/',
+      '/leads',
+      '/tasks',
+      '/invoices',
+      '/more',
+    }.contains(location);
+    Future<bool> handleSystemBack() async {
+      if (Navigator.of(context, rootNavigator: true).canPop()) {
+        return false;
+      }
+      final router = GoRouter.of(context);
+      if (router.canPop()) {
+        return false;
+      }
+      final currentPath = GoRouterState.of(context).uri.path;
+      final onRoot = const {
+        '/',
+        '/leads',
+        '/tasks',
+        '/invoices',
+        '/more',
+      }.contains(currentPath);
+      if (!onRoot) {
+        if (currentPath.startsWith('/more/')) {
+          router.go('/more');
+          return true;
+        }
+        return false;
+      }
+      if (widget.shell.currentIndex != 0) {
+        widget.shell.goBranch(0, initialLocation: true);
+        return true;
+      }
+      unawaited(
+        confirmExitApp(context).then((exit) async {
+          if (exit == true) {
+            await SystemNavigator.pop();
+          }
+        }),
+      );
+      return true;
+    }
+
+    return BackButtonListener(
+      onBackButtonPressed: handleSystemBack,
+      child: PopScope<Object?>(
+        canPop: !atTabRoot,
+        onPopInvokedWithResult: (didPop, _) async {
+          if (didPop || !atTabRoot) return;
+          if (widget.shell.currentIndex != 0) {
+            widget.shell.goBranch(0, initialLocation: true);
+            return;
+          }
+          final exit = await confirmExitApp(context);
+          if (exit == true) {
+            await SystemNavigator.pop();
+          }
+        },
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            widget.shell,
+            if (MediaQuery.viewInsetsOf(context).bottom == 0)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: ListenableBuilder(
+                  listenable: widget.session,
+                  builder: (context, _) => DockedWorkspaceNav(
+                    selected: widget.shell.currentIndex,
+                    taskCount: widget.session.taskAttention,
+                    onTap: (index) => widget.shell.goBranch(
+                      index,
+                      initialLocation: index == widget.shell.currentIndex,
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-      ],
+          ],
+        ),
+      ),
     );
   }
 }
@@ -510,15 +574,16 @@ class SoftPushRoute extends CustomTransitionPage<void> {
 }
 
 class EdgeBack extends StatelessWidget {
-  const EdgeBack({required this.child, super.key});
+  const EdgeBack({required this.child, this.parentRoute, super.key});
   final Widget child;
+  final String? parentRoute;
 
   @override
   Widget build(BuildContext context) => Stack(
     fit: StackFit.expand,
     children: [
       child,
-      if (context.canPop())
+      if (context.canPop() || parentRoute != null)
         PositionedDirectional(
           start: 0,
           top: 78,
@@ -530,7 +595,11 @@ class EdgeBack extends StatelessWidget {
               final sign = Directionality.of(context) == TextDirection.ltr
                   ? 1
                   : -1;
-              if ((details.primaryVelocity ?? 0) * sign > 140) context.pop();
+              if ((details.primaryVelocity ?? 0) * sign > 140) {
+                unawaited(
+                  AppScaffold.handleBack(context, parentRoute: parentRoute),
+                );
+              }
             },
           ),
         ),
