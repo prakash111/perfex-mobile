@@ -18,6 +18,8 @@ class RecordActionDef {
     required this.placement,
     required this.onTap,
     this.destructive = false,
+    this.enabled = true,
+    this.disabledReason,
   });
 
   final String id;
@@ -25,6 +27,8 @@ class RecordActionDef {
   final IconData icon;
   final RecordActionPlacement placement;
   final bool destructive;
+  final bool enabled;
+  final String? disabledReason;
   final VoidCallback onTap;
 }
 
@@ -127,7 +131,9 @@ class RecordActionRegistry {
   }
 
   /// Resolves deduplicated invoice actions following server + permission rules:
-  /// - Hides `record-payment` when amount due <= 0 or status is `draft`/`cancelled`/`paid`.
+  /// - Matches CRM web `Invoice::canRecordPayment()`: draft, unpaid,
+  ///   partially_paid, and overdue allow payments; paid and cancelled disallow
+  ///   them (`enabled: false` with the server's disabled reason).
   /// - Places `record-payment` in primary footer and `send` in secondary footer
   ///   (or `edit` as secondary only if `send` is unavailable and `edit` is allowed).
   /// - Puts `ai-assist` in compact AppBar chip.
@@ -163,20 +169,32 @@ class RecordActionRegistry {
     final amountDue = details != null && details['amount_due'] != null
         ? _parseAmount(details['amount_due'])
         : _parseAmount(row['amount_due']);
-    final canPayByStatus = !{'draft', 'cancelled', 'paid'}.contains(status);
-    final showRecordPayment =
+    final canPayByStatus = !{'cancelled', 'paid'}.contains(status);
+    final canRecordPayment =
         allowed('record-payment') && canPayByStatus && amountDue > 0;
+    final recordPaymentDisabledReason =
+        details?['record_payment_reason']?.toString().trim().isNotEmpty == true
+        ? details!['record_payment_reason'].toString().trim()
+        : (status == 'paid' || amountDue <= 0)
+        ? 'Fully paid'
+        : 'A payment cannot be recorded for this invoice.';
     final showSend = allowed('send');
     final canEdit = allowed('edit');
+    final hasAnyWriteCapability =
+        allowed('record-payment') || canEdit || showSend;
+    final showDisabledPayment =
+        hasAnyWriteCapability && (!canPayByStatus || amountDue <= 0);
 
     final candidates = <RecordActionDef>[
       ...appBarExtras,
-      if (showRecordPayment)
+      if (canRecordPayment || showDisabledPayment)
         RecordActionDef(
           id: 'record-payment',
           label: 'Record payment',
           icon: Icons.payments_outlined,
           placement: RecordActionPlacement.primaryFooter,
+          enabled: canRecordPayment,
+          disabledReason: canRecordPayment ? null : recordPaymentDisabledReason,
           onTap: onRecordPayment,
         ),
       if (showSend)
@@ -652,6 +670,8 @@ class RecordActionRegistry {
           icon: def.icon,
           placement: placement,
           destructive: def.destructive,
+          enabled: def.enabled,
+          disabledReason: def.disabledReason,
           onTap: def.onTap,
         );
         switch (placement) {

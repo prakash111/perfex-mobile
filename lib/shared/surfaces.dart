@@ -117,9 +117,10 @@ class SquareIcon extends StatelessWidget {
 }
 
 class Pill extends StatelessWidget {
-  const Pill(this.text, {this.color, super.key});
+  const Pill(this.text, {this.color, this.icon, super.key});
   final String text;
   final Color? color;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -137,10 +138,30 @@ class Pill extends StatelessWidget {
         color: ink.withValues(alpha: .14),
         borderRadius: BorderRadius.circular(30),
       ),
-      child: Text(
-        text,
-        style: TextStyle(color: ink, fontSize: 11, fontWeight: FontWeight.w700),
-      ),
+      child: icon == null
+          ? Text(
+              text,
+              style: TextStyle(
+                color: ink,
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            )
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 4,
+              children: [
+                Icon(icon, size: 12, color: ink),
+                Text(
+                  text,
+                  style: TextStyle(
+                    color: ink,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }

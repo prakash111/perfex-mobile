@@ -5,23 +5,199 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 import '../core/session.dart';
 import '../data/repository.dart';
+import 'formatters.dart';
 import 'widgets.dart';
 
 Object? optionValue(Object? item) =>
     item is Map ? item['value'] ?? item['id'] ?? item['code'] : item;
 
-String optionLabel(Object? item) {
-  if (item is Map) {
-    return display(
-      item['label'] ??
-          item['display_name'] ??
-          item['name'] ??
-          item['title'] ??
-          optionValue(item),
-    );
-  }
-  return display(item);
+bool recordIdsEqual(Object? a, Object? b) {
+  final av = optionValue(a)?.toString().trim();
+  final bv = optionValue(b)?.toString().trim();
+  return av != null && bv != null && av.isNotEmpty && av == bv;
 }
+
+String? _nonBareText(Object? value, String? idStr) {
+  if (value == null || value is Map || value is List) return null;
+  final text = value.toString().trim();
+  if (text.isEmpty || text == '—') return null;
+  if (idStr != null &&
+      idStr.isNotEmpty &&
+      text == idStr &&
+      RegExp(r'^\d+$').hasMatch(text)) {
+    return null;
+  }
+  return text;
+}
+
+String _personName(Map item, String? idStr) {
+  final full = _nonBareText(item['full_name'], idStr);
+  if (full != null) return full;
+  final first = item['first_name']?.toString().trim() ?? '';
+  final last = item['last_name']?.toString().trim() ?? '';
+  final combined = '$first $last'.trim();
+  if (combined.isNotEmpty) return combined;
+  return '';
+}
+
+/// Canonical per-type record option title mapper (`A1`).
+/// Never returns a bare numeric database ID (`"1"`) when a name, formatted
+/// document number, subject, title, or email exists; falls back to
+/// `"Record #<id>"` only when nothing else exists.
+String recordOptionTitle(Object? item, {String? resource}) {
+  if (item is! Map) {
+    final raw = display(item).trim();
+    return raw;
+  }
+  final idStr = optionValue(item)?.toString().trim();
+  final mod = resource?.toLowerCase().trim() ?? '';
+
+  const documentModules = {
+    'invoices',
+    'credit_notes',
+    'documents',
+    'estimates',
+    'proposals',
+    'contracts',
+    'expenses',
+    'tickets',
+    'quotes',
+  };
+
+  if (documentModules.contains(mod)) {
+    final formatted = DocumentNumberFormatter.format(
+      Map<String, dynamic>.from(item),
+      idPrefix: null,
+    );
+    if (formatted.isNotEmpty &&
+        !(idStr != null &&
+            formatted == idStr &&
+            RegExp(r'^\d+$').hasMatch(formatted))) {
+      return formatted;
+    }
+  }
+
+  if (mod == 'contacts') {
+    final person = _personName(item, idStr);
+    if (person.isNotEmpty) return person;
+    final explicit =
+        _nonBareText(item['display_name'], idStr) ??
+        _nonBareText(item['label'], idStr) ??
+        _nonBareText(item['name'], idStr) ??
+        _nonBareText(item['title'], idStr);
+    if (explicit != null) return explicit;
+  } else {
+    final explicit =
+        _nonBareText(item['label'], idStr) ??
+        _nonBareText(item['display_name'], idStr) ??
+        _nonBareText(item['formatted_number'], idStr) ??
+        _nonBareText(item['document_number'], idStr);
+    if (explicit != null) return explicit;
+
+    final person = _personName(item, idStr);
+    if (person.isNotEmpty) return person;
+
+    final fallbackName =
+        _nonBareText(item['name'], idStr) ??
+        _nonBareText(item['title'], idStr) ??
+        _nonBareText(item['subject'], idStr);
+    if (fallbackName != null) return fallbackName;
+
+    final formatted = DocumentNumberFormatter.format(
+      Map<String, dynamic>.from(item),
+      idPrefix: null,
+    );
+    if (formatted.isNotEmpty &&
+        !(idStr != null &&
+            formatted == idStr &&
+            RegExp(r'^\d+$').hasMatch(formatted))) {
+      return formatted;
+    }
+  }
+
+  final email = _nonBareText(item['email'], idStr);
+  if (email != null) return email;
+
+  if (idStr != null && idStr.isNotEmpty) return 'Record #$idStr';
+  return '';
+}
+
+String? recordOptionSubtitle(
+  Object? item, {
+  String? resource,
+  String? accountCurrency,
+}) {
+  if (item is! Map) return null;
+  final map = Map<String, dynamic>.from(item);
+  final code = optionValue(map)?.toString() ?? '';
+
+  if (accountCurrency != null) {
+    if (code.isEmpty) return null;
+    try {
+      final sym = NumberFormat.simpleCurrency(name: code).currencySymbol;
+      return '$sym${code == accountCurrency ? ' · Account currency' : ''}';
+    } catch (_) {
+      return code == accountCurrency ? '$code · Account currency' : code;
+    }
+  }
+
+  if (map['dial_code'] != null) {
+    return '$code · ${map['dial_code']}';
+  }
+
+  final mod = resource?.toLowerCase().trim() ?? '';
+  final parts = <String>[];
+
+  void addPart(String? raw) {
+    final s = raw?.trim() ?? '';
+    if (s.isNotEmpty && !parts.contains(s)) parts.add(s);
+  }
+
+  if (mod == 'contacts') {
+    addPart(map['email']?.toString());
+    addPart(
+      map['company_name']?.toString() ??
+          (map['company'] is Map
+              ? optionLabel(map['company'])
+              : map['company']?.toString()),
+    );
+  } else {
+    addPart(
+      map['customer_name']?.toString() ??
+          map['billing_name']?.toString() ??
+          map['company_name']?.toString() ??
+          (map['company'] is Map
+              ? optionLabel(map['company'])
+              : map['company']?.toString()),
+    );
+    addPart(map['email']?.toString());
+    final money =
+        MoneyFormatter.formattedFromRow(map) ??
+        (map['total'] != null || map['amount'] != null
+            ? MoneyFormatter.format(
+                map['total'] ?? map['amount'],
+                currency: map['currency']?.toString(),
+                symbol: map['currency_symbol']?.toString(),
+              )
+            : null);
+    addPart(money);
+    final rawDate = map['due_date']?.toString() ?? map['date']?.toString();
+    if (rawDate != null && rawDate.isNotEmpty) {
+      addPart(formatRecordDate(rawDate, false, null));
+    }
+  }
+
+  return parts.isEmpty ? null : parts.join(' · ');
+}
+
+Json toSelectedRecordOption(Json row, {String? resource}) {
+  final id = optionValue(row);
+  final label = recordOptionTitle(row, resource: resource);
+  return {...row, 'id': ?id, 'value': ?id, 'label': label};
+}
+
+String optionLabel(Object? item, {String? resource}) =>
+    recordOptionTitle(item, resource: resource);
 
 List<Object> tagPayload(Object? input) {
   final items = input is List
@@ -81,6 +257,15 @@ Future<Json?> pickRecord(
   bool allowClear = true,
   String? accountCurrency,
   List<Json> currencyOptions = const [],
+  String? resource,
+  String emptyMessage = 'No matching records',
+  Widget Function(
+    BuildContext context,
+    Json row,
+    bool selected,
+    VoidCallback onTap,
+  )?
+  itemBuilder,
 }) => showModalBottomSheet<Json>(
   context: context,
   useRootNavigator: true,
@@ -94,6 +279,9 @@ Future<Json?> pickRecord(
     allowClear: allowClear,
     accountCurrency: accountCurrency,
     currencyOptions: currencyOptions,
+    resource: resource,
+    emptyMessage: emptyMessage,
+    itemBuilder: itemBuilder,
   ),
 );
 
@@ -105,6 +293,9 @@ class SearchRecordSheet extends StatefulWidget {
     this.allowClear = true,
     this.accountCurrency,
     this.currencyOptions = const [],
+    this.resource,
+    this.emptyMessage = 'No matching records',
+    this.itemBuilder,
     super.key,
   });
   final String title;
@@ -113,6 +304,15 @@ class SearchRecordSheet extends StatefulWidget {
   final bool allowClear;
   final String? accountCurrency;
   final List<Json> currencyOptions;
+  final String? resource;
+  final String emptyMessage;
+  final Widget Function(
+    BuildContext context,
+    Json row,
+    bool selected,
+    VoidCallback onTap,
+  )?
+  itemBuilder;
 
   @override
   State<SearchRecordSheet> createState() => _SearchRecordState();
@@ -239,38 +439,51 @@ class _SearchRecordState extends State<SearchRecordSheet> {
               ),
             ),
           if (loading || error != null || rows.isEmpty)
-            SliverFillRemaining(
-              hasScrollBody: false,
+            SliverToBoxAdapter(
               child: loading
-                  ? const Center(child: CircularProgressIndicator())
+                  ? const SkeletonList(shrinkWrap: true, count: 4)
                   : error != null
                   ? StatePanel(
                       'Couldn’t load options',
                       message: errorText(error!),
                       action: () => changeQuery(query, debounce: false),
                     )
-                  : const Center(child: Text('No matching records')),
+                  : Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          widget.emptyMessage,
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
             )
           else
             SliverList.builder(
               itemCount: rows.length,
               itemBuilder: (context, index) {
                 final row = rows[index];
-                final code = optionValue(row).toString();
+                final code = optionValue(row)?.toString() ?? '';
                 final checked = selected == code;
-                final description = currency != null
-                    ? '${NumberFormat.simpleCurrency(name: code).currencySymbol}${code == currency ? ' · Account currency' : ''}'
-                    : row['dial_code'] == null
-                    ? row['email']?.toString()
-                    : '$code · ${row['dial_code']}';
+                void choose() => setState(() => selection = row);
+                if (widget.itemBuilder != null) {
+                  return widget.itemBuilder!(context, row, checked, choose);
+                }
+                final subtitle = recordOptionSubtitle(
+                  row,
+                  resource: widget.resource,
+                  accountCurrency: currency,
+                );
                 return ListTile(
-                  title: Text(optionLabel(row)),
-                  subtitle: description == null ? null : Text(description),
+                  title: Text(
+                    recordOptionTitle(row, resource: widget.resource),
+                  ),
+                  subtitle: subtitle == null ? null : Text(subtitle),
                   selected: checked,
                   trailing: checked
                       ? const Icon(Icons.check, semanticLabel: 'Selected')
                       : null,
-                  onTap: () => setState(() => selection = row),
+                  onTap: choose,
                 );
               },
             ),

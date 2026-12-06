@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/documents_screen.dart';
 import '../../core/extension_registry.dart';
 import 'automations_screens.dart';
 import 'billing_items_screen.dart';
@@ -51,6 +52,14 @@ void registerMobileParityExtension() {
         AppExtensionRegistry.instance.notifyChanged();
       },
       routes: [
+        ExtensionRoute(
+          path: '/ext/parity/documents',
+          builder: (context, session, uri, params) => DocumentsScreen(
+            session: session,
+            initialType: uri.queryParameters['type'],
+            inTab: false,
+          ),
+        ),
         ExtensionRoute(
           path: '/ext/parity/payments',
           builder: (context, session, uri, params) => PaymentsListScreen(
@@ -105,6 +114,20 @@ void registerMobileParityExtension() {
         ),
       ],
       sectionOverrides: [
+        ExtensionSectionOverride(
+          section: 'documents',
+          builder: (context, session) => DocumentsScreen(
+            session: session,
+            inTab:
+                GoRouter.maybeOf(context)
+                    ?.routeInformationProvider
+                    .value
+                    .uri
+                    .path
+                    .startsWith('/more') ??
+                false,
+          ),
+        ),
         ExtensionSectionOverride(
           section: 'more',
           builder: (context, session) => ParityMoreScreen(session: session),

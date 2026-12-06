@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../core/session.dart';
@@ -28,6 +29,20 @@ class MobileParityState extends ChangeNotifier {
     for (final item in (nav?['quick_create'] as List? ?? const []))
       if (item is Map) Map<String, dynamic>.from(item),
   ];
+
+  List<Json> get documentTypesFromNav {
+    for (final item in (nav?['items'] as List? ?? const [])) {
+      if (item is Map &&
+          item['key'] == 'documents' &&
+          item['doc_types'] is List) {
+        return [
+          for (final t in item['doc_types'] as List)
+            if (t is Map) Map<String, dynamic>.from(t),
+        ];
+      }
+    }
+    return const [];
+  }
 
   Json? get workspace => nav?['workspace'] is Map
       ? Map<String, dynamic>.from(nav!['workspace'] as Map)
@@ -167,8 +182,13 @@ class MobileParityClient {
         : <String, dynamic>{'data': res};
   }
 
-  Future<Json> _post(String path, {Json? data}) async {
-    final res = await session.call('mobile/$path', method: 'POST', data: data);
+  Future<Json> _post(String path, {Json? data, Options? options}) async {
+    final res = await session.call(
+      'mobile/$path',
+      method: 'POST',
+      data: data,
+      options: options,
+    );
     return res is Map
         ? Map<String, dynamic>.from(res)
         : <String, dynamic>{'data': res};
@@ -227,9 +247,24 @@ class MobileParityClient {
     },
   );
 
-  Future<Json> paymentOptions() => _get('payments/options');
+  Future<Json> paymentOptions({int? invoiceId}) =>
+      _get('payments/options', query: {'invoice_id': ?invoiceId});
+  Future<Json> listPayableInvoices({int page = 1, String search = ''}) => _get(
+    'invoices/payable',
+    query: {
+      'page': page,
+      if (search.isNotEmpty) 'search': search,
+      'per_page': 25,
+    },
+  );
   Future<Json> getPayment(int id) => _get('payments/$id');
-  Future<Json> createPayment(Json data) => _post('payments', data: data);
+  Future<Json> createPayment(Json data, {String? idempotencyKey}) => _post(
+    'payments',
+    data: data,
+    options: idempotencyKey == null
+        ? null
+        : Options(headers: {'Idempotency-Key': idempotencyKey}),
+  );
   Future<Json> updatePayment(int id, Json data) =>
       _patch('payments/$id', data: data);
   Future<void> deletePayment(int id) => _delete('payments/$id');
@@ -593,4 +628,109 @@ class MobileParityClient {
 
   Future<void> deleteRecurringInvoice(int id) =>
       _delete('recurring-invoices/$id');
+
+  // Documents & Quotes Parity
+  Future<Json> fetchDocumentTypes() => _get('documents/types');
+
+  Future<Json> fetchDocumentSchema({String type = 'quote', int? id}) =>
+      _get('documents/schema', query: {'type': type, 'id': ?id});
+
+  Future<Json> fetchDocumentTemplates({String type = 'quote'}) =>
+      _get('documents/templates', query: {'type': type});
+
+  Future<Json> fetchDocumentPrefill({
+    required String entityType,
+    required int entityId,
+    String type = 'quote',
+  }) => _get(
+    'documents/prefill',
+    query: {'entity_type': entityType, 'entity_id': entityId, 'type': type},
+  );
+
+  Future<Json> listDocuments({
+    String? type,
+    String? status,
+    String q = '',
+    String? partyType,
+    int? partyId,
+    String? saleAgentId,
+    int? dealId,
+    int? projectId,
+    String? dateFrom,
+    String? dateTo,
+    String? expiryFrom,
+    String? expiryTo,
+    String? currency,
+    bool expiredOnly = false,
+    String sort = 'document_date',
+    String dir = 'desc',
+    int page = 1,
+    int perPage = 20,
+  }) => _get(
+    'documents',
+    query: {
+      'page': page,
+      'per_page': perPage,
+      'sort': sort,
+      'dir': dir,
+      if (type != null && type.isNotEmpty && type != 'all') 'type': type,
+      if (status != null && status.isNotEmpty && status != 'all')
+        'status': status,
+      if (q.trim().isNotEmpty) 'q': q.trim(),
+      if (partyType != null && partyType.isNotEmpty)
+        'billing_party_type': partyType,
+      'billing_party_id': ?partyId,
+      if (saleAgentId != null && saleAgentId.isNotEmpty)
+        'sale_agent_id': saleAgentId,
+      'deal_id': ?dealId,
+      'project_id': ?projectId,
+      if (dateFrom != null && dateFrom.isNotEmpty) 'date_from': dateFrom,
+      if (dateTo != null && dateTo.isNotEmpty) 'date_to': dateTo,
+      if (expiryFrom != null && expiryFrom.isNotEmpty)
+        'expiry_from': expiryFrom,
+      if (expiryTo != null && expiryTo.isNotEmpty) 'expiry_to': expiryTo,
+      if (currency != null && currency.isNotEmpty) 'currency': currency,
+      if (expiredOnly) 'expired_only': 1,
+    },
+  );
+
+  Future<Json> getDocument(int id) => _get('documents/$id');
+
+  Future<Json> createDocument(Json data, {String? idempotencyKey}) => _post(
+    'documents',
+    data: data,
+    options: idempotencyKey == null
+        ? null
+        : Options(headers: {'Idempotency-Key': idempotencyKey}),
+  );
+
+  Future<Json> updateDocument(int id, Json data) =>
+      _patch('documents/$id', data: data);
+
+  Future<void> deleteDocument(int id) => _delete('documents/$id');
+
+  Future<Json> documentRecipients(int id) => _get('documents/$id/recipients');
+
+  Future<Json> sendDocument(int id, Json data, {String? idempotencyKey}) =>
+      _post(
+        'documents/$id/send',
+        data: data,
+        options: idempotencyKey == null
+            ? null
+            : Options(headers: {'Idempotency-Key': idempotencyKey}),
+      );
+
+  Future<Json> documentActionWithResult(int id, String action, {Json? data}) =>
+      _post('documents/$id/actions/$action', data: data);
+
+  Future<List<int>> downloadDocumentPdf(int id, {String? locale}) async {
+    final response = await session.call(
+      'mobile/documents/$id/actions/pdf',
+      query: {if (locale != null && locale.isNotEmpty) 'locale': locale},
+      options: Options(responseType: ResponseType.bytes),
+    );
+    if (response is List<int>) return response;
+    if (response is List) return response.whereType<int>().toList();
+    return const [];
+  }
 }

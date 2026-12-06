@@ -1,11 +1,56 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import '../core/session.dart';
 import '../data/repository.dart';
 import '../shared/app_scaffold.dart';
 import 'theme.dart';
+
+/// Root navigator key shared by GoRouter and full-screen wizards/sheets so
+/// routes and bottom sheets never mount beneath the tab shell bottom nav.
+final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>(
+  debugLabel: 'rootNavigator',
+);
+
+/// Central reference-counted visibility flag for hiding the workspace bottom
+/// navigation bar during full-screen wizards and forms.
+class BottomNavVisibilityController extends ChangeNotifier {
+  int _locks = 0;
+
+  bool get hidden => _locks > 0;
+
+  VoidCallback acquire() {
+    _locks++;
+    _notifySafe();
+    var released = false;
+    return () {
+      if (released) return;
+      released = true;
+      if (_locks > 0) _locks--;
+      _notifySafe();
+    };
+  }
+
+  void reset() {
+    if (_locks == 0) return;
+    _locks = 0;
+    _notifySafe();
+  }
+
+  void _notifySafe() {
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => notifyListeners());
+    } else {
+      notifyListeners();
+    }
+  }
+}
+
+final BottomNavVisibilityController bottomNavVisibility =
+    BottomNavVisibilityController();
 
 const double dockedNavHeight = 72.0;
 
@@ -119,28 +164,36 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
             await SystemNavigator.pop();
           }
         },
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            widget.shell,
-            if (MediaQuery.viewInsetsOf(context).bottom == 0)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: ListenableBuilder(
-                  listenable: widget.session,
-                  builder: (context, _) => DockedWorkspaceNav(
-                    selected: widget.shell.currentIndex,
-                    taskCount: widget.session.taskAttention,
-                    onTap: (index) => widget.shell.goBranch(
-                      index,
-                      initialLocation: index == widget.shell.currentIndex,
+        child: ListenableBuilder(
+          listenable: bottomNavVisibility,
+          builder: (context, _) {
+            final hideNav =
+                bottomNavVisibility.hidden ||
+                MediaQuery.viewInsetsOf(context).bottom > 0;
+            return Stack(
+              fit: StackFit.expand,
+              children: [
+                widget.shell,
+                if (!hideNav)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: ListenableBuilder(
+                      listenable: widget.session,
+                      builder: (context, _) => DockedWorkspaceNav(
+                        selected: widget.shell.currentIndex,
+                        taskCount: widget.session.taskAttention,
+                        onTap: (index) => widget.shell.goBranch(
+                          index,
+                          initialLocation: index == widget.shell.currentIndex,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-          ],
+              ],
+            );
+          },
         ),
       ),
     );

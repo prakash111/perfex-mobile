@@ -47,7 +47,15 @@ class _InvoiceSession extends Session {
         ],
       };
     }
-    if (path.endsWith('/record-payment')) {
+    if (path.endsWith('/payment-methods')) {
+      return {
+        'data': [
+          {'id': 4, 'name': 'Bank transfer', 'is_default': true},
+        ],
+        'has_methods': true,
+      };
+    }
+    if (path == 'mobile/payments' || path.endsWith('/record-payment')) {
       submissions.add(options!.headers!['Idempotency-Key'] as String);
       if (!paymentFailed) {
         paymentFailed = true;
@@ -56,7 +64,12 @@ class _InvoiceSession extends Session {
           reason: 'Connection lost',
         );
       }
-      return {'payment_id': 1};
+      return {
+        'id': 1,
+        'payment_id': 1,
+        'invoice_id': 2,
+        'formatted_amount': '₹125.00',
+      };
     }
     if (path.endsWith('/send')) {
       sent = data;

@@ -4,14 +4,35 @@ import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 
+import '../../core/extension_registry.dart';
 import '../../core/session.dart';
 import 'ai_models.dart';
 
 class AiExtensionException implements Exception {
-  const AiExtensionException(this.code, this.message);
+  const AiExtensionException(
+    this.code,
+    this.message, {
+    this.statusCode,
+    this.requestId,
+    this.reason,
+  });
 
   final String code;
   final String message;
+  final int? statusCode;
+  final String? requestId;
+  final String? reason;
+
+  bool get isPermissionOrDisabled => const {
+    'extension_disabled',
+    'kill_switch',
+    'restricted',
+    'forbidden_record',
+    'unauthenticated',
+    'disabled',
+  }.contains(code);
+
+  bool get isOffline => code == 'offline';
 
   @override
   String toString() => message;
@@ -39,9 +60,13 @@ class AiExtensionState {
   }
 
   void update(Session session, AiStatusInfo info) {
+    final prev = _killed;
     _epoch = session.epoch;
     _cached = info;
     _killed = !info.extensionEnabled;
+    if (prev != _killed) {
+      AppExtensionRegistry.instance.notifyChanged();
+    }
   }
 
   void reset() {
@@ -551,10 +576,33 @@ class AiAssistantClient {
       List<String> contextChips,
       List<AiSaveTarget> saveTargets,
       String? relLabel,
+      bool fromCache,
     })
   >
   fetchRecordHistory(String relType, String relId) async {
     final cacheKey = 'ai_ext/rec_history/$relType/$relId';
+    if (session.offline) {
+      final cached = await session.cache?.read(cacheKey);
+      if (cached is Map) {
+        final map = AiJson.from(cached);
+        return (
+          items: [
+            for (final item
+                in (map['items'] as List? ?? const []).whereType<Map>())
+              AiGenerationItem.fromJson(AiJson.from(item)),
+          ],
+          contextChips: const <String>[],
+          saveTargets: const <AiSaveTarget>[],
+          relLabel: map['rel_label']?.toString(),
+          fromCache: true,
+        );
+      }
+      throw const AiExtensionException(
+        'offline',
+        'You are offline. Connect to load AI history.',
+      );
+    }
+
     try {
       final raw = await session.call(
         'mobile/ai/records/$relType/$relId/history',
@@ -578,30 +626,46 @@ class AiAssistantClient {
               AiSaveTarget.fromJson(AiJson.from(t)),
           ],
           relLabel: map['rel_label']?.toString(),
+          fromCache: false,
         );
       }
     } catch (error) {
-      final cached = await session.cache?.read(cacheKey);
-      if (cached is Map) {
-        final map = AiJson.from(cached);
-        return (
-          items: [
-            for (final item
-                in (map['items'] as List? ?? const []).whereType<Map>())
-              AiGenerationItem.fromJson(AiJson.from(item)),
-          ],
-          contextChips: const <String>[],
-          saveTargets: const <AiSaveTarget>[],
-          relLabel: map['rel_label']?.toString(),
+      final mapped = _mapError(error);
+      if (mapped.code == 'extension_disabled' || mapped.code == 'kill_switch') {
+        AiExtensionState.instance.update(
+          session,
+          const AiStatusInfo(
+            extensionEnabled: false,
+            status: 'extension_disabled',
+            requireReview: true,
+          ),
         );
       }
-      throw _mapError(error);
+      if (mapped.isOffline) {
+        final cached = await session.cache?.read(cacheKey);
+        if (cached is Map) {
+          final map = AiJson.from(cached);
+          return (
+            items: [
+              for (final item
+                  in (map['items'] as List? ?? const []).whereType<Map>())
+                AiGenerationItem.fromJson(AiJson.from(item)),
+            ],
+            contextChips: const <String>[],
+            saveTargets: const <AiSaveTarget>[],
+            relLabel: map['rel_label']?.toString(),
+            fromCache: true,
+          );
+        }
+      }
+      throw mapped;
     }
     return (
       items: <AiGenerationItem>[],
       contextChips: <String>[],
       saveTargets: <AiSaveTarget>[],
       relLabel: null,
+      fromCache: false,
     );
   }
 
@@ -675,27 +739,63 @@ class AiAssistantClient {
   AiExtensionException _mapError(Object error) {
     if (error is AiExtensionException) return error;
     if (error is DioException) {
+      final statusCode = error.response?.statusCode;
       final data = error.response?.data;
       if (data is Map) {
-        final code = data['code']?.toString() ?? 'server_error';
-        final msg =
-            data['message']?.toString() ?? error.message ?? 'Request failed.';
-        return AiExtensionException(code, msg);
+        final code =
+            data['code']?.toString() ??
+            (statusCode == 401
+                ? 'unauthenticated'
+                : statusCode == 403
+                ? 'restricted'
+                : 'server_error');
+        final reason = data['reason']?.toString();
+        final reqId = data['request_id']?.toString();
+        final rawMsg = data['message']?.toString().trim() ?? '';
+        final friendly =
+            rawMsg.isEmpty ||
+                rawMsg == 'Server Error' ||
+                (statusCode != null && statusCode >= 500 && rawMsg.length > 120)
+            ? 'Something went wrong reaching the AI service. Please try again.'
+            : rawMsg;
+        return AiExtensionException(
+          code,
+          friendly,
+          statusCode: statusCode,
+          requestId: reqId,
+          reason: reason,
+        );
       }
       if (error.type == DioExceptionType.receiveTimeout ||
           error.type == DioExceptionType.connectionTimeout) {
-        return const AiExtensionException(
+        return AiExtensionException(
           'timeout',
-          'The AI provider took too long to respond.',
+          'The AI service took too long to respond.',
+          statusCode: statusCode,
         );
       }
       if (error.type == DioExceptionType.connectionError) {
-        return const AiExtensionException(
+        return AiExtensionException(
           'offline',
           'You appear to be offline.',
+          statusCode: statusCode,
+        );
+      }
+      if (statusCode != null && statusCode >= 500) {
+        return AiExtensionException(
+          'server_error',
+          'Something went wrong reaching the AI service. Please try again.',
+          statusCode: statusCode,
         );
       }
     }
-    return AiExtensionException('error', errorText(error));
+    final text = errorText(error);
+    if (text.trim() == 'Server Error') {
+      return const AiExtensionException(
+        'server_error',
+        'Something went wrong reaching the AI service. Please try again.',
+      );
+    }
+    return AiExtensionException('error', text);
   }
 }

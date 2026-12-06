@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../app/navigation.dart';
 import '../../app/theme.dart';
 import '../../core/session.dart';
 import '../../data/repository.dart';
@@ -126,7 +127,10 @@ class _SchemaModuleScreenState extends State<SchemaModuleScreen> {
       for (final f in rawFields)
         if (f is Map) Map<String, dynamic>.from(f),
     ];
-    final saved = await Navigator.of(context).push<bool>(
+    final nav =
+        rootNavigatorKey.currentState ??
+        Navigator.of(context, rootNavigator: true);
+    final saved = await nav.push<bool>(
       MaterialPageRoute<bool>(
         builder: (_) => SchemaRecordFormWizard(
           session: widget.session,
@@ -538,6 +542,7 @@ class _SchemaRecordFormWizardState extends State<SchemaRecordFormWizard> {
   int _step = 0;
   bool _saving = false;
   String? _error;
+  VoidCallback? _releaseBottomNav;
 
   static const _blockedKeys = {
     'is_compound',
@@ -564,6 +569,7 @@ class _SchemaRecordFormWizardState extends State<SchemaRecordFormWizard> {
   @override
   void initState() {
     super.initState();
+    _releaseBottomNav = bottomNavVisibility.acquire();
     for (final f in _visibleFields) {
       final attr = f['attribute'].toString();
       if (widget.existing != null && widget.existing!.containsKey(attr)) {
@@ -572,6 +578,12 @@ class _SchemaRecordFormWizardState extends State<SchemaRecordFormWizard> {
         _values[attr] = f['default'];
       }
     }
+  }
+
+  @override
+  void dispose() {
+    _releaseBottomNav?.call();
+    super.dispose();
   }
 
   Future<void> _submit() async {

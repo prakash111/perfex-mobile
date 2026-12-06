@@ -711,6 +711,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   List<String> get _contextualPrompts {
     if (_attachment == null) {
       return const [
+        'Draft quote',
         'Create an invoice',
         'Draft a payment reminder',
         'Draft a follow-up',
@@ -728,7 +729,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         'Draft a follow-up',
         'Summarize this quotation',
       ],
-      'companies' || 'contacts' => const [
+      'companies' || 'contacts' || 'leads' || 'deals' || 'projects' => const [
+        'Draft quote',
         'Draft a follow-up email',
         'Create an invoice for this customer',
         'Summarize this account',
