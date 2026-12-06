@@ -99,18 +99,25 @@ class GenericResourceRepository {
                   .last
               as List)
           .cast<Json>();
-  Future<String?> save(Json data, {String? id}) {
-    final s = api.session, cache = s.cache!, epoch = s.epoch;
+  Future<String?> save(Json data, {String? id, bool force = false}) {
+    final s = api.session, cache = s.cache, epoch = s.epoch;
     return serialized(s, () async {
       if (epoch != s.epoch) throw StateError('Session changed');
       if (id == null) {
-        final created = await guardedWrite(s, path, data);
+        final created = await guardedWrite(s, path, data, force: force);
         if (const {'invoices', 'deals', 'tasks'}.contains(name)) {
           s.invalidateReports();
         }
         return created is Map ? created['id']?.toString() : null;
       }
       final target = '$path/${Uri.encodeComponent(id)}';
+      if (cache == null) {
+        await s.call(target, method: 'PATCH', data: data);
+        if (const {'invoices', 'deals', 'tasks'}.contains(name)) {
+          s.invalidateReports();
+        }
+        return id;
+      }
       final jobs = List<Json>.from(
         (await cache.read('outbox') as List? ?? []).cast<Json>(),
       );
@@ -143,9 +150,18 @@ Future<T> serialized<T>(Session s, Future<T> Function() work) {
 }
 
 // Keep the receipt through a process restart when the server outcome is unknown.
-Future<dynamic> guardedWrite(Session session, String path, Json body) async {
-  final cache = session.cache!, key = 'reconcile/$path';
-  if (await cache.read(key) != null) {
+Future<dynamic> guardedWrite(
+  Session session,
+  String path,
+  Json body, {
+  bool force = false,
+}) async {
+  final cache = session.cache;
+  if (cache == null) {
+    return session.call(path, method: 'POST', data: body);
+  }
+  final key = 'reconcile/$path';
+  if (!force && await cache.read(key) != null) {
     throw const FormatException('Check the server record before trying again.');
   }
   await cache.put(key, true);
@@ -153,7 +169,10 @@ Future<dynamic> guardedWrite(Session session, String path, Json body) async {
   try {
     result = await session.call(path, method: 'POST', data: body);
   } on DioException catch (e) {
-    if (e.response != null && e.response!.statusCode! < 500) {
+    final status = e.response?.statusCode;
+    if (e.type == DioExceptionType.connectionError ||
+        e.type == DioExceptionType.connectionTimeout ||
+        (status != null && (status < 500 || status == 500))) {
       await cache.put(key, null);
       rethrow;
     }

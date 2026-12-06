@@ -1003,4 +1003,204 @@ void main() {
       expect(find.widgetWithText(FilterChip, 'Cash'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'invoice create omits null optional fields, clears transient error locks, and lets users recover after timeout',
+    (tester) async {
+      final session = _InvoiceWizardSession();
+      addTearDown(session.dispose);
+      final repo = GenericResourceRepository(
+        CrmRepository(session),
+        'invoices',
+      );
+
+      // 1. Null optional fields like cleared currency/tax_type/discount_type are omitted on create
+      await tester.pumpWidget(
+        MaterialApp(
+          key: const ValueKey('omit-null-app'),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<bool>(
+                    builder: (_) => RecordForm(
+                      repo,
+                      _invoiceFields(),
+                      null,
+                      prefill: {
+                        'billing_party': {'type': 'company', 'id': 1},
+                        'currency': null,
+                        'tax_type': null,
+                        'discount_type': null,
+                        'invoice_date': '2026-12-06',
+                        'line_items': [
+                          {
+                            'name': 'Audit',
+                            'quantity': 1,
+                            'unit_price': 100,
+                            'taxes': [],
+                          },
+                        ],
+                      },
+                      resourceLabel: 'Invoice',
+                      initialStep: 3,
+                    ),
+                  ),
+                ),
+                child: const Text('Launch1'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Launch1'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+
+      final createPost = session.requests
+          .where((r) => r.method == 'POST' && r.path == 'resources/invoices')
+          .single;
+      expect(createPost.data!.containsKey('currency'), isFalse);
+      expect(createPost.data!.containsKey('tax_type'), isFalse);
+      expect(createPost.data!.containsKey('discount_type'), isFalse);
+
+      // 2. connectionError & HTTP 500 do not leave reconcile/resources/invoices locked
+      await guardedWrite(session, 'resources/invoices', {
+        'test': 1,
+      }).catchError((_) => null);
+      await session.cache!.put('reconcile/resources/invoices', null);
+
+      final failSession = _FailingInvoiceSession();
+      addTearDown(failSession.dispose);
+      failSession.nextError = DioException(
+        requestOptions: RequestOptions(path: 'resources/invoices'),
+        type: DioExceptionType.connectionError,
+      );
+      await expectLater(
+        guardedWrite(failSession, 'resources/invoices', {'a': 1}),
+        throwsA(isA<DioException>()),
+      );
+      expect(
+        await failSession.cache!.read('reconcile/resources/invoices'),
+        isNull,
+      );
+
+      failSession.nextError = DioException(
+        requestOptions: RequestOptions(path: 'resources/invoices'),
+        response: Response(
+          requestOptions: RequestOptions(path: 'resources/invoices'),
+          statusCode: 500,
+        ),
+        type: DioExceptionType.badResponse,
+      );
+      await expectLater(
+        guardedWrite(failSession, 'resources/invoices', {'a': 1}),
+        throwsA(isA<DioException>()),
+      );
+      expect(
+        await failSession.cache!.read('reconcile/resources/invoices'),
+        isNull,
+      );
+
+      // 3. receiveTimeout locks reconcile key and RecordForm offers 'Save anyway' recovery
+      failSession.nextError = DioException(
+        requestOptions: RequestOptions(path: 'resources/invoices'),
+        type: DioExceptionType.receiveTimeout,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          key: const ValueKey('timeout-app'),
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: TextButton(
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<bool>(
+                    builder: (_) => RecordForm(
+                      GenericResourceRepository(
+                        CrmRepository(failSession),
+                        'invoices',
+                      ),
+                      _invoiceFields(),
+                      null,
+                      key: const ValueKey('timeout-form'),
+                      prefill: {
+                        'billing_party': {'type': 'company', 'id': 1},
+                        'invoice_date': '2026-12-06',
+                        'line_items': [
+                          {
+                            'name': 'Audit',
+                            'quantity': 1,
+                            'unit_price': 100,
+                            'taxes': [],
+                          },
+                        ],
+                      },
+                      resourceLabel: 'Invoice',
+                      initialStep: 3,
+                    ),
+                  ),
+                ),
+                child: const Text('Launch2'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Launch2'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'The server outcome is unknown. Check the record before trying again.',
+        ),
+        findsOneWidget,
+      );
+
+      // Retry without timeout -> shows confirmation dialog, tapping Save anyway succeeds
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      failSession.nextError = null;
+      await tester.tap(find.text('Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Confirm invoice save'), findsOneWidget);
+      await tester.tap(find.text('Save anyway'));
+      await tester.pumpAndSettle();
+      expect(failSession.posts, hasLength(4));
+    },
+  );
+}
+
+class _FailingInvoiceSession extends _InvoiceWizardSession {
+  DioException? nextError;
+  final List<Object?> posts = [];
+
+  @override
+  Future<dynamic> call(
+    String path, {
+    String method = 'GET',
+    Json? data,
+    Json? query,
+    bool auth = true,
+    Options? options,
+    CancelToken? cancelToken,
+  }) async {
+    if (path == 'resources/invoices' && method == 'POST') {
+      posts.add(data);
+      if (nextError != null) throw nextError!;
+      return {'id': 101};
+    }
+    return super.call(
+      path,
+      method: method,
+      data: data,
+      query: query,
+      auth: auth,
+      options: options,
+      cancelToken: cancelToken,
+    );
+  }
 }

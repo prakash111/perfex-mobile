@@ -326,7 +326,10 @@ dynamic inputValue(Json f, dynamic v, {String parentAttr = ''}) {
       }
       return valid;
     }
-    return [for (final item in v) inputValue(f['items'] ?? {}, item)];
+    return [
+      for (final item in v)
+        inputValue((f['items'] as Json?) ?? <String, dynamic>{}, item),
+    ];
   }
   if ((['reference', 'select'].contains(f['type']) ||
           ['country', 'locale'].contains(f['format'])) &&
@@ -584,10 +587,17 @@ class _FormState extends State<RecordForm> {
     finish(false);
   }
 
-  Future<void> save({bool send = false}) async {
+  Future<void> save({bool send = false, bool force = false}) async {
     for (final (index, key) in forms.indexed) {
       if (key.currentState?.validate() == false) {
+        final jumped = index != step;
         showStep(index, revealError: true);
+        if (jumped) {
+          toast(
+            context,
+            'Please check required fields in ${sections[index].$1}.',
+          );
+        }
         return;
       }
     }
@@ -598,13 +608,16 @@ class _FormState extends State<RecordForm> {
     });
     try {
       final body = schemaValues(widget.fields, values);
-      if (!creating) {
+      if (creating) {
+        body.removeWhere((_, v) => v == null);
+      } else {
         body.removeWhere((k, v) => jsonEncode(original[k]) == jsonEncode(v));
       }
       if (body.isNotEmpty || creating) {
         persistedId = await widget.repo.save(
           body,
           id: persistedId ?? widget.row?['id']?.toString(),
+          force: force,
         );
       }
       if (send) {
@@ -625,6 +638,41 @@ class _FormState extends State<RecordForm> {
       if (drafts) await writeDraft(clear: true);
       dirty = false;
       if (mounted) finish(true);
+    } on FormatException catch (e) {
+      if (mounted) {
+        if (!force &&
+            e.message == 'Check the server record before trying again.') {
+          setState(() => busy = false);
+          final retry = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: Text(
+                'Confirm ${widget.resourceLabel?.toLowerCase() ?? 'record'} save',
+              ),
+              content: const Text(
+                'An earlier save timed out before a response was received. Please verify it was not already created before submitting again.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: const Text('Save anyway'),
+                ),
+              ],
+            ),
+          );
+          if (retry == true) {
+            if (!mounted) return;
+            setState(() => busy = false);
+            await save(send: send, force: true);
+            return;
+          }
+        }
+        if (mounted) toast(context, errorText(e));
+      }
     } catch (e) {
       if (mounted) {
         if (e is DioException && e.response?.data is Map) {
@@ -817,7 +865,7 @@ class _FormState extends State<RecordForm> {
 
   Future<void> promoteInvoice() async {
     setState(() => busy = true);
-    await writeDraft();
+    await writeDraft(clear: true);
     if (mounted) finish(Json.from(values));
   }
 
@@ -828,7 +876,7 @@ class _FormState extends State<RecordForm> {
     ValueChanged<dynamic> change,
     String path,
   ) => field(
-    schema['items'],
+    (schema['items'] as Json?) ?? <String, dynamic>{},
     items[index],
     (value) {
       items[index] = value;
