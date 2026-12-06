@@ -141,6 +141,9 @@ Future<Json?> openQuoteWizard(
       Navigator.of(context, rootNavigator: true);
   return nav.push<Json?>(
     MaterialPageRoute<Json?>(
+      settings: RouteSettings(
+        name: '/wizard/documents/${documentId == null ? 'new' : 'edit'}',
+      ),
       builder: (_) => QuoteWizardScreen(
         session: session,
         initialType: initialType,

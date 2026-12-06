@@ -13,6 +13,7 @@ import '../shared/form_wizard.dart';
 import '../shared/record_inputs.dart';
 import '../shared/rich_text_field.dart';
 import '../shared/surfaces.dart';
+import 'draft_recovery.dart';
 import 'navigation.dart';
 
 bool visible(Json field, Map values) {
@@ -577,6 +578,10 @@ class _FormState extends State<RecordForm> {
     'company_id',
   };
 
+  static bool _isBillingPartyField(String path, String? attr) =>
+      (attr != null && _billingPartyAttrs.contains(attr)) ||
+      path == 'billing_party.id';
+
   static const Set<String> _billingPrefillAttrs = {
     'billing_name',
     'billing_address_line_1',
@@ -650,6 +655,21 @@ class _FormState extends State<RecordForm> {
     }
   }
 
+  String? _draftTitle() {
+    for (final candidate in [
+      values['billing_name'],
+      values['name'],
+      values['title'],
+      values['subject'],
+      if (values['billing_party'] is Map)
+        optionLabel(values['billing_party']?['id']),
+    ]) {
+      final text = candidate?.toString().trim() ?? '';
+      if (text.isNotEmpty && text != 'Select a record') return text;
+    }
+    return null;
+  }
+
   Future<bool> writeDraft({bool clear = false}) async {
     autosave?.cancel();
     if (cache == null || session.epoch != epoch) return false;
@@ -658,6 +678,17 @@ class _FormState extends State<RecordForm> {
       await serialized(session, () async {
         if (session.epoch != epoch) throw StateError('Session changed');
         await cache!.put(draftKey, snapshot);
+        if (clear) {
+          await ActiveDraftStore.clearIfMatching(cache, draftKey: draftKey);
+        } else if (creating) {
+          await ActiveDraftStore.mark(
+            cache,
+            resource: widget.repo.name,
+            label: widget.resourceLabel ?? widget.repo.name,
+            draftKey: draftKey,
+            title: _draftTitle(),
+          );
+        }
       });
       if (mounted && draftFailed) setState(() => draftFailed = false);
       return true;
@@ -1024,13 +1055,11 @@ class _FormState extends State<RecordForm> {
             optionValue(values['tax_type']) == null &&
             data['default_tax_type'] != null) {
           values['tax_type'] = data['default_tax_type'];
-          revision++;
         }
         if (creating &&
             optionValue(values['discount_type']) == null &&
             data['default_discount_type'] != null) {
           values['discount_type'] = data['default_discount_type'];
-          revision++;
         }
         for (final group
             in (data['tax_groups'] as List? ?? []).whereType<Json>()) {
@@ -1045,17 +1074,26 @@ class _FormState extends State<RecordForm> {
     }
   }
 
-  String? _resolvePartyType(Json fieldSchema, String? resource) {
+  String? _resolvePartyType(
+    Json fieldSchema,
+    String? resource, {
+    Json? siblings,
+  }) {
     if (resource == 'contacts') return 'contact';
     if (resource == 'companies') return 'company';
     final depAttr = fieldSchema['depends_on']?.toString();
     if (depAttr != null) {
-      final depVal = optionValue(values[depAttr])?.toString().toLowerCase();
+      final depRaw = siblings?[depAttr] ?? values[depAttr];
+      final depVal = optionValue(depRaw)?.toString().toLowerCase();
       if (depVal != null && depVal.contains('contact')) return 'contact';
       if (depVal != null && depVal.contains('company')) return 'company';
     }
+    final nestedType = values['billing_party'] is Map
+        ? optionValue((values['billing_party'] as Map)['type'])
+        : null;
     final rawType =
-        (values['billing_party_type'] ??
+        (nestedType ??
+                values['billing_party_type'] ??
                 values['linked_type'] ??
                 values['rel_type'])
             ?.toString()
@@ -1067,28 +1105,60 @@ class _FormState extends State<RecordForm> {
     return null;
   }
 
+  ({Json schemaField, Map targetMap, String valueKey, Json? siblings})?
+  _findBillingPartyBinding() {
+    for (final f in widget.fields) {
+      final attr = f['attribute']?.toString();
+      if (attr != null && _billingPartyAttrs.contains(attr)) {
+        if (f['type'] == 'object') {
+          final children = childrenOf(f);
+          final idChild = children.cast<Json?>().firstWhere(
+            (c) => c?['attribute'] == 'id',
+            orElse: () => null,
+          );
+          final nestedMap = values[attr];
+          if (idChild != null && nestedMap is Map) {
+            return (
+              schemaField: idChild,
+              targetMap: nestedMap,
+              valueKey: 'id',
+              siblings: Json.from(nestedMap),
+            );
+          }
+        } else {
+          return (
+            schemaField: f,
+            targetMap: values,
+            valueKey: attr,
+            siblings: null,
+          );
+        }
+      }
+    }
+    return null;
+  }
+
   Future<void> hydrateInitialBillingParty() async {
     if (creating) return;
-    final partyAttr = widget.fields
-        .map((f) => f['attribute']?.toString())
-        .whereType<String>()
-        .firstWhere((a) => _billingPartyAttrs.contains(a), orElse: () => '');
-    if (partyAttr.isEmpty) return;
-    final rawVal = values[partyAttr];
+    final binding = _findBillingPartyBinding();
+    if (binding == null) return;
+    final rawVal = binding.targetMap[binding.valueKey];
     final id = intValue(rawVal);
     if (id == null) return;
-    final schemaField = widget.fields.firstWhere(
-      (f) => f['attribute'] == partyAttr,
-      orElse: () => <String, dynamic>{},
-    );
+    final schemaField = binding.schemaField;
+    final depAttr = schemaField['depends_on']?.toString();
     final res = relationResource(
       schemaField,
       widget.fields,
-      schemaField['depends_on'] == null
+      depAttr == null
           ? null
-          : optionValue(values[schemaField['depends_on']]),
+          : optionValue(binding.siblings?[depAttr] ?? values[depAttr]),
     );
-    final partyType = _resolvePartyType(schemaField, res);
+    final partyType = _resolvePartyType(
+      schemaField,
+      res,
+      siblings: binding.siblings,
+    );
     if (rawVal is Map &&
         optionLabel(rawVal, resource: res).isNotEmpty &&
         !RegExp(r'^\d+$').hasMatch(optionLabel(rawVal, resource: res)) &&
@@ -1099,7 +1169,11 @@ class _FormState extends State<RecordForm> {
         ?.toString()
         .trim();
     if (fallbackName != null && fallbackName.isNotEmpty) {
-      values[partyAttr] = {'value': id, 'id': id, 'label': fallbackName};
+      binding.targetMap[binding.valueKey] = {
+        'value': id,
+        'id': id,
+        'label': fallbackName,
+      };
     }
     if (partyType == null) return;
     try {
@@ -1110,7 +1184,7 @@ class _FormState extends State<RecordForm> {
       final label = recordOptionTitle(details, resource: res);
       setState(() {
         _lastAppliedPartyDetails = details;
-        values[partyAttr] = {
+        binding.targetMap[binding.valueKey] = {
           'value': id,
           'id': id,
           'label': label,
@@ -1139,12 +1213,17 @@ class _FormState extends State<RecordForm> {
   Future<void> onBillingPartySelected(
     Json selected,
     Json fieldSchema,
-    String? resource,
-  ) async {
+    String? resource, {
+    Json? siblings,
+  }) async {
     if (!invoice || selected.isEmpty) return;
     final id = intValue(selected);
     if (id == null) return;
-    final partyType = _resolvePartyType(fieldSchema, resource);
+    final partyType = _resolvePartyType(
+      fieldSchema,
+      resource,
+      siblings: siblings,
+    );
     final rawFallback = selected['raw'] is Map
         ? Json.from(selected['raw'] as Map)
         : Json.from(selected);
@@ -1471,7 +1550,8 @@ class _FormState extends State<RecordForm> {
     } else if (f['type'] == 'reference') {
       final resource = relationResource(f, schema, parent);
       final options = choices.whereType<Json>().toList();
-      final isPartyAttr = _billingPartyAttrs.contains(
+      final isPartyAttr = _isBillingPartyField(
+        path,
         f['attribute']?.toString(),
       );
       result = Column(
@@ -1487,7 +1567,14 @@ class _FormState extends State<RecordForm> {
             (next) {
               change(next);
               if (isPartyAttr && next is Json) {
-                unawaited(onBillingPartySelected(next, f, resource));
+                unawaited(
+                  onBillingPartySelected(
+                    next,
+                    f,
+                    resource,
+                    siblings: Json.from(siblings),
+                  ),
+                );
               }
             },
             (term) => resource == null
@@ -1818,7 +1905,7 @@ class _FormState extends State<RecordForm> {
     bool loading = false,
   }) => FormField<dynamic>(
     initialValue: value,
-    validator: validator,
+    validator: (_) => validator(value),
     builder: (state) {
       final label = resolvedLabel(value, options, resource: resource);
       final placeholder = label == 'Select a record';
@@ -1833,13 +1920,13 @@ class _FormState extends State<RecordForm> {
             currencyOptions: accountCurrency == null ? const [] : options,
             resource: resource,
           );
-          if (selected != null && state.mounted) {
+          if (selected != null && mounted) {
             final next = selected.isEmpty
                 ? null
                 : !storeLabel
                 ? optionValue(selected)
                 : toSelectedRecordOption(selected, resource: resource);
-            state.didChange(next);
+            if (state.mounted) state.didChange(next);
             change(next);
           }
         },

@@ -175,8 +175,10 @@ class MobileParityClient {
 
   final Session session;
 
-  Future<Json> _get(String path, {Json? query}) async {
-    final res = await session.call('mobile/$path', query: query);
+  Future<Json> _get(String path, {Json? query, bool background = false}) async {
+    final res = background
+        ? await session.callBackground('mobile/$path', query: query)
+        : await session.call('mobile/$path', query: query);
     return res is Map
         ? Map<String, dynamic>.from(res)
         : <String, dynamic>{'data': res};
@@ -206,7 +208,7 @@ class MobileParityClient {
   }
 
   // Phase 2
-  Future<Json> fetchNav() => _get('nav');
+  Future<Json> fetchNav() => _get('nav', background: true);
 
   Future<List<String>> savePins(List<String> pins) async {
     final res = await _post('nav/pins', data: {'pins': pins});

@@ -8,6 +8,7 @@ import '../shared/surfaces.dart';
 import '../shared/motion.dart';
 import '../data/repository.dart';
 import 'dashboard_widgets.dart';
+import 'draft_recovery.dart';
 import 'navigation.dart';
 import 'theme.dart';
 import '../shared/widgets.dart';
@@ -30,6 +31,7 @@ class DashboardWorkspace extends StatefulWidget {
     required this.actions,
     this.onAddDeal,
     this.onTimer,
+    this.onResumeDraft,
     super.key,
   });
   final CrmRepository api;
@@ -39,6 +41,7 @@ class DashboardWorkspace extends StatefulWidget {
   final VoidCallback onSearch, onNotifications;
   final Map<String, VoidCallback> actions;
   final VoidCallback? onAddDeal, onTimer;
+  final ValueChanged<String>? onResumeDraft;
 
   @override
   State<DashboardWorkspace> createState() => _DashboardWorkspaceState();
@@ -52,11 +55,14 @@ class _DashboardWorkspaceState extends State<DashboardWorkspace> {
   final pending = <String>{...sections};
   String period = 'month';
   bool updated = false;
+  Map<String, dynamic>? _activeDraft;
 
   @override
   void initState() {
     super.initState();
     widget.api.session.reportRevision.addListener(_onReportsInvalidated);
+    ActiveDraftStore.revision.addListener(_onDraftRevision);
+    unawaited(_refreshActiveDraft());
     for (final section in sections) {
       unawaited(load(section));
     }
@@ -65,7 +71,18 @@ class _DashboardWorkspaceState extends State<DashboardWorkspace> {
   @override
   void dispose() {
     widget.api.session.reportRevision.removeListener(_onReportsInvalidated);
+    ActiveDraftStore.revision.removeListener(_onDraftRevision);
     super.dispose();
+  }
+
+  void _onDraftRevision() {
+    unawaited(_refreshActiveDraft());
+  }
+
+  Future<void> _refreshActiveDraft() async {
+    final draft = await ActiveDraftStore.readActive(widget.api.session.cache);
+    if (!mounted) return;
+    setState(() => _activeDraft = draft);
   }
 
   void _onReportsInvalidated() {
@@ -86,6 +103,7 @@ class _DashboardWorkspaceState extends State<DashboardWorkspace> {
         'flutter/v1/dashboard',
         query: {'section': section, if (section == 'revenue') 'period': period},
         refresh: refresh,
+        background: true,
       )) {
         if (!mounted || requests[section] != generation) return;
         if (payload is Json) {
@@ -153,11 +171,29 @@ class _DashboardWorkspaceState extends State<DashboardWorkspace> {
         for (final ext in AppExtensionRegistry.instance.quickActions(session))
           (ext.label, ext.icon, () => ext.onTap(context, session)),
       ],
-      topSlots: AppExtensionRegistry.instance.widgetSlots(
-        'dashboard_top',
-        context,
-        session,
-      ),
+      topSlots: [
+        if (_activeDraft != null && widget.onResumeDraft != null)
+          _ResumeDraftBanner(
+            draft: _activeDraft!,
+            onResume: () {
+              final res = _activeDraft!['resource']?.toString() ?? '';
+              if (res.isNotEmpty) widget.onResumeDraft!(res);
+            },
+            onDiscard: () {
+              final key = _activeDraft!['draft_key']?.toString() ?? '';
+              if (key.isNotEmpty) {
+                unawaited(
+                  ActiveDraftStore.discard(widget.api.session.cache, key),
+                );
+              }
+            },
+          ),
+        ...AppExtensionRegistry.instance.widgetSlots(
+          'dashboard_top',
+          context,
+          session,
+        ),
+      ],
       heroActionSlots: AppExtensionRegistry.instance.widgetSlots(
         'dashboard_header_action',
         context,
@@ -167,6 +203,64 @@ class _DashboardWorkspaceState extends State<DashboardWorkspace> {
           .widgetSlots('dashboard_header_title', context, session)
           .firstOrNull,
       currency: session.bootstrap['currency']?.toString(),
+    );
+  }
+}
+
+class _ResumeDraftBanner extends StatelessWidget {
+  const _ResumeDraftBanner({
+    required this.draft,
+    required this.onResume,
+    required this.onDiscard,
+  });
+
+  final Map<String, dynamic> draft;
+  final VoidCallback onResume;
+  final VoidCallback onDiscard;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final label = draft['label']?.toString().trim() ?? 'Draft';
+    final title = draft['title']?.toString().trim() ?? '';
+    final subtitle = title.isEmpty ? label : '$label — $title';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Surface(
+        child: Row(
+          children: [
+            Icon(Icons.edit_note_rounded, color: scheme.primary),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Resume draft',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            TextButton(onPressed: onDiscard, child: const Text('Discard')),
+            const SizedBox(width: 4),
+            FilledButton.tonal(
+              onPressed: onResume,
+              child: const Text('Resume'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

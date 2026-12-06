@@ -234,7 +234,7 @@ class Session extends ChangeNotifier {
     final previous = epoch;
     final visible = inventoryAvailable;
     try {
-      final fresh = await call('flutter/v1/bootstrap') as Json;
+      final fresh = await callBackground('flutter/v1/bootstrap') as Json;
       if (epoch != previous || stage != Stage.ready) return;
       bootstrap = fresh;
       offline = false;
@@ -654,6 +654,32 @@ class Session extends ChangeNotifier {
     move(Stage.login);
   }
 
+  static final Object _backgroundZoneKey = Object();
+  bool get _isBackgroundCall => Zone.current[_backgroundZoneKey] == true;
+
+  /// Runs [call] inside a background zone so transient 401/403/5xx failures
+  /// never log out or navigate away from active foreground screens.
+  Future<dynamic> callBackground(
+    String path, {
+    String method = 'GET',
+    Json? data,
+    Json? query,
+    bool auth = true,
+    Options? options,
+    CancelToken? cancelToken,
+  }) => runZoned(
+    () => call(
+      path,
+      method: method,
+      data: data,
+      query: query,
+      auth: auth,
+      options: options,
+      cancelToken: cancelToken,
+    ),
+    zoneValues: {_backgroundZoneKey: true},
+  );
+
   Future<dynamic> call(
     String path, {
     String method = 'GET',
@@ -663,6 +689,7 @@ class Session extends ChangeNotifier {
     Options? options,
     CancelToken? cancelToken,
   }) async {
+    final background = _isBackgroundCall;
     if (path.startsWith('/') || path.contains('..') || path.contains('://')) {
       throw const FormatException('Invalid API path.');
     }
@@ -694,11 +721,15 @@ class Session extends ChangeNotifier {
     } on DioException catch (e) {
       if (current != epoch) rethrow;
       final status = e.response?.statusCode, body = e.response?.data;
-      if (status == 403 && body is Map && body['code'] == 'license_inactive') {
+      if (!background &&
+          status == 403 &&
+          body is Map &&
+          body['code'] == 'license_inactive') {
         move(Stage.inactive);
         rethrow;
       }
-      if (status == 403 &&
+      if (!background &&
+          status == 403 &&
           (path == 'flutter/v1/bootstrap' ||
               path.startsWith('flutter/v1/auth/'))) {
         move(Stage.denied);
@@ -717,6 +748,7 @@ class Session extends ChangeNotifier {
   }
 
   Future<void> _rotate(int current) async {
+    final background = _isBackgroundCall;
     try {
       final pair = await call(
         'flutter/v1/auth/refresh',
@@ -728,7 +760,7 @@ class Session extends ChangeNotifier {
       _tokens = pair as Json;
       await _persist();
     } on DioException catch (e) {
-      if (epoch == current && e.response?.statusCode == 401) {
+      if (!background && epoch == current && e.response?.statusCode == 401) {
         await clear();
         move(Stage.login);
       }

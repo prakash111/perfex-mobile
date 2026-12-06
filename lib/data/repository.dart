@@ -46,6 +46,7 @@ class CrmRepository implements AppRepository {
     String path, {
     Json? query,
     bool refresh = false,
+    bool background = false,
   }) async* {
     final cache = session.cache,
         epoch = session.epoch,
@@ -54,7 +55,9 @@ class CrmRepository implements AppRepository {
     if (session.epoch != epoch) return;
     if (!refresh && saved != null) yield await overlay(cache, path, saved);
     try {
-      final fresh = await session.call(path, query: query);
+      final fresh = background
+          ? await session.callBackground(path, query: query)
+          : await session.call(path, query: query);
       if (session.epoch != epoch) return;
       await cache?.put(address, fresh);
       if (session.offline) {

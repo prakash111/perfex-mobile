@@ -91,9 +91,13 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
 
   Future<void> loadAttention() async {
     try {
-      final data = await CrmRepository(
-        widget.session,
-      ).watch('flutter/v1/dashboard', query: {'section': 'agenda'}).last;
+      final data = await CrmRepository(widget.session)
+          .watch(
+            'flutter/v1/dashboard',
+            query: {'section': 'agenda'},
+            background: true,
+          )
+          .last;
       if (mounted && data is Map && data['task_attention_count'] is int) {
         widget.session.updateTaskAttention(data['task_attention_count'] as int);
       }

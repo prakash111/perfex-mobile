@@ -181,7 +181,7 @@ class MobilePush {
       return;
     }
     if (_registeredToken != value) {
-      await session.call(
+      await session.callBackground(
         'flutter/v1/devices',
         method: 'POST',
         data: {
