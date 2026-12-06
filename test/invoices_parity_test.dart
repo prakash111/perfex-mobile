@@ -147,6 +147,9 @@ class _InvoicesParityMockSession extends Session {
 
       final statusFilter = query?['status']?.toString();
       final invFrom = query?['invoice_date_from']?.toString();
+      final today = DateTime.now();
+      final todayIso =
+          '${today.year.toString().padLeft(4, '0')}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
       final allRows = <Json>[
         {
           'id': 1,
@@ -161,7 +164,7 @@ class _InvoicesParityMockSession extends Session {
           'formatted_total': '₹475.00',
           'amount_due': 475,
           'formatted_amount_due': '₹475.00',
-          'invoice_date': '2026-12-06',
+          'invoice_date': todayIso,
           'due_date': '2026-12-20',
           'permissions': {'view': true, 'edit': true, 'delete': true},
         },

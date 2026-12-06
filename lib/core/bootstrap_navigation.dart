@@ -25,6 +25,9 @@ const _entryPaths = {
 
 final _unsafePath = RegExp(r'^/(?:/|%2f)|\\|%5c', caseSensitive: false);
 
+bool isWizardLocationPath(String path) =>
+    path == '/wizard' || path.startsWith('/wizard/');
+
 Uri? _destination(Uri location) {
   final next = _entryPaths.contains(location.path)
       ? location.queryParameters['next']
@@ -50,7 +53,11 @@ String _entry(String path, Uri? destination) => destination == null
         queryParameters: {'next': destination.toString()},
       ).toString();
 
-String? bootstrapRedirect(Uri location, AppBootstrapState state) {
+String? bootstrapRedirect(
+  Uri location,
+  AppBootstrapState state, {
+  bool wizardActive = false,
+}) {
   final path = location.path;
   final destination = _destination(location);
   if (state.phase == BootstrapPhase.initializing ||
@@ -69,7 +76,7 @@ String? bootstrapRedirect(Uri location, AppBootstrapState state) {
     case BootstrapPhase.offlineError:
       return path == '/auth' ? null : _entry('/auth', destination);
     case BootstrapPhase.authenticated:
-      if (state.pushPrompt) {
+      if (state.pushPrompt && !wizardActive && !isWizardLocationPath(path)) {
         return path == '/push' ? null : _entry('/push', destination);
       }
       final target = _entryPaths.contains(path) ? destination : location;
@@ -79,7 +86,9 @@ String? bootstrapRedirect(Uri location, AppBootstrapState state) {
         final safe = state.inventoryAvailable ? '/inventory' : '/more';
         return path == safe ? null : safe;
       }
-      if (targetPath == '/home' || target == null) return '/';
+      if (targetPath == '/home' || target == null) {
+        return path == '/' ? null : '/';
+      }
       if (target == location) return null;
       return target.toString();
   }

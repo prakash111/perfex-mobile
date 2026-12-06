@@ -221,6 +221,9 @@ class _WorkspaceState extends State<Workspace> {
           Navigator.of(context, rootNavigator: true);
       final saved = await nav.push<bool>(
         MaterialPageRoute(
+          settings: RouteSettings(
+            name: '/wizard/${repository.name}/${row == null ? 'new' : 'edit'}',
+          ),
           builder: (_) => RecordForm(
             repository,
             fields,
@@ -345,6 +348,12 @@ class _WorkspaceState extends State<Workspace> {
                   onAddDeal: canCreate('deals')
                       ? () => unawaited(quickCreate('deals'))
                       : null,
+                  onResumeDraft: (resource) {
+                    if (!canCreate(resource)) return;
+                    unawaited(
+                      edit(resource, null, () => setState(() => refresh++)),
+                    );
+                  },
                 ),
                 'more' => more(),
                 'inventory' => InventoryView(session: session),

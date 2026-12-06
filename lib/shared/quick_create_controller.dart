@@ -7,7 +7,8 @@ import 'package:flutter/material.dart';
 enum QuickCreateState { idle, opening, open, closing }
 
 /// Single coordinator preventing double-taps, overlapping modal sheets,
-/// mid-transition pushes, and stuck scrim barriers.
+/// mid-transition pushes, and stuck scrim barriers without ever popping
+/// unrelated routes (such as full-screen create/edit wizards).
 class QuickCreateController extends ChangeNotifier with WidgetsBindingObserver {
   QuickCreateController._() {
     WidgetsBinding.instance.addObserver(this);
@@ -24,12 +25,35 @@ class QuickCreateController extends ChangeNotifier with WidgetsBindingObserver {
   DateTime? _transitionStartedAt;
   Timer? _watchdog;
   NavigatorState? _activeNavigator;
+  Route<dynamic>? _sheetRoute;
   bool _openingSheetActive = false;
 
   QuickCreateState get state => _state;
   bool get isBusy => _state != QuickCreateState.idle;
   bool get scrimActive =>
       _state == QuickCreateState.opening || _state == QuickCreateState.open;
+  Route<dynamic>? get activeSheetRoute => _sheetRoute;
+
+  /// Binds the exact [ModalRoute] belonging to the active sheet so recovery
+  /// can remove only that sheet route and never touch a pushed wizard.
+  void attachSheetRoute(Route<dynamic> route) {
+    if (!_openingSheetActive || _state == QuickCreateState.idle) return;
+    if (route is ModalBottomSheetRoute || route is PopupRoute) {
+      _sheetRoute = route;
+      _log('attachedSheetRoute', '${route.settings.name ?? route.runtimeType}');
+    }
+  }
+
+  /// Clears a tracked sheet route and cancels transitional timers as soon as
+  /// the sheet closes normally.
+  void detachSheetRoute(Route<dynamic> route) {
+    if (identical(_sheetRoute, route)) {
+      _sheetRoute = null;
+      _openingSheetActive = false;
+      _watchdog?.cancel();
+      _watchdog = null;
+    }
+  }
 
   void _log(String event, [String? detail]) {
     developer.log(
@@ -48,6 +72,7 @@ class QuickCreateController extends ChangeNotifier with WidgetsBindingObserver {
     } else if (next == QuickCreateState.idle) {
       _transitionStartedAt = null;
       _activeNavigator = null;
+      _sheetRoute = null;
       _openingSheetActive = false;
       _watchdog?.cancel();
       _watchdog = null;
@@ -72,13 +97,23 @@ class QuickCreateController extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   /// Resets stuck state if a route transition or scrim hung > 1500ms or was
-  /// interrupted on resume.
+  /// interrupted on resume. Closes only the tracked sheet route (via
+  /// [NavigatorState.removeRoute]), never popping any other route or wizard.
   void recoverStuck({String reason = 'manual recovery'}) {
     final nav = _activeNavigator;
-    _log('recoverStuck', 'state=${_state.name}, reason=$reason');
-    if (nav != null && nav.mounted && nav.canPop() && _openingSheetActive) {
+    final sheetRoute = _sheetRoute;
+    _log(
+      'recoverStuck',
+      'state=${_state.name}, hasRoute=${sheetRoute != null}, reason=$reason',
+    );
+    if (nav != null &&
+        nav.mounted &&
+        _openingSheetActive &&
+        sheetRoute != null &&
+        sheetRoute.isActive &&
+        sheetRoute.navigator == nav) {
       try {
-        nav.popUntil((route) => route is! ModalBottomSheetRoute);
+        nav.removeRoute(sheetRoute);
       } catch (_) {}
     }
     try {
@@ -132,11 +167,11 @@ class QuickCreateController extends ChangeNotifier with WidgetsBindingObserver {
     }
 
     _activeNavigator = nav;
+    _sheetRoute = null;
     _openingSheetActive = true;
     _setState(QuickCreateState.opening, debugLabel);
 
     try {
-      // Transition to open once a modal route is actually mounted on nav.
       try {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (_state == QuickCreateState.opening &&
@@ -147,16 +182,18 @@ class QuickCreateController extends ChangeNotifier with WidgetsBindingObserver {
         });
       } catch (_) {}
       final result = await show(nav);
+      _sheetRoute = null;
+      _openingSheetActive = false;
       if (_state != QuickCreateState.idle) {
         _setState(QuickCreateState.closing, '$debugLabel popped');
       }
-      // Wait for route tear-down / next frame before callers push a follow-up route.
       await _waitForNextFrame();
       return result;
     } catch (e) {
       _log('sheet error', '$debugLabel: $e');
       rethrow;
     } finally {
+      _sheetRoute = null;
       _openingSheetActive = false;
       if (_state != QuickCreateState.idle) {
         _setState(QuickCreateState.idle, '$debugLabel finished');

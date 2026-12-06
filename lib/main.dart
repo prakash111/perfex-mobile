@@ -7,17 +7,20 @@ import 'app/theme.dart';
 import 'app/splash.dart';
 import 'app/navigation.dart';
 import 'app/auth.dart';
+import 'app/quote_wizard_screen.dart';
 import 'app/workspace.dart';
 import 'app/push.dart';
 import 'core/session.dart';
 import 'core/bootstrap_navigation.dart';
 import 'core/extension_registry.dart';
+import 'core/navigation_diagnostics.dart';
 import 'extensions/extensions_loader.dart';
 import 'data/repository.dart';
 
 void main() {
-  WidgetsFlutterBinding.ensureInitialized();
-  runApp(const ProviderScope(child: MobileApp()));
+  runGuardedApp(() {
+    runApp(const ProviderScope(child: MobileApp()));
+  }, navigatorKey: rootNavigatorKey);
 }
 
 CustomTransitionPage<void> _workspacePage(GoRouterState state, Widget child) =>
@@ -92,9 +95,22 @@ class _MobileAppState extends ConsumerState<MobileApp> {
   late final GoRouter router = GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: '/splash',
+    observers: [appNavigationObserver],
     refreshListenable: session.navigation,
-    redirect: (_, state) =>
-        bootstrapRedirect(state.uri, session.navigation.value),
+    redirect: (_, state) {
+      final navState = session.navigation.value;
+      final out = bootstrapRedirect(
+        state.uri,
+        navState,
+        wizardActive: appNavigationObserver.hasActiveWizard,
+      );
+      appNavigationObserver.logRedirect(
+        state.uri,
+        out,
+        'phase=${navState.phase.name},wizard=${appNavigationObserver.hasActiveWizard},push=${navState.pushPrompt}',
+      );
+      return out;
+    },
     errorBuilder: (context, state) => _NavigationError(
       session: session,
       path: state.uri.toString(),
@@ -325,6 +341,16 @@ class _MobileAppState extends ConsumerState<MobileApp> {
         (s, child) => SoftPushRoute(
           key: s.pageKey,
           child: EdgeBack(parentRoute: '/more', child: child),
+        ),
+      ),
+      GoRoute(
+        path: '/wizard/quote',
+        pageBuilder: (c, s) => SoftPushRoute(
+          key: s.pageKey,
+          child: QuoteWizardScreen(
+            session: session,
+            initialType: s.uri.queryParameters['type'] ?? 'quote',
+          ),
         ),
       ),
       GoRoute(

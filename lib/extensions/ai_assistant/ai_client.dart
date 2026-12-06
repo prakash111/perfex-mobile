@@ -89,7 +89,7 @@ class AiAssistantClient {
     }
 
     try {
-      final capRaw = await session.call('mobile/capabilities');
+      final capRaw = await session.callBackground('mobile/capabilities');
       if (capRaw is Map &&
           (capRaw.containsKey('active_extensions') ||
               capRaw.containsKey('capabilities'))) {
@@ -116,7 +116,7 @@ class AiAssistantClient {
     }
 
     try {
-      final raw = await session.call('mobile/ai/status');
+      final raw = await session.callBackground('mobile/ai/status');
       if (raw is Map) {
         final map = AiJson.from(raw);
         final info = AiStatusInfo.fromJson(map);
