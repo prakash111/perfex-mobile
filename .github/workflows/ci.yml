@@ -43,12 +43,6 @@ jobs:
           if-no-files-found: ignore
       - run: dart run flutter_native_splash:create
       - run: flutter build apk --debug
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: app-debug-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
-          retention-days: 5
-          if-no-files-found: error
       - name: Report debug APK size
         run: |
           bytes=$(stat --format=%s -- build/app/outputs/flutter-apk/app-debug.apk)
