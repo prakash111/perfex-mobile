@@ -10,6 +10,7 @@ import '../core/session.dart';
 import '../data/repository.dart';
 import '../extensions/mobile_parity/mobile_parity_client.dart';
 import '../shared/widgets.dart';
+import '../shared/country_options.dart';
 import '../shared/form_wizard.dart';
 import '../shared/formatters.dart';
 import '../shared/label_resolver.dart';
@@ -1800,14 +1801,13 @@ class _FormState extends State<RecordForm> {
         requiredValue,
         change,
         (query) async {
-          if (format == 'country' && session.feature('contact_detail')) {
-            final response = await widget.repo.api
-                .watch(
-                  'flutter/v1/contact-options/countries',
-                  query: {'search': query},
-                )
-                .last;
-            return (response as List).whereType<Json>().toList();
+          if (format == 'country') {
+            return searchCountryOptions(
+              api: widget.repo.api,
+              query: query,
+              preloaded: options,
+              tryRemote: session.feature('contact_detail'),
+            );
           }
           return options
               .where((option) => matchesOption(option, query))
