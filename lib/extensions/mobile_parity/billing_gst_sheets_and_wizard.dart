@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../app/navigation.dart';
-import '../../app/theme.dart';
 import '../../core/session.dart';
 import '../../shared/app_scaffold.dart';
 import '../../shared/form_wizard.dart';
@@ -11,7 +10,6 @@ import '../../shared/formatters.dart';
 import '../../shared/label_resolver.dart';
 import '../../shared/record_inputs.dart';
 import '../../shared/surfaces.dart';
-import '../../shared/widgets.dart';
 import 'mobile_parity_client.dart';
 
 /// Shared helper to apply a one-tap India GST pack (`CGST`, `SGST`, `IGST` + composite `GST` group).
@@ -884,7 +882,7 @@ class _BillingSetupWizardScreenState extends State<BillingSetupWizardScreen> {
   int _step = 0;
   bool _saving = false;
   String? _error;
-  late Json _values = Map<String, dynamic>.from(widget.initialValues);
+  late final Json _values = Map<String, dynamic>.from(widget.initialValues);
   late Json _options = Map<String, dynamic>.from(widget.initialOptions);
   late String _version = widget.initialVersion;
   VoidCallback? _releaseBottomNav;
