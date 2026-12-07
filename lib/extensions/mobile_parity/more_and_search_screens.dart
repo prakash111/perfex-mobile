@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/form.dart';
 import '../../app/navigation.dart';
 import '../../app/quote_wizard_screen.dart';
 import '../../app/theme.dart';
 import '../../core/extension_registry.dart';
 import '../../core/session.dart';
+import '../../data/repository.dart';
 import '../../shared/app_scaffold.dart';
 import '../../shared/quick_create_controller.dart';
 import '../../shared/surfaces.dart';
@@ -55,11 +57,11 @@ void openParityModule(BuildContext context, Session session, String key) {
       context.push('/more/ext/parity/automations');
       return;
     case 'onboarding':
-      context.push('/more/ext/parity/onboarding');
+      context.push('/ext/parity/onboarding');
       return;
     case 'profile':
     case 'settings':
-      context.push('/more/ext/parity/profile');
+      context.push('/ext/parity/profile');
       return;
     case 'inbox':
       context.push('/more/ext/parity/inbox');
@@ -311,27 +313,37 @@ class GlobalQuickCreateButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    if (heroStyle) {
-      return IconButton(
-        tooltip: 'Quick create',
-        style: IconButton.styleFrom(
-          backgroundColor: colors.onPrimary.withValues(alpha: .14),
-          foregroundColor: colors.onPrimary,
-        ),
-        icon: const Icon(Icons.add_rounded),
-        onPressed: () => GlobalQuickCreateSheet.show(context, session),
-      );
-    }
-    return IconButton(
-      tooltip: 'Quick create',
-      icon: const Icon(Icons.bolt_outlined),
-      onPressed: () => GlobalQuickCreateSheet.show(context, session),
+    return ListenableBuilder(
+      listenable: MobileParityState.instance,
+      builder: (context, _) {
+        final state = MobileParityState.instance;
+        if (state.nav != null &&
+            state.resolvedQuickCreateItems(session).isEmpty) {
+          return const SizedBox.shrink();
+        }
+        final colors = Theme.of(context).colorScheme;
+        if (heroStyle) {
+          return IconButton(
+            tooltip: 'Quick create',
+            style: IconButton.styleFrom(
+              backgroundColor: colors.onPrimary.withValues(alpha: .14),
+              foregroundColor: colors.onPrimary,
+            ),
+            icon: const Icon(Icons.add_rounded),
+            onPressed: () => GlobalQuickCreateSheet.show(context, session),
+          );
+        }
+        return IconButton(
+          tooltip: 'Quick create',
+          icon: const Icon(Icons.bolt_outlined),
+          onPressed: () => GlobalQuickCreateSheet.show(context, session),
+        );
+      },
     );
   }
 }
 
-class GlobalQuickCreateSheet extends StatelessWidget {
+class GlobalQuickCreateSheet extends StatefulWidget {
   const GlobalQuickCreateSheet({required this.session, super.key});
 
   final Session session;
@@ -386,6 +398,33 @@ class GlobalQuickCreateSheet extends StatelessWidget {
         final host = AppExtensionRegistry.instance.hostActions;
         if (host != null && session.menu.any((m) => m.name == chosen)) {
           unawaited(host.openForm(targetContext, chosen));
+        } else if (session.menu.any((m) => m.name == chosen)) {
+          final nav =
+              rootNavigatorKey.currentState ??
+              Navigator.of(targetContext, rootNavigator: true);
+          final label = switch (chosen) {
+            'companies' => 'Company',
+            'credit_notes' => 'Credit note',
+            _ => pretty(
+              chosen.endsWith('s')
+                  ? chosen.substring(0, chosen.length - 1)
+                  : chosen,
+            ),
+          };
+          unawaited(
+            nav.push(
+              MaterialPageRoute<Object?>(
+                settings: RouteSettings(name: '/wizard/$chosen/new'),
+                builder: (_) => RecordWizardScreen(
+                  repo: GenericResourceRepository(
+                    CrmRepository(session),
+                    chosen,
+                  ),
+                  resourceLabel: label,
+                ),
+              ),
+            ),
+          );
         } else {
           unawaited(
             GoRouter.of(
@@ -397,67 +436,111 @@ class GlobalQuickCreateSheet extends StatelessWidget {
   }
 
   @override
+  State<GlobalQuickCreateSheet> createState() => _GlobalQuickCreateSheetState();
+}
+
+class _GlobalQuickCreateSheetState extends State<GlobalQuickCreateSheet> {
+  @override
+  void initState() {
+    super.initState();
+    final state = MobileParityState.instance;
+    if (state.nav == null && !state.loadingNav) {
+      unawaited(state.sync(widget.session));
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final items = MobileParityState.instance.quickCreateItems;
-    return AppSheetFrame(
-      title: 'Quick Create',
-      subtitle: 'Global create menu',
-      icon: Icons.bolt_rounded,
-      footer: OutlinedButton(
-        onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Close'),
-      ),
-      child: items.isEmpty
-          ? const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('No quick-create permissions enabled for your role.'),
-            )
-          : GridView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: items.length,
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-                mainAxisSpacing: 8,
-                crossAxisSpacing: 8,
-                childAspectRatio: 2.8,
-              ),
-              itemBuilder: (ctx, i) {
-                final item = items[i];
-                final key = item['key']?.toString() ?? '';
-                return InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () => Navigator.of(ctx).pop(key),
-                  child: Surface(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
-                    child: Row(
-                      spacing: 8,
-                      children: [
-                        Icon(
-                          parityIcon(item['icon']?.toString()),
-                          size: 20,
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
-                        Expanded(
-                          child: Text(
-                            item['label']?.toString() ?? key,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
-                            ),
+    return ListenableBuilder(
+      listenable: MobileParityState.instance,
+      builder: (context, _) {
+        final state = MobileParityState.instance;
+        final items = state.resolvedQuickCreateItems(widget.session);
+        final loading = state.loadingNav && state.nav == null && items.isEmpty;
+        final roles = state.userRoles.isNotEmpty
+            ? state.userRoles
+            : widget.session.staffRoles;
+        final roleSuffix = roles.isNotEmpty ? ' (${roles.join(', ')})' : '';
+        return AppSheetFrame(
+          title: 'Quick Create',
+          subtitle: 'Global create menu',
+          icon: Icons.bolt_rounded,
+          footer: OutlinedButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Close'),
+          ),
+          child: loading
+              ? const SkeletonList(shrinkWrap: true, count: 4)
+              : items.isEmpty
+              ? Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 10,
+                    children: [
+                      Text(
+                        state.navError != null
+                            ? 'Could not load quick-create permissions.'
+                            : 'No quick-create permissions enabled for your role$roleSuffix.',
+                      ),
+                      if (state.navError != null)
+                        OutlinedButton(
+                          onPressed: () => unawaited(
+                            state.sync(widget.session, refresh: true),
                           ),
+                          child: const Text('Retry'),
                         ),
-                      ],
-                    ),
+                    ],
                   ),
-                );
-              },
-            ),
+                )
+              : GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: items.length,
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 2,
+                    mainAxisSpacing: 8,
+                    crossAxisSpacing: 8,
+                    childAspectRatio: 2.8,
+                  ),
+                  itemBuilder: (ctx, i) {
+                    final item = items[i];
+                    final key = item['key']?.toString() ?? '';
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => Navigator.of(ctx).pop(key),
+                      child: Surface(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        child: Row(
+                          spacing: 8,
+                          children: [
+                            Icon(
+                              parityIcon(item['icon']?.toString()),
+                              size: 20,
+                              color: Theme.of(context).colorScheme.primary,
+                            ),
+                            Expanded(
+                              child: Text(
+                                item['label']?.toString() ?? key,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        );
+      },
     );
   }
 }
@@ -537,13 +620,16 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
                 spacing: 8,
                 children: [
                   Expanded(
-                    child: TextField(
-                      decoration: const InputDecoration(
-                        prefixIcon: Icon(Icons.search),
-                        hintText: 'Search modules...',
-                        isDense: true,
-                      ),
-                      onChanged: (v) => setState(() => _query = v),
+                    child: SearchField(
+                      key: const ValueKey('more-modules-search'),
+                      hintText: 'Search modules...',
+                      dense: true,
+                      debounce: Duration.zero,
+                      onChanged: (v) {
+                        if (_query != v) {
+                          setState(() => _query = v);
+                        }
+                      },
                     ),
                   ),
                   IconButton.filledTonal(
@@ -677,6 +763,7 @@ class _ModuleGrid extends StatelessWidget {
           children: [
             for (final item in items)
               SizedBox(
+                key: ValueKey('more-module-${item['key']}'),
                 width: width,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(18),
@@ -841,27 +928,18 @@ class _ParityGlobalSearchScreenState extends State<ParityGlobalSearchScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
-            child: TextField(
+            child: SearchField(
+              key: const ValueKey('global-search-field'),
               controller: _controller,
               autofocus: true,
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search),
-                hintText: 'Search all CRM modules...',
-                suffixIcon: _controller.text.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: 'Clear search',
-                        icon: const Icon(Icons.clear),
-                        onPressed: () {
-                          _controller.clear();
-                          _scheduleSearch('');
-                        },
-                      ),
-              ),
+              hintText: 'Search all CRM modules...',
+              debounce: const Duration(milliseconds: 280),
               onChanged: _scheduleSearch,
+              onCleared: () => _scheduleSearch(''),
               onSubmitted: (_) => _runSearch(),
             ),
           ),
+          if (_loading) const LinearProgressIndicator(minHeight: 2),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -895,9 +973,7 @@ class _ParityGlobalSearchScreenState extends State<ParityGlobalSearchScreen> {
             ),
           ),
           Expanded(
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _error != null
+            child: _error != null
                 ? StatePanel(
                     'Search failed',
                     message: _error,

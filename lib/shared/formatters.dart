@@ -2,6 +2,89 @@ import 'package:intl/intl.dart';
 
 import '../core/session.dart';
 
+/// Maps server PHP date/time format tokens (`Y-m-d`, `H:i`, `h:i A`, etc.)
+/// to Dart `intl` patterns and applies user preferences app-wide.
+class AppDateTimeFormatter {
+  AppDateTimeFormatter._();
+
+  static String dateToken = 'd MMM yyyy';
+  static String timeToken = 'H:i';
+
+  static void configure({String? dateFormat, String? timeFormat}) {
+    if (dateFormat != null && dateFormat.trim().isNotEmpty) {
+      dateToken = dateFormat.trim();
+    }
+    if (timeFormat != null && timeFormat.trim().isNotEmpty) {
+      timeToken = timeFormat.trim();
+    }
+  }
+
+  static String toIntlDatePattern(String phpFormat) => switch (phpFormat) {
+    'd-m-Y' => 'dd-MM-yyyy',
+    'd/m/Y' => 'dd/MM/yyyy',
+    'm-d-Y' => 'MM-dd-yyyy',
+    'm.d.Y' => 'MM.dd.yyyy',
+    'm/d/Y' => 'MM/dd/yyyy',
+    'Y-m-d' => 'yyyy-MM-dd',
+    'd.m.Y' => 'dd.MM.yyyy',
+    'F j, Y' => 'MMMM d, yyyy',
+    'j F, Y' => 'd MMMM, yyyy',
+    'D, F j, Y' => 'EEE, MMMM d, yyyy',
+    'l, F j, Y' => 'EEEE, MMMM d, yyyy',
+    'M j, Y' => 'MMM d, yyyy',
+    'd MMM yyyy' => 'd MMM yyyy',
+    _ => 'd MMM yyyy',
+  };
+
+  static String toIntlTimePattern(String phpFormat) => switch (phpFormat) {
+    'H:i' => 'HH:mm',
+    'h:i A' || 'g:i A' => 'h:mm a',
+    'h:i a' || 'g:i a' => 'h:mm a',
+    _ => 'HH:mm',
+  };
+
+  static String formatDate(DateTime date, {String? formatToken}) {
+    final token = formatToken ?? dateToken;
+    try {
+      return DateFormat(toIntlDatePattern(token)).format(date);
+    } catch (_) {
+      return DateFormat('d MMM yyyy').format(date);
+    }
+  }
+
+  static String formatTime(DateTime date, {String? formatToken}) {
+    final token = formatToken ?? timeToken;
+    try {
+      final formatted = DateFormat(toIntlTimePattern(token)).format(date);
+      if (token == 'h:i a' || token == 'g:i a') {
+        return formatted.toLowerCase();
+      }
+      return formatted;
+    } catch (_) {
+      return DateFormat('HH:mm').format(date);
+    }
+  }
+
+  static String formatDateTime(
+    DateTime date, {
+    String? dateFormatToken,
+    String? timeFormatToken,
+  }) =>
+      '${formatDate(date, formatToken: dateFormatToken)} ${formatTime(date, formatToken: timeFormatToken)}';
+
+  static String dateOptionLabel(String token, {DateTime? sample}) {
+    final ref = sample ?? DateTime(2026, 12, 7, 14, 30);
+    return '${formatDate(ref, formatToken: token)} ($token)';
+  }
+
+  static String timeOptionLabel(String token, {DateTime? sample}) {
+    final ref = sample ?? DateTime(2026, 12, 7, 14, 30);
+    final is12h = token.contains('h') || token.contains('g');
+    final prefix = is12h ? '12-hour' : '24-hour';
+    return '$prefix · ${formatTime(ref, formatToken: token)}';
+  }
+}
+
 /// Resolves document numbers using server-provided formatted strings first
 /// (e.g. `INV-DRAFT`, `INV-00001`, `EST-00012`, `CN-00004`), avoiding bare DB IDs.
 class DocumentNumberFormatter {

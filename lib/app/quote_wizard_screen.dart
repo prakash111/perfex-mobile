@@ -1135,11 +1135,26 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                 child: IndexedStack(
                   index: _step,
                   children: [
-                    _buildStep1Customer(context),
-                    _buildStep2Details(context),
-                    _buildStep3Items(context),
-                    _buildStep4ContentTerms(context),
-                    _buildStep5Review(context),
+                    ExcludeFocus(
+                      excluding: _step != 0,
+                      child: _buildStep1Customer(context),
+                    ),
+                    ExcludeFocus(
+                      excluding: _step != 1,
+                      child: _buildStep2Details(context),
+                    ),
+                    ExcludeFocus(
+                      excluding: _step != 2,
+                      child: _buildStep3Items(context),
+                    ),
+                    ExcludeFocus(
+                      excluding: _step != 3,
+                      child: _buildStep4ContentTerms(context),
+                    ),
+                    ExcludeFocus(
+                      excluding: _step != 4,
+                      child: _buildStep5Review(context),
+                    ),
                   ],
                 ),
               ),
@@ -1148,12 +1163,13 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
   }
 
   Widget _buildBottomBar(BuildContext context) {
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return Container(
       padding: EdgeInsets.fromLTRB(
         16,
         10,
         16,
-        12 + MediaQuery.viewPaddingOf(context).bottom,
+        keyboardOpen ? 10 : 12 + MediaQuery.viewPaddingOf(context).bottom,
       ),
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,

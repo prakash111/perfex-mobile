@@ -17,15 +17,20 @@ import 'draft_recovery.dart';
 import 'navigation.dart';
 
 bool visible(Json field, Map values) {
-  final rules = field['visible_when'] as Map? ?? {};
+  final rules = field['visible_when'];
+  if (rules is! Map) return true;
   return rules.entries.every(
-    (e) => (e.value as List).any(
-      (x) => x.toString() == optionValue(values[e.key])?.toString(),
-    ),
+    (e) =>
+        e.value is List &&
+        (e.value as List).any(
+          (x) => x.toString() == optionValue(values[e.key])?.toString(),
+        ),
   );
 }
 
-List<Json> childrenOf(Json f) => (f['properties'] as List? ?? []).cast<Json>();
+List<Json> childrenOf(Json f) => (f['properties'] is List)
+    ? (f['properties'] as List).whereType<Map>().map(Json.from).toList()
+    : const [];
 
 Json jsonObjectValue(Object? value) {
   if (value is Map) return Json.from(value);
@@ -457,8 +462,15 @@ dynamic inputValue(Json f, dynamic v, {String parentAttr = ''}) {
     return paymentMethodIds(v);
   }
   if (f['type'] == 'object' && v is Map && childrenOf(f).isNotEmpty) {
+    final children = childrenOf(f);
+    final isMorphRef =
+        children.any((c) => c['attribute'] == 'type') &&
+        children.any((c) => c['attribute'] == 'id');
+    if (isMorphRef && (v['id'] == null || v['id'].toString().trim().isEmpty)) {
+      return null;
+    }
     return schemaValues(
-      childrenOf(f),
+      children,
       v,
       parentAttr: f['attribute']?.toString() ?? '',
     );
@@ -504,6 +516,114 @@ Json schemaValues(List<Json> fields, Map values, {String parentAttr = ''}) => {
       ),
 };
 
+/// Root-navigator wizard route that opens immediately without an intermediate
+/// bottom sheet, rendering field-level skeletons only if the schema is not yet cached.
+class RecordWizardScreen extends StatefulWidget {
+  const RecordWizardScreen({
+    required this.repo,
+    required this.resourceLabel,
+    this.row,
+    this.prefill = const {},
+    this.initialStep = 0,
+    this.resumeDraft = false,
+    this.draftKeyOverride,
+    this.timeout = const Duration(seconds: 8),
+    super.key,
+  });
+
+  final GenericResourceRepository repo;
+  final String resourceLabel;
+  final Json? row;
+  final Json prefill;
+  final int initialStep;
+  final bool resumeDraft;
+  final String? draftKeyOverride;
+  final Duration timeout;
+
+  @override
+  State<RecordWizardScreen> createState() => _RecordWizardScreenState();
+}
+
+class _RecordWizardScreenState extends State<RecordWizardScreen> {
+  List<Json>? _fields;
+  Object? _error;
+  bool _loading = true;
+  VoidCallback? _releaseBottomNav;
+
+  @override
+  void initState() {
+    super.initState();
+    _releaseBottomNav = bottomNavVisibility.acquire();
+    unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    _releaseBottomNav?.call();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final loaded = await widget.repo
+          .fields(widget.row != null)
+          .timeout(widget.timeout);
+      if (!mounted) return;
+      setState(() {
+        _fields = loaded;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e;
+        _loading = false;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_fields != null) {
+      return RecordForm(
+        widget.repo,
+        _fields!,
+        widget.row,
+        resourceLabel: widget.resourceLabel,
+        prefill: widget.prefill,
+        initialStep: widget.initialStep,
+        resumeDraft: widget.resumeDraft,
+        draftKeyOverride: widget.draftKeyOverride,
+      );
+    }
+    final creating = widget.row == null;
+    return Scaffold(
+      resizeToAvoidBottomInset: true,
+      appBar: AppBar(
+        leading: BackButton(onPressed: () => Navigator.of(context).pop(false)),
+        title: Text('${creating ? 'New' : 'Edit'} ${widget.resourceLabel}'),
+      ),
+      body: SafeArea(
+        top: false,
+        child: _loading
+            ? const Padding(padding: EdgeInsets.all(16), child: SkeletonList())
+            : StatePanel(
+                'Couldn’t load form',
+                message: _error is TimeoutException
+                    ? 'Loading timed out after ${widget.timeout.inSeconds} seconds.'
+                    : errorText(_error!),
+                icon: Icons.warning_amber_outlined,
+                action: _load,
+              ),
+      ),
+    );
+  }
+}
+
 class RecordForm extends StatefulWidget {
   const RecordForm(
     this.repo,
@@ -513,11 +633,15 @@ class RecordForm extends StatefulWidget {
     this.prefill = const {},
     this.embedded = false,
     this.initialStep = 0,
+    this.resumeDraft = false,
+    this.draftKeyOverride,
     super.key,
   });
   final String? resourceLabel;
   final bool embedded;
   final int initialStep;
+  final bool resumeDraft;
+  final String? draftKeyOverride;
   final Json prefill;
   final GenericResourceRepository repo;
   final List<Json> fields;
@@ -527,6 +651,8 @@ class RecordForm extends StatefulWidget {
 }
 
 class _FormState extends State<RecordForm> {
+  static const int draftSchemaVersion = 2;
+
   late final original = schemaValues(widget.fields, widget.row ?? {});
   late final Json values = jsonDecode(
     jsonEncode({
@@ -542,6 +668,7 @@ class _FormState extends State<RecordForm> {
   late final cache = session.cache;
   late final epoch = session.epoch;
   String get draftKey =>
+      widget.draftKeyOverride ??
       'draft/${widget.repo.name}/${widget.row?['id'] ?? (widget.prefill.isEmpty ? 'create' : jsonEncode(schemaValues(widget.fields, widget.prefill)))}';
   bool get contact => widget.repo.name == 'contacts';
   bool get drafts => true;
@@ -551,6 +678,7 @@ class _FormState extends State<RecordForm> {
   bool closing = false;
   bool prompting = false;
   bool draftFailed = false;
+  bool corruptDraft = false;
   bool busy = false;
   int revision = 0;
   late int step = widget.initialStep.clamp(0, sections.length - 1);
@@ -599,14 +727,56 @@ class _FormState extends State<RecordForm> {
   void initState() {
     super.initState();
     _releaseBottomNav = bottomNavVisibility.acquire();
+    if (creating) {
+      _applyDefaultFieldValues();
+    }
     if (invoice) {
       normalizeInvoiceValues();
       unawaited(hydrateInitialBillingParty());
     }
-    if (drafts && cache != null) unawaited(restoreDraft());
+    if (drafts && cache != null && (widget.resumeDraft || !creating)) {
+      unawaited(restoreDraft());
+    }
     if (invoice) {
       unawaited(loadInvoiceOptions());
       queueTotals();
+    }
+  }
+
+  void _applyDefaultFieldValues() {
+    final accountCurrency =
+        session.bootstrap['currency']?.toString().trim() ?? '';
+    if (accountCurrency.isNotEmpty) {
+      for (final f in widget.fields) {
+        final attr = f['attribute']?.toString() ?? '';
+        if ((attr == 'currency' || f['format'] == 'currency') &&
+            !widget.prefill.containsKey(attr) &&
+            (values[attr] == null || values[attr].toString().isEmpty)) {
+          values[attr] = accountCurrency;
+        }
+        if (f['type'] == 'object' &&
+            childrenOf(f).isNotEmpty &&
+            !widget.prefill.containsKey(attr)) {
+          for (final child in childrenOf(f)) {
+            final childAttr = child['attribute']?.toString() ?? '';
+            if (childAttr == 'currency' || child['format'] == 'currency') {
+              final rawMap = values[attr];
+              final map = rawMap is Map
+                  ? Json.from(rawMap)
+                  : <String, dynamic>{};
+              if (map[childAttr] == null || map[childAttr].toString().isEmpty) {
+                map[childAttr] = accountCurrency;
+                values[attr] = map;
+              }
+            }
+          }
+        }
+      }
+    }
+    if (widget.repo.name == 'expenses' &&
+        !widget.prefill.containsKey('billing_party') &&
+        !widget.prefill.containsKey('linked_id')) {
+      values.remove('billing_party');
     }
   }
 
@@ -639,20 +809,91 @@ class _FormState extends State<RecordForm> {
     super.dispose();
   }
 
+  Json? _migrateDraft(dynamic raw) {
+    if (raw is! Map) return null;
+    final map = Json.from(raw);
+    if (map['schema_version'] == draftSchemaVersion && map['values'] is Map) {
+      return Json.from(map['values'] as Map);
+    }
+    if (map.containsKey('values') && map['values'] is Map) {
+      return Json.from(map['values'] as Map);
+    }
+    // Legacy v1 unversioned map
+    return map;
+  }
+
+  Json _sanitizeRestoredDraft(Json rawValues) {
+    final fieldsByAttr = <String, Json>{
+      for (final f in widget.fields)
+        if (f['attribute'] != null) f['attribute'].toString(): f,
+    };
+    final sanitized = <String, dynamic>{};
+    for (final entry in rawValues.entries) {
+      final f = fieldsByAttr[entry.key];
+      if (f == null) {
+        sanitized[entry.key] = entry.value;
+        continue;
+      }
+      final v = entry.value;
+      if (v == null) continue;
+      final type = f['type']?.toString();
+      if (type == 'list' && v is! List) continue;
+      if (type == 'object' && childrenOf(f).isNotEmpty && v is! Map) continue;
+      if ((type == 'number' || type == 'integer') &&
+          v is! num &&
+          num.tryParse(v.toString()) == null) {
+        continue;
+      }
+      sanitized[entry.key] = v;
+    }
+    return sanitized;
+  }
+
   Future<void> restoreDraft() async {
     try {
-      final draft = await serialized(session, () => cache!.read(draftKey));
-      if (!mounted || dirty || session.epoch != epoch || draft is! Map) return;
+      final raw = await serialized(session, () => cache!.read(draftKey));
+      if (!mounted || dirty || session.epoch != epoch || raw == null) return;
+      final migrated = _migrateDraft(raw);
+      if (migrated == null) {
+        setState(() => corruptDraft = true);
+        return;
+      }
+      final restored = _sanitizeRestoredDraft(migrated);
       setState(() {
-        values.addAll(Json.from(draft));
+        values.addAll(restored);
         if (invoice) normalizeInvoiceValues();
+        corruptDraft = false;
         dirty = true;
         revision++;
       });
       if (invoice) queueTotals();
     } catch (_) {
-      if (mounted) setState(() => draftFailed = true);
+      if (mounted) setState(() => corruptDraft = true);
     }
+  }
+
+  Future<void> _discardCorruptDraftAndReset() async {
+    await writeDraft(clear: true);
+    if (!mounted) return;
+    setState(() {
+      corruptDraft = false;
+      dirty = false;
+      values
+        ..clear()
+        ..addAll(
+          jsonDecode(
+                jsonEncode({
+                  if (creating && contact && session.bootstrap['staff'] != null)
+                    'user_id': session.bootstrap['staff'],
+                  ...?widget.row,
+                  ...widget.prefill,
+                }),
+              )
+              as Json,
+        );
+      if (creating) _applyDefaultFieldValues();
+      revision++;
+    });
   }
 
   String? _draftTitle() {
@@ -674,7 +915,14 @@ class _FormState extends State<RecordForm> {
     autosave?.cancel();
     if (cache == null || session.epoch != epoch) return false;
     try {
-      final snapshot = clear ? null : jsonDecode(jsonEncode(values));
+      final snapshot = clear
+          ? null
+          : {
+              'schema_version': draftSchemaVersion,
+              'resource': widget.repo.name,
+              'values': jsonDecode(jsonEncode(values)),
+              'updated_at': DateTime.now().toIso8601String(),
+            };
       await serialized(session, () async {
         if (session.epoch != epoch) throw StateError('Session changed');
         await cache!.put(draftKey, snapshot);
@@ -1617,16 +1865,28 @@ class _FormState extends State<RecordForm> {
             : null,
       );
     } else if (f['type'] == 'object' && childrenOf(f).isNotEmpty) {
-      final map = Map<String, dynamic>.from(value as Map? ?? {});
+      final children = childrenOf(f);
+      final map = value is Map
+          ? Map<String, dynamic>.from(value)
+          : <String, dynamic>{};
+      final hidesDuplicateHeading =
+          children.isNotEmpty &&
+          ((children.length == 2 &&
+                  children.any(
+                    (c) =>
+                        c['format'] == 'currency' ||
+                        c['attribute'] == 'currency',
+                  )) ||
+              (children.first['label']?.toString() == title));
       result = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title),
-          ...group(childrenOf(f), map, () => change(map), path),
+          if (!hidesDuplicateHeading) Text(title),
+          ...group(children, map, () => change(map), path),
         ],
       );
     } else if (f['type'] == 'list') {
-      final items = List<dynamic>.of(value as List? ?? []),
+      final items = value is List ? List<dynamic>.of(value) : <dynamic>[],
           min = f['min_items'] ?? 0,
           max = f['max_items'];
       result = FormField<int>(
@@ -1758,20 +2018,36 @@ class _FormState extends State<RecordForm> {
           onChanged: change,
         );
       } else {
+        final currencyCode =
+            (optionValue(siblings['currency']) ??
+                    optionValue(values['currency']) ??
+                    session.bootstrap['currency'] ??
+                    'USD')
+                .toString();
+        String? moneyPrefix() {
+          if (!numeric ||
+              (format != 'money' &&
+                  ![
+                    'amount',
+                    'value',
+                    'unit_price',
+                  ].contains(f['attribute']))) {
+            return null;
+          }
+          if (currencyCode.toUpperCase() == 'INR') return '₹ ';
+          try {
+            return '${NumberFormat.simpleCurrency(name: currencyCode).currencySymbol} ';
+          } catch (_) {
+            return currencyCode.isEmpty ? null : '$currencyCode ';
+          }
+        }
+
         result = TextFormField(
           initialValue: value is Map ? jsonEncode(value) : value?.toString(),
+          scrollPadding: const EdgeInsets.only(bottom: 108),
           decoration: decoration.copyWith(
             suffixIcon: suffixIcon,
-            prefixText:
-                numeric &&
-                    (format == 'money' ||
-                        [
-                          'amount',
-                          'value',
-                          'unit_price',
-                        ].contains(f['attribute']))
-                ? '${NumberFormat.simpleCurrency(name: (optionValue(values['currency']) ?? session.bootstrap['currency'] ?? 'USD').toString()).currencySymbol} '
-                : null,
+            prefixText: moneyPrefix(),
           ),
           maxLines: type == 'text' ? 3 : 1,
           textInputAction: type == 'text'
@@ -1829,12 +2105,32 @@ class _FormState extends State<RecordForm> {
         );
       }
     }
+    final anchorKey = fieldAnchors.putIfAbsent(path, GlobalKey.new);
     return Padding(
-      key: fieldAnchors.putIfAbsent(path, GlobalKey.new),
+      key: anchorKey,
       padding: const EdgeInsets.symmetric(vertical: 6),
-      child: KeyedSubtree(
-        key: ValueKey('$path/$parent/$revision'),
-        child: result,
+      child: Focus(
+        skipTraversal: true,
+        onFocusChange: (hasFocus) {
+          if (!hasFocus) return;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            final ctx = anchorKey.currentContext;
+            if (ctx != null && ctx.mounted) {
+              unawaited(
+                Scrollable.ensureVisible(
+                  ctx,
+                  alignment: 0.22,
+                  duration: const Duration(milliseconds: 180),
+                  curve: Curves.easeOutCubic,
+                ),
+              );
+            }
+          });
+        },
+        child: KeyedSubtree(
+          key: ValueKey('$path/$parent/$revision'),
+          child: result,
+        ),
       ),
     );
   }
@@ -2393,14 +2689,19 @@ class _FormState extends State<RecordForm> {
     final currency =
         (optionValue(values['currency']) ?? session.bootstrap['currency'])
             ?.toString();
-    return currency == null
-        ? NumberFormat.decimalPattern()
-        : NumberFormat.simpleCurrency(
-            name: currency,
-            locale: currency == 'INR'
-                ? 'en_IN'
-                : session.bootstrap['locale']?.toString(),
-          );
+    if (currency == null || currency.trim().isEmpty) {
+      return NumberFormat.decimalPattern();
+    }
+    try {
+      return NumberFormat.simpleCurrency(
+        name: currency,
+        locale: currency == 'INR'
+            ? 'en_IN'
+            : session.bootstrap['locale']?.toString(),
+      );
+    } catch (_) {
+      return NumberFormat.decimalPattern();
+    }
   }
 
   List<Json> paymentMethodOptions(List<dynamic> schemaChoices) {
@@ -2978,7 +3279,8 @@ class _FormState extends State<RecordForm> {
     final preview = confirmedTotals;
     final shownWithheld =
         preview?['withholding_total'] as num? ?? localTotals.withholdingTotal;
-    final serverBreakdown = preview?['tax_breakdown'] as Map?;
+    final rawBreakdown = preview?['tax_breakdown'];
+    final serverBreakdown = rawBreakdown is Map ? rawBreakdown : null;
     return Column(
       spacing: 4,
       children: [
@@ -3072,151 +3374,219 @@ class _FormState extends State<RecordForm> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) => PopScope<Object?>(
-    canPop: closing,
-    onPopInvokedWithResult: (didPop, _) {
-      if (!didPop) unawaited(leave());
-    },
-    child: Scaffold(
-      resizeToAvoidBottomInset: true,
-      appBar: AppBar(
-        automaticallyImplyLeading: !widget.embedded,
-        leading: BackButton(
-          onPressed: busy
-              ? null
-              : () => step > 0 ? showStep(step - 1) : unawaited(leave()),
-        ),
-        title: Text(
-          '${creating ? 'New' : 'Edit'} ${widget.resourceLabel ?? 'record'}',
-        ),
-      ),
-      body: FloatingSnackBarClearance(
-        bottomMargin: step + 1 == sections.length ? 96 : 86,
-        child: SafeArea(
-          top: false,
-          child: FormWizard(
-            steps: sections.map((section) => section.$1).toList(),
-            index: step,
-            onBack: busy || step == 0 ? null : () => showStep(step - 1),
-            onNext: step + 1 == sections.length ? null : nextStep,
-            actions: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-              child: Surface(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 8,
-                  children: [
-                    if (invoice && step == 2) invoiceTotal(context),
-                    if (draftFailed)
-                      Text(
-                        'Couldn’t save the draft on this device.',
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                    Row(
-                      spacing: 8,
-                      children: [
-                        OutlinedButton(
-                          onPressed: busy
-                              ? null
-                              : step > 0
-                              ? () => showStep(step - 1)
-                              : () => unawaited(leave()),
-                          child: Text(step > 0 ? 'Back' : 'Cancel'),
-                        ),
-                        Expanded(
-                          child: GradientButton(
-                            step + 1 < sections.length ? 'Next' : 'Save',
-                            () {
-                              if (step + 1 == sections.length) {
-                                unawaited(save());
-                              } else {
-                                nextStep();
-                              }
-                            },
-                            busy: busy,
-                          ),
-                        ),
-                        if (step + 1 == sections.length)
-                          PopupMenuButton<String>(
-                            tooltip: 'More save options',
-                            enabled: !busy,
-                            icon: const Icon(Icons.more_vert),
-                            onSelected: (choice) {
-                              if (choice == 'draft') {
-                                unawaited(
-                                  writeDraft().then((saved) {
-                                    if (context.mounted) {
-                                      _toast(
-                                        saved
-                                            ? 'Draft saved on this device.'
-                                            : 'Draft storage is unavailable.',
-                                      );
-                                    }
-                                  }),
+  Widget _buildWizardBody(BuildContext context) {
+    final wizard = FormWizard(
+      embedded: widget.embedded,
+      steps: sections.map((section) => section.$1).toList(),
+      index: step,
+      onBack: busy || step == 0 ? null : () => showStep(step - 1),
+      onNext: step + 1 == sections.length ? null : nextStep,
+      actions: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+        child: Surface(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [
+              if (invoice && step == 2) invoiceTotal(context),
+              if (draftFailed)
+                Text(
+                  'Couldn’t save the draft on this device.',
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              Row(
+                spacing: 8,
+                children: [
+                  OutlinedButton(
+                    onPressed: busy
+                        ? null
+                        : step > 0
+                        ? () => showStep(step - 1)
+                        : () => unawaited(leave()),
+                    child: Text(step > 0 ? 'Back' : 'Cancel'),
+                  ),
+                  Expanded(
+                    child: GradientButton(
+                      step + 1 < sections.length ? 'Next' : 'Save',
+                      () {
+                        if (step + 1 == sections.length) {
+                          unawaited(save());
+                        } else {
+                          nextStep();
+                        }
+                      },
+                      busy: busy,
+                    ),
+                  ),
+                  if (step + 1 == sections.length)
+                    PopupMenuButton<String>(
+                      tooltip: 'More save options',
+                      enabled: !busy,
+                      icon: const Icon(Icons.more_vert),
+                      onSelected: (choice) {
+                        if (choice == 'draft') {
+                          unawaited(
+                            writeDraft().then((saved) {
+                              if (context.mounted) {
+                                _toast(
+                                  saved
+                                      ? 'Draft saved on this device.'
+                                      : 'Draft storage is unavailable.',
                                 );
-                              } else if (choice == 'send') {
-                                unawaited(save(send: true));
                               }
-                            },
-                            itemBuilder: (_) => [
-                              if (sections.length > 1)
-                                const PopupMenuItem(
-                                  value: 'draft',
-                                  child: ListTile(
-                                    dense: true,
-                                    leading: Icon(Icons.save_outlined),
-                                    title: Text('Save as draft (device)'),
-                                  ),
-                                ),
-                              if (invoice && session.feature('invoice_actions'))
-                                const PopupMenuItem(
-                                  value: 'send',
-                                  child: ListTile(
-                                    dense: true,
-                                    leading: Icon(Icons.send_outlined),
-                                    title: Text('Save and send'),
-                                  ),
-                                ),
-                            ],
+                            }),
+                          );
+                        } else if (choice == 'send') {
+                          unawaited(save(send: true));
+                        }
+                      },
+                      itemBuilder: (_) => [
+                        if (sections.length > 1)
+                          const PopupMenuItem(
+                            value: 'draft',
+                            child: ListTile(
+                              dense: true,
+                              leading: Icon(Icons.save_outlined),
+                              title: Text('Save as draft (device)'),
+                            ),
+                          ),
+                        if (invoice && session.feature('invoice_actions'))
+                          const PopupMenuItem(
+                            value: 'send',
+                            child: ListTile(
+                              dense: true,
+                              leading: Icon(Icons.send_outlined),
+                              title: Text('Save and send'),
+                            ),
                           ),
                       ],
                     ),
-                  ],
-                ),
-              ),
-            ),
-            child: SingleChildScrollView(
-              controller: scroll,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 108),
-              child: Column(
-                children: [
-                  for (final (index, section) in sections.indexed)
-                    Offstage(
-                      offstage: index != step,
-                      child: ExcludeFocus(
-                        excluding: index != step || busy,
-                        child: AbsorbPointer(
-                          absorbing: busy,
-                          child: Form(
-                            key: forms[index],
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              spacing: 4,
-                              children: formLayout(section.$2, index),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
                 ],
               ),
-            ),
+            ],
           ),
         ),
       ),
-    ),
-  );
+      child: SingleChildScrollView(
+        controller: scroll,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (corruptDraft)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Surface(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 8,
+                    children: [
+                      const Text(
+                        'This draft couldn’t be restored',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const Text(
+                        'Saved draft data was outdated or incomplete. You can start fresh or discard it.',
+                      ),
+                      Row(
+                        spacing: 8,
+                        children: [
+                          OutlinedButton(
+                            onPressed: () =>
+                                unawaited(_discardCorruptDraftAndReset()),
+                            child: const Text('Start fresh'),
+                          ),
+                          TextButton(
+                            onPressed: () =>
+                                unawaited(_discardCorruptDraftAndReset()),
+                            child: const Text('Discard'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            for (final (index, section) in sections.indexed)
+              Offstage(
+                offstage: index != step,
+                child: ExcludeFocus(
+                  excluding: index != step || busy,
+                  child: AbsorbPointer(
+                    absorbing: busy,
+                    child: Form(
+                      key: forms[index],
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 4,
+                        children: formLayout(section.$2, index),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+    return widget.embedded ? wizard : SafeArea(top: false, child: wizard);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final titleText =
+        '${creating ? 'New' : 'Edit'} ${widget.resourceLabel ?? 'record'}';
+    return PopScope<Object?>(
+      canPop: closing,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(leave());
+      },
+      child: widget.embedded
+          ? Material(
+              type: MaterialType.transparency,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            titleText,
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Close',
+                          icon: const Icon(Icons.close),
+                          onPressed: busy ? null : () => unawaited(leave()),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  Flexible(child: _buildWizardBody(context)),
+                ],
+              ),
+            )
+          : Scaffold(
+              resizeToAvoidBottomInset: true,
+              appBar: AppBar(
+                automaticallyImplyLeading: false,
+                leading: BackButton(
+                  onPressed: busy
+                      ? null
+                      : () =>
+                            step > 0 ? showStep(step - 1) : unawaited(leave()),
+                ),
+                title: Text(titleText),
+              ),
+              body: _buildWizardBody(context),
+            ),
+    );
+  }
 }

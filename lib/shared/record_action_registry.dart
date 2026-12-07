@@ -352,6 +352,8 @@ class RecordActionRegistry {
     required void Function(String actionKey) onWorkflow,
     VoidCallback? onViewPdf,
     VoidCallback? onStatement,
+    VoidCallback? onChangeTaskStatus,
+    bool? isFollowingTask,
   }) {
     final status = _statusKey(row, null);
     final items = <RecordActionDef>[];
@@ -549,8 +551,18 @@ class RecordActionRegistry {
       case 'tasks':
         final done =
             row['completed_at'] != null ||
+            (row['status'] is Map && row['status']['is_closed'] == true) ||
             ['done', 'completed', 'complete', 'closed'].contains(status);
+        final following = isFollowingTask ?? (row['is_following'] == true);
         items.addAll([
+          if (onChangeTaskStatus != null)
+            RecordActionDef(
+              id: 'change-status',
+              label: 'Change status',
+              icon: Icons.swap_horiz_rounded,
+              placement: RecordActionPlacement.overflowMenu,
+              onTap: onChangeTaskStatus,
+            ),
           if (!done)
             RecordActionDef(
               id: 'complete',
@@ -576,8 +588,10 @@ class RecordActionRegistry {
           ),
           RecordActionDef(
             id: 'toggle-follow',
-            label: 'Toggle follow',
-            icon: Icons.notifications_active_outlined,
+            label: following ? 'Unfollow' : 'Follow',
+            icon: following
+                ? Icons.notifications_off_outlined
+                : Icons.notifications_active_outlined,
             placement: RecordActionPlacement.overflowMenu,
             onTap: () => onWorkflow('toggle_follow'),
           ),

@@ -101,13 +101,10 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
     children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
-        child: TextField(
+        child: SearchField(
           controller: searchText,
-          decoration: const InputDecoration(
-            hintText: 'Search CRM records…',
-            prefixIcon: Icon(Icons.search),
-          ),
-          textInputAction: TextInputAction.search,
+          hintText: 'Search CRM records…',
+          onChanged: (_) {},
           onSubmitted: searchFor,
         ),
       ),
@@ -824,12 +821,14 @@ class TaskTimer extends StatefulWidget {
     required this.id,
     this.title,
     this.clock = DateTime.now,
+    this.onChanged,
     super.key,
   });
   final String? title;
   final DateTime Function() clock;
   final Session session;
   final String id;
+  final VoidCallback? onChanged;
 
   @override
   State<TaskTimer> createState() => _TaskTimerState();
@@ -853,8 +852,13 @@ class _TaskTimerState extends State<TaskTimer> {
       final response = await widget.session.call(path, method: 'POST') as Json;
       if (!mounted) return;
       widget.session.trackTask(
-        start ? {...response, 'title': widget.title} : null,
+        start
+            ? {...response, 'title': response['task_name'] ?? widget.title}
+            : null,
       );
+      widget.session.invalidateReports();
+      widget.session.invalidateResources('tasks');
+      widget.onChanged?.call();
       toast(context, start ? 'Timer started' : 'Timer stopped');
     } catch (error) {
       if (mounted) toast(context, errorText(error));
@@ -930,7 +934,9 @@ class _TaskTimerState extends State<TaskTimer> {
           IconButton(
             tooltip: 'Stop timer',
             color: Colors.white,
-            onPressed: busy ? null : () => updateTimer(false),
+            onPressed: busy || current == null
+                ? null
+                : () => updateTimer(false),
             icon: const Icon(Icons.stop_rounded),
           ),
         ],

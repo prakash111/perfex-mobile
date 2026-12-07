@@ -132,6 +132,10 @@ class _SchemaModuleScreenState extends State<SchemaModuleScreen> {
         Navigator.of(context, rootNavigator: true);
     final saved = await nav.push<bool>(
       MaterialPageRoute<bool>(
+        settings: RouteSettings(
+          name:
+              '/wizard/${widget.moduleKey}/${existing == null ? 'new' : 'edit'}',
+        ),
         builder: (_) => SchemaRecordFormWizard(
           session: widget.session,
           moduleKey: widget.moduleKey,
@@ -220,12 +224,15 @@ class _SchemaModuleScreenState extends State<SchemaModuleScreen> {
           if (_schema?['list']?['searchable'] == true)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-              child: TextField(
-                decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.search),
-                  hintText: 'Search $title...',
-                  isDense: true,
-                ),
+              child: SearchField(
+                key: ValueKey('schema-search-${widget.moduleKey}'),
+                hintText: 'Search $title...',
+                dense: true,
+                onChanged: (v) {
+                  if (_search == v) return;
+                  _search = v;
+                  unawaited(_load());
+                },
                 onSubmitted: (v) {
                   _search = v;
                   unawaited(_load());
@@ -727,7 +734,7 @@ class _SchemaRecordFormWizardState extends State<SchemaRecordFormWizard> {
             time: type == 'datetime',
             value: current.isEmpty ? null : current,
           );
-          if (picked != null) {
+          if (picked != null && mounted) {
             setState(() => _values[attr] = picked);
           }
         },
@@ -739,8 +746,14 @@ class _SchemaRecordFormWizardState extends State<SchemaRecordFormWizard> {
         for (final opt in (f['options'] as List))
           if (opt is Map) Map<String, dynamic>.from(opt),
       ];
+      final currentVal = _values[attr]?.toString();
+      final matchedOpt = options
+          .where((opt) => (opt['value'] ?? opt['id'])?.toString() == currentVal)
+          .firstOrNull;
       return DropdownButtonFormField<Object?>(
-        initialValue: _values[attr],
+        initialValue: matchedOpt != null
+            ? (matchedOpt['value'] ?? matchedOpt['id'])
+            : null,
         decoration: InputDecoration(labelText: displayLabel),
         items: [
           for (final opt in options)
@@ -777,7 +790,7 @@ class _SchemaRecordFormWizardState extends State<SchemaRecordFormWizard> {
             load: (q) =>
                 searchRecords(CrmRepository(widget.session), targetResource, q),
           );
-          if (picked != null) {
+          if (picked != null && mounted) {
             setState(() {
               _values[attr] = picked['id'];
               _values['${attr}_label'] =
@@ -790,11 +803,15 @@ class _SchemaRecordFormWizardState extends State<SchemaRecordFormWizard> {
 
     return TextFormField(
       initialValue: _values[attr]?.toString() ?? '',
+      scrollPadding: const EdgeInsets.only(bottom: 108),
       keyboardType:
           (type == 'numeric' || type == 'integer' || type == 'decimal')
           ? const TextInputType.numberWithOptions(decimal: true)
           : TextInputType.text,
       maxLines: type == 'textarea' ? 4 : 1,
+      textInputAction: type == 'textarea'
+          ? TextInputAction.newline
+          : TextInputAction.next,
       decoration: InputDecoration(labelText: displayLabel),
       onChanged: (v) {
         if (type == 'integer') {

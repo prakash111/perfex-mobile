@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../core/extension_registry.dart';
 import '../core/session.dart';
+import '../extensions/mobile_parity/mobile_parity_client.dart';
 import '../shared/surfaces.dart';
 import '../shared/motion.dart';
 import '../data/repository.dart';
@@ -41,7 +42,7 @@ class DashboardWorkspace extends StatefulWidget {
   final VoidCallback onSearch, onNotifications;
   final Map<String, VoidCallback> actions;
   final VoidCallback? onAddDeal, onTimer;
-  final ValueChanged<String>? onResumeDraft;
+  final void Function(String resource, String draftKey)? onResumeDraft;
 
   @override
   State<DashboardWorkspace> createState() => _DashboardWorkspaceState();
@@ -138,71 +139,75 @@ class _DashboardWorkspaceState extends State<DashboardWorkspace> {
   @override
   Widget build(BuildContext context) {
     final session = widget.api.session;
-    return DashboardContent(
-      data: data['revenue'] ?? const {},
-      agenda: data['agenda'],
-      insights: data['insights'],
-      pending: pending,
-      errors: errors,
-      onRetry: (section) => unawaited(load(section)),
-      onReport: widget.onReport,
-      onTask: (id) => widget.onRecord('tasks', id),
-      onRecord: widget.onRecord,
-      onSearch: widget.onSearch,
-      onNotifications: widget.onNotifications,
-      onTimer: widget.onTimer,
-      staff:
-          (session.bootstrap['staff'] as Map?)?['name']?.toString() ??
-          session.name,
-      locale: session.bootstrap['locale']?.toString(),
-      avatar: (session.bootstrap['staff'] as Map?)?['avatar_url']?.toString(),
-      hour: widget.clock().hour,
-      period: period,
-      onPeriod: (next) {
-        if (period == next) return;
-        setState(() => period = next);
-        unawaited(load('revenue'));
-      },
-      updated: updated,
-      onRefresh: refresh,
-      actions: widget.actions,
-      onAddDeal: widget.onAddDeal,
-      extraActions: [
-        for (final ext in AppExtensionRegistry.instance.quickActions(session))
-          (ext.label, ext.icon, () => ext.onTap(context, session)),
-      ],
-      topSlots: [
-        if (_activeDraft != null && widget.onResumeDraft != null)
-          _ResumeDraftBanner(
-            draft: _activeDraft!,
-            onResume: () {
-              final res = _activeDraft!['resource']?.toString() ?? '';
-              if (res.isNotEmpty) widget.onResumeDraft!(res);
-            },
-            onDiscard: () {
-              final key = _activeDraft!['draft_key']?.toString() ?? '';
-              if (key.isNotEmpty) {
-                unawaited(
-                  ActiveDraftStore.discard(widget.api.session.cache, key),
-                );
-              }
-            },
+    return ListenableBuilder(
+      listenable: MobileParityState.instance,
+      builder: (context, _) => DashboardContent(
+        data: data['revenue'] ?? const {},
+        agenda: data['agenda'],
+        insights: data['insights'],
+        pending: pending,
+        errors: errors,
+        onRetry: (section) => unawaited(load(section)),
+        onReport: widget.onReport,
+        onTask: (id) => widget.onRecord('tasks', id),
+        onRecord: widget.onRecord,
+        onSearch: widget.onSearch,
+        onNotifications: widget.onNotifications,
+        onTimer: widget.onTimer,
+        staff:
+            (session.bootstrap['staff'] as Map?)?['name']?.toString() ??
+            session.name,
+        locale: session.bootstrap['locale']?.toString(),
+        avatar: (session.bootstrap['staff'] as Map?)?['avatar_url']?.toString(),
+        hour: widget.clock().hour,
+        period: period,
+        onPeriod: (next) {
+          if (period == next) return;
+          setState(() => period = next);
+          unawaited(load('revenue'));
+        },
+        updated: updated,
+        onRefresh: refresh,
+        actions: widget.actions,
+        onAddDeal: widget.onAddDeal,
+        extraActions: [
+          for (final ext in AppExtensionRegistry.instance.quickActions(session))
+            (ext.label, ext.icon, () => ext.onTap(context, session)),
+        ],
+        topSlots: [
+          if (_activeDraft != null && widget.onResumeDraft != null)
+            _ResumeDraftBanner(
+              draft: _activeDraft!,
+              onResume: () {
+                final res = _activeDraft!['resource']?.toString() ?? '';
+                final key = _activeDraft!['draft_key']?.toString() ?? '';
+                if (res.isNotEmpty) widget.onResumeDraft!(res, key);
+              },
+              onDiscard: () {
+                final key = _activeDraft!['draft_key']?.toString() ?? '';
+                if (key.isNotEmpty) {
+                  unawaited(
+                    ActiveDraftStore.discard(widget.api.session.cache, key),
+                  );
+                }
+              },
+            ),
+          ...AppExtensionRegistry.instance.widgetSlots(
+            'dashboard_top',
+            context,
+            session,
           ),
-        ...AppExtensionRegistry.instance.widgetSlots(
-          'dashboard_top',
+        ],
+        heroActionSlots: AppExtensionRegistry.instance.widgetSlots(
+          'dashboard_header_action',
           context,
           session,
         ),
-      ],
-      heroActionSlots: AppExtensionRegistry.instance.widgetSlots(
-        'dashboard_header_action',
-        context,
-        session,
+        workspaceSwitcherSlot: AppExtensionRegistry.instance
+            .widgetSlots('dashboard_header_title', context, session)
+            .firstOrNull,
+        currency: session.bootstrap['currency']?.toString(),
       ),
-      workspaceSwitcherSlot: AppExtensionRegistry.instance
-          .widgetSlots('dashboard_header_title', context, session)
-          .firstOrNull,
-      currency: session.bootstrap['currency']?.toString(),
     );
   }
 }
@@ -424,7 +429,7 @@ class DashboardContent extends StatelessWidget {
                         children: [
                           for (final (key, label) in [
                             ('billed', 'Total billed'),
-                            ('paid', heroPaidLabel(period)),
+                            ('paid', 'Paid on billed'),
                             ('outstanding', 'Outstanding'),
                             ('overdue', 'Overdue'),
                           ])

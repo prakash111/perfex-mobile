@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/documents_screen.dart';
 import '../../core/extension_registry.dart';
+import '../../data/repository.dart';
 import 'automations_screens.dart';
 import 'billing_items_screen.dart';
 import 'mobile_parity_client.dart';
@@ -50,6 +51,30 @@ void registerMobileParityExtension() {
       onSessionChanged: (session) async {
         await MobileParityState.instance.sync(session, refresh: true);
         AppExtensionRegistry.instance.notifyChanged();
+        final creatable = MobileParityState.instance
+            .resolvedQuickCreateItems(session)
+            .map((e) => e['key']?.toString() ?? '')
+            .where(
+              (k) => const {
+                'leads',
+                'deals',
+                'tasks',
+                'expenses',
+                'invoices',
+                'contacts',
+                'companies',
+                'tickets',
+                'projects',
+              }.contains(k),
+            );
+        if (creatable.isNotEmpty) {
+          unawaited(
+            GenericResourceRepository.prefetchCreateSchemas(
+              CrmRepository(session),
+              creatable,
+            ),
+          );
+        }
       },
       routes: [
         ExtensionRoute(
@@ -173,6 +198,12 @@ void registerMobileParityExtension() {
           id: 'parity-hero-quick-create',
           location: 'dashboard_header_action',
           priority: 10,
+          supports: (session) {
+            final state = MobileParityState.instance;
+            if (!state.isExtensionEnabled(session)) return false;
+            if (state.nav == null) return true;
+            return state.resolvedQuickCreateItems(session).isNotEmpty;
+          },
           builder: (context, session) =>
               GlobalQuickCreateButton(session: session, heroStyle: true),
         ),
@@ -180,6 +211,12 @@ void registerMobileParityExtension() {
           id: 'parity-appbar-quick-create',
           location: 'appbar_action',
           priority: 10,
+          supports: (session) {
+            final state = MobileParityState.instance;
+            if (!state.isExtensionEnabled(session)) return false;
+            if (state.nav == null) return true;
+            return state.resolvedQuickCreateItems(session).isNotEmpty;
+          },
           builder: (context, session) =>
               GlobalQuickCreateButton(session: session),
         ),

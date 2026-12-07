@@ -203,12 +203,15 @@ class _PaymentsListScreenState extends State<PaymentsListScreen> {
               spacing: 8,
               children: [
                 Expanded(
-                  child: TextField(
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.search),
-                      hintText: 'Reference, invoice #, method...',
-                      isDense: true,
-                    ),
+                  child: SearchField(
+                    key: const ValueKey('payments-search'),
+                    hintText: 'Reference, invoice #, method...',
+                    dense: true,
+                    onChanged: (v) {
+                      if (_search == v) return;
+                      _search = v;
+                      unawaited(_load());
+                    },
                     onSubmitted: (v) {
                       _search = v;
                       unawaited(_load());

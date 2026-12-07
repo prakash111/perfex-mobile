@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../app/navigation.dart';
 import '../../core/session.dart';
 import '../../shared/app_scaffold.dart';
 import '../../shared/surfaces.dart';
@@ -91,8 +92,14 @@ class _AutomationsListScreenState extends State<AutomationsListScreen> {
   }
 
   Future<void> _openWizard(Json? existing) async {
-    final saved = await Navigator.of(context).push<bool>(
+    final nav =
+        rootNavigatorKey.currentState ??
+        Navigator.of(context, rootNavigator: true);
+    final saved = await nav.push<bool>(
       MaterialPageRoute<bool>(
+        settings: RouteSettings(
+          name: '/wizard/automations/${existing == null ? 'new' : 'edit'}',
+        ),
         builder: (_) => AutomationWizardScreen(
           session: widget.session,
           options: _options ?? const {},

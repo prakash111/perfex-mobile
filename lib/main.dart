@@ -75,6 +75,8 @@ class _MobileAppState extends ConsumerState<MobileApp> {
     },
   );
 
+  int _lastSyncedEpoch = -1;
+
   Future<void> _syncExtensions() async {
     await registerAppExtensions(session: session);
   }
@@ -87,7 +89,8 @@ class _MobileAppState extends ConsumerState<MobileApp> {
     } else {
       unawaited(push.stop());
     }
-    if (session.stage == Stage.ready) {
+    if (session.stage == Stage.ready && _lastSyncedEpoch != session.epoch) {
+      _lastSyncedEpoch = session.epoch;
       unawaited(_syncExtensions());
     }
   }
@@ -103,6 +106,7 @@ class _MobileAppState extends ConsumerState<MobileApp> {
         state.uri,
         navState,
         wizardActive: appNavigationObserver.hasActiveWizard,
+        startPage: session.startPage,
       );
       appNavigationObserver.logRedirect(
         state.uri,

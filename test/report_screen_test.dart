@@ -714,7 +714,7 @@ void main() {
       expect(find.text('Total billed'), findsOneWidget);
       expect(find.text('₹6,900.00'), findsWidgets);
       expect(
-        find.text('Paid this month · Total billed ₹6,900.00'),
+        find.text('Collected this month · Total billed ₹6,900.00'),
         findsOneWidget,
       );
 

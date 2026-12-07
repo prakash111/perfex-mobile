@@ -475,7 +475,8 @@ void main() {
 
         expect(tester.takeException(), isNull);
         expect(find.text('· Updated just now'), findsOneWidget);
-        expect(find.text('Paid this month'), findsNWidgets(2));
+        expect(find.text('Collected this month'), findsOneWidget);
+        expect(find.text('Paid on billed'), findsOneWidget);
         expect(find.text('Total billed'), findsOneWidget);
         expect(find.text('₹4,200.00'), findsNWidgets(2));
 
@@ -503,7 +504,8 @@ void main() {
         await tester.tap(find.text('Quarter'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 550));
-        expect(find.text('Paid this quarter'), findsNWidgets(2));
+        expect(find.text('Collected this quarter'), findsOneWidget);
+        expect(find.text('Paid on billed'), findsOneWidget);
       },
     );
 
@@ -569,10 +571,10 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.text('No payments yet'), findsOneWidget);
         expect(
-          find.text('Paid this month · Total billed ₹6,900.00'),
+          find.text('Collected this month · Total billed ₹6,900.00'),
           findsOneWidget,
         );
-        expect(find.text('Paid this month'), findsOneWidget);
+        expect(find.text('Paid on billed'), findsOneWidget);
         expect(find.text('No open deals'), findsOneWidget);
         expect(find.text('Add deal'), findsOneWidget);
         expect(find.text('No open tasks'), findsOneWidget);

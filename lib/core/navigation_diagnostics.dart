@@ -3,6 +3,7 @@ import 'dart:developer' as developer;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../shared/quick_create_controller.dart';
@@ -163,6 +164,9 @@ class BrandedErrorFallback extends StatelessWidget {
     final colors = theme.colorScheme;
     final canPopLocal = Navigator.maybeOf(context)?.canPop() ?? false;
     final canPopRoot = navigatorKey?.currentState?.canPop() ?? false;
+    final showDiagnostics = kDebugMode || kProfileMode;
+    final diagnosticText =
+        '${details.exceptionAsString()}\n${details.stack ?? ''}'.trim();
 
     void goBack() {
       final rootNav = navigatorKey?.currentState;
@@ -221,6 +225,40 @@ class BrandedErrorFallback extends StatelessWidget {
                       color: colors.onSurfaceVariant,
                     ),
                   ),
+                  if (showDiagnostics) ...[
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: colors.errorContainer.withValues(alpha: .35),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        details.exceptionAsString(),
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontFamily: 'monospace',
+                          color: colors.onSurface,
+                        ),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () {
+                        unawaited(
+                          Clipboard.setData(
+                            ClipboardData(text: diagnosticText),
+                          ),
+                        );
+                        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+                          const SnackBar(
+                            content: Text('Diagnostics copied to clipboard.'),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.copy_rounded, size: 16),
+                      label: const Text('Copy diagnostics'),
+                    ),
+                  ],
                   if (canPopLocal || canPopRoot)
                     FilledButton(
                       onPressed: goBack,

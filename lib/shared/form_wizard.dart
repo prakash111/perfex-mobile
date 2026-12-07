@@ -8,6 +8,7 @@ class FormWizard extends StatelessWidget {
     required this.onNext,
     required this.child,
     required this.actions,
+    this.embedded = false,
     super.key,
   });
 
@@ -15,12 +16,44 @@ class FormWizard extends StatelessWidget {
   final int index;
   final VoidCallback? onBack, onNext;
   final Widget child, actions;
+  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
     final reduced = MediaQuery.disableAnimationsOf(context);
     final multi = steps.length > 1;
+    final body = GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onHorizontalDragEnd: !multi
+          ? null
+          : (details) {
+              final velocity = details.primaryVelocity ?? 0;
+              final forward = Directionality.of(context) == TextDirection.ltr
+                  ? velocity < -175
+                  : velocity > 175;
+              if (forward) {
+                onNext?.call();
+              } else if (velocity.abs() > 175) {
+                onBack?.call();
+              }
+            },
+      child: TweenAnimationBuilder<double>(
+        key: ValueKey(index),
+        tween: Tween(begin: reduced ? 1 : 0, end: 1),
+        duration: reduced ? Duration.zero : const Duration(milliseconds: 230),
+        curve: Curves.easeOutCubic,
+        builder: (context, value, child) => Opacity(
+          opacity: value,
+          child: Transform.translate(
+            offset: Offset(14 * (1 - value), 0),
+            child: child,
+          ),
+        ),
+        child: child,
+      ),
+    );
     return Column(
+      mainAxisSize: embedded ? MainAxisSize.min : MainAxisSize.max,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (multi)
@@ -47,41 +80,7 @@ class FormWizard extends StatelessWidget {
               ],
             ),
           ),
-        Expanded(
-          child: GestureDetector(
-            behavior: HitTestBehavior.translucent,
-            onHorizontalDragEnd: !multi
-                ? null
-                : (details) {
-                    final velocity = details.primaryVelocity ?? 0;
-                    final forward =
-                        Directionality.of(context) == TextDirection.ltr
-                        ? velocity < -175
-                        : velocity > 175;
-                    if (forward) {
-                      onNext?.call();
-                    } else if (velocity.abs() > 175) {
-                      onBack?.call();
-                    }
-                  },
-            child: TweenAnimationBuilder<double>(
-              key: ValueKey(index),
-              tween: Tween(begin: reduced ? 1 : 0, end: 1),
-              duration: reduced
-                  ? Duration.zero
-                  : const Duration(milliseconds: 230),
-              curve: Curves.easeOutCubic,
-              builder: (context, value, child) => Opacity(
-                opacity: value,
-                child: Transform.translate(
-                  offset: Offset(14 * (1 - value), 0),
-                  child: child,
-                ),
-              ),
-              child: child,
-            ),
-          ),
-        ),
+        if (embedded) Flexible(child: body) else Expanded(child: body),
         actions,
       ],
     );

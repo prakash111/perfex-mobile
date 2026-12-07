@@ -6,6 +6,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 import '../data/cache.dart';
 import '../data/models.dart';
+import '../shared/formatters.dart';
 import 'bootstrap_navigation.dart';
 
 typedef Json = Map<String, dynamic>;
@@ -109,9 +110,63 @@ class Session extends ChangeNotifier {
   bool _inventorySuppressed = false;
   int epoch = 0;
   final ValueNotifier<int> reportRevision = ValueNotifier<int>(0);
+  final ValueNotifier<int> resourceRevision = ValueNotifier<int>(0);
+  String? lastChangedResource;
 
   void invalidateReports() {
     reportRevision.value++;
+  }
+
+  void invalidateResources([String? resource]) {
+    lastChangedResource = resource;
+    resourceRevision.value++;
+  }
+
+  String get dateFormat =>
+      bootstrap['date_format']?.toString().trim().isNotEmpty == true
+      ? bootstrap['date_format'].toString().trim()
+      : AppDateTimeFormatter.dateToken;
+
+  String get timeFormat =>
+      bootstrap['time_format']?.toString().trim().isNotEmpty == true
+      ? bootstrap['time_format'].toString().trim()
+      : AppDateTimeFormatter.timeToken;
+
+  String get startPage =>
+      bootstrap['start_page']?.toString().trim().isNotEmpty == true
+      ? bootstrap['start_page'].toString().trim()
+      : 'dashboard';
+
+  List<String> get staffRoles {
+    final staff = bootstrap['staff'];
+    if (staff is Map && staff['roles'] is List) {
+      return [
+        for (final r in staff['roles'] as List)
+          if (r != null && r.toString().trim().isNotEmpty) r.toString().trim(),
+      ];
+    }
+    return const [];
+  }
+
+  void updateLocaleFormats({
+    String? nextDateFormat,
+    String? nextTimeFormat,
+    String? nextStartPage,
+  }) {
+    if (nextDateFormat != null && nextDateFormat.isNotEmpty) {
+      bootstrap['date_format'] = nextDateFormat;
+    }
+    if (nextTimeFormat != null && nextTimeFormat.isNotEmpty) {
+      bootstrap['time_format'] = nextTimeFormat;
+    }
+    if (nextStartPage != null && nextStartPage.isNotEmpty) {
+      bootstrap['start_page'] = nextStartPage;
+    }
+    AppDateTimeFormatter.configure(
+      dateFormat: bootstrap['date_format']?.toString(),
+      timeFormat: bootstrap['time_format']?.toString(),
+    );
+    notifyListeners();
   }
 
   List<MenuEntry> get menu => (bootstrap['menu'] as List? ?? [])
@@ -350,6 +405,7 @@ class Session extends ChangeNotifier {
     pushPrompt: false,
   ));
   bool _disposed = false;
+  bool get isDisposed => _disposed;
 
   @override
   void notifyListeners() {
@@ -382,6 +438,7 @@ class Session extends ChangeNotifier {
     epoch++;
     navigation.dispose();
     reportRevision.dispose();
+    resourceRevision.dispose();
     dio.close(force: true);
     super.dispose();
   }
@@ -907,7 +964,42 @@ class Session extends ChangeNotifier {
       unawaited(activeCache.put('bootstrap', fresh).catchError((Object _) {}));
     }
     brand = {..._validBrand(bootstrap), ...brand};
+    AppDateTimeFormatter.configure(
+      dateFormat: bootstrap['date_format']?.toString(),
+      timeFormat: bootstrap['time_format']?.toString(),
+    );
+    if (brightness == null && accentOverride == null) {
+      final serverAppearance = bootstrap['appearance'];
+      if (serverAppearance is Map) {
+        final mode = serverAppearance['theme_mode']?.toString();
+        if (mode == 'dark') brightness = Brightness.dark;
+        if (mode == 'light') brightness = Brightness.light;
+        final accent = serverAppearance['accent']?.toString() ?? '';
+        if (accent.isNotEmpty) accentOverride = accent;
+      }
+    }
+    if (feature('task_timers') && !offline && taskTimer == null) {
+      unawaited(hydrateRunningTimer(current));
+    }
     move(Stage.ready);
+  }
+
+  Future<void> hydrateRunningTimer([int? expectedEpoch]) async {
+    final targetEpoch = expectedEpoch ?? epoch;
+    try {
+      final res = await callBackground('mobile/tasks/running-timer');
+      if (targetEpoch != epoch || stage != Stage.ready) return;
+      if (res is Map && res['running'] == true && res['timer'] is Map) {
+        final timer = Map<String, dynamic>.from(res['timer'] as Map);
+        taskTimer = {
+          ...timer,
+          'title': timer['task_name'] ?? timer['title'] ?? 'Task',
+        };
+        notifyListeners();
+      }
+    } catch (_) {
+      // Running timer hydration is best-effort.
+    }
   }
 
   Future<void> retry() async {
@@ -951,6 +1043,7 @@ class Session extends ChangeNotifier {
     final previousCache = cache;
     cache = null;
     _cacheKey = '';
+    AppDateTimeFormatter.configure(dateFormat: 'd MMM yyyy', timeFormat: 'H:i');
     await vault.delete(key: 'session');
     await previousCache?.clear();
   }

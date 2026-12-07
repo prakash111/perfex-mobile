@@ -115,12 +115,16 @@ class AppScaffold extends StatelessWidget {
         ? dockedNavHeight + 16 + MediaQuery.viewPaddingOf(context).bottom
         : 0.0;
 
-    final effectiveBody = navClearance > 0
-        ? Padding(
-            padding: EdgeInsets.only(bottom: navClearance),
-            child: body,
-          )
-        : body;
+    // Keep the Padding wrapper permanently in the tree so opening or closing
+    // the keyboard animates bottom clearance without unmounting `body`.
+    final effectiveBody = AnimatedPadding(
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 140),
+      curve: Curves.easeOutCubic,
+      padding: EdgeInsets.only(bottom: navClearance),
+      child: body,
+    );
 
     final scaffold = Scaffold(
       resizeToAvoidBottomInset: resizeToAvoidBottomInset,
@@ -301,103 +305,118 @@ class AppSheetFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final handleColor = theme.colorScheme.outline;
-    final maxHeight = MediaQuery.sizeOf(context).height * 0.9;
+    final screenHeight = MediaQuery.sizeOf(context).height;
+    final maxHeight = screenHeight * 0.9;
+    final keyboardBottom = MediaQuery.viewInsetsOf(context).bottom;
+    final reduced = MediaQuery.disableAnimationsOf(context);
     return SafeArea(
       top: false,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight),
         child: Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.viewInsetsOf(context).bottom,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: 10),
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: handleColor,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 10, 8, 8),
-                child: Row(
-                  spacing: 8,
-                  children: [
-                    if (icon != null)
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: theme.colorScheme.primaryContainer,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(
-                          icon,
-                          size: 20,
-                          color: theme.colorScheme.onPrimaryContainer,
-                        ),
+          padding: EdgeInsets.only(bottom: keyboardBottom),
+          child: MediaQuery.removeViewInsets(
+            context: context,
+            removeBottom: true,
+            child: AnimatedSize(
+              duration: reduced
+                  ? Duration.zero
+                  : const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(height: 10),
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: handleColor,
+                        borderRadius: BorderRadius.circular(2),
                       ),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 8, 8),
+                    child: Row(
+                      spacing: 8,
+                      children: [
+                        if (icon != null)
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.primaryContainer,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Icon(
+                              icon,
+                              size: 20,
+                              color: theme.colorScheme.onPrimaryContainer,
                             ),
                           ),
-                          if (subtitle != null && subtitle!.isNotEmpty)
-                            Text(
-                              subtitle!,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.onSurfaceVariant,
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
                               ),
-                            ),
-                        ],
-                      ),
+                              if (subtitle != null && subtitle!.isNotEmpty)
+                                Text(
+                                  subtitle!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: theme.colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        SizedBox(
+                          width: 44,
+                          height: 44,
+                          child: IconButton(
+                            tooltip: 'Close',
+                            icon: const Icon(Icons.close_rounded),
+                            onPressed: () => Navigator.of(context).pop(),
+                          ),
+                        ),
+                      ],
                     ),
-                    SizedBox(
-                      width: 44,
-                      height: 44,
-                      child: IconButton(
-                        tooltip: 'Close',
-                        icon: const Icon(Icons.close_rounded),
-                        onPressed: () => Navigator.of(context).pop(),
-                      ),
+                  ),
+                  Divider(
+                    height: 1,
+                    color: theme.colorScheme.outline.withValues(alpha: .55),
+                  ),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: padding,
+                      child: child,
+                    ),
+                  ),
+                  if (footer != null) ...[
+                    Divider(
+                      height: 1,
+                      color: theme.colorScheme.outline.withValues(alpha: .55),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                      child: footer!,
                     ),
                   ],
-                ),
+                ],
               ),
-              Divider(
-                height: 1,
-                color: theme.colorScheme.outline.withValues(alpha: .55),
-              ),
-              Flexible(
-                child: SingleChildScrollView(padding: padding, child: child),
-              ),
-              if (footer != null) ...[
-                Divider(
-                  height: 1,
-                  color: theme.colorScheme.outline.withValues(alpha: .55),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-                  child: footer!,
-                ),
-              ],
-            ],
+            ),
           ),
         ),
       ),

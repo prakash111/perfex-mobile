@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../app/navigation.dart';
 import '../../app/theme.dart';
 import '../../core/session.dart';
 import '../../shared/app_scaffold.dart';
@@ -94,8 +95,14 @@ class _UsersListScreenState extends State<UsersListScreen> {
   }
 
   Future<void> _openWizard(Json? existing) async {
-    final saved = await Navigator.of(context).push<bool>(
+    final nav =
+        rootNavigatorKey.currentState ??
+        Navigator.of(context, rootNavigator: true);
+    final saved = await nav.push<bool>(
       MaterialPageRoute<bool>(
+        settings: RouteSettings(
+          name: '/wizard/users/${existing == null ? 'new' : 'edit'}',
+        ),
         builder: (_) => UserFormWizard(
           session: widget.session,
           options: _options ?? const {},
@@ -123,12 +130,15 @@ class _UsersListScreenState extends State<UsersListScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: TextField(
-              decoration: const InputDecoration(
-                prefixIcon: Icon(Icons.search),
-                hintText: 'Search staff by name or email...',
-                isDense: true,
-              ),
+            child: SearchField(
+              key: const ValueKey('users-search'),
+              hintText: 'Search staff by name or email...',
+              dense: true,
+              onChanged: (v) {
+                if (_search == v) return;
+                _search = v;
+                unawaited(_load());
+              },
               onSubmitted: (v) {
                 _search = v;
                 unawaited(_load());

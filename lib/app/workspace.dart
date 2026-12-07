@@ -17,7 +17,6 @@ import '../shared/motion.dart';
 import '../shared/rich_text_field.dart';
 import '../shared/widgets.dart';
 import 'dashboard.dart';
-import 'quick_create.dart';
 import 'contact.dart';
 import 'documents_screen.dart';
 import 'form.dart';
@@ -111,7 +110,21 @@ class _WorkspaceState extends State<Workspace> {
       _scrollControllers.putIfAbsent(key, ScrollController.new);
 
   @override
+  void initState() {
+    super.initState();
+    widget.session.resourceRevision.addListener(_onResourceRevision);
+  }
+
+  void _onResourceRevision() {
+    final changed = widget.session.lastChangedResource;
+    if (changed == null || changed == current) {
+      if (mounted) setState(() => refresh++);
+    }
+  }
+
+  @override
   void dispose() {
+    widget.session.resourceRevision.removeListener(_onResourceRevision);
     for (final c in _scrollControllers.values) {
       c.dispose();
     }
@@ -160,32 +173,7 @@ class _WorkspaceState extends State<Workspace> {
       if (saved != null && mounted) setState(() => refresh++);
       return;
     }
-    if (resource == 'invoices') {
-      await edit(resource, null, () => setState(() => refresh++));
-      return;
-    }
-    final repository = GenericResourceRepository(api, resource);
-    try {
-      final saved = await QuickCreateSheet.showLoading(
-        context,
-        repository,
-        createLabel(resource),
-      );
-      if (!mounted) return;
-      if (saved is Json && resource == 'invoices') {
-        await edit(
-          resource,
-          null,
-          () => setState(() => refresh++),
-          prefill: saved,
-          initialStep: 1,
-        );
-      } else if (saved == true) {
-        setState(() => refresh++);
-      }
-    } catch (error) {
-      if (mounted) toast(context, errorText(error));
-    }
+    await edit(resource, null, () => setState(() => refresh++));
   }
 
   Future<void> edit(
@@ -195,6 +183,8 @@ class _WorkspaceState extends State<Workspace> {
     Json prefill = const {},
     List<Json>? fieldsOverride,
     int initialStep = 0,
+    bool resumeDraft = false,
+    String? draftKeyOverride,
   }) async {
     if (resource == 'documents') {
       final saved = await openQuoteWizard(
@@ -212,29 +202,39 @@ class _WorkspaceState extends State<Workspace> {
       return;
     }
     final repository = GenericResourceRepository(api, resource);
+    final label = createLabel(resource);
+    final nav =
+        rootNavigatorKey.currentState ??
+        Navigator.of(context, rootNavigator: true);
     try {
-      final fields = fieldsOverride ?? await repository.fields(row != null);
-      if (!mounted) return;
-      final label = createLabel(resource);
-      final nav =
-          rootNavigatorKey.currentState ??
-          Navigator.of(context, rootNavigator: true);
-      final saved = await nav.push<bool>(
-        MaterialPageRoute(
+      final saved = await nav.push<Object?>(
+        MaterialPageRoute<Object?>(
           settings: RouteSettings(
             name: '/wizard/${repository.name}/${row == null ? 'new' : 'edit'}',
           ),
-          builder: (_) => RecordForm(
-            repository,
-            fields,
-            row,
-            resourceLabel: label,
-            prefill: prefill,
-            initialStep: initialStep,
-          ),
+          builder: (_) => fieldsOverride != null
+              ? RecordForm(
+                  repository,
+                  fieldsOverride,
+                  row,
+                  resourceLabel: label,
+                  prefill: prefill,
+                  initialStep: initialStep,
+                  resumeDraft: resumeDraft,
+                  draftKeyOverride: draftKeyOverride,
+                )
+              : RecordWizardScreen(
+                  repo: repository,
+                  resourceLabel: label,
+                  row: row,
+                  prefill: prefill,
+                  initialStep: initialStep,
+                  resumeDraft: resumeDraft,
+                  draftKeyOverride: draftKeyOverride,
+                ),
         ),
       );
-      if (saved == true && mounted) {
+      if ((saved == true || saved is Json) && mounted) {
         reload();
         if (resource == 'contacts' || prefill.isNotEmpty) {
           toast(context, '$label saved');
@@ -262,7 +262,10 @@ class _WorkspaceState extends State<Workspace> {
   }
 
   bool canCreate(String resource) =>
-      session.bootstrap['permissions']?[resource]?['create'] == true;
+      session.bootstrap['permissions']?[resource]?['create'] == true ||
+      MobileParityState.instance.quickCreateItems.any(
+        (item) => item['key'] == resource,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -348,10 +351,16 @@ class _WorkspaceState extends State<Workspace> {
                   onAddDeal: canCreate('deals')
                       ? () => unawaited(quickCreate('deals'))
                       : null,
-                  onResumeDraft: (resource) {
+                  onResumeDraft: (resource, draftKey) {
                     if (!canCreate(resource)) return;
                     unawaited(
-                      edit(resource, null, () => setState(() => refresh++)),
+                      edit(
+                        resource,
+                        null,
+                        () => setState(() => refresh++),
+                        resumeDraft: true,
+                        draftKeyOverride: draftKey,
+                      ),
                     );
                   },
                 ),
@@ -533,31 +542,36 @@ class _WorkspaceState extends State<Workspace> {
     children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-        child: TextFormField(
-          key: ValueKey((current, searchReset)),
+        child: SearchField(
+          key: ValueKey('workspace-search-$current-$searchReset'),
           initialValue: search,
-          decoration: InputDecoration(
-            hintText: 'Search ${pretty(current).toLowerCase()}…',
-            prefixIcon: const Icon(Icons.search),
-            suffixIcon: search.isEmpty
-                ? null
-                : IconButton(
-                    tooltip: 'Clear search',
-                    onPressed: () => setState(() {
-                      search = '';
-                      page = 1;
-                      filter = null;
-                      searchReset++;
-                    }),
-                    icon: const Icon(Icons.close),
-                  ),
-          ),
-          textInputAction: TextInputAction.search,
-          onFieldSubmitted: (value) => setState(() {
-            search = value.trim();
-            page = 1;
-            filter = null;
-          }),
+          hintText: 'Search ${pretty(current).toLowerCase()}…',
+          debounce: const Duration(milliseconds: 260),
+          onChanged: (value) {
+            final next = value.trim();
+            if (next == search) return;
+            setState(() {
+              search = next;
+              page = 1;
+              filter = null;
+            });
+          },
+          onCleared: () {
+            setState(() {
+              search = '';
+              page = 1;
+              filter = null;
+              searchReset++;
+            });
+          },
+          onSubmitted: (value) {
+            final next = value.trim();
+            setState(() {
+              search = next;
+              page = 1;
+              filter = null;
+            });
+          },
         ),
       ),
       Expanded(
@@ -1184,7 +1198,7 @@ class _WorkspaceState extends State<Workspace> {
   }
 }
 
-class RecordDetail extends StatelessWidget {
+class RecordDetail extends StatefulWidget {
   const RecordDetail({
     required this.resource,
     required this.row,
@@ -1202,8 +1216,84 @@ class RecordDetail extends StatelessWidget {
   final InvoicePanels? invoice;
   final ExtensionHostContext? host;
 
+  @override
+  State<RecordDetail> createState() => _RecordDetailState();
+}
+
+class _RecordDetailState extends State<RecordDetail> {
+  late Json _row = Json.from(widget.row);
+  bool _taskBusy = false;
+  List<Json> _taskChecklists = const [];
+  List<Json>? _fetchedTimesheets;
+
+  String get resource => widget.resource;
+  VoidCallback get onEdit => widget.onEdit;
+  VoidCallback get onReload => widget.onReload;
+  Session get session => widget.session;
+  InvoicePanels? get invoice => widget.invoice;
+  ExtensionHostContext? get host => widget.host;
+
+  @override
+  void initState() {
+    super.initState();
+    if (resource == 'tasks') {
+      unawaited(_loadTaskExtras());
+    }
+  }
+
+  @override
+  void didUpdateWidget(RecordDetail oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.row, widget.row)) {
+      _row = Json.from(widget.row);
+      if (resource == 'tasks') {
+        unawaited(_loadTaskExtras());
+      }
+    }
+  }
+
+  Future<void> _loadTaskExtras() async {
+    final id = int.tryParse(_row['id']?.toString() ?? '');
+    if (id == null || session.stage != Stage.ready) return;
+    final client = MobileParityClient(session);
+    try {
+      final res = await client.taskChecklists(id);
+      if (mounted && res['data'] is List) {
+        setState(() {
+          _taskChecklists = [
+            for (final c in res['data'] as List)
+              if (c is Map) Json.from(c),
+          ];
+        });
+      }
+    } catch (_) {}
+    if ((_row['time_entries'] as List?)?.isNotEmpty != true) {
+      try {
+        final res = await client.taskTimesheets(id);
+        if (mounted && res['data'] is List) {
+          setState(() {
+            _fetchedTimesheets = [
+              for (final t in res['data'] as List)
+                if (t is Map) Json.from(t),
+            ];
+          });
+        }
+      } catch (_) {}
+    }
+  }
+
+  static Color _parseHexColor(String? hex, Color fallback) {
+    if (hex == null || hex.trim().isEmpty) return fallback;
+    final clean = hex.trim().replaceFirst('#', '');
+    if (clean.length == 6) {
+      final parsed = int.tryParse('FF$clean', radix: 16);
+      if (parsed != null) return Color(parsed);
+    }
+    return fallback;
+  }
+
   Future<void> openInvoice(BuildContext context, {bool pdf = false}) async {
-    final id = row['id']?.toString() ?? '';
+    final id = _row['id']?.toString() ?? '';
     if (!RegExp(r'^[0-9]+$').hasMatch(id)) return;
     final url = Uri.parse(
       '${session.server}/admin/invoices/$id${pdf ? '/pdf' : ''}',
@@ -1220,8 +1310,635 @@ class RecordDetail extends StatelessWidget {
     }
   }
 
+  List<Json> _taskStatusesFromRow() {
+    final raw = _row['available_statuses'];
+    if (raw is List) {
+      return [
+        for (final s in raw)
+          if (s is Map) Json.from(s),
+      ];
+    }
+    return const [];
+  }
+
+  List<Json> _taskUsers(String detailKey, String idKey) {
+    final details = _row[detailKey];
+    if (details is List && details.isNotEmpty) {
+      return [
+        for (final item in details)
+          if (item is Map) Json.from(item),
+      ];
+    }
+    final raw = _row[idKey];
+    if (raw is List && raw.isNotEmpty) {
+      return [
+        for (final item in raw)
+          if (item is Map)
+            Json.from(item)
+          else
+            <String, dynamic>{'id': item, 'name': 'User #$item'},
+      ];
+    }
+    return const [];
+  }
+
+  bool get _isFollowingTask {
+    if (_row['is_following'] == true) return true;
+    final myId = (session.bootstrap['staff'] as Map?)?['id']?.toString();
+    if (myId != null && myId.isNotEmpty) {
+      for (final f in _taskUsers('follower_details', 'followers')) {
+        if (f['id']?.toString() == myId) return true;
+      }
+      final raw = _row['followers'];
+      if (raw is List && raw.any((e) => e?.toString() == myId)) return true;
+    }
+    return false;
+  }
+
+  Future<void> _persistCachedTask(Json updatedTask) async {
+    final cache = session.cache;
+    final id = updatedTask['id']?.toString() ?? _row['id']?.toString();
+    if (cache == null || id == null || id.isEmpty) return;
+    final repo = CrmRepository(session);
+    await cache
+        .put(repo.key('resources/tasks/$id', null), updatedTask)
+        .catchError((Object _) {});
+  }
+
+  Future<void> _showChangeTaskStatusSheet(BuildContext context) async {
+    final id = int.tryParse(_row['id']?.toString() ?? '');
+    if (id == null) return;
+    var statuses = _taskStatusesFromRow();
+    if (statuses.isEmpty) {
+      try {
+        final res = await MobileParityClient(session).taskStatuses();
+        statuses = [
+          for (final item in (res['data'] as List? ?? const []))
+            if (item is Map) Json.from(item),
+        ];
+        if (statuses.isNotEmpty && mounted) {
+          setState(() => _row['available_statuses'] = statuses);
+        }
+      } catch (e) {
+        if (context.mounted) toast(context, errorText(e));
+        return;
+      }
+    }
+    if (!context.mounted) return;
+    if (statuses.isEmpty) {
+      toast(context, 'No task statuses available.');
+      return;
+    }
+    final currentStatusId =
+        (_row['status'] is Map ? _row['status']['id'] : null) ??
+        _row['task_status_id'];
+    final chosen = await showAppSheet<Json>(
+      context: context,
+      builder: (sheetCtx) => AppSheetFrame(
+        title: 'Change status',
+        subtitle: recordTitle(_row),
+        icon: Icons.swap_horiz_rounded,
+        footer: OutlinedButton(
+          onPressed: () => Navigator.of(sheetCtx).pop(),
+          child: const Text('Cancel'),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final s in statuses)
+              ListTile(
+                leading: CircleAvatar(
+                  radius: 8,
+                  backgroundColor: _parseHexColor(
+                    s['color']?.toString(),
+                    Theme.of(sheetCtx).colorScheme.primary,
+                  ),
+                ),
+                title: Text(
+                  s['name']?.toString() ?? 'Status',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: s['group'] != null
+                    ? Text(pretty(s['group'].toString()))
+                    : null,
+                trailing: s['id']?.toString() == currentStatusId?.toString()
+                    ? Icon(
+                        Icons.check_rounded,
+                        color: Theme.of(sheetCtx).colorScheme.primary,
+                      )
+                    : null,
+                onTap: () => Navigator.of(sheetCtx).pop(s),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (chosen == null || !context.mounted) return;
+    if (chosen['id']?.toString() == currentStatusId?.toString()) return;
+    await _runTaskStatusTransition(
+      context,
+      action: 'status',
+      targetStatus: chosen,
+    );
+  }
+
+  Future<void> _runTaskStatusTransition(
+    BuildContext context, {
+    required String action,
+    Json? targetStatus,
+    bool allowUndo = true,
+  }) async {
+    final id = int.tryParse(_row['id']?.toString() ?? '');
+    if (id == null || _taskBusy) return;
+    final previousRow = Json.from(_row);
+    final prevStatus = previousRow['status'] is Map
+        ? Json.from(previousRow['status'] as Map)
+        : null;
+    final prevStatusId = prevStatus?['id'] ?? previousRow['task_status_id'];
+
+    final statuses = _taskStatusesFromRow();
+    Json? optimisticStatus = targetStatus;
+    if (optimisticStatus == null && action == 'complete') {
+      optimisticStatus = statuses
+          .where((s) => s['is_closed'] == true || s['group'] == 'closed')
+          .firstOrNull;
+    } else if (optimisticStatus == null && action == 'reopen') {
+      optimisticStatus = statuses
+          .where((s) => s['is_closed'] != true && s['group'] != 'closed')
+          .firstOrNull;
+    }
+
+    setState(() {
+      _taskBusy = true;
+      if (optimisticStatus != null) {
+        _row['status'] = optimisticStatus;
+        _row['task_status_id'] = optimisticStatus['id'];
+        if (optimisticStatus['is_closed'] == true || action == 'complete') {
+          _row['completed_at'] ??= DateTime.now().toIso8601String();
+        } else {
+          _row['completed_at'] = null;
+        }
+      } else if (action == 'complete') {
+        _row['completed_at'] = DateTime.now().toIso8601String();
+      } else if (action == 'reopen') {
+        _row['completed_at'] = null;
+      }
+    });
+
+    try {
+      final res = await MobileParityClient(session).taskAction(
+        id,
+        action,
+        data: targetStatus != null ? {'status_id': targetStatus['id']} : null,
+      );
+      final serverTask = res['task'];
+      if (serverTask is Map) {
+        final merged = Json.from(serverTask);
+        if (mounted) {
+          setState(() => _row = merged);
+        }
+        await _persistCachedTask(merged);
+      } else {
+        await _persistCachedTask(_row);
+      }
+      session.invalidateReports();
+      session.invalidateResources('tasks');
+      unawaited(MobileParityState.instance.sync(session, refresh: true));
+      onReload();
+
+      if (context.mounted) {
+        final statusName =
+            (_row['status'] is Map
+                ? _row['status']['name']?.toString()
+                : null) ??
+            (action == 'complete' ? 'Completed' : 'Updated');
+        final messenger = ScaffoldMessenger.maybeOf(context);
+        if (messenger != null) {
+          messenger.hideCurrentSnackBar();
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text('Status changed to $statusName'),
+              action: allowUndo && prevStatusId != null
+                  ? SnackBarAction(
+                      label: 'Undo',
+                      onPressed: () {
+                        unawaited(
+                          _runTaskStatusTransition(
+                            context,
+                            action: 'status',
+                            targetStatus: prevStatus ?? {'id': prevStatusId},
+                            allowUndo: false,
+                          ),
+                        );
+                      },
+                    )
+                  : null,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _row = previousRow);
+      }
+      if (context.mounted) toast(context, errorText(e));
+    } finally {
+      if (mounted) setState(() => _taskBusy = false);
+    }
+  }
+
+  Widget _buildTaskHeaderStatusChip(BuildContext context) {
+    final statusObj = _row['status'];
+    final statusName = statusObj is Map
+        ? (statusObj['name']?.toString() ?? 'Unknown')
+        : (labelOf(statusObj) ?? 'Unknown');
+    final statusColor = _parseHexColor(
+      statusObj is Map ? statusObj['color']?.toString() : null,
+      Theme.of(context).colorScheme.primary,
+    );
+    final isClosed =
+        (statusObj is Map && statusObj['is_closed'] == true) ||
+        _row['completed_at'] != null;
+    return ActionChip(
+      avatar: Icon(
+        isClosed ? Icons.check_circle_rounded : Icons.radio_button_checked,
+        size: 16,
+        color: statusColor,
+      ),
+      label: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 4,
+        children: [
+          Text(
+            statusName,
+            style: TextStyle(fontWeight: FontWeight.w700, color: statusColor),
+          ),
+          Icon(Icons.expand_more_rounded, size: 16, color: statusColor),
+        ],
+      ),
+      side: BorderSide(color: statusColor.withValues(alpha: .45)),
+      backgroundColor: statusColor.withValues(alpha: .10),
+      onPressed: _taskBusy ? null : () => _showChangeTaskStatusSheet(context),
+    );
+  }
+
+  Widget _buildUserRow(BuildContext context, Json user) {
+    final name = user['name']?.toString().trim().isNotEmpty == true
+        ? user['name'].toString().trim()
+        : 'User #${user['id'] ?? ''}';
+    final avatarUrl = user['avatar_url']?.toString();
+    final parts = name.split(RegExp(r'\s+')).where((p) => p.isNotEmpty).take(2);
+    final initials = parts.map((p) => p[0].toUpperCase()).join();
+    return Row(
+      spacing: 10,
+      children: [
+        CircleAvatar(
+          radius: 14,
+          foregroundImage: avatarUrl != null && avatarUrl.isNotEmpty
+              ? NetworkImage(avatarUrl)
+              : null,
+          child: Text(
+            initials.isEmpty ? 'U' : initials,
+            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+          ),
+        ),
+        Expanded(
+          child: Text(
+            name,
+            style: const TextStyle(fontWeight: FontWeight.w600),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTaskOverview(BuildContext context, String currencyCode) {
+    final colors = Theme.of(context).colorScheme;
+    final zone = session.bootstrap['timezone']?.toString();
+    final schedule = _row['schedule'] is Map ? _row['schedule'] as Map : null;
+    final start = schedule?['start'] is Map ? schedule!['start'] as Map : null;
+    final due = schedule?['due'] is Map ? schedule!['due'] as Map : null;
+    final startDateStr =
+        start?['date']?.toString() ?? _row['start_date']?.toString();
+    final startTimeStr =
+        start?['time']?.toString() ?? _row['start_time']?.toString();
+    final dueDateStr = due?['date']?.toString() ?? _row['due_date']?.toString();
+    final dueTimeStr = due?['time']?.toString() ?? _row['due_time']?.toString();
+    final completedAtStr = _row['completed_at']?.toString();
+
+    String formatTaskDate(String? date, String? time) {
+      if (date == null || date.trim().isEmpty) return '';
+      final formatted = formatRecordDate(date, false, zone);
+      return time != null && time.trim().isNotEmpty
+          ? '$formatted · ${time.trim()}'
+          : formatted;
+    }
+
+    final startDisplay = formatTaskDate(startDateStr, startTimeStr);
+    final dueDisplay = formatTaskDate(dueDateStr, dueTimeStr);
+    final completedDisplay =
+        completedAtStr != null && completedAtStr.trim().isNotEmpty
+        ? formatRecordDate(completedAtStr, true, zone)
+        : '';
+
+    final priority =
+        _row['priority_label']?.toString() ??
+        (labelOf(_row['priority']) != null
+            ? pretty(labelOf(_row['priority'])!)
+            : null);
+    final priorityColor = _parseHexColor(
+      _row['priority_color']?.toString(),
+      colors.secondary,
+    );
+
+    final related = _row['related_record'] is Map
+        ? _row['related_record'] as Map
+        : null;
+    final relatedText =
+        related != null && related['name']?.toString().trim().isNotEmpty == true
+        ? '${related['type_label'] ?? pretty(related['type']?.toString() ?? '')}: ${related['name']}'
+        : null;
+
+    final assignees = _taskUsers('assignee_details', 'assignees');
+    final followers = _taskUsers('follower_details', 'followers');
+
+    final billing = _row['billing'] is Map ? _row['billing'] as Map : null;
+    final billingType = billing?['billing_type']?.toString() ?? 'non_billable';
+    final isBillable = billingType != 'non_billable';
+    final billingCurrency =
+        billing?['currency']?.toString().trim().isNotEmpty == true
+        ? billing!['currency'].toString().trim()
+        : currencyCode;
+    final hourlyRate = billing?['hourly_rate'];
+    final fixedPrice = billing?['fixed_price'];
+
+    final recurrence = _row['recurrence'] is Map
+        ? _row['recurrence'] as Map
+        : null;
+    final hasRecurrence =
+        recurrence != null &&
+        recurrence['frequency'] != null &&
+        recurrence['frequency'].toString().trim().isNotEmpty;
+
+    final timeEntries = [
+      for (final t
+          in ((_row['time_entries'] as List?) ??
+              _fetchedTimesheets ??
+              const []))
+        if (t is Map) Json.from(t),
+    ];
+    final loggedSeconds =
+        (_row['logged_seconds'] as num?)?.toInt() ??
+        timeEntries.fold<int>(
+          0,
+          (sum, t) => sum + ((t['seconds'] as num?)?.toInt() ?? 0),
+        );
+
+    String formatDuration(int seconds) {
+      final h = seconds ~/ 3600;
+      final m = (seconds % 3600) ~/ 60;
+      final s = seconds % 60;
+      if (h > 0) return '${h}h ${m}m';
+      if (m > 0) return '${m}m ${s}s';
+      return '${s}s';
+    }
+
+    Widget infoRow(String label, Widget trailing) => Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        Expanded(
+          child: Text(label, style: TextStyle(color: colors.onSurfaceVariant)),
+        ),
+        Flexible(child: trailing),
+      ],
+    );
+
+    return ListView(
+      children: [
+        Surface(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              infoRow('Status', _buildTaskHeaderStatusChip(context)),
+              if (priority != null)
+                infoRow('Priority', Pill(priority, color: priorityColor)),
+              if (startDisplay.isNotEmpty)
+                infoRow(
+                  'Start date',
+                  Text(
+                    startDisplay,
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              if (dueDisplay.isNotEmpty)
+                infoRow(
+                  'Due date',
+                  Text(
+                    dueDisplay,
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              if (completedDisplay.isNotEmpty)
+                infoRow(
+                  'Completed at',
+                  Text(
+                    completedDisplay,
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              if (relatedText != null)
+                infoRow(
+                  'Related record',
+                  Text(
+                    relatedText,
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              if (RichTextDocument.isDocumentValue(_row['description']) ||
+                  (_row['description'] is String &&
+                      _row['description'].toString().trim().isNotEmpty)) ...[
+                const Divider(height: 1),
+                Text(
+                  'Description',
+                  style: TextStyle(color: colors.onSurfaceVariant),
+                ),
+                RichTextDocument.isDocumentValue(_row['description'])
+                    ? RichTextView(document: _row['description'])
+                    : Text(_row['description'].toString()),
+              ],
+              if (assignees.isNotEmpty) ...[
+                const Divider(height: 1),
+                Text(
+                  'Assignees',
+                  style: TextStyle(color: colors.onSurfaceVariant),
+                ),
+                for (final u in assignees) _buildUserRow(context, u),
+              ],
+              if (followers.isNotEmpty) ...[
+                const Divider(height: 1),
+                Text(
+                  'Followers',
+                  style: TextStyle(color: colors.onSurfaceVariant),
+                ),
+                for (final u in followers) _buildUserRow(context, u),
+              ],
+              if (_taskChecklists.isNotEmpty) ...[
+                const Divider(height: 1),
+                Text(
+                  'Checklist',
+                  style: TextStyle(color: colors.onSurfaceVariant),
+                ),
+                for (final list in _taskChecklists) ...[
+                  Text(
+                    list['name']?.toString() ?? 'Checklist',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  for (final item
+                      in (list['items'] as List? ?? const []).whereType<Map>())
+                    CheckboxListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: Text(item['description']?.toString() ?? ''),
+                      value: item['completed'] == true,
+                      onChanged: (next) async {
+                        final itemId = int.tryParse(
+                          item['id']?.toString() ?? '',
+                        );
+                        final taskId = int.tryParse(
+                          _row['id']?.toString() ?? '',
+                        );
+                        if (itemId == null || taskId == null) return;
+                        final prev = item['completed'] == true;
+                        setState(() => item['completed'] = next == true);
+                        try {
+                          await MobileParityClient(
+                            session,
+                          ).toggleChecklistItem(taskId, itemId);
+                        } catch (e) {
+                          if (mounted) {
+                            setState(() => item['completed'] = prev);
+                          }
+                          if (context.mounted) {
+                            toast(context, errorText(e));
+                          }
+                        }
+                      },
+                    ),
+                ],
+              ],
+              if (_row['estimated_minutes'] != null &&
+                  (_row['estimated_minutes'] as num? ?? 0) > 0)
+                infoRow(
+                  'Estimated time',
+                  Text(
+                    '${_row['estimated_minutes']} min',
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              if (isBillable || _row.containsKey('portal_visible')) ...[
+                const Divider(height: 1),
+                infoRow(
+                  'Billable',
+                  Text(
+                    isBillable ? pretty(billingType) : 'Non-billable',
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                if (isBillable && hourlyRate != null)
+                  infoRow(
+                    'Hourly rate',
+                    Text(
+                      '${MoneyFormatter.format(hourlyRate, currency: billingCurrency)}/hr',
+                      textAlign: TextAlign.end,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                if (isBillable && fixedPrice != null)
+                  infoRow(
+                    'Fixed price',
+                    Text(
+                      MoneyFormatter.format(
+                        fixedPrice,
+                        currency: billingCurrency,
+                      ),
+                      textAlign: TextAlign.end,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                if (_row.containsKey('portal_visible'))
+                  infoRow(
+                    'Visible to customer',
+                    Text(
+                      _row['portal_visible'] == true ? 'Yes' : 'No',
+                      textAlign: TextAlign.end,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+              ],
+              if (hasRecurrence) ...[
+                const Divider(height: 1),
+                infoRow(
+                  'Recurrence',
+                  Text(
+                    pretty(recurrence['frequency'].toString()),
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+              if (loggedSeconds > 0 || timeEntries.isNotEmpty) ...[
+                const Divider(height: 1),
+                infoRow(
+                  'Time logged',
+                  Text(
+                    formatDuration(loggedSeconds),
+                    textAlign: TextAlign.end,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                for (final entry in timeEntries.take(5))
+                  Row(
+                    spacing: 8,
+                    children: [
+                      const Icon(Icons.schedule, size: 15),
+                      Expanded(
+                        child: Text(
+                          '${(entry['user'] is Map ? entry['user']['name'] : null) ?? 'Staff'} · ${formatDuration((entry['seconds'] as num?)?.toInt() ?? 0)}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                      if (entry['started_at'] != null)
+                        Text(
+                          formatRecordDate(
+                            entry['started_at'].toString(),
+                            false,
+                            zone,
+                          ),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: colors.onSurfaceVariant),
+                        ),
+                    ],
+                  ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final row = _row;
     final currencyCode =
         (invoice?.currency ??
                 row['currency'] ??
@@ -1241,7 +1958,15 @@ class RecordDetail extends StatelessWidget {
     }.contains(resource);
     final hasMoney = bill || resource == 'deals';
 
-    List<MapEntry<String, dynamic>> listEntries(Object? raw) {
+    List<MapEntry<String, dynamic>> listEntries(Object? raw, {String? key}) {
+      if (resource == 'tasks' && key == 'assignees') {
+        final users = _taskUsers('assignee_details', 'assignees');
+        return [for (final u in users) MapEntry('user', u)];
+      }
+      if (resource == 'tasks' && key == 'followers') {
+        final users = _taskUsers('follower_details', 'followers');
+        return [for (final u in users) MapEntry('user', u)];
+      }
       if (raw is! List) return [];
       return [
         for (final (index, item) in raw.indexed)
@@ -1288,6 +2013,24 @@ class RecordDetail extends StatelessWidget {
       'classification',
       'metadata',
     };
+    const taskHiddenKeys = {
+      'task_status_id',
+      'taskable',
+      'portal_visible',
+      'is_billed',
+      'available_statuses',
+      'assignee_details',
+      'follower_details',
+      'is_following',
+      'priority_label',
+      'priority_color',
+      'related_record',
+      'logged_seconds',
+      'time_entries',
+      'schedule',
+      'billing',
+      'recurrence',
+    };
     final formattedDocNumber = isNumberedDoc
         ? (invoice?.formattedNumber?.trim().isNotEmpty == true
               ? invoice!.formattedNumber!.trim()
@@ -1328,6 +2071,7 @@ class RecordDetail extends StatelessWidget {
                 entry.value != null &&
                 entry.value is! List &&
                 !internalKeys.contains(entry.key) &&
+                !(resource == 'tasks' && taskHiddenKeys.contains(entry.key)) &&
                 (bill
                     ? [
                         'date',
@@ -1353,8 +2097,16 @@ class RecordDetail extends StatelessWidget {
         'Files': listEntries(row['files'] ?? row['attachments']),
       } else
         for (final entry in row.entries)
-          if (entry.value is List && (entry.value as List).isNotEmpty)
-            pretty(entry.key): listEntries(entry.value),
+          if (entry.value is List &&
+              (entry.value as List).isNotEmpty &&
+              !(resource == 'tasks' &&
+                  const {
+                    'available_statuses',
+                    'assignee_details',
+                    'follower_details',
+                    'time_entries',
+                  }.contains(entry.key)))
+            pretty(entry.key): listEntries(entry.value, key: entry.key),
     };
     final invoicePanels = invoice;
     if (invoicePanels != null) {
@@ -1385,7 +2137,16 @@ class RecordDetail extends StatelessWidget {
         : RecordActionRegistry.workflowActionsForRecord(
             resource: resource,
             row: row,
+            isFollowingTask: resource == 'tasks' ? _isFollowingTask : null,
+            onChangeTaskStatus: resource == 'tasks'
+                ? () => unawaited(_showChangeTaskStatusSheet(context))
+                : null,
             onWorkflow: (act) async {
+              if (resource == 'tasks' &&
+                  (act == 'complete' || act == 'reopen')) {
+                await _runTaskStatusTransition(context, action: act);
+                return;
+              }
               final id = int.tryParse(recordId);
               if (id == null) return;
               final client = MobileParityClient(session);
@@ -1402,7 +2163,26 @@ class RecordDetail extends StatelessWidget {
                   case 'tickets':
                     await client.ticketAction(id, act);
                   case 'tasks':
-                    await client.taskAction(id, act);
+                    final res = await client.taskAction(id, act);
+                    if (act == 'toggle_follow' && mounted) {
+                      if (res['task'] is Map) {
+                        setState(() => _row = Json.from(res['task'] as Map));
+                      } else {
+                        setState(
+                          () => _row['is_following'] = res['following'] == true,
+                        );
+                      }
+                      if (context.mounted) {
+                        toast(
+                          context,
+                          res['following'] == true
+                              ? 'Following task'
+                              : 'Unfollowed task',
+                        );
+                      }
+                    } else if (act == 'copy' && context.mounted) {
+                      toast(context, 'Task duplicated');
+                    }
                   case 'leads':
                     await client.leadAction(id, act);
                   case 'contacts':
@@ -1537,6 +2317,13 @@ class RecordDetail extends StatelessWidget {
                       ],
                     ),
                   )
+                else if (resource == 'tasks')
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: _buildTaskHeaderStatusChip(context),
+                    ),
+                  )
                 else
                   const Spacer(),
                 for (final aiAction in aiActions)
@@ -1561,7 +2348,7 @@ class RecordDetail extends StatelessWidget {
                     ? pretty(resource)
                     : (customerHeading ?? pretty(resource)),
                 amount ?? formattedDocNumber,
-                subtitle: bill ? null : status,
+                subtitle: bill || resource == 'tasks' ? null : status,
                 progress: paid != null && total != null && total > 0
                     ? (paid / total).clamp(0.0, 1.0)
                     : null,
@@ -1572,6 +2359,7 @@ class RecordDetail extends StatelessWidget {
                 session: session,
                 id: row['id'].toString(),
                 title: recordTitle(row),
+                onChanged: onReload,
               ),
             if (sections.length > 1)
               TabBar(
@@ -1586,44 +2374,35 @@ class RecordDetail extends StatelessWidget {
                     : const NeverScrollableScrollPhysics(),
                 children: [
                   for (final section in sections.entries)
-                    invoicePanels?.tabs[section.key] ??
-                        slotWidgets[section.key] ??
-                        ListView(
-                          children: [
-                            Surface(
-                              child: Column(
-                                spacing: 12,
-                                children: [
-                                  if (section.value.isEmpty)
-                                    const Text('No additional details.'),
-                                  for (final entry in section.value)
-                                    if (RichTextDocument.isDocumentValue(
-                                      entry.value,
-                                    ))
-                                      Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        spacing: 6,
-                                        children: [
-                                          Text(
-                                            pretty(entry.key),
-                                            style: TextStyle(
-                                              color: Theme.of(
-                                                context,
-                                              ).colorScheme.onSurfaceVariant,
-                                            ),
-                                          ),
-                                          RichTextView(document: entry.value),
-                                        ],
-                                      )
-                                    else
-                                      Row(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        spacing: 8,
-                                        children: [
-                                          Expanded(
-                                            child: Text(
+                    if (resource == 'tasks' && section.key == 'Overview')
+                      _buildTaskOverview(context, currencyCode)
+                    else
+                      invoicePanels?.tabs[section.key] ??
+                          slotWidgets[section.key] ??
+                          ListView(
+                            children: [
+                              Surface(
+                                child: Column(
+                                  spacing: 12,
+                                  children: [
+                                    if (section.value.isEmpty)
+                                      const Text('No additional details.'),
+                                    for (final entry in section.value)
+                                      if (entry.key == 'user' &&
+                                          entry.value is Map)
+                                        _buildUserRow(
+                                          context,
+                                          Json.from(entry.value as Map),
+                                        )
+                                      else if (RichTextDocument.isDocumentValue(
+                                        entry.value,
+                                      ))
+                                        Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          spacing: 6,
+                                          children: [
+                                            Text(
                                               pretty(entry.key),
                                               style: TextStyle(
                                                 color: Theme.of(
@@ -1631,28 +2410,46 @@ class RecordDetail extends StatelessWidget {
                                                 ).colorScheme.onSurfaceVariant,
                                               ),
                                             ),
-                                          ),
-                                          Expanded(
-                                            child: Text(
-                                              hasMoney
-                                                  ? formatEntryValue(
-                                                      entry.key,
-                                                      entry.value,
-                                                    )
-                                                  : display(entry.value),
-                                              textAlign: TextAlign.end,
-                                              style: const TextStyle(
-                                                fontWeight: FontWeight.w600,
+                                            RichTextView(document: entry.value),
+                                          ],
+                                        )
+                                      else
+                                        Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          spacing: 8,
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                pretty(entry.key),
+                                                style: TextStyle(
+                                                  color: Theme.of(context)
+                                                      .colorScheme
+                                                      .onSurfaceVariant,
+                                                ),
                                               ),
                                             ),
-                                          ),
-                                        ],
-                                      ),
-                                ],
+                                            Expanded(
+                                              child: Text(
+                                                hasMoney
+                                                    ? formatEntryValue(
+                                                        entry.key,
+                                                        entry.value,
+                                                      )
+                                                    : display(entry.value),
+                                                textAlign: TextAlign.end,
+                                                style: const TextStyle(
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
+                            ],
+                          ),
                 ],
               ),
             ),

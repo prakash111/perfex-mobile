@@ -1,23 +1,51 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
-class Reveal extends StatelessWidget {
+class Reveal extends StatefulWidget {
   const Reveal({required this.child, this.order = 0, super.key});
   final Widget child;
   final int order;
 
   @override
+  State<Reveal> createState() => _RevealState();
+}
+
+class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
+  late final int _delay = math.min(widget.order, 5) * 35;
+  late final int _totalMs = 340 + _delay;
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: Duration(milliseconds: _totalMs),
+  );
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.value = 1;
+    } else {
+      _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (MediaQuery.disableAnimationsOf(context)) return child;
-    final delay = math.min(order, 5) * 35;
-    final duration = 340 + delay;
-    return TweenAnimationBuilder<double>(
-      duration: Duration(milliseconds: duration),
-      tween: Tween(begin: 0, end: 1),
-      child: child,
-      builder: (context, value, child) {
+    if (MediaQuery.disableAnimationsOf(context)) return widget.child;
+    return AnimatedBuilder(
+      animation: _controller,
+      child: widget.child,
+      builder: (context, child) {
         final progress = Curves.easeOutCubic.transform(
-          ((value * duration - delay) / 340).clamp(0.0, 1.0),
+          ((_controller.value * _totalMs - _delay) / 340).clamp(0.0, 1.0),
         );
         return Opacity(
           opacity: progress,

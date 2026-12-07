@@ -178,23 +178,42 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
               fit: StackFit.expand,
               children: [
                 widget.shell,
-                if (!hideNav)
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: ListenableBuilder(
-                      listenable: widget.session,
-                      builder: (context, _) => DockedWorkspaceNav(
-                        selected: widget.shell.currentIndex,
-                        taskCount: widget.session.taskAttention,
-                        onTap: (index) => widget.shell.goBranch(
-                          index,
-                          initialLocation: index == widget.shell.currentIndex,
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: Offstage(
+                    offstage: hideNav,
+                    child: IgnorePointer(
+                      ignoring: hideNav,
+                      child: AnimatedSlide(
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 140),
+                        curve: Curves.easeOutCubic,
+                        offset: hideNav ? const Offset(0, 1) : Offset.zero,
+                        child: AnimatedOpacity(
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 140),
+                          opacity: hideNav ? 0 : 1,
+                          child: ListenableBuilder(
+                            listenable: widget.session,
+                            builder: (context, _) => DockedWorkspaceNav(
+                              selected: widget.shell.currentIndex,
+                              taskCount: widget.session.taskAttention,
+                              onTap: (index) => widget.shell.goBranch(
+                                index,
+                                initialLocation:
+                                    index == widget.shell.currentIndex,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
+                ),
               ],
             );
           },
