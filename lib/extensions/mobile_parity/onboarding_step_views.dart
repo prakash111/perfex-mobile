@@ -391,15 +391,16 @@ class _OnboardingMailStepViewState extends State<OnboardingMailStepView> {
           driverSettings[key] = _driverCtrls[key]?.text.trim() ?? '';
         }
       }
-      final updated = await MobileParityClient(widget.session).saveOnboardingMail({
-        if (!sendsWithEnv && _selectedDriver.isNotEmpty)
-          'driver': _selectedDriver,
-        if (driverSettings.isNotEmpty) 'settings': driverSettings,
-        if (_fromEmailCtrl.text.trim().isNotEmpty)
-          'from_email': _fromEmailCtrl.text.trim(),
-        if (_fromNameCtrl.text.trim().isNotEmpty)
-          'from_name': _fromNameCtrl.text.trim(),
-      });
+      final updated = await MobileParityClient(widget.session)
+          .saveOnboardingMail({
+            if (!sendsWithEnv && _selectedDriver.isNotEmpty)
+              'driver': _selectedDriver,
+            if (driverSettings.isNotEmpty) 'settings': driverSettings,
+            if (_fromEmailCtrl.text.trim().isNotEmpty)
+              'from_email': _fromEmailCtrl.text.trim(),
+            if (_fromNameCtrl.text.trim().isNotEmpty)
+              'from_name': _fromNameCtrl.text.trim(),
+          });
       if (!mounted) return;
       setState(() {
         _savingMail = false;
@@ -543,9 +544,10 @@ class _OnboardingMailStepViewState extends State<OnboardingMailStepView> {
               ),
               if (!sendsWithEnv && _drivers.isNotEmpty)
                 DropdownButtonFormField<String>(
-                  initialValue: _drivers.any(
-                    (d) => d['key']?.toString() == _selectedDriver,
-                  )
+                  initialValue:
+                      _drivers.any(
+                        (d) => d['key']?.toString() == _selectedDriver,
+                      )
                       ? _selectedDriver
                       : null,
                   isExpanded: true,
@@ -702,10 +704,8 @@ class OnboardingTeamsStepView extends StatelessWidget {
                     onPressed: () async {
                       final updated = await showAppSheet<Json>(
                         context: context,
-                        builder: (_) => _TeamEditorSheet(
-                          session: session,
-                          users: users,
-                        ),
+                        builder: (_) =>
+                            _TeamEditorSheet(session: session, users: users),
                       );
                       if (updated != null) onUpdated(updated);
                     },

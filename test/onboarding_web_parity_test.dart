@@ -554,10 +554,7 @@ void main() {
       // Now 2 completed out of 9 -> 22%; Step 2 Scheduler blocks fake completion without cron
       expect(find.text('Step 2 of 9'), findsOneWidget);
       expect(find.text('22%'), findsOneWidget);
-      expect(
-        find.textContaining('php artisan schedule:run'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('php artisan schedule:run'), findsOneWidget);
       await tester.tap(find.text('Check and continue'));
       await tester.pumpAndSettle();
       expect(find.text('Step 2 of 9'), findsOneWidget);
@@ -636,8 +633,14 @@ void main() {
       final billingCall = session.calls
           .where((c) => c.$2 == 'mobile/onboarding/steps/billing/complete')
           .single;
-      expect(billingCall.$3?['data']?['billing_default_tax_type'], 'tax_exclusive');
-      expect(billingCall.$3?['data']?['billing_default_payment_terms'], 'net_30');
+      expect(
+        billingCall.$3?['data']?['billing_default_tax_type'],
+        'tax_exclusive',
+      );
+      expect(
+        billingCall.$3?['data']?['billing_default_payment_terms'],
+        'net_30',
+      );
 
       // Step 9 Done shows next actions and Save and complete
       expect(find.text('Step 9 of 9'), findsOneWidget);
