@@ -1280,6 +1280,19 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      final mainScrollable = find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .first;
+
+      await tester.scrollUntilVisible(
+        find.text('Net 30'),
+        120,
+        scrollable: mainScrollable,
+      );
+      await tester.ensureVisible(find.text('Net 30'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Net 30'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Net 45'));
@@ -1287,6 +1300,13 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Select'));
       await tester.pumpAndSettle();
 
+      await tester.scrollUntilVisible(
+        find.text('Before tax'),
+        120,
+        scrollable: mainScrollable,
+      );
+      await tester.ensureVisible(find.text('Before tax'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Before tax'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('After tax'));
@@ -1298,11 +1318,7 @@ void main() {
       await tester.scrollUntilVisible(
         nextNumField,
         160,
-        scrollable: find
-            .byWidgetPredicate(
-              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-            )
-            .first,
+        scrollable: mainScrollable,
       );
       await tester.ensureVisible(nextNumField);
       await tester.pumpAndSettle();
