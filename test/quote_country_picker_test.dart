@@ -172,8 +172,12 @@ void main() {
       await tester.tap(find.text('Select'));
       await tester.pumpAndSettle();
 
-      // Open Country picker even while remote endpoint fails
-      await tester.ensureVisible(find.text('Select'));
+      // Scroll Step 1 ListView to reveal Country picker while endpoint fails
+      await tester.scrollUntilVisible(
+        find.text('Select'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Select'));
       await tester.pumpAndSettle();
@@ -224,7 +228,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Select'));
+      await tester.scrollUntilVisible(
+        find.text('Select'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.pumpAndSettle();
       await tester.tap(find.text('Select'));
       await tester.pumpAndSettle();
