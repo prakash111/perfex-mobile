@@ -8,9 +8,12 @@ import '../../app/navigation.dart';
 import '../../app/theme.dart';
 import '../../core/session.dart';
 import '../../shared/app_scaffold.dart';
+import '../../shared/label_resolver.dart';
+import '../../shared/record_inputs.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'mobile_parity_client.dart';
+import 'onboarding_step_views.dart';
 
 class OnboardingDashboardCard extends StatefulWidget {
   const OnboardingDashboardCard({required this.session, super.key});
@@ -23,8 +26,6 @@ class OnboardingDashboardCard extends StatefulWidget {
 }
 
 class _OnboardingDashboardCardState extends State<OnboardingDashboardCard> {
-  Json? _data;
-
   @override
   void initState() {
     super.initState();
@@ -33,58 +34,64 @@ class _OnboardingDashboardCardState extends State<OnboardingDashboardCard> {
 
   Future<void> _load() async {
     try {
-      final res = await MobileParityClient(widget.session).getOnboarding();
-      if (mounted) setState(() => _data = res);
+      await MobileParityClient(widget.session).getOnboarding();
     } catch (_) {}
   }
 
   @override
   Widget build(BuildContext context) {
-    final d = _data;
-    if (d == null || d['completed'] == true) {
-      return const SizedBox.shrink();
-    }
-    final percent = (d['percent'] as num?)?.toInt() ?? 0;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: () => context.push('/ext/parity/onboarding'),
-        child: Surface(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 8,
-            children: [
-              Row(
+    return ValueListenableBuilder<Json?>(
+      valueListenable: MobileParityState.instance.onboardingNotifier,
+      builder: (context, cached, _) {
+        if (cached == null || cached['completed'] == true) {
+          return const SizedBox.shrink();
+        }
+        final d = normalizeOnboardingState(cached);
+        final percent = (d['percent'] as num?)?.toInt() ?? 0;
+        final doneCount = (d['completed_count'] as num?)?.toInt() ?? 0;
+        final totalCount = (d['total_count'] as num?)?.toInt() ?? 0;
+
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(20),
+            onTap: () async {
+              await context.push('/ext/parity/onboarding');
+              if (mounted) unawaited(_load());
+            },
+            child: Surface(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 8,
                 children: [
-                  Icon(
-                    Icons.rocket_launch_outlined,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'Workspace Setup ($percent%)',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w800,
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.rocket_launch_outlined,
+                        color: Theme.of(context).colorScheme.primary,
                       ),
-                    ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Workspace Setup ($percent%)',
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                      Pill('$doneCount/$totalCount', color: zoomViolet),
+                    ],
                   ),
-                  Pill(
-                    '${d['completed_count']}/${d['total_count']}',
-                    color: zoomViolet,
+                  LinearProgressIndicator(value: percent / 100),
+                  Text(
+                    'Finish configuring company info, billing, mail, and team.',
+                    style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
               ),
-              LinearProgressIndicator(value: percent / 100),
-              Text(
-                'Finish configuring company info, billing, mail, and team.',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -128,7 +135,7 @@ class _OnboardingChecklistScreenState extends State<OnboardingChecklistScreen> {
       final res = await MobileParityClient(widget.session).getOnboarding();
       if (mounted) {
         setState(() {
-          _data = res;
+          _data = normalizeOnboardingState(res);
           _loading = false;
         });
       }
@@ -162,7 +169,9 @@ class _OnboardingChecklistScreenState extends State<OnboardingChecklistScreen> {
       ),
     );
     if (updated != null && mounted) {
-      setState(() => _data = updated);
+      final normalized = normalizeOnboardingState(updated);
+      MobileParityState.instance.updateCachedOnboarding(normalized);
+      setState(() => _data = normalized);
       unawaited(MobileParityState.instance.sync(widget.session, refresh: true));
     }
   }
@@ -174,8 +183,13 @@ class _OnboardingChecklistScreenState extends State<OnboardingChecklistScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final normalized = _data == null ? null : normalizeOnboardingState(_data!);
     final steps = _steps();
-    final percent = (_data?['percent'] as num?)?.toInt() ?? 0;
+    final percent = (normalized?['percent'] as num?)?.toInt() ?? 0;
+    final completedCount =
+        (normalized?['completed_count'] as num?)?.toInt() ?? 0;
+    final totalCount =
+        (normalized?['total_count'] as num?)?.toInt() ?? steps.length;
     final nextPendingIdx = steps.indexWhere(
       (s) => s['status'] != 'completed' && s['status'] != 'skipped',
     );
@@ -185,23 +199,27 @@ class _OnboardingChecklistScreenState extends State<OnboardingChecklistScreen> {
       title: 'Workspace Onboarding',
       parentRoute: '/more',
       actions: [
-        if (_data?['completed'] == true)
+        if (normalized?['completed'] == true)
           TextButton(
             onPressed: () async {
               final updated = await MobileParityClient(
                 widget.session,
               ).resetOnboarding();
-              if (mounted) setState(() => _data = updated);
+              if (mounted) {
+                setState(() => _data = normalizeOnboardingState(updated));
+              }
             },
             child: const Text('Reset'),
           )
-        else if (_data != null)
+        else if (normalized != null)
           TextButton(
             onPressed: () async {
               final updated = await MobileParityClient(
                 widget.session,
               ).finishOnboarding();
-              if (mounted) setState(() => _data = updated);
+              if (mounted) {
+                setState(() => _data = normalizeOnboardingState(updated));
+              }
             },
             child: const Text('Finish'),
           ),
@@ -229,7 +247,7 @@ class _OnboardingChecklistScreenState extends State<OnboardingChecklistScreen> {
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
                                 Text(
-                                  _data?['completed'] == true
+                                  normalized?['completed'] == true
                                       ? 'Onboarding Completed'
                                       : 'Setup Progress',
                                   style: Theme.of(
@@ -240,18 +258,19 @@ class _OnboardingChecklistScreenState extends State<OnboardingChecklistScreen> {
                               ],
                             ),
                             LinearProgressIndicator(value: percent / 100),
-                            if (_data?['completed_count'] != null &&
-                                _data?['total_count'] != null)
-                              Text(
-                                '${_data!['completed_count']} of ${_data!['total_count']} steps complete',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
+                            Text(
+                              '$completedCount of $totalCount steps complete',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
                           ],
                         ),
                       ),
                       const SizedBox(height: 12),
                       for (final (idx, s) in steps.indexed)
                         RecordTile(
+                          leading: Icon(
+                            onboardingIconForName(s['icon']?.toString()),
+                          ),
                           title: s['title']?.toString() ?? '',
                           subtitle: s['description']?.toString() ?? '',
                           trailing: Pill(
@@ -283,7 +302,7 @@ class _OnboardingChecklistScreenState extends State<OnboardingChecklistScreen> {
                         ),
                       ),
                       child: GradientButton(
-                        _data?['completed'] == true
+                        normalized?['completed'] == true
                             ? 'Review steps'
                             : 'Continue setup',
                         () => unawaited(_openStepFlow(startIdx)),
@@ -296,8 +315,8 @@ class _OnboardingChecklistScreenState extends State<OnboardingChecklistScreen> {
   }
 }
 
-/// Full-screen root-navigator onboarding step flow with a persistent sticky
-/// footer on every step (above the keyboard, never hidden by the bottom nav).
+/// Full-screen root-navigator onboarding step flow matching web `/admin/onboarding`,
+/// binding all 9 steps and computing real completion progress from backend state.
 class OnboardingStepWizardScreen extends StatefulWidget {
   const OnboardingStepWizardScreen({
     required this.session,
@@ -319,7 +338,84 @@ class OnboardingStepWizardScreen extends StatefulWidget {
 
 class _OnboardingStepWizardScreenState
     extends State<OnboardingStepWizardScreen> {
-  late Json _data = Json.from(widget.initialData);
+  static const List<Map<String, String>> _fallbackLocales = [
+    {'value': 'en', 'label': 'English (en)'},
+    {'value': 'es', 'label': 'Spanish (es)'},
+    {'value': 'fr', 'label': 'French (fr)'},
+    {'value': 'de', 'label': 'German (de)'},
+    {'value': 'it', 'label': 'Italian (it)'},
+    {'value': 'pt_BR', 'label': 'Portuguese (Brazil)'},
+    {'value': 'tr', 'label': 'Turkish (tr)'},
+    {'value': 'id', 'label': 'Indonesian (id)'},
+  ];
+
+  static const List<Map<String, String>> _fallbackTimezones = [
+    {'value': 'UTC', 'label': 'UTC'},
+    {'value': 'Asia/Kolkata', 'label': 'Asia/Kolkata'},
+    {'value': 'America/New_York', 'label': 'America/New_York'},
+    {'value': 'America/Chicago', 'label': 'America/Chicago'},
+    {'value': 'America/Los_Angeles', 'label': 'America/Los_Angeles'},
+    {'value': 'Europe/London', 'label': 'Europe/London'},
+    {'value': 'Europe/Berlin', 'label': 'Europe/Berlin'},
+    {'value': 'Europe/Madrid', 'label': 'Europe/Madrid'},
+    {'value': 'Asia/Dubai', 'label': 'Asia/Dubai'},
+    {'value': 'Asia/Singapore', 'label': 'Asia/Singapore'},
+    {'value': 'Australia/Sydney', 'label': 'Australia/Sydney'},
+  ];
+
+  static const List<Map<String, String>> _fallbackDateFormats = [
+    {'value': 'd MMM yyyy', 'label': 'd MMM yyyy'},
+    {'value': 'Y-m-d', 'label': 'Y-m-d'},
+    {'value': 'd/m/Y', 'label': 'd/m/Y'},
+    {'value': 'm/d/Y', 'label': 'm/d/Y'},
+    {'value': 'd.m.Y', 'label': 'd.m.Y'},
+  ];
+
+  static const List<Map<String, String>> _fallbackTimeFormats = [
+    {'value': 'H:i', 'label': 'H:i'},
+    {'value': 'g:i A', 'label': 'g:i A'},
+    {'value': 'h:i a', 'label': 'h:i a'},
+  ];
+
+  static const List<Map<String, String>> _fallbackCountries = [
+    {'value': 'US', 'label': 'United States'},
+    {'value': 'IN', 'label': 'India'},
+    {'value': 'GB', 'label': 'United Kingdom'},
+    {'value': 'CA', 'label': 'Canada'},
+    {'value': 'AU', 'label': 'Australia'},
+    {'value': 'DE', 'label': 'Germany'},
+    {'value': 'ES', 'label': 'Spain'},
+    {'value': 'FR', 'label': 'France'},
+    {'value': 'AE', 'label': 'United Arab Emirates'},
+    {'value': 'SG', 'label': 'Singapore'},
+  ];
+
+  static const List<Map<String, String>> _fallbackCurrencies = [
+    {'value': 'USD', 'label': 'USD — US Dollar'},
+    {'value': 'INR', 'label': 'INR — Indian Rupee'},
+    {'value': 'EUR', 'label': 'EUR — Euro'},
+    {'value': 'GBP', 'label': 'GBP — British Pound'},
+    {'value': 'AUD', 'label': 'AUD — Australian Dollar'},
+    {'value': 'CAD', 'label': 'CAD — Canadian Dollar'},
+    {'value': 'AED', 'label': 'AED — UAE Dirham'},
+    {'value': 'SGD', 'label': 'SGD — Singapore Dollar'},
+  ];
+
+  static const List<Map<String, String>> _fallbackTaxTypes = [
+    {'value': 'tax_exclusive', 'label': 'Tax exclusive'},
+    {'value': 'tax_inclusive', 'label': 'Tax inclusive'},
+    {'value': 'no_tax', 'label': 'No tax'},
+  ];
+
+  static const List<Map<String, String>> _fallbackPaymentTerms = [
+    {'value': 'net_15', 'label': 'Net 15'},
+    {'value': 'net_30', 'label': 'Net 30'},
+    {'value': 'net_45', 'label': 'Net 45'},
+    {'value': 'net_60', 'label': 'Net 60'},
+    {'value': 'due_on_receipt', 'label': 'Due on receipt'},
+  ];
+
+  late Json _data = normalizeOnboardingState(Json.from(widget.initialData));
   late int _index = widget.initialIndex;
   final Map<String, String> _fieldErrors = {};
   final Map<String, TextEditingController> _controllers = {};
@@ -339,17 +435,125 @@ class _OnboardingStepWizardScreenState
       if (f is Map) Map<String, dynamic>.from(f),
   ];
 
-  Map<String, dynamic> _valuesFor(Json step) {
-    final key = step['key'].toString();
-    return widget.draftValuesByStep.putIfAbsent(key, () {
-      final map = <String, dynamic>{};
-      for (final f in _fieldsFor(step)) {
-        if (f['name'] != null && f['default'] != null) {
-          map[f['name'].toString()] = f['default'];
+  List<Json> _optionsForField(String stepKey, Json field) {
+    final name = field['name']?.toString() ?? '';
+    final type = field['type']?.toString() ?? '';
+    final rawOpts = field['options'];
+    final out = <Json>[];
+
+    if (rawOpts is List) {
+      for (final item in rawOpts) {
+        if (item is Map) {
+          final m = Map<String, dynamic>.from(item);
+          final val = (m['value'] ?? m['id'] ?? m['code'] ?? '').toString();
+          final lbl = (m['label'] ?? m['name'] ?? m['localized'] ?? val)
+              .toString();
+          if (val.isNotEmpty) {
+            out.add({'value': val, 'label': lbl});
+          }
+        } else if (item != null && item.toString().trim().isNotEmpty) {
+          final s = item.toString().trim();
+          out.add({'value': s, 'label': s});
         }
       }
-      return map;
-    });
+    } else if (rawOpts is Map) {
+      rawOpts.forEach((k, v) {
+        final key = k.toString();
+        final lbl = (v ?? key).toString();
+        if (key.isNotEmpty) {
+          out.add({'value': key, 'label': lbl});
+        }
+      });
+    }
+
+    if (out.isNotEmpty) return out;
+
+    final fallback = switch ('$stepKey.$name') {
+      'localization.locale' => _fallbackLocales,
+      'localization.company_timezone' => _fallbackTimezones,
+      'localization.date_format' => _fallbackDateFormats,
+      'localization.time_format' => _fallbackTimeFormats,
+      'billing.billing_base_currency' => _fallbackCurrencies,
+      'billing.billing_default_tax_type' => _fallbackTaxTypes,
+      'billing.billing_default_payment_terms' => _fallbackPaymentTerms,
+      _ => switch (type) {
+        'country' => _fallbackCountries,
+        'currency' => _fallbackCurrencies,
+        _ => const <Map<String, String>>[],
+      },
+    };
+    return [for (final f in fallback) Map<String, dynamic>.from(f)];
+  }
+
+  Object? _fallbackDefaultFor(String stepKey, Json field, List<Json> options) {
+    final name = field['name']?.toString() ?? '';
+    final type = field['type']?.toString() ?? '';
+    final explicit = field['default'];
+    if (explicit != null && explicit.toString().trim().isNotEmpty) {
+      if (type == 'toggle') return explicit == true || explicit == 'true';
+      return explicit;
+    }
+    if (type == 'toggle') return false;
+
+    final bootstrap = widget.session.bootstrap;
+    final bsTz = bootstrap['timezone']?.toString().trim() ?? '';
+    final bsCurrency = bootstrap['currency']?.toString().trim() ?? '';
+
+    switch ('$stepKey.$name') {
+      case 'localization.locale':
+        return _firstMatchingOrDefault(options, 'en');
+      case 'localization.company_timezone':
+        return _firstMatchingOrDefault(
+          options,
+          bsTz.isNotEmpty ? bsTz : 'Asia/Kolkata',
+        );
+      case 'localization.date_format':
+        return _firstMatchingOrDefault(options, 'd MMM yyyy');
+      case 'localization.time_format':
+        return _firstMatchingOrDefault(options, 'H:i');
+      case 'billing.billing_base_currency':
+        return _firstMatchingOrDefault(
+          options,
+          bsCurrency.isNotEmpty ? bsCurrency : 'USD',
+        );
+      case 'billing.billing_fiscal_year_start':
+        return '01-01';
+      case 'billing.billing_default_tax_type':
+        return _firstMatchingOrDefault(options, 'tax_exclusive');
+      case 'billing.billing_default_payment_terms':
+        return _firstMatchingOrDefault(options, 'net_30');
+      default:
+        return null;
+    }
+  }
+
+  String? _firstMatchingOrDefault(List<Json> options, String preferred) {
+    if (options.isEmpty) return preferred;
+    for (final opt in options) {
+      if (opt['value']?.toString() == preferred) return preferred;
+    }
+    return options.first['value']?.toString() ?? preferred;
+  }
+
+  Map<String, dynamic> _valuesFor(Json step) {
+    final key = step['key'].toString();
+    final map = widget.draftValuesByStep.putIfAbsent(
+      key,
+      () => <String, dynamic>{},
+    );
+    for (final f in _fieldsFor(step)) {
+      if (f['type'] == 'info' || f['name'] == null) continue;
+      final name = f['name'].toString();
+      final existing = map[name];
+      if (existing == null || existing.toString().trim().isEmpty) {
+        final opts = _optionsForField(key, f);
+        final fallback = _fallbackDefaultFor(key, f, opts);
+        if (fallback != null) {
+          map[name] = fallback;
+        }
+      }
+    }
+    return map;
   }
 
   TextEditingController _controllerFor(String stepKey, Json field) {
@@ -396,10 +600,45 @@ class _OnboardingStepWizardScreenState
   }
 
   String _primaryLabel() {
+    final stepKey = _currentStep['key']?.toString() ?? '';
     final isLast = _index >= _steps.length - 1;
     if (isLast) return 'Save and complete';
+    if (_index == 0 && stepKey == 'welcome') return 'Get started';
+    if (stepKey == 'scheduler') return 'Check and continue';
     if (_editableFields.isEmpty) return 'Continue';
     return 'Save and continue';
+  }
+
+  void _applyUpdatedData(Json updated, {bool advanceStep = false}) {
+    final normalized = normalizeOnboardingState(updated);
+    MobileParityState.instance.updateCachedOnboarding(normalized);
+    setState(() {
+      _data = normalized;
+      if (advanceStep) {
+        _index = (_index + 1).clamp(0, _steps.length - 1);
+      }
+      _saving = false;
+      _submitError = null;
+      _fieldErrors.clear();
+    });
+  }
+
+  Future<void> _refreshStatusOnly() async {
+    setState(() {
+      _saving = true;
+      _submitError = null;
+    });
+    try {
+      final fresh = await MobileParityClient(widget.session).getOnboarding();
+      if (!mounted) return;
+      _applyUpdatedData(fresh);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _submitError = errorText(e);
+      });
+    }
   }
 
   Future<void> _submitCurrent({bool skip = false}) async {
@@ -419,17 +658,19 @@ class _OnboardingStepWizardScreenState
           ? await client.skipOnboardingStep(stepKey)
           : await client.completeOnboardingStep(stepKey, _valuesFor(step));
       if (!mounted) return;
+      final normalized = normalizeOnboardingState(updated);
+      MobileParityState.instance.updateCachedOnboarding(normalized);
       if (isLast) {
-        if (updated['completed'] != true) {
+        if (normalized['completed'] != true) {
           final finished = await client.finishOnboarding();
           if (mounted) Navigator.of(context).pop(finished);
           return;
         }
-        Navigator.of(context).pop(updated);
+        Navigator.of(context).pop(normalized);
         return;
       }
       setState(() {
-        _data = updated;
+        _data = normalized;
         _index = (_index + 1).clamp(0, _steps.length - 1);
         _saving = false;
       });
@@ -458,15 +699,267 @@ class _OnboardingStepWizardScreenState
     }
   }
 
+  Widget _buildSearchableOptionField(
+    String stepKey,
+    Json field,
+    List<Json> options,
+    Map<String, dynamic> values,
+  ) {
+    final name = field['name'].toString();
+    final currentVal = values[name]?.toString() ?? '';
+    final label = field['required'] == true
+        ? '${field['label']} *'
+        : field['label']?.toString();
+    final matchedOpt = options
+        .where((o) => o['value']?.toString() == currentVal)
+        .firstOrNull;
+    final displayText = matchedOpt != null
+        ? (matchedOpt['label']?.toString() ?? currentVal)
+        : (currentVal.isEmpty
+              ? 'Select...'
+              : LabelResolver.humanizeKey(currentVal));
+
+    return InkWell(
+      onTap: () async {
+        final picked = await pickRecord(
+          context,
+          title: 'Select ${field['label'] ?? name}',
+          selected: currentVal.isEmpty ? null : currentVal,
+          load: (q) async {
+            final lower = q.trim().toLowerCase();
+            return options
+                .where(
+                  (o) =>
+                      lower.isEmpty ||
+                      (o['label'] ?? '').toString().toLowerCase().contains(
+                        lower,
+                      ) ||
+                      (o['value'] ?? '').toString().toLowerCase().contains(
+                        lower,
+                      ),
+                )
+                .toList();
+          },
+        );
+        if (picked != null && mounted) {
+          final selectedVal = optionValue(picked)?.toString();
+          if (selectedVal != null) {
+            setState(() {
+              values[name] = selectedVal;
+              _fieldErrors.remove(name);
+            });
+          }
+        }
+      },
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: label,
+          helperText: field['help']?.toString(),
+          errorText: _fieldErrors[name],
+          suffixIcon: const Icon(Icons.chevron_right),
+        ),
+        child: Text(displayText),
+      ),
+    );
+  }
+
+  Widget _buildFieldWidget(
+    String stepKey,
+    Json field,
+    int idx,
+    int fieldCount,
+    Map<String, dynamic> values,
+  ) {
+    final type = field['type']?.toString() ?? 'text';
+    final name = field['name']?.toString() ?? '';
+    final labelText = field['required'] == true
+        ? '${field['label']} *'
+        : field['label']?.toString();
+
+    if (type == 'info') {
+      return Surface(child: Text(field['message']?.toString() ?? ''));
+    }
+
+    if (type == 'toggle') {
+      final checked = values[name] == true || values[name] == 'true';
+      return Surface(
+        child: SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
+          title: Text(field['label']?.toString() ?? name),
+          subtitle: (field['help'] ?? '').toString().isNotEmpty
+              ? Text(field['help'].toString())
+              : null,
+          value: checked,
+          onChanged: (v) {
+            setState(() {
+              values[name] = v;
+              _fieldErrors.remove(name);
+            });
+          },
+        ),
+      );
+    }
+
+    final options = _optionsForField(stepKey, field);
+    if (options.isNotEmpty) {
+      if (options.length > 15 || type == 'country' || type == 'currency') {
+        return _buildSearchableOptionField(stepKey, field, options, values);
+      }
+      final currentVal = values[name]?.toString();
+      final matched = options.any((o) => o['value']?.toString() == currentVal);
+      return DropdownButtonFormField<String>(
+        key: ValueKey('onboard-$stepKey-$name-dropdown'),
+        initialValue: matched ? currentVal : null,
+        isExpanded: true,
+        decoration: InputDecoration(
+          labelText: labelText,
+          helperText: field['help']?.toString(),
+          errorText: _fieldErrors[name],
+        ),
+        items: [
+          for (final opt in options)
+            DropdownMenuItem(
+              value: opt['value']?.toString() ?? '',
+              child: Text(
+                opt['label']?.toString() ?? '',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+        ],
+        onChanged: (v) {
+          setState(() {
+            values[name] = v;
+            _fieldErrors.remove(name);
+          });
+        },
+      );
+    }
+
+    final isMultiline = type == 'textarea';
+    return TextFormField(
+      key: ValueKey('onboard-$stepKey-$name'),
+      controller: _controllerFor(stepKey, field),
+      scrollPadding: const EdgeInsets.only(bottom: 108),
+      minLines: isMultiline ? 3 : 1,
+      maxLines: isMultiline ? 5 : 1,
+      obscureText: type == 'password',
+      keyboardType: type == 'number'
+          ? const TextInputType.numberWithOptions(decimal: true)
+          : (isMultiline ? TextInputType.multiline : TextInputType.text),
+      textInputAction: isMultiline
+          ? TextInputAction.newline
+          : (idx == fieldCount - 1
+                ? TextInputAction.done
+                : TextInputAction.next),
+      decoration: InputDecoration(
+        labelText: labelText,
+        hintText: field['placeholder']?.toString(),
+        helperText: field['help']?.toString(),
+        errorText: _fieldErrors[name],
+      ),
+      onChanged: (v) {
+        setState(() {
+          values[name] = v;
+          _fieldErrors.remove(name);
+        });
+      },
+    );
+  }
+
+  Widget _buildCustomStepBody(
+    String stepKey,
+    Json step,
+    List<Json> steps,
+    List<Json> fields,
+  ) {
+    final meta = step['meta'] is Map ? step['meta'] as Map : const {};
+    switch (stepKey) {
+      case 'welcome':
+        if (fields.isEmpty &&
+            (meta['highlights'] is List || steps.length > 3)) {
+          return OnboardingWelcomeStepView(step: step, allSteps: steps);
+        }
+      case 'scheduler':
+        if (fields.isEmpty) {
+          return OnboardingSchedulerStepView(
+            step: step,
+            busy: _saving,
+            onRefresh: () => unawaited(_refreshStatusOnly()),
+          );
+        }
+      case 'mail':
+        if (fields.isEmpty) {
+          return OnboardingMailStepView(
+            session: widget.session,
+            step: step,
+            onUpdated: _applyUpdatedData,
+          );
+        }
+      case 'teams':
+        if (fields.isEmpty) {
+          return OnboardingTeamsStepView(
+            session: widget.session,
+            step: step,
+            onUpdated: _applyUpdatedData,
+          );
+        }
+      case 'invite':
+        if (fields.isEmpty) {
+          return OnboardingInviteStepView(
+            session: widget.session,
+            step: step,
+            onUpdated: _applyUpdatedData,
+          );
+        }
+      case 'finish':
+        if (fields.isEmpty) {
+          return OnboardingFinishStepView(step: step);
+        }
+    }
+
+    if (fields.isEmpty) {
+      return Surface(
+        child: Row(
+          spacing: 12,
+          children: [
+            Icon(
+              Icons.check_circle_outline,
+              color: Theme.of(context).colorScheme.primary,
+            ),
+            Expanded(
+              child: Text(
+                step['incomplete_message']?.toString().isNotEmpty == true
+                    ? step['incomplete_message'].toString()
+                    : 'Review this step and continue when ready.',
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final values = _valuesFor(step);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        for (final (i, f) in fields.indexed)
+          _buildFieldWidget(stepKey, f, i, fields.length, values),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final normalized = normalizeOnboardingState(_data);
     final steps = _steps;
     final step = _currentStep;
     final stepKey = step['key'].toString();
     final fields = _fieldsFor(step);
-    final values = _valuesFor(step);
+    // Ensure required defaults are populated cleanly on initial build.
+    _valuesFor(step);
     final missingReason = _missingRequiredReason;
-    final percent = (_data['percent'] as num?)?.toInt() ?? 0;
+    final percent = (normalized['percent'] as num?)?.toInt() ?? 0;
     final isSkippable = step['skippable'] == true;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -482,7 +975,7 @@ class _OnboardingStepWizardScreenState
             _fieldErrors.clear();
           });
         } else {
-          Navigator.of(context).pop(_data);
+          Navigator.of(context).pop(normalized);
         }
       },
       child: Scaffold(
@@ -499,7 +992,7 @@ class _OnboardingStepWizardScreenState
                         _fieldErrors.clear();
                       });
                     } else {
-                      Navigator.of(context).pop(_data);
+                      Navigator.of(context).pop(normalized);
                     }
                   },
           ),
@@ -559,98 +1052,7 @@ class _OnboardingStepWizardScreenState
                             style: TextStyle(color: colors.error),
                           ),
                         ),
-                      if (fields.isEmpty)
-                        Surface(
-                          child: Row(
-                            spacing: 12,
-                            children: [
-                              Icon(
-                                Icons.check_circle_outline,
-                                color: colors.primary,
-                              ),
-                              Expanded(
-                                child: Text(
-                                  step['incomplete_message']?.toString() ??
-                                      'Review this step and continue when ready.',
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      for (final (i, f) in fields.indexed)
-                        if (f['type'] == 'info')
-                          Surface(child: Text(f['message']?.toString() ?? ''))
-                        else if (f['options'] is List &&
-                            (f['options'] as List).isNotEmpty)
-                          Builder(
-                            builder: (_) {
-                              final name = f['name'].toString();
-                              final options = [
-                                for (final opt in f['options'] as List)
-                                  if (opt is Map)
-                                    Map<String, dynamic>.from(opt),
-                              ];
-                              final currentVal = values[name]?.toString();
-                              final matched = options.any(
-                                (o) =>
-                                    (o['value'] ?? o['id'])?.toString() ==
-                                    currentVal,
-                              );
-                              return DropdownButtonFormField<String>(
-                                initialValue: matched ? currentVal : null,
-                                decoration: InputDecoration(
-                                  labelText: f['required'] == true
-                                      ? '${f['label']} *'
-                                      : f['label']?.toString(),
-                                  helperText: f['help']?.toString(),
-                                  errorText: _fieldErrors[name],
-                                ),
-                                items: [
-                                  for (final opt in options)
-                                    DropdownMenuItem(
-                                      value:
-                                          (opt['value'] ?? opt['id'])
-                                              ?.toString() ??
-                                          '',
-                                      child: Text(
-                                        opt['label']?.toString() ??
-                                            opt['name']?.toString() ??
-                                            '',
-                                      ),
-                                    ),
-                                ],
-                                onChanged: (v) {
-                                  setState(() {
-                                    values[name] = v;
-                                    _fieldErrors.remove(name);
-                                  });
-                                },
-                              );
-                            },
-                          )
-                        else
-                          TextFormField(
-                            key: ValueKey('onboard-$stepKey-${f['name']}'),
-                            controller: _controllerFor(stepKey, f),
-                            scrollPadding: const EdgeInsets.only(bottom: 108),
-                            textInputAction: i == fields.length - 1
-                                ? TextInputAction.done
-                                : TextInputAction.next,
-                            decoration: InputDecoration(
-                              labelText: f['required'] == true
-                                  ? '${f['label']} *'
-                                  : f['label']?.toString(),
-                              hintText: f['placeholder']?.toString(),
-                              helperText: f['help']?.toString(),
-                              errorText: _fieldErrors[f['name']?.toString()],
-                            ),
-                            onChanged: (v) {
-                              setState(() {
-                                values[f['name'].toString()] = v;
-                                _fieldErrors.remove(f['name']?.toString());
-                              });
-                            },
-                          ),
+                      _buildCustomStepBody(stepKey, step, steps, fields),
                     ],
                   ),
                 ),

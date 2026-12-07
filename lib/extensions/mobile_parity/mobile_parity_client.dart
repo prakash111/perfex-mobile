@@ -17,6 +17,7 @@ class MobileParityState extends ChangeNotifier {
   bool killSwitched = false;
   final Map<String, Json> _schemaCache = {};
   final ValueNotifier<int> billingSettingsRevision = ValueNotifier<int>(0);
+  final ValueNotifier<Json?> onboardingNotifier = ValueNotifier<Json?>(null);
   Json? billingSettings;
   List<Json> savedWorkspaces = const [];
   String _syncedServer = '';
@@ -164,6 +165,10 @@ class MobileParityState extends ChangeNotifier {
     notifyListeners();
   }
 
+  void updateCachedOnboarding(Json payload) {
+    onboardingNotifier.value = normalizeOnboardingState(payload);
+  }
+
   Future<void> sync(Session session, {bool refresh = false}) async {
     if (session.stage != Stage.ready) return;
     final serverChanged =
@@ -174,6 +179,8 @@ class MobileParityState extends ChangeNotifier {
       nav = null;
       navError = null;
       killSwitched = false;
+      billingSettings = null;
+      onboardingNotifier.value = null;
       _schemaCache.clear();
       _inFlightSync = null;
     }
@@ -470,13 +477,39 @@ class MobileParityClient {
       _post('automations/$id/test', data: {'subject_id': ?subjectId});
 
   // P0: Onboarding
-  Future<Json> getOnboarding() => _get('onboarding');
+  Future<Json> _onboardingMutation(Future<Json> call) async {
+    final normalized = normalizeOnboardingState(await call);
+    MobileParityState.instance.updateCachedOnboarding(normalized);
+    return normalized;
+  }
+
+  Future<Json> getOnboarding() => _onboardingMutation(_get('onboarding'));
   Future<Json> completeOnboardingStep(String key, Json data) =>
-      _post('onboarding/steps/$key/complete', data: {'data': data});
+      _onboardingMutation(
+        _post('onboarding/steps/$key/complete', data: {'data': data}),
+      );
   Future<Json> skipOnboardingStep(String key) =>
-      _post('onboarding/steps/$key/skip');
-  Future<Json> finishOnboarding() => _post('onboarding/finish');
-  Future<Json> resetOnboarding() => _post('onboarding/reset');
+      _onboardingMutation(_post('onboarding/steps/$key/skip'));
+  Future<Json> saveOnboardingMail(Json data) =>
+      _onboardingMutation(_post('onboarding/mail', data: data));
+  Future<Json> sendOnboardingTestMail(String email) =>
+      _post('onboarding/mail/test', data: {'email': email});
+  Future<Json> disconnectOnboardingMail() =>
+      _onboardingMutation(_post('onboarding/mail/disconnect'));
+  Future<Json> createOnboardingTeam(Json data) =>
+      _onboardingMutation(_post('onboarding/teams', data: data));
+  Future<Json> updateOnboardingTeam(int id, Json data) =>
+      _onboardingMutation(_patch('onboarding/teams/$id', data: data));
+  Future<Json> deleteOnboardingTeam(int id) =>
+      _onboardingMutation(_deleteJson('onboarding/teams/$id'));
+  Future<Json> sendOnboardingInvitation(Json data) =>
+      _onboardingMutation(_post('onboarding/invitations', data: data));
+  Future<Json> deleteOnboardingInvitation(int id) =>
+      _onboardingMutation(_deleteJson('onboarding/invitations/$id'));
+  Future<Json> finishOnboarding() =>
+      _onboardingMutation(_post('onboarding/finish'));
+  Future<Json> resetOnboarding() =>
+      _onboardingMutation(_post('onboarding/reset'));
 
   // P1: Profile & Workspace
   Future<Json> getProfile() => _get('profile');
@@ -954,4 +987,39 @@ class MobileParityClient {
     if (response is List) return response.whereType<int>().toList();
     return const [];
   }
+}
+
+/// Computes canonical onboarding progress (`completed_count`, `total_count`,
+/// and `percent`) directly from real server step statuses so the Home
+/// Workspace Setup card, Checklist screen, and 9-step Wizard stay in sync.
+Json normalizeOnboardingState(Json raw) {
+  final steps = [
+    for (final s in (raw['steps'] as List? ?? const []))
+      if (s is Map) Map<String, dynamic>.from(s),
+  ];
+  if (steps.isEmpty) {
+    final completedCount = (raw['completed_count'] as num?)?.toInt() ?? 0;
+    final totalCount = (raw['total_count'] as num?)?.toInt() ?? 0;
+    final percent = totalCount > 0
+        ? ((completedCount / totalCount) * 100).round()
+        : ((raw['percent'] as num?)?.toInt() ?? 0);
+    return {
+      ...raw,
+      'completed_count': completedCount,
+      'total_count': totalCount,
+      'percent': percent,
+    };
+  }
+  final totalCount = steps.length;
+  final completedCount = steps
+      .where((s) => s['status']?.toString() == 'completed')
+      .length;
+  final percent = ((completedCount / totalCount) * 100).round();
+  return {
+    ...raw,
+    'steps': steps,
+    'completed_count': completedCount,
+    'total_count': totalCount,
+    'percent': percent,
+  };
 }
