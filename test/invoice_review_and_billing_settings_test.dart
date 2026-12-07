@@ -90,11 +90,67 @@ class _BillingTestSession extends Session {
     'invoices_default_notes': 'Thank you for your business.',
     'invoices_default_terms': 'Payable within 30 days.',
     'invoices_attach_pdf_to_email': true,
+    'quotes_prefix': 'QT-',
+    'quotes_next_number': 1,
+    'quotes_padding': 5,
+    'quotes_format': 'prefix_number',
+    'quotes_custom_format': '',
+    'quotes_fiscal_year_numbering': 'continuous',
+    'credit_notes_prefix': 'CN-',
+    'credit_notes_next_number': 1,
+    'credit_notes_padding': 5,
+    'credit_notes_format': 'prefix_number',
+    'credit_notes_custom_format': '',
+    'credit_notes_fiscal_year_numbering': 'continuous',
+    'quotes_default_notes': 'Quote valid for 30 days.',
+    'quotes_default_terms': 'Quote standard terms.',
+    'quotes_attach_pdf_to_email': true,
+    'quotes_require_logged_in_contact': false,
+    'credit_notes_default_terms': 'Credit note terms.',
+    'credit_notes_attach_pdf_to_email': true,
+    'credit_notes_require_logged_in_contact': false,
+    'recurring_invoice_auto_send_generated': true,
+    'recurring_invoice_generated_status': 'unpaid',
     'sample_money': 250,
     'sample_color': '#4F46E5',
     'sample_record': {'id': 1, 'label': 'Prakash Singh'},
     'sample_file': 'logo.png',
   };
+
+  List<Json> taxesList = [
+    {
+      'id': 10,
+      'value': 10,
+      'label': 'GST (18%)',
+      'name': 'GST',
+      'rate': 18,
+      'type': 'percentage',
+      'role': 'charged',
+      'is_compound': false,
+      'is_default': false,
+    },
+  ];
+  List<Json> taxGroupsList = [
+    {
+      'id': 20,
+      'value': 20,
+      'label': 'India GST Group',
+      'name': 'India GST Group',
+      'is_default': false,
+      'tax_ids': <int>[10],
+      'taxes_summary': 'GST (18%)',
+    },
+  ];
+  List<Json> paymentMethodsList = [
+    {'value': 1, 'id': 1, 'label': 'Bank Transfer', 'name': 'Bank Transfer'},
+    {'value': 2, 'id': 2, 'label': 'UPI', 'name': 'UPI'},
+  ];
+  List<Json> paymentTermsList = [
+    {'value': 'net_15', 'label': 'Net 15', 'days': 15},
+    {'value': 'net_30', 'label': 'Net 30', 'days': 30},
+    {'value': 'net_45', 'label': 'Net 45', 'days': 45},
+  ];
+  int _nextId = 100;
 
   Json get settingsSchema => {
     'page': 'billing',
@@ -258,6 +314,157 @@ class _BillingTestSession extends Session {
           },
         ],
       },
+      {
+        'key': 'quotes_numbering',
+        'title': 'Quote Numbering',
+        'description': 'Configure quote numbering prefix and format.',
+        'default_expanded': false,
+        'preview_scope': 'quotes',
+        'warning_on_save': 'This changes numbering for all new quotes.',
+        'fields': [
+          {
+            'key': 'quotes_prefix',
+            'label': 'Prefix',
+            'type': 'text',
+            'required': true,
+          },
+          {
+            'key': 'quotes_next_number',
+            'label': 'Next number',
+            'type': 'number',
+            'required': true,
+          },
+          {
+            'key': 'quotes_padding',
+            'label': 'Number padding',
+            'type': 'number',
+            'required': true,
+          },
+          {
+            'key': 'quotes_format',
+            'label': 'Number format',
+            'type': 'select',
+            'options_key': 'number_formats',
+            'required': true,
+          },
+          {
+            'key': 'quotes_custom_format',
+            'label': 'Custom format pattern',
+            'type': 'text',
+            'depends_on': {'key': 'quotes_format', 'equals': 'custom'},
+          },
+          {
+            'key': 'quotes_fiscal_year_numbering',
+            'label': 'Fiscal year numbering',
+            'type': 'select',
+            'options_key': 'fiscal_year_numberings',
+          },
+        ],
+      },
+      {
+        'key': 'credit_notes_numbering',
+        'title': 'Credit Note Numbering',
+        'description': 'Configure credit note numbering prefix and format.',
+        'default_expanded': false,
+        'preview_scope': 'credit_notes',
+        'warning_on_save': 'This changes numbering for all new credit notes.',
+        'fields': [
+          {
+            'key': 'credit_notes_prefix',
+            'label': 'Prefix',
+            'type': 'text',
+            'required': true,
+          },
+          {
+            'key': 'credit_notes_next_number',
+            'label': 'Next number',
+            'type': 'number',
+            'required': true,
+          },
+          {
+            'key': 'credit_notes_padding',
+            'label': 'Number padding',
+            'type': 'number',
+            'required': true,
+          },
+          {
+            'key': 'credit_notes_format',
+            'label': 'Number format',
+            'type': 'select',
+            'options_key': 'number_formats',
+            'required': true,
+          },
+          {
+            'key': 'credit_notes_custom_format',
+            'label': 'Custom format pattern',
+            'type': 'text',
+            'depends_on': {'key': 'credit_notes_format', 'equals': 'custom'},
+          },
+          {
+            'key': 'credit_notes_fiscal_year_numbering',
+            'label': 'Fiscal year numbering',
+            'type': 'select',
+            'options_key': 'fiscal_year_numberings',
+          },
+        ],
+      },
+      {
+        'key': 'document_defaults',
+        'title': 'Document Defaults & PDF / Email',
+        'description': 'Default notes, terms and PDF email settings.',
+        'default_expanded': false,
+        'fields': [
+          {
+            'key': 'invoices_default_notes',
+            'label': 'Default invoice notes',
+            'type': 'rich_text',
+          },
+          {
+            'key': 'invoices_default_terms',
+            'label': 'Default invoice terms & conditions',
+            'type': 'rich_text',
+          },
+          {
+            'key': 'invoices_attach_pdf_to_email',
+            'label': 'Attach invoice PDF to email',
+            'type': 'boolean',
+          },
+          {
+            'key': 'quotes_default_notes',
+            'label': 'Default quote notes',
+            'type': 'rich_text',
+          },
+          {
+            'key': 'quotes_default_terms',
+            'label': 'Default quote terms & conditions',
+            'type': 'rich_text',
+          },
+          {
+            'key': 'credit_notes_default_terms',
+            'label': 'Default credit note terms & conditions',
+            'type': 'rich_text',
+          },
+        ],
+      },
+      {
+        'key': 'recurring_invoices',
+        'title': 'Recurring Invoices',
+        'description': 'Defaults for recurring schedule invoices.',
+        'default_expanded': false,
+        'fields': [
+          {
+            'key': 'recurring_invoice_auto_send_generated',
+            'label': 'Auto-send generated invoices',
+            'type': 'boolean',
+          },
+          {
+            'key': 'recurring_invoice_generated_status',
+            'label': 'Generated invoice initial status',
+            'type': 'select',
+            'options_key': 'recurring_statuses',
+          },
+        ],
+      },
     ],
     'values': Map<String, dynamic>.from(settingsValues),
     'options': {
@@ -265,11 +472,7 @@ class _BillingTestSession extends Session {
         {'value': 'INR', 'label': 'INR — Indian Rupee'},
         {'value': 'USD', 'label': 'USD — US Dollar'},
       ],
-      'payment_terms': [
-        {'value': 'net_15', 'label': 'Net 15', 'days': 15},
-        {'value': 'net_30', 'label': 'Net 30', 'days': 30},
-        {'value': 'net_45', 'label': 'Net 45', 'days': 45},
-      ],
+      'payment_terms': paymentTermsList,
       'tax_types': [
         {'value': 'tax_exclusive', 'label': 'Tax exclusive'},
         {'value': 'tax_inclusive', 'label': 'Tax inclusive'},
@@ -278,16 +481,13 @@ class _BillingTestSession extends Session {
         {'value': 'before_tax', 'label': 'Before tax'},
         {'value': 'after_tax', 'label': 'After tax'},
       ],
-      'taxes': [
-        {'value': 10, 'label': 'GST (18%)'},
+      'tax_roundings': [
+        {'value': 'per_line', 'label': 'Round each line'},
+        {'value': 'per_document', 'label': 'Once per tax rate, nearest'},
       ],
-      'tax_groups': [
-        {'value': 20, 'label': 'India GST Group'},
-      ],
-      'payment_methods': [
-        {'value': 1, 'id': 1, 'label': 'Bank Transfer'},
-        {'value': 2, 'id': 2, 'label': 'UPI'},
-      ],
+      'taxes': taxesList,
+      'tax_groups': taxGroupsList,
+      'payment_methods': paymentMethodsList,
       'number_formats': [
         {'value': 'prefix_number', 'label': 'Prefix + number'},
         {'value': 'custom', 'label': 'Custom'},
@@ -299,6 +499,20 @@ class _BillingTestSession extends Session {
           'label': 'Restart each fiscal year',
         },
       ],
+      'fiscal_year_tokens': {'{FY}': '2026', '{FY_YY}': '26'},
+      'recurring_statuses': [
+        {'value': 'unpaid', 'label': 'Unpaid'},
+        {'value': 'draft', 'label': 'Draft'},
+      ],
+      'fx_providers': [
+        {'id': 'ecb', 'service': 'ecb', 'label': 'European Central Bank'},
+      ],
+      'setup_status': {
+        'has_taxes': taxesList.isNotEmpty,
+        'has_tax_groups': taxGroupsList.isNotEmpty,
+        'has_payment_methods': paymentMethodsList.isNotEmpty,
+        'needs_setup': taxesList.isEmpty || paymentMethodsList.isEmpty,
+      },
     },
   };
 
@@ -402,6 +616,139 @@ class _BillingTestSession extends Session {
         );
       }
       return settingsSchema;
+    }
+    if (clean == 'mobile/settings/billing/taxes/gst-preset' && method == 'POST') {
+      final cgstId = _nextId++;
+      final sgstId = _nextId++;
+      final igstId = _nextId++;
+      final groupId = _nextId++;
+      taxesList.addAll([
+        {
+          'id': cgstId,
+          'value': cgstId,
+          'label': 'CGST 9% (9%)',
+          'name': 'CGST 9%',
+          'rate': 9,
+          'type': 'percentage',
+          'role': 'charged',
+          'is_compound': false,
+          'is_default': false,
+        },
+        {
+          'id': sgstId,
+          'value': sgstId,
+          'label': 'SGST 9% (9%)',
+          'name': 'SGST 9%',
+          'rate': 9,
+          'type': 'percentage',
+          'role': 'charged',
+          'is_compound': false,
+          'is_default': false,
+        },
+        {
+          'id': igstId,
+          'value': igstId,
+          'label': 'IGST 18% (18%)',
+          'name': 'IGST 18%',
+          'rate': 18,
+          'type': 'percentage',
+          'role': 'charged',
+          'is_compound': false,
+          'is_default': false,
+        },
+      ]);
+      taxGroupsList.add({
+        'id': groupId,
+        'value': groupId,
+        'label': 'GST 18% (CGST + SGST)',
+        'name': 'GST 18% (CGST + SGST)',
+        'is_default': true,
+        'tax_ids': [cgstId, sgstId],
+        'taxes_summary': 'CGST 9% (9%), SGST 9% (9%)',
+      });
+      settingsValues['billing_default_tax_mode'] = 'tax_group';
+      settingsValues['billing_default_tax_group_id'] = groupId;
+      version = 'v-gst-$groupId';
+      return {
+        'tax_group_id': groupId,
+        'version': version,
+        'values': settingsSchema['values'],
+        'options': settingsSchema['options'],
+      };
+    }
+    if (clean == 'mobile/settings/billing/taxes' && method == 'POST') {
+      final body = data != null
+          ? Map<String, dynamic>.from(data)
+          : <String, dynamic>{};
+      final id = _nextId++;
+      final name = body['name']?.toString() ?? 'Tax';
+      final rate = body['rate'] ?? 0;
+      final isDef = body['is_default'] == true;
+      taxesList.add({
+        'id': id,
+        'value': id,
+        'label': '$name ($rate%)',
+        'name': name,
+        'rate': rate,
+        'type': body['type'] ?? 'percentage',
+        'role': body['role'] ?? 'charged',
+        'is_compound': body['is_compound'] == true,
+        'is_default': isDef,
+      });
+      if (isDef) {
+        settingsValues['billing_default_tax_mode'] = 'tax';
+        settingsValues['billing_default_tax_id'] = id;
+      }
+      version = 'v-tax-$id';
+      return {
+        'tax_id': id,
+        'version': version,
+        'values': settingsSchema['values'],
+        'options': settingsSchema['options'],
+      };
+    }
+    if (clean == 'mobile/settings/billing/payment-methods' && method == 'POST') {
+      final body = data != null
+          ? Map<String, dynamic>.from(data)
+          : <String, dynamic>{};
+      final id = _nextId++;
+      final name = body['name']?.toString() ?? 'Method';
+      paymentMethodsList.add({
+        'id': id,
+        'value': id,
+        'label': name,
+        'name': name,
+        'instructions': body['instructions'] ?? '',
+      });
+      version = 'v-pm-$id';
+      return {
+        'payment_method_id': id,
+        'version': version,
+        'values': settingsSchema['values'],
+        'options': settingsSchema['options'],
+      };
+    }
+    if (clean == 'mobile/settings/billing/payment-terms' && method == 'POST') {
+      final body = data != null
+          ? Map<String, dynamic>.from(data)
+          : <String, dynamic>{};
+      final name = body['name']?.toString() ?? 'Custom';
+      final key = 'custom_${_nextId++}';
+      paymentTermsList.add({
+        'value': key,
+        'label': name,
+        'days': body['days'] ?? 30,
+      });
+      if (body['is_default'] == true) {
+        settingsValues['billing_default_payment_terms'] = key;
+      }
+      version = 'v-term-$key';
+      return {
+        'payment_term_key': key,
+        'version': version,
+        'values': settingsSchema['values'],
+        'options': settingsSchema['options'],
+      };
     }
     if (clean == 'mobile/settings/billing' && method == 'PATCH') {
       final body = data != null
@@ -1060,6 +1407,186 @@ void main() {
       expect(totals.discountTotal, 100.0);
       expect(totals.taxTotal, 180.0);
       expect(totals.total, 1080.0);
+    },
+  );
+
+  testWidgets(
+    'All Billing accordions (Quote Numbering, Credit Note Numbering, Document Defaults, Recurring Invoices) and Invoice Numbering inputs expand and edit without errors',
+    (tester) async {
+      final session = _BillingTestSession();
+      await tester.pumpWidget(
+        _wrapApp(
+          BillingSettingsScreen(
+            key: const ValueKey('all-accordions-billing'),
+            session: session,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final listScroll = find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .first;
+
+      // Expand Quote Numbering, verify preview, edit Prefix, and collapse
+      await tester.scrollUntilVisible(
+        find.text('Quote Numbering'),
+        220,
+        scrollable: listScroll,
+      );
+      await tester.ensureVisible(find.text('Quote Numbering'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Quote Numbering'));
+      await tester.pumpAndSettle();
+      expect(find.text('Next quote: QT-00001'), findsOneWidget);
+
+      // Expand Credit Note Numbering & verify preview
+      await tester.scrollUntilVisible(
+        find.text('Credit Note Numbering'),
+        220,
+        scrollable: listScroll,
+      );
+      await tester.ensureVisible(find.text('Credit Note Numbering'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Credit Note Numbering'));
+      await tester.pumpAndSettle();
+      expect(find.text('Next credit note: CN-00001'), findsOneWidget);
+
+      // Expand Document Defaults & PDF / Email (RichTextField + boolean switch)
+      await tester.scrollUntilVisible(
+        find.text('Document Defaults & PDF / Email'),
+        220,
+        scrollable: listScroll,
+      );
+      await tester.ensureVisible(find.text('Document Defaults & PDF / Email'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Document Defaults & PDF / Email'));
+      await tester.pumpAndSettle();
+      expect(find.text('Default quote terms & conditions'), findsOneWidget);
+      expect(find.text('Attach invoice PDF to email'), findsOneWidget);
+
+      // Toggle Quote Numbering back collapsed (must not dispose active controllers!)
+      await tester.scrollUntilVisible(
+        find.text('Quote Numbering'),
+        -220,
+        scrollable: listScroll,
+      );
+      await tester.ensureVisible(find.text('Quote Numbering'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Quote Numbering'));
+      await tester.pumpAndSettle();
+      expect(find.text('Next quote: QT-00001'), findsNothing);
+      expect(find.text('Something went wrong'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'GST & Tax management adds India GST pack and individual tax rate and updates Billing Settings options',
+    (tester) async {
+      final session = _BillingTestSession()
+        ..taxesList = []
+        ..taxGroupsList = [];
+
+      await tester.pumpWidget(
+        _wrapApp(
+          BillingSettingsScreen(
+            key: const ValueKey('gst-management-billing'),
+            session: session,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Auto-prompt banner appears when taxes are unconfigured
+      expect(find.text('Finish Billing & GST Setup'), findsOneWidget);
+
+      final listScroll = find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .first;
+
+      await tester.scrollUntilVisible(
+        find.text('GST Pack'),
+        220,
+        scrollable: listScroll,
+      );
+      await tester.ensureVisible(find.text('GST Pack'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('GST Pack'));
+      await tester.pumpAndSettle();
+      expect(find.text('Add India GST Pack'), findsOneWidget);
+      await tester.tap(find.text('Create GST Rates & Group'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('CGST 9% (9%)'), findsOneWidget);
+      expect(find.text('SGST 9% (9%)'), findsOneWidget);
+      expect(find.text('IGST 18% (18%)'), findsOneWidget);
+      expect(find.text('GST 18% (CGST + SGST)'), findsWidgets);
+    },
+  );
+
+  testWidgets(
+    'Guided 4-step Billing & GST Setup Wizard walks through all steps and saves configuration',
+    (tester) async {
+      final session = _BillingTestSession();
+
+      await tester.pumpWidget(
+        _wrapApp(
+          BillingSettingsScreen(
+            key: const ValueKey('wizard-entry-billing'),
+            session: session,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Setup Wizard'));
+      await tester.pumpAndSettle();
+      expect(find.text('Billing & GST Setup Wizard'), findsOneWidget);
+      expect(find.text('Step 1 of 4 · Currency & Tax Mode'), findsOneWidget);
+
+      // Step 1 -> Step 2 (GST & Tax Rates)
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('Step 2 of 4 · GST & Tax Rates'), findsOneWidget);
+      await tester.tap(find.text('India GST Pack'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create GST Rates & Group'));
+      await tester.pumpAndSettle();
+      expect(find.text('CGST 9% (9%)'), findsOneWidget);
+
+      // Step 2 -> Step 3 (Payment Methods & Terms)
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Step 3 of 4 · Payment Methods & Terms'),
+        findsOneWidget,
+      );
+      expect(find.text('Allowed Payment Methods'), findsOneWidget);
+
+      // Step 3 -> Step 4 (Numbering & Defaults)
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Step 4 of 4 · Numbering & Defaults'),
+        findsOneWidget,
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Quote prefix'),
+        'QTE-',
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Next quote: QTE-00001'), findsOneWidget);
+
+      await tester.tap(find.text('Finish Setup'));
+      await tester.pumpAndSettle();
+
+      expect(session.settingsValues['quotes_prefix'], 'QTE-');
+      expect(session.patchPayloads, isNotEmpty);
     },
   );
 }

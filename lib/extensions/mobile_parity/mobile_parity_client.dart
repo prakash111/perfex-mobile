@@ -526,6 +526,49 @@ class MobileParityClient {
     },
   );
 
+  Future<Json> _deleteJson(String path) async {
+    final res = await session.call('mobile/$path', method: 'DELETE');
+    return res is Map
+        ? Map<String, dynamic>.from(res)
+        : <String, dynamic>{'data': res};
+  }
+
+  Future<Json> applyBillingGstPreset({num rate = 18, bool setDefault = true}) =>
+      _post(
+        'settings/billing/taxes/gst-preset',
+        data: {'rate': rate, 'set_default': setDefault},
+      );
+
+  Future<Json> createBillingTax(Json data) =>
+      _post('settings/billing/taxes', data: data);
+
+  Future<Json> updateBillingTax(int id, Json data) =>
+      _patch('settings/billing/taxes/$id', data: data);
+
+  Future<Json> deleteBillingTax(int id) =>
+      _deleteJson('settings/billing/taxes/$id');
+
+  Future<Json> createBillingTaxGroup(Json data) =>
+      _post('settings/billing/tax-groups', data: data);
+
+  Future<Json> updateBillingTaxGroup(int id, Json data) =>
+      _patch('settings/billing/tax-groups/$id', data: data);
+
+  Future<Json> deleteBillingTaxGroup(int id) =>
+      _deleteJson('settings/billing/tax-groups/$id');
+
+  Future<Json> createBillingPaymentMethod(Json data) =>
+      _post('settings/billing/payment-methods', data: data);
+
+  Future<Json> updateBillingPaymentMethod(int id, Json data) =>
+      _patch('settings/billing/payment-methods/$id', data: data);
+
+  Future<Json> deleteBillingPaymentMethod(int id) =>
+      _deleteJson('settings/billing/payment-methods/$id');
+
+  Future<Json> createBillingPaymentTerm(Json data) =>
+      _post('settings/billing/payment-terms', data: data);
+
   // P2: Record Collab & Workflows
   Future<Json> listNotes(String resource, int id) =>
       _get('records/$resource/$id/notes');
