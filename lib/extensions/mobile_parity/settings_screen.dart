@@ -1667,7 +1667,9 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
                             else
                               for (final (group, fields) in filteredGroups)
                                 _ControlledGroupCard(
-                                  key: ValueKey('settings-group-${group['key']}'),
+                                  key: ValueKey(
+                                    'settings-group-${group['key']}',
+                                  ),
                                   title: group['title']?.toString() ?? '',
                                   subtitle: group['description']?.toString(),
                                   expanded:

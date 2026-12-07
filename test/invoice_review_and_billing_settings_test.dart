@@ -617,7 +617,8 @@ class _BillingTestSession extends Session {
       }
       return settingsSchema;
     }
-    if (clean == 'mobile/settings/billing/taxes/gst-preset' && method == 'POST') {
+    if (clean == 'mobile/settings/billing/taxes/gst-preset' &&
+        method == 'POST') {
       final cgstId = _nextId++;
       final sgstId = _nextId++;
       final igstId = _nextId++;
@@ -707,7 +708,8 @@ class _BillingTestSession extends Session {
         'options': settingsSchema['options'],
       };
     }
-    if (clean == 'mobile/settings/billing/payment-methods' && method == 'POST') {
+    if (clean == 'mobile/settings/billing/payment-methods' &&
+        method == 'POST') {
       final body = data != null
           ? Map<String, dynamic>.from(data)
           : <String, dynamic>{};
@@ -1571,10 +1573,7 @@ void main() {
       // Step 3 -> Step 4 (Numbering & Defaults)
       await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
-      expect(
-        find.text('Step 4 of 4 · Numbering & Defaults'),
-        findsOneWidget,
-      );
+      expect(find.text('Step 4 of 4 · Numbering & Defaults'), findsOneWidget);
       await tester.enterText(
         find.widgetWithText(TextField, 'Quote prefix'),
         'QTE-',
