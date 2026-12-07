@@ -852,9 +852,7 @@ void main() {
             path: '/more',
             builder: (ctx, _) =>
                 Scaffold(body: ParityMoreScreen(session: session)),
-            routes: [
-              ...buildExtensionWildcardRoutes(session, underMore: true),
-            ],
+            routes: buildExtensionWildcardRoutes(session, underMore: true),
           ),
           ...buildExtensionWildcardRoutes(session),
         ],
