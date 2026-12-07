@@ -759,12 +759,12 @@ void main() {
           expect(find.text('Review invoice'), findsOneWidget);
           expect(find.text('Bill to'), findsOneWidget);
           expect(find.textContaining('Prakash Singh'), findsWidgets);
-          expect(find.text('Edit'), findsNWidgets(3));
+          expect(find.text('Edit'), findsNWidgets(4));
           expect(find.byTooltip('More save options'), findsOneWidget);
 
           // Tap Edit on Items (3rd Edit button) -> jumps back to Step 3
-          await tester.ensureVisible(find.text('Edit').last);
-          await tester.tap(find.text('Edit').last);
+          await tester.ensureVisible(find.text('Edit').at(2));
+          await tester.tap(find.text('Edit').at(2));
           await tester.pumpAndSettle();
           expect(find.text('Step 3 of 4 · Items'), findsOneWidget);
         },

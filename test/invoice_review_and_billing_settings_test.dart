@@ -680,14 +680,15 @@ void main() {
     (tester) async {
       final session = _BillingTestSession();
       await tester.pumpWidget(
-        _wrapApp(
-          BillingSettingsScreen(
-            key: const ValueKey('forbidden-billing'),
-            session: session,
-          ),
-        ),
+        _wrapApp(BillingSettingsScreen(session: session)),
       );
       await tester.pumpAndSettle();
+
+      final listScroll = find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .first;
 
       // Sticky footer disabled while nothing changed
       expect(find.text('Save changes'), findsOneWidget);
@@ -697,7 +698,7 @@ void main() {
       await tester.scrollUntilVisible(
         find.text('No default tax'),
         250,
-        scrollable: find.byType(Scrollable).first,
+        scrollable: listScroll,
       );
       expect(find.text('Default tax'), findsNothing);
       expect(find.text('Custom format pattern'), findsNothing);
@@ -715,7 +716,7 @@ void main() {
       await tester.scrollUntilVisible(
         find.text('Next invoice: INV-00005'),
         250,
-        scrollable: find.byType(Scrollable).first,
+        scrollable: listScroll,
       );
       expect(find.text('Next invoice: INV-00005'), findsOneWidget);
 
@@ -724,7 +725,7 @@ void main() {
       await tester.scrollUntilVisible(
         nextNumField,
         200,
-        scrollable: find.byType(Scrollable).first,
+        scrollable: listScroll,
       );
       await tester.enterText(nextNumField, '77');
       await tester.pumpAndSettle();
@@ -753,7 +754,7 @@ void main() {
       await tester.scrollUntilVisible(
         reloadedField,
         200,
-        scrollable: find.byType(Scrollable).first,
+        scrollable: listScroll,
       );
       await tester.enterText(reloadedField, '77');
       await tester.pumpAndSettle();
@@ -780,7 +781,7 @@ void main() {
       await tester.pumpWidget(
         _wrapApp(
           BillingSettingsScreen(
-            key: const ValueKey('forbidden-billing'),
+            key: const ValueKey('readonly-billing'),
             session: session,
           ),
         ),
@@ -917,7 +918,11 @@ void main() {
       await tester.scrollUntilVisible(
         nextNumField,
         250,
-        scrollable: find.byType(Scrollable).first,
+        scrollable: find
+            .byWidgetPredicate(
+              (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+            )
+            .first,
       );
       await tester.enterText(nextNumField, '88');
       await tester.pumpAndSettle();
