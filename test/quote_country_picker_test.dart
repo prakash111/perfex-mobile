@@ -190,7 +190,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('India').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Select'));
+      await tester.tap(find.text('Select').last);
       await tester.pumpAndSettle();
 
       // Field renders human-readable name while storing ISO-2 code
@@ -242,7 +242,7 @@ void main() {
 
       await tester.tap(find.text('Australia').last);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Select'));
+      await tester.tap(find.text('Select').last);
       await tester.pumpAndSettle();
 
       expect(find.text('Australia'), findsOneWidget);
