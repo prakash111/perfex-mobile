@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 
+import 'country_options.dart';
 import 'formatters.dart';
 import 'record_inputs.dart';
 
@@ -82,22 +83,6 @@ class LabelResolver {
     'normal': 'Normal',
     'high': 'High',
     'urgent': 'Urgent',
-  };
-
-  static const Map<String, String> _countryFallbacks = {
-    'IN': 'India',
-    'US': 'United States',
-    'GB': 'United Kingdom',
-    'CA': 'Canada',
-    'AU': 'Australia',
-    'DE': 'Germany',
-    'FR': 'France',
-    'ES': 'Spain',
-    'IT': 'Italy',
-    'NL': 'Netherlands',
-    'SG': 'Singapore',
-    'AE': 'United Arab Emirates',
-    'JP': 'Japan',
   };
 
   static const Set<String> _upperTaxAcronyms = {
@@ -376,19 +361,11 @@ class LabelResolver {
     return _priorityFallbacks[lower] ?? humanizeKey(key);
   }
 
-  static String country(Object? raw, {Iterable<Map>? serverOptions}) {
-    if (raw is Map) {
-      final localized = (raw['localized'] ?? raw['label'] ?? raw['name'])
-          ?.toString()
-          .trim();
-      if (localized != null && localized.isNotEmpty) return localized;
-    }
-    final fromServer = _lookupOptionLabel(raw, serverOptions);
-    if (fromServer != null) return fromServer;
-    final key = (raw is Map ? optionValue(raw) : raw)?.toString().trim() ?? '';
-    if (key.isEmpty) return '';
-    return _countryFallbacks[key.toUpperCase()] ?? key;
-  }
+  static String country(Object? raw, {Iterable<Map>? serverOptions}) =>
+      resolveCountryLabel(raw, serverOptions: serverOptions ?? const []);
+
+  static String countryCode(Object? raw, {Iterable<Map>? serverOptions}) =>
+      resolveCountryCode(raw, serverOptions: serverOptions ?? const []);
 
   static String currency(Object? raw, {Iterable<Map>? serverOptions}) {
     if (raw is Map) {

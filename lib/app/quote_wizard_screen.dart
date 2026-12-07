@@ -10,6 +10,7 @@ import '../core/session.dart';
 import '../data/repository.dart';
 import '../extensions/mobile_parity/mobile_parity_client.dart';
 import '../shared/app_scaffold.dart';
+import '../shared/country_options.dart';
 import '../shared/form_wizard.dart';
 import '../shared/formatters.dart';
 import '../shared/label_resolver.dart';
@@ -220,6 +221,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
   List<Json> _taxTypeOptions = const [];
   List<Json> _discountTypeOptions = const [];
   List<Json> _currencyOptions = const [];
+  List<Json> _countryOptions = const [];
   List<Json> _availableTaxes = const [];
   List<Json> _taxGroups = const [];
   List<Json> _saleAgents = const [];
@@ -407,6 +409,17 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
     _taxTypeOptions = _mapList(options['tax_types']);
     _discountTypeOptions = _mapList(options['discount_types']);
     _currencyOptions = _mapList(options['currencies']);
+    if (_currencyOptions.isEmpty) {
+      _currencyOptions = const [
+        {'code': 'USD', 'name': 'US Dollar', 'precision': 2},
+        {'code': 'INR', 'name': 'Indian Rupee', 'precision': 2},
+        {'code': 'EUR', 'name': 'Euro', 'precision': 2},
+        {'code': 'GBP', 'name': 'British Pound', 'precision': 2},
+        {'code': 'AUD', 'name': 'Australian Dollar', 'precision': 2},
+        {'code': 'CAD', 'name': 'Canadian Dollar', 'precision': 2},
+      ];
+    }
+    _countryOptions = normalizeCountryOptions(options['countries']);
     _availableTaxes = _mapList(options['taxes']);
     _taxGroups = _mapList(options['tax_groups']);
     _saleAgents = _mapList(options['sale_agents']);
@@ -487,7 +500,10 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
     fillText(_stateCtrl, data['billing_state']);
     fillText(_zipCtrl, data['billing_zip']);
     if ((data['billing_country']?.toString() ?? '').isNotEmpty) {
-      _country = data['billing_country'].toString();
+      _country = LabelResolver.countryCode(
+        data['billing_country'],
+        serverOptions: _countryOptions,
+      );
     }
     if ((data['currency']?.toString() ?? '').isNotEmpty) {
       _currency = data['currency'].toString().toUpperCase();
@@ -847,7 +863,10 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
         _cityCtrl.text = prefill['billing_city']?.toString() ?? '';
         _stateCtrl.text = prefill['billing_state']?.toString() ?? '';
         _zipCtrl.text = prefill['billing_zip']?.toString() ?? '';
-        _country = prefill['billing_country']?.toString() ?? '';
+        _country = LabelResolver.countryCode(
+          prefill['billing_country'],
+          serverOptions: _countryOptions,
+        );
         if ((prefill['currency']?.toString() ?? '').isNotEmpty) {
           _currency = prefill['currency'].toString().toUpperCase();
         }
@@ -938,7 +957,10 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
       'billing_city': _cityCtrl.text.trim(),
       'billing_state': _stateCtrl.text.trim(),
       'billing_zip': _zipCtrl.text.trim(),
-      'billing_country': _country.trim(),
+      'billing_country': LabelResolver.countryCode(
+        _country,
+        serverOptions: _countryOptions,
+      ),
       'document_date': _documentDate,
       'expiry_date': (_expiryDate ?? '').isEmpty ? null : _expiryDate,
       'payment_terms': _paymentTerms,
@@ -1445,17 +1467,22 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                   final picked = await pickRecord(
                     context,
                     title: 'Select country',
-                    resource: 'countries',
                     selected: _country,
-                    load: (q) => searchRecords(_api, 'countries', q),
+                    load: (q) => searchCountryOptions(
+                      api: _api,
+                      query: q,
+                      preloaded: _countryOptions,
+                      tryRemote: true,
+                    ),
                   );
                   if (picked == null || !mounted) return;
                   setState(() {
                     _country = picked.isEmpty
                         ? ''
-                        : (picked['name']?.toString() ??
-                              picked['label']?.toString() ??
-                              '');
+                        : LabelResolver.countryCode(
+                            picked,
+                            serverOptions: _countryOptions,
+                          );
                   });
                   _markDirty();
                 },
@@ -1466,7 +1493,12 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                     suffixIcon: Icon(Icons.search),
                   ),
                   child: Text(
-                    _country.isEmpty ? 'Select' : _country,
+                    _country.isEmpty
+                        ? 'Select'
+                        : LabelResolver.country(
+                            _country,
+                            serverOptions: _countryOptions,
+                          ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -2468,7 +2500,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
               _cityCtrl.text.trim(),
               _stateCtrl.text.trim(),
               _zipCtrl.text.trim(),
-              LabelResolver.country(_country),
+              LabelResolver.country(_country, serverOptions: _countryOptions),
             ].where((s) => s.isNotEmpty).join(', '),
           ].where((s) => s.isNotEmpty).toList(),
         ),

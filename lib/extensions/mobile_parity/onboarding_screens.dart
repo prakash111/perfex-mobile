@@ -8,6 +8,7 @@ import '../../app/navigation.dart';
 import '../../app/theme.dart';
 import '../../core/session.dart';
 import '../../shared/app_scaffold.dart';
+import '../../shared/country_options.dart';
 import '../../shared/label_resolver.dart';
 import '../../shared/record_inputs.dart';
 import '../../shared/surfaces.dart';
@@ -375,19 +376,6 @@ class _OnboardingStepWizardScreenState
     {'value': 'h:i a', 'label': 'h:i a'},
   ];
 
-  static const List<Map<String, String>> _fallbackCountries = [
-    {'value': 'US', 'label': 'United States'},
-    {'value': 'IN', 'label': 'India'},
-    {'value': 'GB', 'label': 'United Kingdom'},
-    {'value': 'CA', 'label': 'Canada'},
-    {'value': 'AU', 'label': 'Australia'},
-    {'value': 'DE', 'label': 'Germany'},
-    {'value': 'ES', 'label': 'Spain'},
-    {'value': 'FR', 'label': 'France'},
-    {'value': 'AE', 'label': 'United Arab Emirates'},
-    {'value': 'SG', 'label': 'Singapore'},
-  ];
-
   static const List<Map<String, String>> _fallbackCurrencies = [
     {'value': 'USD', 'label': 'USD — US Dollar'},
     {'value': 'INR', 'label': 'INR — Indian Rupee'},
@@ -466,6 +454,8 @@ class _OnboardingStepWizardScreenState
 
     if (out.isNotEmpty) return out;
 
+    if (type == 'country') return bundledCountryOptions();
+
     final fallback = switch ('$stepKey.$name') {
       'localization.locale' => _fallbackLocales,
       'localization.company_timezone' => _fallbackTimezones,
@@ -475,7 +465,6 @@ class _OnboardingStepWizardScreenState
       'billing.billing_default_tax_type' => _fallbackTaxTypes,
       'billing.billing_default_payment_terms' => _fallbackPaymentTerms,
       _ => switch (type) {
-        'country' => _fallbackCountries,
         'currency' => _fallbackCurrencies,
         _ => const <Map<String, String>>[],
       },
