@@ -137,7 +137,7 @@ void registerMobileParityExtension() {
           path: '/ext/parity/settings',
           builder: (context, session, uri, params) => SchemaSettingsScreen(
             session: session,
-            pageKey: uri.queryParameters['page'] ?? 'billing',
+            pageKey: params['item'] ?? uri.queryParameters['page'] ?? 'billing',
           ),
         ),
         ExtensionRoute(

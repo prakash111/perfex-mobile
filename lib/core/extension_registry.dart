@@ -501,16 +501,25 @@ class AppExtensionRegistry extends ChangeNotifier {
   ) {
     if (!enabled) return null;
     final routePath = uri.path;
-    for (final ext in _extensions.values) {
-      if (!_isExtensionActive(ext, session)) continue;
-      for (final route in ext.routes) {
-        if (route.path == routePath ||
-            route.path == '/ext/${params['id']}' ||
-            route.path == '/ext/${params['id']}/${params['sub'] ?? ''}') {
-          return _SafeExtensionBoundary(
-            fallback: null,
-            builder: (ctx) => route.builder(ctx, session, uri, params),
-          );
+    final candidatePaths = <String>[
+      routePath,
+      if (params['id'] != null && params['sub'] != null)
+        '/ext/${params['id']}/${params['sub']}',
+      if (params['id'] != null) '/ext/${params['id']}',
+    ];
+    final activeExtensions = [
+      for (final ext in _extensions.values)
+        if (_isExtensionActive(ext, session)) ext,
+    ];
+    for (final target in candidatePaths) {
+      for (final ext in activeExtensions) {
+        for (final route in ext.routes) {
+          if (route.path == target) {
+            return _SafeExtensionBoundary(
+              fallback: null,
+              builder: (ctx) => route.builder(ctx, session, uri, params),
+            );
+          }
         }
       }
     }
