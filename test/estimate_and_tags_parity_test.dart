@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:perfex_mobile/app/navigation.dart';
@@ -7,6 +8,7 @@ import 'package:perfex_mobile/core/session.dart';
 import 'package:perfex_mobile/extensions/mobile_parity/mobile_parity_client.dart';
 import 'package:perfex_mobile/extensions/mobile_parity/more_and_search_screens.dart';
 import 'package:perfex_mobile/extensions/mobile_parity/settings_screen.dart';
+import 'package:perfex_mobile/shared/quick_create_controller.dart';
 
 class _ParityDocTestSession extends Session {
   _ParityDocTestSession() {
@@ -274,7 +276,13 @@ void main() {
   });
 
   setUp(() {
+    FlutterSecureStorage.setMockInitialValues({});
     MobileParityState.instance.clearRuntimeCaches();
+    QuickCreateController.instance.recoverStuck(reason: 'test setup');
+  });
+
+  tearDown(() {
+    QuickCreateController.instance.recoverStuck(reason: 'test teardown');
   });
 
   testWidgets(
@@ -315,6 +323,8 @@ void main() {
       await tester.tap(find.text('Tap to select a record'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Acme Corp').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Select'));
       await tester.pumpAndSettle();
 
       // Step 2: Details -> verify EST-00001 preview + pick Tag
