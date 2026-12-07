@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -403,7 +401,7 @@ class _BillingTestSession extends Session {
       return settingsSchema;
     }
     if (clean == 'mobile/settings/billing' && method == 'PATCH') {
-      final body = data is Map
+      final body = data != null
           ? Map<String, dynamic>.from(data)
           : <String, dynamic>{};
       patchPayloads.add(body);
