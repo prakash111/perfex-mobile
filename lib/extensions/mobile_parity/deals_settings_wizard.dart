@@ -252,9 +252,9 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                   runSpacing: 6,
                   children: [
                     if (currency.isNotEmpty)
-                      Pill('Currency: $currency', color: zoomBlue),
+                      Pill('Currency: $currency', color: zoomViolet),
                     if (taxLabel.isNotEmpty)
-                      Pill('Tax: $taxLabel', color: zoomGreen),
+                      Pill('Tax: $taxLabel', color: zoomTeal),
                     if (discountLabel.isNotEmpty)
                       Pill('Discount: $discountLabel', color: zoomAmber),
                   ],
@@ -322,7 +322,7 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
               message:
                   'Add your first sales pipeline so deals can move through stages.',
               icon: Icons.view_kanban_outlined,
-              actionLabel: widget.canEdit ? 'Add pipeline' : null,
+              label: 'Add pipeline',
               action: widget.canEdit
                   ? () => unawaited(
                       _runMutation(
@@ -542,7 +542,7 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
           if (rotDays != null)
             Text(
               '• Rots after $rotDays ${rotDays == 1 ? 'day' : 'days'}',
-              style: const TextStyle(color: zoomRed, fontSize: 12),
+              style: const TextStyle(color: zoomCoral, fontSize: 12),
             ),
           Text(
             '• $stageDeals ${stageDeals == 1 ? 'deal' : 'deals'}',
@@ -681,7 +681,7 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
               message:
                   'Add lost reasons so team members can record why deals did not close.',
               icon: Icons.flag_outlined,
-              actionLabel: widget.canEdit ? 'Add reason' : null,
+              label: 'Add reason',
               action: widget.canEdit
                   ? () => unawaited(
                       _runMutation(

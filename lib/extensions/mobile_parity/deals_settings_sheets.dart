@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 
 import '../../core/session.dart';
 import '../../shared/app_scaffold.dart';
-import '../../shared/widgets.dart';
 import 'mobile_parity_client.dart';
 
 /// Modal sheet to create, edit, or delete a Deal Pipeline.
