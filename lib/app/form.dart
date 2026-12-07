@@ -931,7 +931,8 @@ class _FormState extends State<RecordForm> {
           validStages.any(
             (s) => optionValue(s)?.toString() == currentStageId.toString(),
           );
-      if ((currentStageId == null || (!stageStillValid && overwriteIfInvalid)) &&
+      if ((currentStageId == null ||
+              (!stageStillValid && overwriteIfInvalid)) &&
           validStages.isNotEmpty &&
           !_userEditedDealFields.contains(stageAttr)) {
         values[stageAttr] = optionValue(validStages.first);
