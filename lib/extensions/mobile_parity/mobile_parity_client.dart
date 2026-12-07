@@ -533,12 +533,6 @@ class MobileParityClient {
         : <String, dynamic>{'data': res};
   }
 
-  Future<Json> applyBillingGstPreset({num rate = 18, bool setDefault = true}) =>
-      _post(
-        'settings/billing/taxes/gst-preset',
-        data: {'rate': rate, 'set_default': setDefault},
-      );
-
   Future<Json> createBillingTax(Json data) =>
       _post('settings/billing/taxes', data: data);
 

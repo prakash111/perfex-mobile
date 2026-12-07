@@ -121,8 +121,8 @@ class _BillingTestSession extends Session {
     {
       'id': 10,
       'value': 10,
-      'label': 'GST (18%)',
-      'name': 'GST',
+      'label': 'VAT (18%)',
+      'name': 'VAT',
       'rate': 18,
       'type': 'percentage',
       'role': 'charged',
@@ -134,16 +134,16 @@ class _BillingTestSession extends Session {
     {
       'id': 20,
       'value': 20,
-      'label': 'India GST Group',
-      'name': 'India GST Group',
+      'label': 'Standard Tax Group',
+      'name': 'Standard Tax Group',
       'is_default': false,
       'tax_ids': <int>[10],
-      'taxes_summary': 'GST (18%)',
+      'taxes_summary': 'VAT (18%)',
     },
   ];
   List<Json> paymentMethodsList = [
     {'value': 1, 'id': 1, 'label': 'Bank Transfer', 'name': 'Bank Transfer'},
-    {'value': 2, 'id': 2, 'label': 'UPI', 'name': 'UPI'},
+    {'value': 2, 'id': 2, 'label': 'Card', 'name': 'Card'},
   ];
   List<Json> paymentTermsList = [
     {'value': 'net_15', 'label': 'Net 15', 'days': 15},
@@ -617,61 +617,37 @@ class _BillingTestSession extends Session {
       }
       return settingsSchema;
     }
-    if (clean == 'mobile/settings/billing/taxes/gst-preset' &&
-        method == 'POST') {
-      final cgstId = _nextId++;
-      final sgstId = _nextId++;
-      final igstId = _nextId++;
-      final groupId = _nextId++;
-      taxesList.addAll([
-        {
-          'id': cgstId,
-          'value': cgstId,
-          'label': 'CGST 9% (9%)',
-          'name': 'CGST 9%',
-          'rate': 9,
-          'type': 'percentage',
-          'role': 'charged',
-          'is_compound': false,
-          'is_default': false,
-        },
-        {
-          'id': sgstId,
-          'value': sgstId,
-          'label': 'SGST 9% (9%)',
-          'name': 'SGST 9%',
-          'rate': 9,
-          'type': 'percentage',
-          'role': 'charged',
-          'is_compound': false,
-          'is_default': false,
-        },
-        {
-          'id': igstId,
-          'value': igstId,
-          'label': 'IGST 18% (18%)',
-          'name': 'IGST 18%',
-          'rate': 18,
-          'type': 'percentage',
-          'role': 'charged',
-          'is_compound': false,
-          'is_default': false,
-        },
-      ]);
+    if (clean == 'mobile/settings/billing/tax-groups' && method == 'POST') {
+      final body = data != null
+          ? Map<String, dynamic>.from(data)
+          : <String, dynamic>{};
+      final id = _nextId++;
+      final name = body['name']?.toString() ?? 'Tax Group';
+      final isDef = body['is_default'] == true;
+      final ids = [
+        for (final x in (body['tax_ids'] as List? ?? const []))
+          if (int.tryParse(x.toString()) != null) int.parse(x.toString()),
+      ];
+      final summary = taxesList
+          .where((t) => ids.contains(t['id']))
+          .map((t) => t['label'].toString())
+          .join(', ');
       taxGroupsList.add({
-        'id': groupId,
-        'value': groupId,
-        'label': 'GST 18% (CGST + SGST)',
-        'name': 'GST 18% (CGST + SGST)',
-        'is_default': true,
-        'tax_ids': [cgstId, sgstId],
-        'taxes_summary': 'CGST 9% (9%), SGST 9% (9%)',
+        'id': id,
+        'value': id,
+        'label': name,
+        'name': name,
+        'is_default': isDef,
+        'tax_ids': ids,
+        'taxes_summary': summary,
       });
-      settingsValues['billing_default_tax_mode'] = 'tax_group';
-      settingsValues['billing_default_tax_group_id'] = groupId;
-      version = 'v-gst-$groupId';
+      if (isDef) {
+        settingsValues['billing_default_tax_mode'] = 'tax_group';
+        settingsValues['billing_default_tax_group_id'] = id;
+      }
+      version = 'v-tg-$id';
       return {
-        'tax_group_id': groupId,
+        'tax_group_id': id,
         'version': version,
         'values': settingsSchema['values'],
         'options': settingsSchema['options'],
@@ -1027,7 +1003,7 @@ void main() {
   );
 
   testWidgets(
-    'BillingSettingsScreen renders all field types, toggles dependencies, previews numbering, handles conflict & sticky footer',
+    'BillingSettingsScreen 5-step wizard renders all field types, toggles dependencies, previews numbering, handles conflict & sticky footer',
     (tester) async {
       final session = _BillingTestSession();
       await tester.pumpWidget(
@@ -1035,24 +1011,17 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final listScroll = find
-          .byWidgetPredicate(
-            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-          )
-          .first;
+      expect(find.text('Step 1 of 5 · General & Currency'), findsOneWidget);
+      expect(find.text('Continue'), findsOneWidget);
+      expect(find.text('Save changes'), findsNothing);
 
-      // Sticky footer disabled while nothing changed
-      expect(find.text('Save changes'), findsOneWidget);
-      expect(find.text('No changes to save'), findsOneWidget);
+      // Jump to Step 2 (Taxes & Tax Groups) via step pill
+      await tester.tap(find.text('2. Taxes'));
+      await tester.pumpAndSettle();
+      expect(find.text('Step 2 of 5 · Taxes & Tax Groups'), findsOneWidget);
 
       // Dependent tax ID hidden when mode is 'none'
-      await tester.scrollUntilVisible(
-        find.text('No default tax'),
-        160,
-        scrollable: listScroll,
-      );
-      await tester.ensureVisible(find.text('No default tax'));
-      await tester.pumpAndSettle();
+      expect(find.text('No default tax'), findsOneWidget);
       expect(find.text('Default tax'), findsNothing);
       expect(find.text('Custom format pattern'), findsNothing);
 
@@ -1063,33 +1032,27 @@ void main() {
       await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, 'Select'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Default tax'));
-      await tester.pumpAndSettle();
       expect(find.text('Default tax'), findsOneWidget);
 
-      // Scroll to Invoice Numbering section and verify live preview
-      await tester.scrollUntilVisible(
-        find.text('Next invoice: INV-00005'),
-        200,
-        scrollable: listScroll,
-      );
-      await tester.ensureVisible(find.text('Next invoice: INV-00005'));
+      // Jump to Step 4 (Numbering & Document Defaults) and verify live preview
+      await tester.ensureVisible(find.text('4. Numbering & Docs'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('4. Numbering & Docs'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Step 4 of 5 · Numbering & Document Defaults'),
+        findsOneWidget,
+      );
       expect(find.text('Next invoice: INV-00005'), findsOneWidget);
 
       // Edit Next number -> updates live preview & enables Save changes
       final nextNumField = find.widgetWithText(TextFormField, 'Next number');
-      await tester.scrollUntilVisible(
-        nextNumField,
-        160,
-        scrollable: listScroll,
-      );
       await tester.ensureVisible(nextNumField);
       await tester.pumpAndSettle();
       await tester.enterText(nextNumField, '77');
       await tester.pumpAndSettle();
       expect(find.text('Next invoice: INV-00077'), findsOneWidget);
-      expect(find.text('No changes to save'), findsNothing);
+      expect(find.text('Save changes'), findsOneWidget);
 
       // Save triggers warning dialog -> confirm -> triggers 409 conflict dialog -> Reload
       session.forceConflictNextSave = true;
@@ -1111,15 +1074,10 @@ void main() {
       expect(find.text('Settings changed on web'), findsOneWidget);
       await tester.tap(find.widgetWithText(OutlinedButton, 'Reload'));
       await tester.pumpAndSettle();
-      expect(find.text('No changes to save'), findsOneWidget);
+      expect(find.text('Save changes'), findsNothing);
 
       // Edit again and save cleanly -> updates cached settings & binds into Invoice Wizard
       final reloadedField = find.widgetWithText(TextFormField, 'Next number');
-      await tester.scrollUntilVisible(
-        reloadedField,
-        160,
-        scrollable: listScroll,
-      );
       await tester.ensureVisible(reloadedField);
       await tester.pumpAndSettle();
       await tester.enterText(reloadedField, '77');
@@ -1223,12 +1181,12 @@ void main() {
       await tester.tap(find.text('Billing Settings'));
       await tester.pumpAndSettle();
       expect(find.textContaining('Could not open this page'), findsNothing);
-      expect(find.text('General & Defaults'), findsOneWidget);
+      expect(find.text('Step 1 of 5 · General & Currency'), findsOneWidget);
 
       router.push('/ext/parity/settings?page=billing');
       await tester.pumpAndSettle();
       expect(find.textContaining('Could not open this page'), findsNothing);
-      expect(find.text('General & Defaults'), findsOneWidget);
+      expect(find.text('Step 1 of 5 · General & Currency'), findsOneWidget);
     },
   );
 
@@ -1269,28 +1227,17 @@ void main() {
     (tester) async {
       final session = _BillingTestSession();
 
-      // 1. Open Billing Settings and change payment terms, discount mode, and next number
+      // 1. Open Billing Settings (Step 1) and change payment terms & discount mode
       await tester.pumpWidget(
         _wrapApp(
           BillingSettingsScreen(
-            key: const ValueKey('forbidden-billing'),
+            key: const ValueKey('e2e-wizard-billing'),
             session: session,
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      final mainScrollable = find
-          .byWidgetPredicate(
-            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-          )
-          .first;
-
-      await tester.scrollUntilVisible(
-        find.text('Net 30'),
-        120,
-        scrollable: mainScrollable,
-      );
       await tester.ensureVisible(find.text('Net 30'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Net 30'));
@@ -1300,11 +1247,6 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Select'));
       await tester.pumpAndSettle();
 
-      await tester.scrollUntilVisible(
-        find.text('Before tax'),
-        120,
-        scrollable: mainScrollable,
-      );
       await tester.ensureVisible(find.text('Before tax'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Before tax'));
@@ -1314,12 +1256,12 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Select'));
       await tester.pumpAndSettle();
 
+      // Jump to Step 4 to update Invoice Next number
+      await tester.ensureVisible(find.text('4. Numbering & Docs'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('4. Numbering & Docs'));
+      await tester.pumpAndSettle();
       final nextNumField = find.widgetWithText(TextFormField, 'Next number');
-      await tester.scrollUntilVisible(
-        nextNumField,
-        160,
-        scrollable: mainScrollable,
-      );
       await tester.ensureVisible(nextNumField);
       await tester.pumpAndSettle();
       await tester.enterText(nextNumField, '88');
@@ -1429,79 +1371,92 @@ void main() {
   );
 
   testWidgets(
-    'All Billing accordions (Quote Numbering, Credit Note Numbering, Document Defaults, Recurring Invoices) and Invoice Numbering inputs expand and edit without errors',
+    'Billing Settings 5-step wizard navigates via Continue/Back, switches doc scopes, jumps on search, and finishes on Step 5',
     (tester) async {
       final session = _BillingTestSession();
       await tester.pumpWidget(
         _wrapApp(
           BillingSettingsScreen(
-            key: const ValueKey('all-accordions-billing'),
+            key: const ValueKey('wizard-nav-billing'),
             session: session,
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      final listScroll = find
-          .byWidgetPredicate(
-            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-          )
-          .first;
-
-      // Expand Quote Numbering, verify preview, edit Prefix, and collapse
-      await tester.scrollUntilVisible(
-        find.text('Quote Numbering'),
-        220,
-        scrollable: listScroll,
-      );
-      await tester.ensureVisible(find.text('Quote Numbering'));
+      // Step 1 -> Step 2 -> Step 3 -> Step 4 via Continue
+      expect(find.text('Step 1 of 5 · General & Currency'), findsOneWidget);
+      await tester.tap(find.text('Continue'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Quote Numbering'));
+      expect(find.text('Step 2 of 5 · Taxes & Tax Groups'), findsOneWidget);
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Step 3 of 5 · Payment Methods & Company Info'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Step 4 of 5 · Numbering & Document Defaults'),
+        findsOneWidget,
+      );
+
+      // Switch inner doc-type tabs cleanly
+      await tester.tap(find.text('Quotes'));
       await tester.pumpAndSettle();
       expect(find.text('Next quote: QT-00001'), findsOneWidget);
 
-      // Expand Credit Note Numbering & verify preview
-      await tester.scrollUntilVisible(
-        find.text('Credit Note Numbering'),
-        220,
-        scrollable: listScroll,
-      );
-      await tester.ensureVisible(find.text('Credit Note Numbering'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Credit Note Numbering'));
+      await tester.tap(find.text('Credit Notes'));
       await tester.pumpAndSettle();
       expect(find.text('Next credit note: CN-00001'), findsOneWidget);
 
-      // Expand Document Defaults & PDF / Email (RichTextField + boolean switch)
-      await tester.scrollUntilVisible(
-        find.text('Document Defaults & PDF / Email'),
-        220,
-        scrollable: listScroll,
-      );
-      await tester.ensureVisible(find.text('Document Defaults & PDF / Email'));
+      await tester.tap(find.text('Recurring'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Document Defaults & PDF / Email'));
-      await tester.pumpAndSettle();
-      expect(find.text('Default quote terms & conditions'), findsOneWidget);
-      expect(find.text('Attach invoice PDF to email'), findsOneWidget);
+      expect(find.text('Auto-send generated invoices'), findsOneWidget);
 
-      // Toggle Quote Numbering back collapsed (must not dispose active controllers!)
-      await tester.scrollUntilVisible(
-        find.text('Quote Numbering'),
-        -220,
-        scrollable: listScroll,
+      // Edit Quote Prefix via search jump -> Save & Finish on Step 5
+      await tester.enterText(
+        find.byKey(const ValueKey('billing-settings-search')),
+        'Quote Numbering',
       );
-      await tester.ensureVisible(find.text('Quote Numbering'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Quote Numbering'));
+      expect(find.text('Next quote: QT-00001'), findsOneWidget);
+
+      final quotePrefix = find.widgetWithText(TextFormField, 'Prefix');
+      await tester.ensureVisible(quotePrefix);
+      await tester.enterText(quotePrefix, 'QTE-');
       await tester.pumpAndSettle();
-      expect(find.text('Next quote: QT-00001'), findsNothing);
+      expect(find.text('Next quote: QTE-00001'), findsOneWidget);
+
+      // Step 4 -> Step 5 and Save & Finish
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Step 5 of 5 · Billing Items & Exchange Rates'),
+        findsOneWidget,
+      );
+      expect(find.text('Manage Billing Items & Catalog'), findsOneWidget);
+      expect(find.text('European Central Bank'), findsOneWidget);
+      expect(find.text('1 unsaved update(s)'), findsOneWidget);
+
+      await tester.tap(find.text('Save & Finish'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Save changes'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(session.settingsValues['quotes_prefix'], 'QTE-');
       expect(find.text('Something went wrong'), findsNothing);
     },
   );
 
   testWidgets(
-    'GST & Tax management adds India GST pack and individual tax rate and updates Billing Settings options',
+    'Global Taxes, Tax Groups, Payment Methods, and Payment Terms CRUD follow Core Perfex Next without custom GST presets',
     (tester) async {
       final session = _BillingTestSession()
         ..taxesList = []
@@ -1510,98 +1465,88 @@ void main() {
       await tester.pumpWidget(
         _wrapApp(
           BillingSettingsScreen(
-            key: const ValueKey('gst-management-billing'),
+            key: const ValueKey('global-tax-crud-billing'),
             session: session,
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      // Auto-prompt banner appears when taxes are unconfigured
-      expect(find.text('Finish Billing & GST Setup'), findsOneWidget);
+      // Ensure custom India GST boilerplate is completely absent
+      expect(find.textContaining('GST Pack'), findsNothing);
+      expect(find.textContaining('India GST'), findsNothing);
+      expect(find.textContaining('Taxes & GST Rates'), findsNothing);
+      expect(find.textContaining('Billing & GST Setup Wizard'), findsNothing);
 
-      final listScroll = find
-          .byWidgetPredicate(
-            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-          )
-          .first;
-
-      await tester.scrollUntilVisible(
-        find.text('GST Pack'),
-        220,
-        scrollable: listScroll,
-      );
-      await tester.ensureVisible(find.text('GST Pack'));
+      // Step 1: Add custom payment term
+      await tester.ensureVisible(find.text('Add custom payment term'));
+      await tester.tap(find.text('Add custom payment term'));
       await tester.pumpAndSettle();
-
-      await tester.tap(find.text('GST Pack'));
-      await tester.pumpAndSettle();
-      expect(find.text('Add India GST Pack'), findsOneWidget);
-      await tester.tap(find.text('Create GST Rates & Group'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('CGST 9% (9%)'), findsOneWidget);
-      expect(find.text('SGST 9% (9%)'), findsOneWidget);
-      expect(find.text('IGST 18% (18%)'), findsOneWidget);
-      expect(find.text('GST 18% (CGST + SGST)'), findsWidgets);
-    },
-  );
-
-  testWidgets(
-    'Guided 4-step Billing & GST Setup Wizard walks through all steps and saves configuration',
-    (tester) async {
-      final session = _BillingTestSession();
-
-      await tester.pumpWidget(
-        _wrapApp(
-          BillingSettingsScreen(
-            key: const ValueKey('wizard-entry-billing'),
-            session: session,
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.text('Setup Wizard'));
-      await tester.pumpAndSettle();
-      expect(find.text('Billing & GST Setup Wizard'), findsOneWidget);
-      expect(find.text('Step 1 of 4 · Currency & Tax Mode'), findsOneWidget);
-
-      // Step 1 -> Step 2 (GST & Tax Rates)
-      await tester.tap(find.text('Continue'));
-      await tester.pumpAndSettle();
-      expect(find.text('Step 2 of 4 · GST & Tax Rates'), findsOneWidget);
-      await tester.tap(find.text('India GST Pack'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Create GST Rates & Group'));
-      await tester.pumpAndSettle();
-      expect(find.text('CGST 9% (9%)'), findsOneWidget);
-
-      // Step 2 -> Step 3 (Payment Methods & Terms)
-      await tester.tap(find.text('Continue'));
-      await tester.pumpAndSettle();
-      expect(
-        find.text('Step 3 of 4 · Payment Methods & Terms'),
-        findsOneWidget,
-      );
-      expect(find.text('Allowed Payment Methods'), findsOneWidget);
-
-      // Step 3 -> Step 4 (Numbering & Defaults)
-      await tester.tap(find.text('Continue'));
-      await tester.pumpAndSettle();
-      expect(find.text('Step 4 of 4 · Numbering & Defaults'), findsOneWidget);
       await tester.enterText(
-        find.widgetWithText(TextField, 'Quote prefix'),
-        'QTE-',
+        find.widgetWithText(TextField, 'Term name'),
+        'Net 90',
       );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Number of days'),
+        '90',
+      );
+      await tester.tap(find.text('Add payment term'));
       await tester.pumpAndSettle();
-      expect(find.text('Next quote: QTE-00001'), findsOneWidget);
 
-      await tester.tap(find.text('Finish Setup'));
+      // Step 2: Create 2 standard taxes and combine them into a Tax Group
+      await tester.tap(find.text('2. Taxes'));
       await tester.pumpAndSettle();
 
-      expect(session.settingsValues['quotes_prefix'], 'QTE-');
-      expect(session.patchPayloads, isNotEmpty);
+      await tester.tap(find.text('Add tax'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Tax name'),
+        'State Tax',
+      );
+      await tester.enterText(find.widgetWithText(TextField, 'Rate (%)'), '5');
+      await tester.tap(find.widgetWithText(FilledButton, 'Add tax').last);
+      await tester.pumpAndSettle();
+      expect(find.text('State Tax (5.0%)'), findsOneWidget);
+
+      await tester.tap(find.text('Add tax'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Tax name'),
+        'City Tax',
+      );
+      await tester.enterText(find.widgetWithText(TextField, 'Rate (%)'), '2.5');
+      await tester.tap(find.widgetWithText(FilledButton, 'Add tax').last);
+      await tester.pumpAndSettle();
+      expect(find.text('City Tax (2.5%)'), findsOneWidget);
+
+      // Create Tax Group combining State Tax + City Tax
+      await tester.ensureVisible(find.text('Add tax group'));
+      await tester.tap(find.text('Add tax group'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Group name'),
+        'Combined Sales Tax',
+      );
+      await tester.tap(find.widgetWithText(FilterChip, 'State Tax (5.0%)'));
+      await tester.tap(find.widgetWithText(FilterChip, 'City Tax (2.5%)'));
+      await tester.tap(find.widgetWithText(FilledButton, 'Create group'));
+      await tester.pumpAndSettle();
+      expect(find.text('Combined Sales Tax'), findsWidgets);
+
+      // Step 3: Add global payment method
+      await tester.ensureVisible(find.text('3. Payments & Info'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('3. Payments & Info'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add payment method'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Method name'),
+        'Wire Transfer',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Add method'));
+      await tester.pumpAndSettle();
+      expect(find.text('Wire Transfer'), findsWidgets);
     },
   );
 }
