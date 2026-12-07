@@ -404,12 +404,7 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
     final hits = <_BillingMatch>[];
     final seen = <String>{};
 
-    void addHit(
-      int step,
-      String label, {
-      String? docScope,
-      String? fieldKey,
-    }) {
+    void addHit(int step, String label, {String? docScope, String? fieldKey}) {
       final token = '$step:${docScope ?? ''}:${fieldKey ?? label}';
       if (seen.add(token)) {
         hits.add(
@@ -475,7 +470,8 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
       if (matches.isNotEmpty) {
         final hasCurrentMatch = matches.any(
           (m) =>
-              m.step == _step && (m.docScope == null || m.docScope == _docScope),
+              m.step == _step &&
+              (m.docScope == null || m.docScope == _docScope),
         );
         if (!hasCurrentMatch) {
           _step = matches.first.step;
@@ -855,10 +851,7 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
       for (final f in fields) {
         if (f['key']?.toString() != k || !_isFieldVisible(f)) continue;
         widgets.add(
-          _highlightWrap(
-            _buildField(f),
-            highlighted: matchedKeys.contains(k),
-          ),
+          _highlightWrap(_buildField(f), highlighted: matchedKeys.contains(k)),
         );
       }
     }
@@ -877,10 +870,7 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
       'billing_tax_rounding',
       'billing_display_line_item_taxes',
     ];
-    const step3Keys = {
-      'billing_address_format',
-      'billing_company_information',
-    };
+    const step3Keys = {'billing_address_format', 'billing_company_information'};
     final currencyAndTerms = _buildMatchingFields(
       'general',
       step1PrimaryKeys,
@@ -1234,11 +1224,9 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
 
   Widget _buildStep3PaymentsAndInfo(Set<String> matchedKeys) {
     final methods = _optionList('payment_methods');
-    final allowedModesFields = _buildMatchingFields(
-      'taxes_and_methods',
-      const ['billing_default_allowed_payment_modes'],
-      matchedKeys,
-    );
+    final allowedModesFields = _buildMatchingFields('taxes_and_methods', const [
+      'billing_default_allowed_payment_modes',
+    ], matchedKeys);
     final companyAndAddressFields = _buildMatchingFields('general', const [
       'billing_address_format',
       'billing_company_information',
@@ -1268,11 +1256,10 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
                     if (_canManagePaymentMethods)
                       FilledButton.tonalIcon(
                         onPressed: () async {
-                          final res =
-                              await showBillingPaymentMethodEditorSheet(
-                                context,
-                                widget.session,
-                              );
+                          final res = await showBillingPaymentMethodEditorSheet(
+                            context,
+                            widget.session,
+                          );
                           if (res != null && mounted) {
                             _applyResourceMutationSnapshot(res);
                             toast(context, 'Payment method added.');
@@ -1423,8 +1410,9 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
       ('credit_notes', 'Credit Notes'),
       if (hasRecurring) ('recurring', 'Recurring'),
     ];
-    final activeScope =
-        scopeTabs.any((t) => t.$1 == _docScope) ? _docScope : 'invoices';
+    final activeScope = scopeTabs.any((t) => t.$1 == _docScope)
+        ? _docScope
+        : 'invoices';
 
     Widget scopeBody;
     if (activeScope == 'recurring') {
@@ -2277,9 +2265,7 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
                   children: [
                     if (_step > 0)
                       OutlinedButton(
-                        onPressed: _saving
-                            ? null
-                            : () => _goToStep(_step - 1),
+                        onPressed: _saving ? null : () => _goToStep(_step - 1),
                         child: const Text('Back'),
                       ),
                     if (_step < _billingStepTitles.length - 1 &&
