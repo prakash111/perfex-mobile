@@ -5,13 +5,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:perfex_mobile/app/form.dart';
 import 'package:perfex_mobile/app/theme.dart';
+import 'package:perfex_mobile/core/extension_registry.dart';
 import 'package:perfex_mobile/core/session.dart';
 import 'package:perfex_mobile/data/cache.dart';
 import 'package:perfex_mobile/data/repository.dart';
 import 'package:perfex_mobile/extensions/mobile_parity/mobile_parity_client.dart';
+import 'package:perfex_mobile/extensions/mobile_parity/mobile_parity_extension.dart';
 import 'package:perfex_mobile/extensions/mobile_parity/more_and_search_screens.dart';
-import 'package:perfex_mobile/extensions/mobile_parity/profile_workspace_screen.dart';
 import 'package:perfex_mobile/extensions/mobile_parity/settings_screen.dart';
+import 'package:perfex_mobile/main.dart';
 import 'package:perfex_mobile/shared/formatters.dart';
 
 class _MemCache implements DeviceCache {
@@ -836,26 +838,30 @@ void main() {
   );
 
   testWidgets(
-    'More -> Settings -> Billing and Profile -> Workspace Settings show Billing when permitted',
+    'More -> Settings -> Billing and wildcard /ext/parity/settings/billing route open BillingSettingsScreen when extension loads lazily',
     (tester) async {
+      AppExtensionRegistry.instance.reset();
+      addTearDown(AppExtensionRegistry.instance.reset);
+
       final session = _BillingTestSession();
       final router = GoRouter(
+        errorBuilder: (_, state) =>
+            Scaffold(body: Text('Could not open this page: ${state.uri}')),
         routes: [
           GoRoute(
-            path: '/',
+            path: '/more',
             builder: (ctx, _) =>
                 Scaffold(body: ParityMoreScreen(session: session)),
+            routes: [
+              ...buildExtensionWildcardRoutes(session, underMore: true),
+            ],
           ),
-          GoRoute(
-            path: '/ext/parity/settings/billing',
-            builder: (ctx, _) => BillingSettingsScreen(session: session),
-          ),
-          GoRoute(
-            path: '/ext/parity/profile',
-            builder: (ctx, _) => ProfilePreferencesScreen(session: session),
-          ),
+          ...buildExtensionWildcardRoutes(session),
         ],
+        initialLocation: '/more',
       );
+      registerMobileParityExtension();
+
       await tester.pumpWidget(
         MaterialApp.router(
           theme: appTheme(zoomViolet, Brightness.light),
@@ -869,6 +875,12 @@ void main() {
 
       await tester.tap(find.text('Billing Settings'));
       await tester.pumpAndSettle();
+      expect(find.textContaining('Could not open this page'), findsNothing);
+      expect(find.text('General & Defaults'), findsOneWidget);
+
+      router.push('/ext/parity/settings?page=billing');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Could not open this page'), findsNothing);
       expect(find.text('General & Defaults'), findsOneWidget);
     },
   );

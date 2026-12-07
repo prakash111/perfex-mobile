@@ -46,6 +46,53 @@ CustomTransitionPage<void> _workspacePage(GoRouterState state, Widget child) =>
       },
     );
 
+/// Wildcard extension routes supporting 2-, 3-, and 4-segment paths
+/// (such as `/ext/parity/settings/billing`) even when extensions load lazily.
+@visibleForTesting
+List<RouteBase> buildExtensionWildcardRoutes(
+  Session session, {
+  bool underMore = false,
+}) {
+  final prefix = underMore ? 'ext' : '/ext';
+  final patterns = [
+    '$prefix/:id',
+    '$prefix/:id/:sub',
+    '$prefix/:id/:sub/:item',
+  ];
+
+  Uri normalizeUri(GoRouterState state) {
+    if (!underMore) return state.uri;
+    final segments = [
+      'ext',
+      state.pathParameters['id'],
+      state.pathParameters['sub'],
+      state.pathParameters['item'],
+    ].whereType<String>().where((part) => part.isNotEmpty).join('/');
+    return state.uri.replace(path: '/$segments');
+  }
+
+  return [
+    for (final path in patterns)
+      GoRoute(
+        path: path,
+        pageBuilder: (context, state) => SoftPushRoute(
+          key: state.pageKey,
+          child: EdgeBack(
+            parentRoute: '/more',
+            child:
+                AppExtensionRegistry.instance.resolveExtensionRoute(
+                  context,
+                  session,
+                  normalizeUri(state),
+                  state.pathParameters,
+                ) ??
+                const Scaffold(body: SizedBox.shrink()),
+          ),
+        ),
+      ),
+  ];
+}
+
 class MobileApp extends ConsumerStatefulWidget {
   const MobileApp({super.key});
   @override
@@ -192,46 +239,7 @@ class _MobileAppState extends ConsumerState<MobileApp> {
                   ),
                   routes: [
                     if (tab.$1 == '/more') ...[
-                      GoRoute(
-                        path: 'ext/:id',
-                        pageBuilder: (c, s) => SoftPushRoute(
-                          key: s.pageKey,
-                          child: EdgeBack(
-                            parentRoute: '/more',
-                            child:
-                                AppExtensionRegistry.instance
-                                    .resolveExtensionRoute(
-                                      c,
-                                      session,
-                                      s.uri.replace(
-                                        path: '/ext/${s.pathParameters['id']}',
-                                      ),
-                                      s.pathParameters,
-                                    ) ??
-                                const Scaffold(body: SizedBox.shrink()),
-                          ),
-                        ),
-                      ),
-                      GoRoute(
-                        path: 'ext/:id/:sub',
-                        pageBuilder: (c, s) => SoftPushRoute(
-                          key: s.pageKey,
-                          child: EdgeBack(
-                            parentRoute: '/more',
-                            child:
-                                AppExtensionRegistry.instance.resolveExtensionRoute(
-                                  c,
-                                  session,
-                                  s.uri.replace(
-                                    path:
-                                        '/ext/${s.pathParameters['id']}/${s.pathParameters['sub']}',
-                                  ),
-                                  s.pathParameters,
-                                ) ??
-                                const Scaffold(body: SizedBox.shrink()),
-                          ),
-                        ),
-                      ),
+                      ...buildExtensionWildcardRoutes(session, underMore: true),
                       GoRoute(
                         path: 'report/:id',
                         pageBuilder: (c, s) => SoftPushRoute(
@@ -306,40 +314,7 @@ class _MobileAppState extends ConsumerState<MobileApp> {
           ),
         ),
       ),
-      GoRoute(
-        path: '/ext/:id',
-        pageBuilder: (c, s) => SoftPushRoute(
-          key: s.pageKey,
-          child: EdgeBack(
-            parentRoute: '/more',
-            child:
-                AppExtensionRegistry.instance.resolveExtensionRoute(
-                  c,
-                  session,
-                  s.uri,
-                  s.pathParameters,
-                ) ??
-                const Scaffold(body: SizedBox.shrink()),
-          ),
-        ),
-      ),
-      GoRoute(
-        path: '/ext/:id/:sub',
-        pageBuilder: (c, s) => SoftPushRoute(
-          key: s.pageKey,
-          child: EdgeBack(
-            parentRoute: '/more',
-            child:
-                AppExtensionRegistry.instance.resolveExtensionRoute(
-                  c,
-                  session,
-                  s.uri,
-                  s.pathParameters,
-                ) ??
-                const Scaffold(body: SizedBox.shrink()),
-          ),
-        ),
-      ),
+      ...buildExtensionWildcardRoutes(session),
       ...AppExtensionRegistry.instance.routes(
         session,
         (s, child) => SoftPushRoute(
