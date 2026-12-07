@@ -697,9 +697,11 @@ void main() {
       // Dependent tax ID hidden when mode is 'none'
       await tester.scrollUntilVisible(
         find.text('No default tax'),
-        250,
+        160,
         scrollable: listScroll,
       );
+      await tester.ensureVisible(find.text('No default tax'));
+      await tester.pumpAndSettle();
       expect(find.text('Default tax'), findsNothing);
       expect(find.text('Custom format pattern'), findsNothing);
 
@@ -710,23 +712,29 @@ void main() {
       await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, 'Select'));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Default tax'));
+      await tester.pumpAndSettle();
       expect(find.text('Default tax'), findsOneWidget);
 
       // Scroll to Invoice Numbering section and verify live preview
       await tester.scrollUntilVisible(
         find.text('Next invoice: INV-00005'),
-        250,
+        200,
         scrollable: listScroll,
       );
+      await tester.ensureVisible(find.text('Next invoice: INV-00005'));
+      await tester.pumpAndSettle();
       expect(find.text('Next invoice: INV-00005'), findsOneWidget);
 
       // Edit Next number -> updates live preview & enables Save changes
       final nextNumField = find.widgetWithText(TextFormField, 'Next number');
       await tester.scrollUntilVisible(
         nextNumField,
-        200,
+        160,
         scrollable: listScroll,
       );
+      await tester.ensureVisible(nextNumField);
+      await tester.pumpAndSettle();
       await tester.enterText(nextNumField, '77');
       await tester.pumpAndSettle();
       expect(find.text('Next invoice: INV-00077'), findsOneWidget);
@@ -741,7 +749,12 @@ void main() {
         find.textContaining('This changes numbering for all new invoices.'),
         findsOneWidget,
       );
-      await tester.tap(find.widgetWithText(FilledButton, 'Save changes'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Save changes'),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(find.text('Settings changed on web'), findsOneWidget);
@@ -753,14 +766,21 @@ void main() {
       final reloadedField = find.widgetWithText(TextFormField, 'Next number');
       await tester.scrollUntilVisible(
         reloadedField,
-        200,
+        160,
         scrollable: listScroll,
       );
+      await tester.ensureVisible(reloadedField);
+      await tester.pumpAndSettle();
       await tester.enterText(reloadedField, '77');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Save changes'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Save changes'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Save changes'),
+        ),
+      );
       await tester.pumpAndSettle();
 
       expect(
@@ -809,7 +829,8 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
       expect(find.text('Access restricted'), findsOneWidget);
     },
   );
@@ -917,19 +938,26 @@ void main() {
       final nextNumField = find.widgetWithText(TextFormField, 'Next number');
       await tester.scrollUntilVisible(
         nextNumField,
-        250,
+        160,
         scrollable: find
             .byWidgetPredicate(
               (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
             )
             .first,
       );
+      await tester.ensureVisible(nextNumField);
+      await tester.pumpAndSettle();
       await tester.enterText(nextNumField, '88');
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Save changes'));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, 'Save changes'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Save changes'),
+        ),
+      );
       await tester.pumpAndSettle();
 
       // Server state reflects the saved values
