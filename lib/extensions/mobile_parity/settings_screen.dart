@@ -13,7 +13,7 @@ import '../../shared/record_inputs.dart';
 import '../../shared/rich_text_field.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
-import 'billing_gst_sheets_and_wizard.dart';
+import 'billing_settings_sheets.dart';
 import 'mobile_parity_client.dart';
 
 class BillingSettingsScreen extends StatelessWidget {
@@ -26,10 +26,23 @@ class BillingSettingsScreen extends StatelessWidget {
       SchemaSettingsScreen(session: session, pageKey: 'billing');
 }
 
-/// Generic schema-driven settings screen supporting controlled collapsible
-/// groups, search, dependency toggling, live numbering previews, typed field
-/// renderers, GST/tax/payment-method management, guided setup wizard, sticky
-/// save footer, dirty-back confirmation, and version conflict handling.
+class _BillingMatch {
+  const _BillingMatch({
+    required this.step,
+    required this.label,
+    this.docScope,
+    this.fieldKey,
+  });
+
+  final int step;
+  final String label;
+  final String? docScope;
+  final String? fieldKey;
+}
+
+/// Schema-driven settings screen. For `billing`, renders a clean 5-step
+/// wizard matching Core Perfex Next's global billing architecture without
+/// custom regional hardcoding or overwhelming long-scroll accordions.
 class SchemaSettingsScreen extends StatefulWidget {
   const SchemaSettingsScreen({
     required this.session,
@@ -45,10 +58,26 @@ class SchemaSettingsScreen extends StatefulWidget {
 }
 
 class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
+  static const List<String> _billingStepTitles = [
+    'General & Currency',
+    'Taxes & Tax Groups',
+    'Payment Methods & Company Info',
+    'Numbering & Document Defaults',
+    'Billing Items & Exchange Rates',
+  ];
+
+  static const List<String> _billingStepShort = [
+    '1. General',
+    '2. Taxes',
+    '3. Payments & Info',
+    '4. Numbering & Docs',
+    '5. Catalog & FX',
+  ];
+
   final Map<String, TextEditingController> _controllers = {};
-  final Map<String, bool> _expanded = {};
   final Map<String, String> _fieldErrors = {};
   final Set<String> _dirtyKeys = {};
+  final ScrollController _bodyScrollCtrl = ScrollController();
 
   Json? _schema;
   Json _values = {};
@@ -56,10 +85,11 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
   Json _options = {};
   String _version = '';
   String _search = '';
+  int _step = 0;
+  String _docScope = 'invoices';
   bool _loading = true;
   bool _saving = false;
   bool _permissionDenied = false;
-  bool _setupBannerDismissed = false;
   String? _error;
   VoidCallback? _releaseBottomNav;
 
@@ -83,15 +113,6 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
 
   bool get _hasChanges => _dirtyKeys.isNotEmpty;
 
-  bool get _needsBillingSetup {
-    if (!_isBilling || !_canEdit || _setupBannerDismissed) return false;
-    final setup = _options['setup_status'];
-    if (setup is Map && setup['needs_setup'] == true) return true;
-    final taxes = _optionList('taxes');
-    final methods = _optionList('payment_methods');
-    return taxes.isEmpty || methods.isEmpty;
-  }
-
   @override
   void initState() {
     super.initState();
@@ -102,6 +123,7 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
   @override
   void dispose() {
     _releaseBottomNav?.call();
+    _bodyScrollCtrl.dispose();
     for (final c in _controllers.values) {
       c.dispose();
     }
@@ -152,16 +174,9 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
     final rawOptions = data['options'] is Map
         ? Map<String, dynamic>.from(data['options'] as Map)
         : <String, dynamic>{};
-    final groups = _groupsFrom(data);
 
     _dirtyKeys.clear();
     _fieldErrors.clear();
-
-    for (final g in groups) {
-      final key = g['key']?.toString() ?? '';
-      _expanded.putIfAbsent(key, () => g['default_expanded'] == true);
-    }
-
     _syncControllersFromValues(rawValues);
 
     setState(() {
@@ -238,6 +253,13 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
       if (f is Map) Map<String, dynamic>.from(f),
   ];
 
+  Json? _groupByKey(String key) {
+    for (final g in _groupsFrom()) {
+      if (g['key']?.toString() == key) return g;
+    }
+    return null;
+  }
+
   List<Json> _optionList(String key) => [
     for (final item in (_options[key] as List? ?? const []))
       if (item is Map) Map<String, dynamic>.from(item),
@@ -306,9 +328,178 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
     return const [];
   }
 
+  int _stepForField(String groupKey, String fieldKey) {
+    if (groupKey == 'invoices_numbering' ||
+        groupKey == 'quotes_numbering' ||
+        groupKey == 'credit_notes_numbering' ||
+        groupKey == 'document_defaults' ||
+        groupKey == 'recurring_invoices' ||
+        fieldKey.startsWith('invoices_') ||
+        fieldKey.startsWith('quotes_') ||
+        fieldKey.startsWith('credit_notes_') ||
+        fieldKey.startsWith('recurring_invoice_')) {
+      return 3;
+    }
+    if (groupKey == 'general') {
+      if (fieldKey == 'billing_address_format' ||
+          fieldKey == 'billing_company_information') {
+        return 2;
+      }
+      return 0;
+    }
+    if (groupKey == 'taxes_and_methods') {
+      if (fieldKey == 'billing_default_allowed_payment_modes') {
+        return 2;
+      }
+      return 1;
+    }
+    return 0;
+  }
+
+  String? _docScopeForField(String groupKey, String fieldKey) {
+    if (groupKey == 'invoices_numbering' || fieldKey.startsWith('invoices_')) {
+      return 'invoices';
+    }
+    if (groupKey == 'quotes_numbering' || fieldKey.startsWith('quotes_')) {
+      return 'quotes';
+    }
+    if (groupKey == 'credit_notes_numbering' ||
+        fieldKey.startsWith('credit_notes_')) {
+      return 'credit_notes';
+    }
+    if (groupKey == 'recurring_invoices' ||
+        fieldKey.startsWith('recurring_invoice_')) {
+      return 'recurring';
+    }
+    return null;
+  }
+
+  bool _stepHasDirty(int stepIndex) {
+    for (final g in _groupsFrom()) {
+      final gk = g['key']?.toString() ?? '';
+      for (final f in _fieldsOf(g)) {
+        final fk = f['key']?.toString() ?? '';
+        if (_dirtyKeys.contains(fk) && _stepForField(gk, fk) == stepIndex) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  void _goToStep(int target, {String? docScope}) {
+    final clamped = target.clamp(0, _billingStepTitles.length - 1);
+    setState(() {
+      _step = clamped;
+      if (docScope != null) _docScope = docScope;
+    });
+    if (_bodyScrollCtrl.hasClients) {
+      _bodyScrollCtrl.jumpTo(0);
+    }
+  }
+
+  List<_BillingMatch> _billingSearchMatches(String query) {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return const [];
+    final hits = <_BillingMatch>[];
+    final seen = <String>{};
+
+    void addHit(
+      int step,
+      String label, {
+      String? docScope,
+      String? fieldKey,
+    }) {
+      final token = '$step:${docScope ?? ''}:${fieldKey ?? label}';
+      if (seen.add(token)) {
+        hits.add(
+          _BillingMatch(
+            step: step,
+            label: label,
+            docScope: docScope,
+            fieldKey: fieldKey,
+          ),
+        );
+      }
+    }
+
+    for (final g in _groupsFrom()) {
+      final gk = g['key']?.toString() ?? '';
+      final gt = (g['title'] ?? '').toString().toLowerCase();
+      for (final f in _fieldsOf(g)) {
+        if (!_isFieldVisible(f)) continue;
+        final fk = f['key']?.toString() ?? '';
+        final lbl = (f['label'] ?? LabelResolver.humanizeKey(fk)).toString();
+        final help = (f['help_text'] ?? '').toString().toLowerCase();
+        if (lbl.toLowerCase().contains(q) ||
+            fk.toLowerCase().contains(q) ||
+            help.contains(q) ||
+            gt.contains(q)) {
+          addHit(
+            _stepForField(gk, fk),
+            lbl,
+            docScope: _docScopeForField(gk, fk),
+            fieldKey: fk,
+          );
+        }
+      }
+    }
+
+    if ('taxes tax rate percentage fixed withheld compound'.contains(q) ||
+        q == 'tax') {
+      addHit(1, 'Taxes', fieldKey: '__taxes');
+    }
+    if ('tax groups composite default group'.contains(q)) {
+      addHit(1, 'Tax Groups', fieldKey: '__tax_groups');
+    }
+    if ('payment methods instructions cash card bank'.contains(q)) {
+      addHit(2, 'Payment Methods', fieldKey: '__payment_methods');
+    }
+    if ('billing items catalog products services sku unit'.contains(q)) {
+      addHit(4, 'Billing Items Catalog', fieldKey: '__billing_items');
+    }
+    if ('exchange rates fx currency providers'.contains(q)) {
+      addHit(4, 'Exchange Rates', fieldKey: '__fx_providers');
+    }
+
+    return hits;
+  }
+
+  void _onSearchChanged(String raw) {
+    if (_search == raw) return;
+    final matches = _isBilling
+        ? _billingSearchMatches(raw)
+        : const <_BillingMatch>[];
+    setState(() {
+      _search = raw;
+      if (matches.isNotEmpty) {
+        final hasCurrentMatch = matches.any(
+          (m) =>
+              m.step == _step && (m.docScope == null || m.docScope == _docScope),
+        );
+        if (!hasCurrentMatch) {
+          _step = matches.first.step;
+          if (matches.first.docScope != null) {
+            _docScope = matches.first.docScope!;
+          }
+        }
+      }
+    });
+  }
+
   bool _validateClient() {
     final errors = <String, String>{};
+    int? firstErrorStep;
+    String? firstErrorDocScope;
+
+    void markError(String gk, String key, String msg) {
+      errors[key] = msg;
+      firstErrorStep ??= _stepForField(gk, key);
+      firstErrorDocScope ??= _docScopeForField(gk, key);
+    }
+
     for (final group in _groupsFrom()) {
+      final gk = group['key']?.toString() ?? '';
       for (final field in _fieldsOf(group)) {
         if (!_isFieldVisible(field) || field['read_only'] == true) continue;
         final key = field['key']?.toString() ?? '';
@@ -325,44 +516,37 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
             (val == null ||
                 (val is String && strVal.isEmpty) ||
                 (val is List && val.isEmpty))) {
-          errors[key] = '${field['label'] ?? key} is required.';
-          _expanded[group['key'].toString()] = true;
+          markError(gk, key, '${field['label'] ?? key} is required.');
           continue;
         }
         final exactLen = (rules['length'] as num?)?.toInt();
         if (strVal.isNotEmpty &&
             exactLen != null &&
             strVal.length != exactLen) {
-          errors[key] = 'Must be exactly $exactLen characters.';
-          _expanded[group['key'].toString()] = true;
+          markError(gk, key, 'Must be exactly $exactLen characters.');
         }
         final maxLen = (rules['max_length'] as num?)?.toInt();
         if (strVal.isNotEmpty && maxLen != null && strVal.length > maxLen) {
-          errors[key] = 'Must be at most $maxLen characters.';
-          _expanded[group['key'].toString()] = true;
+          markError(gk, key, 'Must be at most $maxLen characters.');
         }
         final pattern = rules['pattern']?.toString();
         if (strVal.isNotEmpty && pattern != null && pattern.isNotEmpty) {
           try {
             if (!RegExp(pattern).hasMatch(strVal)) {
-              errors[key] = 'Invalid format.';
-              _expanded[group['key'].toString()] = true;
+              markError(gk, key, 'Invalid format.');
             }
           } catch (_) {}
         }
         if ((type == 'number' || type == 'money') && strVal.isNotEmpty) {
           final numVal = num.tryParse(strVal);
           if (numVal == null) {
-            errors[key] = 'Enter a valid number.';
-            _expanded[group['key'].toString()] = true;
+            markError(gk, key, 'Enter a valid number.');
           } else {
             if (rules['min'] is num && numVal < (rules['min'] as num)) {
-              errors[key] = 'Must be at least ${rules['min']}.';
-              _expanded[group['key'].toString()] = true;
+              markError(gk, key, 'Must be at least ${rules['min']}.');
             }
             if (rules['max'] is num && numVal > (rules['max'] as num)) {
-              errors[key] = 'Must be at most ${rules['max']}.';
-              _expanded[group['key'].toString()] = true;
+              markError(gk, key, 'Must be at most ${rules['max']}.');
             }
           }
         }
@@ -373,6 +557,10 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
       _fieldErrors
         ..clear()
         ..addAll(errors);
+      if (_isBilling && firstErrorStep != null) {
+        _step = firstErrorStep!;
+        if (firstErrorDocScope != null) _docScope = firstErrorDocScope!;
+      }
     });
     return errors.isEmpty;
   }
@@ -572,42 +760,48 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
       }
       if (status == 422 && body is Map && body['errors'] is Map) {
         final nextErrors = <String, String>{};
+        int? firstErrStep;
+        String? firstErrScope;
         (body['errors'] as Map).forEach((k, v) {
+          final key = k.toString();
           final msg = v is List && v.isNotEmpty
               ? v.first.toString()
               : v.toString();
-          nextErrors[k.toString()] = msg;
-        });
-        setState(() {
-          _fieldErrors.addAll(nextErrors);
+          nextErrors[key] = msg;
           for (final g in _groupsFrom()) {
-            if (_fieldsOf(g).any((f) => nextErrors.containsKey(f['key']))) {
-              _expanded[g['key'].toString()] = true;
+            final gk = g['key']?.toString() ?? '';
+            if (_fieldsOf(g).any((f) => f['key']?.toString() == key)) {
+              firstErrStep ??= _stepForField(gk, key);
+              firstErrScope ??= _docScopeForField(gk, key);
             }
           }
         });
+        setState(() {
+          _fieldErrors.addAll(nextErrors);
+          if (_isBilling && firstErrStep != null) {
+            _step = firstErrStep!;
+            if (firstErrScope != null) _docScope = firstErrScope!;
+          }
+        });
+        toast(context, 'Please review the highlighted settings.');
+        return;
       }
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(errorText(e))));
+      toast(context, errorText(e));
     } catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(errorText(e))));
+      toast(context, errorText(e));
     }
   }
 
   Future<bool> _confirmDiscard() async {
-    if (!_hasChanges) return true;
-    final discard = await showDialog<bool>(
+    final result = await showDialog<bool>(
       context: context,
       useRootNavigator: true,
       builder: (ctx) => AlertDialog(
         title: const Text('Discard unsaved changes?'),
         content: const Text(
-          'You have unsaved changes in Billing Settings. Leave without saving?',
+          'You have unsaved billing setting edits that will be lost.',
         ),
         actions: [
           TextButton(
@@ -621,40 +815,530 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
         ],
       ),
     );
-    return discard == true;
+    return result == true;
   }
 
-  Future<void> _openSetupWizard() async {
-    final result = await Navigator.of(context, rootNavigator: true).push<Json>(
-      MaterialPageRoute<Json>(
-        settings: const RouteSettings(name: '/wizard/billing-setup'),
-        builder: (_) => BillingSetupWizardScreen(
-          session: widget.session,
-          initialSchema: _schema ?? const <String, dynamic>{},
-          initialValues: _values,
-          initialOptions: _options,
-          initialVersion: _version,
-        ),
+  Widget _highlightWrap(Widget child, {required bool highlighted}) {
+    if (!highlighted) return child;
+    final primary = Theme.of(context).colorScheme.primary;
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: primary.withValues(alpha: .10),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: primary.withValues(alpha: .65), width: 1.5),
       ),
+      child: child,
     );
-    if (result != null && mounted) {
-      final nextValues = result['values'] is Map
-          ? Map<String, dynamic>.from(result['values'] as Map)
-          : _values;
-      final nextOptions = result['options'] is Map
-          ? Map<String, dynamic>.from(result['options'] as Map)
-          : _options;
-      _syncControllersFromValues(nextValues);
-      setState(() {
-        _version = result['version']?.toString() ?? _version;
-        _values = nextValues;
-        _initialValues = Map<String, dynamic>.from(nextValues);
-        _options = nextOptions;
-        _dirtyKeys.clear();
-        _setupBannerDismissed = true;
-      });
-      toast(context, 'Billing & GST setup updated.');
+  }
+
+  Widget _buildStepHeaderCard(String subtitle) => Surface(
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    child: Text(
+      subtitle,
+      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+        color: Theme.of(context).colorScheme.onSurfaceVariant,
+      ),
+    ),
+  );
+
+  List<Widget> _buildMatchingFields(
+    String groupKey,
+    List<String> keys,
+    Set<String> matchedKeys,
+  ) {
+    final group = _groupByKey(groupKey);
+    if (group == null) return const [];
+    final widgets = <Widget>[];
+    final fields = _fieldsOf(group);
+    for (final k in keys) {
+      for (final f in fields) {
+        if (f['key']?.toString() != k || !_isFieldVisible(f)) continue;
+        widgets.add(
+          _highlightWrap(
+            _buildField(f),
+            highlighted: matchedKeys.contains(k),
+          ),
+        );
+      }
     }
+    return widgets;
+  }
+
+  Widget _buildStep1General(Set<String> matchedKeys) {
+    const step1PrimaryKeys = [
+      'billing_base_currency',
+      'billing_default_payment_terms',
+      'billing_fiscal_year_start',
+    ];
+    const step1TaxRuleKeys = [
+      'billing_default_tax_type',
+      'billing_default_discount_type',
+      'billing_tax_rounding',
+      'billing_display_line_item_taxes',
+    ];
+    const step3Keys = {
+      'billing_address_format',
+      'billing_company_information',
+    };
+    final currencyAndTerms = _buildMatchingFields(
+      'general',
+      step1PrimaryKeys,
+      matchedKeys,
+    );
+    final taxAndDiscountRules = _buildMatchingFields(
+      'general',
+      step1TaxRuleKeys,
+      matchedKeys,
+    );
+    final handled = {...step1PrimaryKeys, ...step1TaxRuleKeys, ...step3Keys};
+    final extraGeneralKeys = [
+      for (final f in _fieldsOf(_groupByKey('general') ?? const {}))
+        if (!handled.contains(f['key']?.toString()) &&
+            _stepForField('general', f['key']?.toString() ?? '') == 0)
+          f['key']?.toString() ?? '',
+    ];
+    final extraGeneralFields = _buildMatchingFields(
+      'general',
+      extraGeneralKeys,
+      matchedKeys,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        _buildStepHeaderCard(
+          'Set your workspace currency, payment terms, fiscal year start, and tax calculation defaults.',
+        ),
+        if (currencyAndTerms.isNotEmpty)
+          Surface(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 14,
+              children: [
+                const Text(
+                  'Currency, Terms & Fiscal Year',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+                ...currencyAndTerms,
+              ],
+            ),
+          ),
+        if (taxAndDiscountRules.isNotEmpty || extraGeneralFields.isNotEmpty)
+          Surface(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 14,
+              children: [
+                const Text(
+                  'Tax & Discount Rules',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+                ...taxAndDiscountRules,
+                ...extraGeneralFields,
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildStep2Taxes(Set<String> matchedKeys) {
+    final taxes = _optionList('taxes');
+    final groups = _optionList('tax_groups');
+    final defaultTaxFields = _buildMatchingFields('taxes_and_methods', const [
+      'billing_default_tax_mode',
+      'billing_default_tax_id',
+      'billing_default_tax_group_id',
+    ], matchedKeys);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        _buildStepHeaderCard(
+          'Create global Taxes and composite Tax Groups, and pick the default tax applied to new documents.',
+        ),
+        if (defaultTaxFields.isNotEmpty)
+          Surface(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 14,
+              children: [
+                const Text(
+                  'Default Tax Selection',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+                ...defaultTaxFields,
+              ],
+            ),
+          ),
+        _highlightWrap(
+          Surface(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 10,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Taxes',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    if (_canManageTaxes)
+                      FilledButton.tonalIcon(
+                        onPressed: () async {
+                          final res = await showBillingTaxEditorSheet(
+                            context,
+                            widget.session,
+                          );
+                          if (res != null && mounted) {
+                            _applyResourceMutationSnapshot(res);
+                            toast(context, 'Tax saved.');
+                          }
+                        },
+                        icon: const Icon(Icons.add, size: 16),
+                        label: const Text('Add tax'),
+                      ),
+                  ],
+                ),
+                if (taxes.isEmpty)
+                  Text(
+                    'No taxes configured yet.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  )
+                else
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 6,
+                    children: [
+                      for (final tax in taxes)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.outline.withValues(alpha: .3),
+                            ),
+                          ),
+                          child: InkWell(
+                            onTap: _canManageTaxes
+                                ? () async {
+                                    final res = await showBillingTaxEditorSheet(
+                                      context,
+                                      widget.session,
+                                      existing: tax,
+                                    );
+                                    if (res != null && mounted) {
+                                      _applyResourceMutationSnapshot(res);
+                                      toast(context, 'Tax updated.');
+                                    }
+                                  }
+                                : null,
+                            child: Row(
+                              spacing: 8,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    spacing: 4,
+                                    children: [
+                                      Text(
+                                        tax['label']?.toString() ??
+                                            tax['name']?.toString() ??
+                                            'Tax',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      Wrap(
+                                        spacing: 6,
+                                        runSpacing: 4,
+                                        children: [
+                                          if (tax['is_default'] == true)
+                                            const Pill(
+                                              'Default',
+                                              color: zoomTeal,
+                                            ),
+                                          if (tax['is_compound'] == true)
+                                            const Pill(
+                                              'Compound',
+                                              color: zoomAmber,
+                                            ),
+                                          if (tax['role'] == 'withheld')
+                                            const Pill(
+                                              'Withheld',
+                                              color: zoomViolet,
+                                            ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (_canManageTaxes)
+                                  const Icon(Icons.edit_outlined, size: 18),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+          highlighted: matchedKeys.contains('__taxes'),
+        ),
+        _highlightWrap(
+          Surface(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 10,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Tax Groups',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    if (_canManageTaxes)
+                      OutlinedButton.icon(
+                        onPressed: taxes.length < 2
+                            ? null
+                            : () async {
+                                final res =
+                                    await showBillingTaxGroupEditorSheet(
+                                      context,
+                                      widget.session,
+                                      availableTaxes: taxes,
+                                    );
+                                if (res != null && mounted) {
+                                  _applyResourceMutationSnapshot(res);
+                                  toast(context, 'Tax group saved.');
+                                }
+                              },
+                        icon: const Icon(Icons.add, size: 16),
+                        label: const Text('Add tax group'),
+                      ),
+                  ],
+                ),
+                if (groups.isEmpty)
+                  Text(
+                    taxes.length < 2
+                        ? 'Add at least 2 taxes to combine them into a Tax Group.'
+                        : 'No tax groups configured.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  )
+                else
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 6,
+                    children: [
+                      for (final group in groups)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: Theme.of(
+                                context,
+                              ).colorScheme.outline.withValues(alpha: .3),
+                            ),
+                          ),
+                          child: InkWell(
+                            onTap: _canManageTaxes
+                                ? () async {
+                                    final res =
+                                        await showBillingTaxGroupEditorSheet(
+                                          context,
+                                          widget.session,
+                                          availableTaxes: taxes,
+                                          existing: group,
+                                        );
+                                    if (res != null && mounted) {
+                                      _applyResourceMutationSnapshot(res);
+                                      toast(context, 'Tax group updated.');
+                                    }
+                                  }
+                                : null,
+                            child: Row(
+                              spacing: 8,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    spacing: 2,
+                                    children: [
+                                      Row(
+                                        spacing: 6,
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              group['label']?.toString() ??
+                                                  group['name']?.toString() ??
+                                                  'Tax group',
+                                              style: const TextStyle(
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ),
+                                          if (group['is_default'] == true)
+                                            const Pill(
+                                              'Default',
+                                              color: zoomTeal,
+                                            ),
+                                        ],
+                                      ),
+                                      if ((group['taxes_summary'] ?? '')
+                                          .toString()
+                                          .isNotEmpty)
+                                        Text(
+                                          group['taxes_summary'].toString(),
+                                          style: Theme.of(
+                                            context,
+                                          ).textTheme.bodySmall,
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                if (_canManageTaxes)
+                                  const Icon(Icons.edit_outlined, size: 18),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+          highlighted: matchedKeys.contains('__tax_groups'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStep3PaymentsAndInfo(Set<String> matchedKeys) {
+    final methods = _optionList('payment_methods');
+    final allowedModesFields = _buildMatchingFields(
+      'taxes_and_methods',
+      const ['billing_default_allowed_payment_modes'],
+      matchedKeys,
+    );
+    final companyAndAddressFields = _buildMatchingFields('general', const [
+      'billing_address_format',
+      'billing_company_information',
+    ], matchedKeys);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        _buildStepHeaderCard(
+          'Manage accepted payment methods, default allowed payment modes, billing address layout, and company details.',
+        ),
+        _highlightWrap(
+          Surface(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Payment Methods',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    if (_canManagePaymentMethods)
+                      FilledButton.tonalIcon(
+                        onPressed: () async {
+                          final res =
+                              await showBillingPaymentMethodEditorSheet(
+                                context,
+                                widget.session,
+                              );
+                          if (res != null && mounted) {
+                            _applyResourceMutationSnapshot(res);
+                            toast(context, 'Payment method added.');
+                          }
+                        },
+                        icon: const Icon(Icons.add, size: 16),
+                        label: const Text('Add payment method'),
+                      ),
+                  ],
+                ),
+                if (methods.isEmpty)
+                  Text(
+                    'No payment methods configured yet.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  )
+                else
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final method in methods)
+                        InputChip(
+                          label: Text(
+                            method['label']?.toString() ??
+                                method['name']?.toString() ??
+                                'Method',
+                          ),
+                          onPressed: _canManagePaymentMethods
+                              ? () async {
+                                  final res =
+                                      await showBillingPaymentMethodEditorSheet(
+                                        context,
+                                        widget.session,
+                                        existing: method,
+                                      );
+                                  if (res != null && mounted) {
+                                    _applyResourceMutationSnapshot(res);
+                                    toast(context, 'Payment method updated.');
+                                  }
+                                }
+                              : null,
+                        ),
+                    ],
+                  ),
+                ...allowedModesFields,
+              ],
+            ),
+          ),
+          highlighted: matchedKeys.contains('__payment_methods'),
+        ),
+        if (companyAndAddressFields.isNotEmpty)
+          Surface(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 14,
+              children: [
+                const Text(
+                  'Billing Address & Company Information',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+                ...companyAndAddressFields,
+              ],
+            ),
+          ),
+      ],
+    );
   }
 
   Widget _buildNumberingPreviewCard(String scope) {
@@ -731,295 +1415,302 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
     );
   }
 
-  Widget _buildTaxesAndMethodsExtras() {
-    final taxes = _optionList('taxes');
-    final groups = _optionList('tax_groups');
-    final methods = _optionList('payment_methods');
+  Widget _buildStep4NumberingAndDocs(Set<String> matchedKeys) {
+    final hasRecurring = _groupByKey('recurring_invoices') != null;
+    final scopeTabs = <(String, String)>[
+      ('invoices', 'Invoices'),
+      ('quotes', 'Quotes'),
+      ('credit_notes', 'Credit Notes'),
+      if (hasRecurring) ('recurring', 'Recurring'),
+    ];
+    final activeScope =
+        scopeTabs.any((t) => t.$1 == _docScope) ? _docScope : 'invoices';
+
+    Widget scopeBody;
+    if (activeScope == 'recurring') {
+      final recurringFields = _buildMatchingFields('recurring_invoices', const [
+        'recurring_invoice_auto_send_generated',
+        'recurring_invoice_generated_status',
+      ], matchedKeys);
+      scopeBody = Surface(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 14,
+          children: [
+            const Text(
+              'Recurring Invoices',
+              style: TextStyle(fontWeight: FontWeight.w800),
+            ),
+            ...recurringFields,
+          ],
+        ),
+      );
+    } else {
+      final numGroupKey = '${activeScope}_numbering';
+      final numKeys = [
+        '${activeScope}_prefix',
+        '${activeScope}_next_number',
+        '${activeScope}_padding',
+        '${activeScope}_format',
+        '${activeScope}_custom_format',
+        '${activeScope}_fiscal_year_numbering',
+      ];
+      final docKeys = [
+        if (activeScope != 'credit_notes') '${activeScope}_default_notes',
+        '${activeScope}_default_terms',
+        '${activeScope}_attach_pdf_to_email',
+        '${activeScope}_require_logged_in_contact',
+      ];
+      final numFields = _buildMatchingFields(numGroupKey, numKeys, matchedKeys);
+      final docFields = _buildMatchingFields(
+        'document_defaults',
+        docKeys,
+        matchedKeys,
+      );
+      final titlePrefix = switch (activeScope) {
+        'quotes' => 'Quote',
+        'credit_notes' => 'Credit Note',
+        _ => 'Invoice',
+      };
+
+      scopeBody = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          if (_groupByKey(numGroupKey) != null)
+            Surface(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 14,
+                children: [
+                  Text(
+                    '$titlePrefix Numbering',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  _buildNumberingPreviewCard(activeScope),
+                  ...numFields,
+                ],
+              ),
+            ),
+          if (docFields.isNotEmpty)
+            Surface(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 14,
+                children: [
+                  Text(
+                    '$titlePrefix Defaults & PDF / Email',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  ...docFields,
+                ],
+              ),
+            ),
+        ],
+      );
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        const Divider(height: 8),
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Taxes & GST Rates',
-                style: TextStyle(fontWeight: FontWeight.w800),
+        _buildStepHeaderCard(
+          'Select a document type to configure numbering sequences, live previews, default notes/terms, and PDF email rules.',
+        ),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            spacing: 8,
+            children: [
+              for (final (key, label) in scopeTabs)
+                ChoiceChip(
+                  label: Text(label),
+                  selected: activeScope == key,
+                  onSelected: (_) => setState(() => _docScope = key),
+                ),
+            ],
+          ),
+        ),
+        scopeBody,
+      ],
+    );
+  }
+
+  Widget _buildStep5CatalogAndFx(Set<String> matchedKeys) {
+    final fxProviders = _optionList('fx_providers');
+    final currency =
+        optionValue(_values['billing_base_currency'])?.toString() ?? 'USD';
+    final termsOpt = _optionList('payment_terms').where(
+      (o) =>
+          optionValue(o)?.toString() ==
+          optionValue(_values['billing_default_payment_terms'])?.toString(),
+    );
+    final termsLabel =
+        termsOpt.firstOrNull?['label']?.toString() ??
+        LabelResolver.humanizeKey(
+          optionValue(_values['billing_default_payment_terms'])?.toString() ??
+              '',
+        );
+    final taxMode =
+        optionValue(_values['billing_default_tax_mode'])?.toString() ?? 'none';
+    final defaultTaxLabel = switch (taxMode) {
+      'tax' =>
+        _optionList('taxes')
+                .where(
+                  (t) =>
+                      optionValue(t)?.toString() ==
+                      optionValue(
+                        _values['billing_default_tax_id'],
+                      )?.toString(),
+                )
+                .firstOrNull?['label']
+                ?.toString() ??
+            'Single tax',
+      'tax_group' =>
+        _optionList('tax_groups')
+                .where(
+                  (g) =>
+                      optionValue(g)?.toString() ==
+                      optionValue(
+                        _values['billing_default_tax_group_id'],
+                      )?.toString(),
+                )
+                .firstOrNull?['label']
+                ?.toString() ??
+            'Tax group',
+      _ => 'No default tax',
+    };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        _buildStepHeaderCard(
+          'Access your Billing Items catalog, inspect configured currency exchange providers, and save your settings.',
+        ),
+        _highlightWrap(
+          Surface(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => context.push('/more/billing_items'),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  spacing: 12,
+                  children: [
+                    Icon(
+                      Icons.inventory_2_outlined,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 2,
+                        children: [
+                          const Text(
+                            'Manage Billing Items & Catalog',
+                            style: TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          Text(
+                            'Create and update reusable products, services, units, SKUs, and tax links.',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.chevron_right),
+                  ],
+                ),
               ),
             ),
-            if (_canManageTaxes)
-              Wrap(
-                spacing: 6,
-                children: [
-                  TextButton.icon(
-                    onPressed: () async {
-                      final res = await showBillingGstPresetSheet(
-                        context,
-                        widget.session,
-                      );
-                      if (res != null && mounted) {
-                        _applyResourceMutationSnapshot(res);
-                        toast(context, 'India GST rates applied.');
-                      }
-                    },
-                    icon: const Icon(Icons.auto_awesome_outlined, size: 16),
-                    label: const Text('GST Pack'),
-                  ),
-                  FilledButton.tonalIcon(
-                    onPressed: () async {
-                      final res = await showBillingTaxEditorSheet(
-                        context,
-                        widget.session,
-                      );
-                      if (res != null && mounted) {
-                        _applyResourceMutationSnapshot(res);
-                        toast(context, 'Tax rate saved.');
-                      }
-                    },
-                    icon: const Icon(Icons.add, size: 16),
-                    label: const Text('Add Tax'),
-                  ),
-                ],
-              ),
-          ],
+          ),
+          highlighted: matchedKeys.contains('__billing_items'),
         ),
-        if (taxes.isEmpty)
-          Text(
-            'No taxes or GST rates configured yet.',
-            style: Theme.of(context).textTheme.bodySmall,
-          )
-        else
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 6,
-            children: [
-              for (final tax in taxes)
-                Surface(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  child: InkWell(
-                    onTap: _canManageTaxes
-                        ? () async {
-                            final res = await showBillingTaxEditorSheet(
-                              context,
-                              widget.session,
-                              existing: tax,
-                            );
-                            if (res != null && mounted) {
-                              _applyResourceMutationSnapshot(res);
-                              toast(context, 'Taxes updated.');
-                            }
-                          }
-                        : null,
-                    child: Row(
+        _highlightWrap(
+          Surface(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 10,
+              children: [
+                const Text(
+                  'Exchange Rates & FX Providers',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+                if (fxProviders.isEmpty)
+                  Text(
+                    'No exchange rate providers configured.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  )
+                else
+                  for (final p in fxProviders)
+                    Row(
                       spacing: 8,
                       children: [
+                        const Icon(Icons.currency_exchange_outlined, size: 18),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             spacing: 2,
                             children: [
                               Text(
-                                tax['label']?.toString() ??
-                                    tax['name']?.toString() ??
-                                    'Tax',
+                                p['label']?.toString() ??
+                                    p['service']?.toString() ??
+                                    'FX Provider',
                                 style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 4,
-                                children: [
-                                  if (tax['is_default'] == true)
-                                    const Pill('Default', color: zoomTeal),
-                                  if (tax['is_compound'] == true)
-                                    const Pill('Compound', color: zoomAmber),
-                                  if (tax['role'] == 'withheld')
-                                    const Pill('Withheld', color: zoomViolet),
-                                ],
-                              ),
-                            ],
-                          ),
-                        ),
-                        if (_canManageTaxes)
-                          const Icon(Icons.edit_outlined, size: 18),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Tax Groups (Composite GST)',
-                style: TextStyle(fontWeight: FontWeight.w800),
-              ),
-            ),
-            if (_canManageTaxes)
-              OutlinedButton.icon(
-                onPressed: taxes.length < 2
-                    ? null
-                    : () async {
-                        final res = await showBillingTaxGroupEditorSheet(
-                          context,
-                          widget.session,
-                          availableTaxes: taxes,
-                        );
-                        if (res != null && mounted) {
-                          _applyResourceMutationSnapshot(res);
-                          toast(context, 'Tax group saved.');
-                        }
-                      },
-                icon: const Icon(Icons.layers_outlined, size: 16),
-                label: const Text('Add Group'),
-              ),
-          ],
-        ),
-        if (groups.isEmpty)
-          Text(
-            taxes.length < 2
-                ? 'Add at least 2 taxes (e.g. CGST 9% and SGST 9%) to create a composite tax group.'
-                : 'No tax groups configured.',
-            style: Theme.of(context).textTheme.bodySmall,
-          )
-        else
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 6,
-            children: [
-              for (final group in groups)
-                Surface(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  child: InkWell(
-                    onTap: _canManageTaxes
-                        ? () async {
-                            final res = await showBillingTaxGroupEditorSheet(
-                              context,
-                              widget.session,
-                              availableTaxes: taxes,
-                              existing: group,
-                            );
-                            if (res != null && mounted) {
-                              _applyResourceMutationSnapshot(res);
-                              toast(context, 'Tax groups updated.');
-                            }
-                          }
-                        : null,
-                    child: Row(
-                      spacing: 8,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            spacing: 2,
-                            children: [
-                              Row(
-                                spacing: 6,
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      group['label']?.toString() ??
-                                          group['name']?.toString() ??
-                                          'Tax group',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                                  if (group['is_default'] == true)
-                                    const Pill('Default', color: zoomTeal),
-                                ],
-                              ),
-                              if ((group['taxes_summary'] ?? '')
-                                  .toString()
-                                  .isNotEmpty)
+                              if (p['currencies'] is List &&
+                                  (p['currencies'] as List).isNotEmpty)
                                 Text(
-                                  group['taxes_summary'].toString(),
+                                  (p['currencies'] as List)
+                                      .map((c) => c.toString())
+                                      .join(', '),
                                   style: Theme.of(context).textTheme.bodySmall,
                                 ),
                             ],
                           ),
                         ),
-                        if (_canManageTaxes)
-                          const Icon(Icons.edit_outlined, size: 18),
                       ],
                     ),
-                  ),
-                ),
-            ],
+              ],
+            ),
           ),
-        const Divider(height: 8),
-        Row(
-          children: [
-            const Expanded(
-              child: Text(
-                'Payment Methods Registry',
+          highlighted: matchedKeys.contains('__fx_providers'),
+        ),
+        Surface(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
+            children: [
+              const Text(
+                'Configuration Summary',
                 style: TextStyle(fontWeight: FontWeight.w800),
               ),
-            ),
-            if (_canManagePaymentMethods)
-              OutlinedButton.icon(
-                onPressed: () async {
-                  final res = await showBillingPaymentMethodEditorSheet(
-                    context,
-                    widget.session,
-                  );
-                  if (res != null && mounted) {
-                    _applyResourceMutationSnapshot(res);
-                    toast(context, 'Payment method added.');
-                  }
-                },
-                icon: const Icon(Icons.add, size: 16),
-                label: const Text('Add Method'),
+              _summaryRow('Base currency', currency),
+              _summaryRow('Default payment terms', termsLabel),
+              _summaryRow('Default tax', defaultTaxLabel),
+              _summaryRow(
+                'Pending changes',
+                _hasChanges
+                    ? '${_dirtyKeys.length} unsaved update(s)'
+                    : 'All changes saved',
               ),
-          ],
-        ),
-        if (methods.isEmpty)
-          Text(
-            'No payment methods configured.',
-            style: Theme.of(context).textTheme.bodySmall,
-          )
-        else
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              for (final method in methods)
-                InputChip(
-                  label: Text(
-                    method['label']?.toString() ??
-                        method['name']?.toString() ??
-                        'Method',
-                  ),
-                  onPressed: _canManagePaymentMethods
-                      ? () async {
-                          final res = await showBillingPaymentMethodEditorSheet(
-                            context,
-                            widget.session,
-                            existing: method,
-                          );
-                          if (res != null && mounted) {
-                            _applyResourceMutationSnapshot(res);
-                            toast(context, 'Payment methods updated.');
-                          }
-                        }
-                      : null,
-                ),
             ],
           ),
+        ),
       ],
     );
   }
+
+  Widget _summaryRow(String label, String value) => Row(
+    children: [
+      Expanded(
+        child: Text(label, style: Theme.of(context).textTheme.bodySmall),
+      ),
+      Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
+    ],
+  );
 
   Widget _buildField(Json field) {
     final key = field['key']?.toString() ?? '';
@@ -1403,64 +2094,314 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
     }
   }
 
-  Widget _buildBillingExtrasSection() {
-    final fxProviders = _optionList('fx_providers');
+  Widget _buildBillingWizardBody(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final matches = _billingSearchMatches(_search);
+    final matchedKeys = {
+      for (final m in matches)
+        if (m.fieldKey != null) m.fieldKey!,
+    };
+
+    Widget activeStepContent = switch (_step) {
+      0 => _buildStep1General(matchedKeys),
+      1 => _buildStep2Taxes(matchedKeys),
+      2 => _buildStep3PaymentsAndInfo(matchedKeys),
+      3 => _buildStep4NumberingAndDocs(matchedKeys),
+      _ => _buildStep5CatalogAndFx(matchedKeys),
+    };
+
+    final footerDisabledReason = !_canEdit
+        ? 'Read-only access — edit permission required'
+        : _step == _billingStepTitles.length - 1 && !_hasChanges
+        ? 'No changes to save'
+        : null;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 12,
       children: [
-        Surface(
+        if (!_canEdit)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            color: zoomAmber.withValues(alpha: .14),
+            child: const Row(
+              spacing: 8,
+              children: [
+                Icon(Icons.visibility_outlined, size: 18),
+                Expanded(
+                  child: Text(
+                    'Read-only view: you can inspect Billing settings, but lack permission to edit them.',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+          child: SearchField(
+            key: const ValueKey('billing-settings-search'),
+            hintText: 'Search settings, taxes, numbering...',
+            dense: true,
+            debounce: Duration.zero,
+            onChanged: _onSearchChanged,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 8,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 7,
             children: [
-              const Text(
-                'Exchange Rates & Catalog',
-                style: TextStyle(fontWeight: FontWeight.w800),
+              Text(
+                'Step ${_step + 1} of ${_billingStepTitles.length} · ${_billingStepTitles[_step]}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(
+                  context,
+                ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
               ),
-              if (fxProviders.isEmpty)
-                Text(
-                  'No exchange rate providers configured.',
-                  style: Theme.of(context).textTheme.bodySmall,
-                )
-              else
-                for (final p in fxProviders)
-                  Row(
-                    spacing: 8,
-                    children: [
-                      const Icon(Icons.currency_exchange_outlined, size: 18),
-                      Expanded(
-                        child: Text(
-                          p['label']?.toString() ??
-                              p['service']?.toString() ??
-                              'FX Provider',
-                          style: const TextStyle(fontWeight: FontWeight.w600),
+              LinearProgressIndicator(
+                value: (_step + 1) / _billingStepTitles.length,
+                minHeight: 5,
+                borderRadius: BorderRadius.circular(4),
+                semanticsLabel: 'Billing setup progress',
+              ),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  spacing: 6,
+                  children: [
+                    for (var i = 0; i < _billingStepShort.length; i++)
+                      ChoiceChip(
+                        label: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 4,
+                          children: [
+                            Text(_billingStepShort[i]),
+                            if (_stepHasDirty(i))
+                              Container(
+                                width: 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  color: i == _step
+                                      ? colors.onPrimaryContainer
+                                      : colors.primary,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                          ],
                         ),
+                        selected: _step == i,
+                        onSelected: (_) => _goToStep(i),
                       ),
-                    ],
-                  ),
-              const Divider(height: 6),
-              InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: () => context.push('/more/billing_items'),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 4),
-                  child: Row(
-                    children: [
-                      Icon(Icons.inventory_2_outlined, size: 18),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Manage Billing Items & Catalog',
-                          style: TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                      Icon(Icons.chevron_right),
-                    ],
-                  ),
+                  ],
                 ),
               ),
             ],
+          ),
+        ),
+        if (_search.trim().isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+            child: matches.isEmpty
+                ? Text(
+                    'No matching billing settings for "${_search.trim()}".',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  )
+                : SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      spacing: 6,
+                      children: [
+                        for (final m in matches.take(8))
+                          ActionChip(
+                            visualDensity: VisualDensity.compact,
+                            avatar: Icon(
+                              Icons.arrow_forward,
+                              size: 14,
+                              color: colors.primary,
+                            ),
+                            label: Text(
+                              'Step ${m.step + 1} · ${m.label}',
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                            onPressed: () =>
+                                _goToStep(m.step, docScope: m.docScope),
+                          ),
+                      ],
+                    ),
+                  ),
+          ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: SingleChildScrollView(
+              controller: _bodyScrollCtrl,
+              physics: const AlwaysScrollableScrollPhysics(),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+              child: KeyedSubtree(
+                key: ValueKey('billing-step-$_step-$_docScope'),
+                child: activeStepContent,
+              ),
+            ),
+          ),
+        ),
+        SafeArea(
+          top: false,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+            decoration: BoxDecoration(
+              color: colors.surface,
+              border: Border(
+                top: BorderSide(color: colors.outline.withValues(alpha: .45)),
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 6,
+              children: [
+                if (footerDisabledReason != null)
+                  Text(
+                    footerDisabledReason,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                Row(
+                  spacing: 10,
+                  children: [
+                    if (_step > 0)
+                      OutlinedButton(
+                        onPressed: _saving
+                            ? null
+                            : () => _goToStep(_step - 1),
+                        child: const Text('Back'),
+                      ),
+                    if (_step < _billingStepTitles.length - 1 &&
+                        _canEdit &&
+                        _hasChanges)
+                      OutlinedButton(
+                        onPressed: _saving ? null : _save,
+                        child: const Text('Save changes'),
+                      ),
+                    Expanded(
+                      child: _step < _billingStepTitles.length - 1
+                          ? GradientButton(
+                              'Continue',
+                              _saving ? null : () => _goToStep(_step + 1),
+                            )
+                          : GradientButton(
+                              'Save & Finish',
+                              _canEdit && _hasChanges && !_saving
+                                  ? _save
+                                  : null,
+                              busy: _saving,
+                            ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildGenericBody(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final groups = _groupsFrom();
+    final q = _search.trim().toLowerCase();
+    final footerDisabledReason = !_canEdit
+        ? 'Read-only access — edit permission required'
+        : !_hasChanges
+        ? 'No changes to save'
+        : null;
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+          child: SearchField(
+            key: const ValueKey('billing-settings-search'),
+            hintText: 'Search settings...',
+            dense: true,
+            debounce: Duration.zero,
+            onChanged: (v) => setState(() => _search = v),
+          ),
+        ),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _load,
+            child: SingleChildScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 12,
+                children: [
+                  for (final g in groups)
+                    Surface(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 12,
+                        children: [
+                          Text(
+                            g['title']?.toString() ?? '',
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                          for (final f in _fieldsOf(g))
+                            if (_isFieldVisible(f) &&
+                                (q.isEmpty ||
+                                    (f['label'] ?? '')
+                                        .toString()
+                                        .toLowerCase()
+                                        .contains(q)))
+                              _buildField(f),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        SafeArea(
+          top: false,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+            decoration: BoxDecoration(
+              color: colors.surface,
+              border: Border(
+                top: BorderSide(color: colors.outline.withValues(alpha: .45)),
+              ),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 6,
+              children: [
+                if (footerDisabledReason != null)
+                  Text(
+                    footerDisabledReason,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                GradientButton(
+                  'Save & Finish',
+                  _canEdit && _hasChanges && !_saving ? _save : null,
+                  busy: _saving,
+                ),
+              ],
+            ),
           ),
         ),
       ],
@@ -1469,42 +2410,7 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
     final title = _schema?['title']?.toString() ?? 'Billing Settings';
-    final groups = _groupsFrom();
-    final q = _search.trim().toLowerCase();
-
-    final filteredGroups = <(Json, List<Json>)>[];
-    for (final g in groups) {
-      final gKey = g['key']?.toString() ?? '';
-      final gTitle = (g['title'] ?? '').toString().toLowerCase();
-      final matchesTaxesExtra =
-          _isBilling &&
-          gKey == 'taxes_and_methods' &&
-          ('gst cgst sgst igst tax group slab payment method'.contains(q) ||
-              q.contains('gst') ||
-              q.contains('tax'));
-      final fields = _fieldsOf(g).where((f) {
-        if (!_isFieldVisible(f)) return false;
-        if (q.isEmpty || matchesTaxesExtra) return true;
-        final lbl = (f['label'] ?? '').toString().toLowerCase();
-        final k = (f['key'] ?? '').toString().toLowerCase();
-        final help = (f['help_text'] ?? '').toString().toLowerCase();
-        return lbl.contains(q) ||
-            k.contains(q) ||
-            help.contains(q) ||
-            gTitle.contains(q);
-      }).toList();
-      if (fields.isNotEmpty || matchesTaxesExtra) {
-        filteredGroups.add((g, fields));
-      }
-    }
-
-    final footerDisabledReason = !_canEdit
-        ? 'Read-only access — edit permission required'
-        : !_hasChanges
-        ? 'No changes to save'
-        : null;
 
     return PopScope(
       canPop: !_hasChanges,
@@ -1519,12 +2425,6 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
         appBar: AppBar(
           title: Text(title),
           actions: [
-            if (_isBilling && _canEdit && !_loading && _error == null)
-              IconButton(
-                tooltip: 'Setup Wizard',
-                onPressed: _saving ? null : _openSetupWizard,
-                icon: const Icon(Icons.auto_fix_high_outlined),
-              ),
             IconButton(
               tooltip: 'Refresh',
               onPressed: _loading || _saving ? null : _load,
@@ -1545,295 +2445,9 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
                     : Icons.warning_amber_outlined,
                 action: _permissionDenied ? null : _load,
               )
-            : Column(
-                children: [
-                  if (!_canEdit)
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 10,
-                      ),
-                      color: zoomAmber.withValues(alpha: .14),
-                      child: const Row(
-                        spacing: 8,
-                        children: [
-                          Icon(Icons.visibility_outlined, size: 18),
-                          Expanded(
-                            child: Text(
-                              'Read-only view: you can inspect Billing settings, but lack permission to edit them.',
-                              style: TextStyle(fontSize: 12),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
-                    child: SearchField(
-                      key: const ValueKey('billing-settings-search'),
-                      hintText: 'Search settings, GST, numbering...',
-                      dense: true,
-                      debounce: Duration.zero,
-                      onChanged: (v) {
-                        if (_search != v) {
-                          setState(() => _search = v);
-                        }
-                      },
-                    ),
-                  ),
-                  Expanded(
-                    child: RefreshIndicator(
-                      onRefresh: _load,
-                      child: SingleChildScrollView(
-                        physics: const AlwaysScrollableScrollPhysics(),
-                        keyboardDismissBehavior:
-                            ScrollViewKeyboardDismissBehavior.onDrag,
-                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          spacing: 12,
-                          children: [
-                            if (_isBilling && _canEdit && q.isEmpty)
-                              Surface(
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  spacing: 8,
-                                  children: [
-                                    Row(
-                                      spacing: 8,
-                                      children: [
-                                        Icon(
-                                          Icons.auto_fix_high_outlined,
-                                          color: colors.primary,
-                                          size: 20,
-                                        ),
-                                        Expanded(
-                                          child: Text(
-                                            _needsBillingSetup
-                                                ? 'Finish Billing & GST Setup'
-                                                : 'Quick Billing & GST Setup',
-                                            style: const TextStyle(
-                                              fontWeight: FontWeight.w800,
-                                            ),
-                                          ),
-                                        ),
-                                        if (_needsBillingSetup)
-                                          const Pill(
-                                            'Recommended',
-                                            color: zoomAmber,
-                                          ),
-                                      ],
-                                    ),
-                                    Text(
-                                      _needsBillingSetup
-                                          ? 'Configure base currency, GST slabs, payment methods, and invoice prefixes in 4 guided steps.'
-                                          : 'Run the 4-step wizard anytime to update currency, GST slabs, payment methods, or prefixes.',
-                                      style: Theme.of(
-                                        context,
-                                      ).textTheme.bodySmall,
-                                    ),
-                                    Row(
-                                      spacing: 8,
-                                      children: [
-                                        FilledButton.tonalIcon(
-                                          onPressed: _openSetupWizard,
-                                          icon: const Icon(
-                                            Icons.play_arrow_rounded,
-                                            size: 18,
-                                          ),
-                                          label: const Text('Setup Wizard'),
-                                        ),
-                                        if (_needsBillingSetup)
-                                          TextButton(
-                                            onPressed: () => setState(
-                                              () =>
-                                                  _setupBannerDismissed = true,
-                                            ),
-                                            child: const Text('Dismiss'),
-                                          ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            if (filteredGroups.isEmpty)
-                              const StatePanel(
-                                'No matching settings',
-                                message: 'Try a different search term.',
-                                icon: Icons.search_off_outlined,
-                              )
-                            else
-                              for (final (group, fields) in filteredGroups)
-                                _ControlledGroupCard(
-                                  key: ValueKey(
-                                    'settings-group-${group['key']}',
-                                  ),
-                                  title: group['title']?.toString() ?? '',
-                                  subtitle: group['description']?.toString(),
-                                  expanded:
-                                      q.isNotEmpty ||
-                                      (_expanded[group['key']?.toString()] ??
-                                          false),
-                                  onToggle: () {
-                                    final key = group['key'].toString();
-                                    setState(() {
-                                      _expanded[key] =
-                                          !(_expanded[key] ?? false);
-                                    });
-                                  },
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    spacing: 14,
-                                    children: [
-                                      if (group['preview_scope'] != null)
-                                        _buildNumberingPreviewCard(
-                                          group['preview_scope'].toString(),
-                                        ),
-                                      for (final field in fields)
-                                        _buildField(field),
-                                      if (_isBilling &&
-                                          group['key'] == 'taxes_and_methods')
-                                        _buildTaxesAndMethodsExtras(),
-                                    ],
-                                  ),
-                                ),
-                            if (_isBilling &&
-                                (q.isEmpty ||
-                                    'exchange rates billing items fx'.contains(
-                                      q,
-                                    ) ||
-                                    q.contains('fx') ||
-                                    q.contains('exchange')))
-                              _buildBillingExtrasSection(),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  SafeArea(
-                    top: false,
-                    child: Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-                      decoration: BoxDecoration(
-                        color: colors.surface,
-                        border: Border(
-                          top: BorderSide(
-                            color: colors.outline.withValues(alpha: .45),
-                          ),
-                        ),
-                      ),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: 6,
-                        children: [
-                          if (footerDisabledReason != null)
-                            Text(
-                              footerDisabledReason,
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(color: colors.onSurfaceVariant),
-                            ),
-                          GradientButton(
-                            'Save changes',
-                            _canEdit && _hasChanges && !_saving ? _save : null,
-                            busy: _saving,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-      ),
-    );
-  }
-}
-
-/// Controlled accordion card keeping collapsed field states mounted via
-/// [Visibility(maintainState: true)] so collapsing/expanding never disposes
-/// active form controllers or hits `PageStorageKey` / `ExpansionTile` races.
-class _ControlledGroupCard extends StatelessWidget {
-  const _ControlledGroupCard({
-    required this.title,
-    required this.expanded,
-    required this.onToggle,
-    required this.child,
-    this.subtitle,
-    super.key,
-  });
-
-  final String title;
-  final String? subtitle;
-  final bool expanded;
-  final VoidCallback onToggle;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final reduced = MediaQuery.disableAnimationsOf(context);
-    return Surface(
-      padding: EdgeInsets.zero,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: onToggle,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              child: Row(
-                spacing: 10,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 2,
-                      children: [
-                        Text(
-                          title,
-                          style: const TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                        if (subtitle != null && subtitle!.trim().isNotEmpty)
-                          Text(
-                            subtitle!,
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                      ],
-                    ),
-                  ),
-                  AnimatedRotation(
-                    turns: expanded ? 0.5 : 0,
-                    duration: reduced
-                        ? Duration.zero
-                        : const Duration(milliseconds: 180),
-                    child: const Icon(Icons.expand_more),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          AnimatedSize(
-            duration: reduced
-                ? Duration.zero
-                : const Duration(milliseconds: 200),
-            curve: Curves.easeOutCubic,
-            alignment: Alignment.topCenter,
-            child: Visibility(
-              visible: expanded,
-              maintainState: true,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 2, 14, 14),
-                child: child,
-              ),
-            ),
-          ),
-        ],
+            : _isBilling
+            ? _buildBillingWizardBody(context)
+            : _buildGenericBody(context),
       ),
     );
   }
