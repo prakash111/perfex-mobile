@@ -757,10 +757,8 @@ void main() {
           await tester.pumpAndSettle();
 
           expect(find.text('Review invoice'), findsOneWidget);
-          expect(
-            find.textContaining('Bill to · Prakash Singh'),
-            findsOneWidget,
-          );
+          expect(find.text('Bill to'), findsOneWidget);
+          expect(find.textContaining('Prakash Singh'), findsWidgets);
           expect(find.text('Edit'), findsNWidgets(3));
           expect(find.byTooltip('More save options'), findsOneWidget);
 

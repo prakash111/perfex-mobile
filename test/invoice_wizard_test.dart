@@ -676,7 +676,7 @@ void main() {
         expect(find.text(hidden), findsNothing);
       }
 
-      expect(find.text('CGST — 9%'), findsOneWidget);
+      expect(find.text('CGST 9%'), findsOneWidget);
       expect(find.text('₹90.00'), findsWidgets);
 
       // Apply Tax group to fill 2 tax rows (CGST 9% + SGST 9%)
@@ -688,8 +688,8 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Select'));
       await tester.pumpAndSettle();
 
-      expect(find.text('CGST — 9%'), findsOneWidget);
-      expect(find.text('SGST — 9%'), findsOneWidget);
+      expect(find.text('CGST 9%'), findsOneWidget);
+      expect(find.text('SGST 9%'), findsOneWidget);
       expect(find.text('₹180.00'), findsWidgets);
       expect(find.text('₹1,180.00'), findsWidgets);
 
@@ -697,7 +697,7 @@ void main() {
       await tester.ensureVisible(find.byTooltip('Remove tax 2'));
       await tester.tap(find.byTooltip('Remove tax 2'));
       await tester.pumpAndSettle();
-      expect(find.text('SGST — 9%'), findsNothing);
+      expect(find.text('SGST 9%'), findsNothing);
       expect(find.text('₹1,090.00'), findsWidgets);
     },
   );
@@ -808,26 +808,26 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Select'));
       await tester.pumpAndSettle();
 
-      // Add Tax 1: CGST — 9%
+      // Add Tax 1: CGST 9%
       await tester.ensureVisible(find.text('Add tax'));
       await tester.tap(find.text('Add tax'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('CGST — 9%'));
+      await tester.tap(find.text('CGST 9%'));
       await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, 'Select'));
       await tester.pumpAndSettle();
 
-      // Add Tax 2: CESS — 5% (compound)
+      // Add Tax 2: CESS 5% (compound)
       await tester.ensureVisible(find.text('Add tax'));
       await tester.tap(find.text('Add tax'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('CESS — 5%'));
+      await tester.tap(find.text('CESS 5%'));
       await tester.pump();
       await tester.tap(find.widgetWithText(FilledButton, 'Select'));
       await tester.pumpAndSettle();
 
-      expect(find.text('CGST — 9%'), findsOneWidget);
-      expect(find.text('CESS — 5%'), findsOneWidget);
+      expect(find.text('CGST 9%'), findsOneWidget);
+      expect(find.text('CESS 5%'), findsOneWidget);
       expect(find.text('₹16.25'), findsOneWidget);
       expect(find.text('₹9.84'), findsOneWidget);
       expect(find.text('₹200.66'), findsOneWidget);

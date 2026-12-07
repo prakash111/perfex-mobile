@@ -208,8 +208,10 @@ class MobileParityState extends ChangeNotifier {
       );
     } catch (e) {
       if (targetEpoch != session.epoch) return;
-      if (e.toString().contains('503') ||
-          e.toString().contains('extension_disabled')) {
+      final isDisabled =
+          (e is DioException && e.response?.statusCode == 503) ||
+          errorText(e).contains('extension_disabled');
+      if (isDisabled) {
         killSwitched = true;
       } else {
         navError = errorText(e);

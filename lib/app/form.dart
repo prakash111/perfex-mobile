@@ -1414,7 +1414,7 @@ class _FormState extends State<RecordForm> {
                       cachedValues['billing_default_allowed_payment_modes']
                           as List? ??
                       const [])
-                  .map((e) => int.tryParse(e.toString()))
+                  .map((modeId) => int.tryParse(modeId.toString()))
                   .whereType<int>()
                   .toList();
           if (invoice &&

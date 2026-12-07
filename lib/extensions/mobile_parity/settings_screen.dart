@@ -795,7 +795,7 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
       case 'template':
         final ctrl = _controllerFor(key, val);
         final tags = (field['merge_tags'] as List? ?? const [])
-            .map((e) => e.toString())
+            .map((tag) => tag.toString())
             .toList();
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,

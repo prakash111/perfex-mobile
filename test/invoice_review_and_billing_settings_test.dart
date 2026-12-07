@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:perfex_mobile/app/form.dart';
@@ -512,6 +513,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   setUp(() {
+    FlutterSecureStorage.setMockInitialValues({});
     AppDateTimeFormatter.configure(dateFormat: 'd MMM yyyy', timeFormat: 'H:i');
     MobileParityState.instance.clearRuntimeCaches();
   });
@@ -666,6 +668,7 @@ void main() {
       expect(find.textContaining('gst —'), findsNothing);
 
       // Tap Show more
+      await tester.ensureVisible(find.text('Show more'));
       await tester.tap(find.text('Show more'));
       await tester.pumpAndSettle();
       expect(find.text('Show less'), findsOneWidget);
@@ -677,30 +680,52 @@ void main() {
     (tester) async {
       final session = _BillingTestSession();
       await tester.pumpWidget(
-        _wrapApp(BillingSettingsScreen(session: session)),
+        _wrapApp(
+          BillingSettingsScreen(
+            key: const ValueKey('forbidden-billing'),
+            session: session,
+          ),
+        ),
       );
       await tester.pumpAndSettle();
 
       // Sticky footer disabled while nothing changed
       expect(find.text('Save changes'), findsOneWidget);
       expect(find.text('No changes to save'), findsOneWidget);
-      expect(find.text('Next invoice: INV-00005'), findsOneWidget);
 
       // Dependent tax ID hidden when mode is 'none'
+      await tester.scrollUntilVisible(
+        find.text('No default tax'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Default tax'), findsNothing);
       expect(find.text('Custom format pattern'), findsNothing);
 
       // Toggle Default tax selection -> Single default tax
-      await tester.ensureVisible(find.text('No default tax'));
       await tester.tap(find.text('No default tax'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Single default tax'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Select'));
       await tester.pumpAndSettle();
       expect(find.text('Default tax'), findsOneWidget);
 
+      // Scroll to Invoice Numbering section and verify live preview
+      await tester.scrollUntilVisible(
+        find.text('Next invoice: INV-00005'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Next invoice: INV-00005'), findsOneWidget);
+
       // Edit Next number -> updates live preview & enables Save changes
-      final nextNumField = find.widgetWithText(TextFormField, '5');
-      await tester.ensureVisible(nextNumField);
+      final nextNumField = find.widgetWithText(TextFormField, 'Next number');
+      await tester.scrollUntilVisible(
+        nextNumField,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.enterText(nextNumField, '77');
       await tester.pumpAndSettle();
       expect(find.text('Next invoice: INV-00077'), findsOneWidget);
@@ -724,8 +749,13 @@ void main() {
       expect(find.text('No changes to save'), findsOneWidget);
 
       // Edit again and save cleanly -> updates cached settings & binds into Invoice Wizard
-      await tester.ensureVisible(find.widgetWithText(TextFormField, '5'));
-      await tester.enterText(find.widgetWithText(TextFormField, '5'), '77');
+      final reloadedField = find.widgetWithText(TextFormField, 'Next number');
+      await tester.scrollUntilVisible(
+        reloadedField,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.enterText(reloadedField, '77');
       await tester.pumpAndSettle();
       await tester.tap(find.text('Save changes'));
       await tester.pumpAndSettle();
@@ -748,7 +778,12 @@ void main() {
     (tester) async {
       final session = _BillingTestSession()..canEditBilling = false;
       await tester.pumpWidget(
-        _wrapApp(BillingSettingsScreen(session: session)),
+        _wrapApp(
+          BillingSettingsScreen(
+            key: const ValueKey('forbidden-billing'),
+            session: session,
+          ),
+        ),
       );
       await tester.pumpAndSettle();
 
@@ -766,7 +801,12 @@ void main() {
       expect(MobileParityState.instance.settingsPages, isEmpty);
 
       await tester.pumpWidget(
-        _wrapApp(BillingSettingsScreen(session: session)),
+        _wrapApp(
+          BillingSettingsScreen(
+            key: const ValueKey('forbidden-billing'),
+            session: session,
+          ),
+        ),
       );
       await tester.pumpAndSettle();
       expect(find.text('Access restricted'), findsOneWidget);
@@ -850,22 +890,35 @@ void main() {
 
       // 1. Open Billing Settings and change payment terms, discount mode, and next number
       await tester.pumpWidget(
-        _wrapApp(BillingSettingsScreen(session: session)),
+        _wrapApp(
+          BillingSettingsScreen(
+            key: const ValueKey('forbidden-billing'),
+            session: session,
+          ),
+        ),
       );
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Net 30'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Net 45'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Select'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Before tax'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('After tax'));
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Select'));
       await tester.pumpAndSettle();
 
-      final nextNumField = find.widgetWithText(TextFormField, '5');
-      await tester.ensureVisible(nextNumField);
+      final nextNumField = find.widgetWithText(TextFormField, 'Next number');
+      await tester.scrollUntilVisible(
+        nextNumField,
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.enterText(nextNumField, '88');
       await tester.pumpAndSettle();
 

@@ -51,12 +51,14 @@ void registerMobileParityExtension() {
           MobileParityState.instance.isExtensionEnabled(session),
       onSessionChanged: (session) async {
         await MobileParityState.instance.sync(session, refresh: true);
-        unawaited(
-          MobileParityState.instance.loadBillingSettings(
+        if (MobileParityState.instance.settingsPages.any(
+          (p) => p['key'] == 'billing',
+        )) {
+          await MobileParityState.instance.loadBillingSettings(
             session,
             refresh: true,
-          ),
-        );
+          );
+        }
         AppExtensionRegistry.instance.notifyChanged();
         final creatable = MobileParityState.instance
             .resolvedQuickCreateItems(session)
