@@ -1078,6 +1078,7 @@ class _OnboardingInviteStepViewState extends State<OnboardingInviteStepView> {
   final Set<int> _selectedTeams = {};
   bool _accessApi = true;
   bool _sending = false;
+  String? _statusMessage;
   String? _error;
 
   Map get _meta => widget.step['meta'] is Map
@@ -1102,6 +1103,7 @@ class _OnboardingInviteStepViewState extends State<OnboardingInviteStepView> {
     }
     setState(() {
       _sending = true;
+      _statusMessage = null;
       _error = null;
     });
     try {
@@ -1114,9 +1116,11 @@ class _OnboardingInviteStepViewState extends State<OnboardingInviteStepView> {
           });
       if (!mounted) return;
       _emailsCtrl.clear();
-      setState(() => _sending = false);
+      setState(() {
+        _sending = false;
+        _statusMessage = 'Invitation(s) sent.';
+      });
       widget.onUpdated(updated);
-      toast(context, 'Invitation(s) sent.');
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -1249,6 +1253,15 @@ class _OnboardingInviteStepViewState extends State<OnboardingInviteStepView> {
                   style: TextStyle(
                     color: theme.colorScheme.error,
                     fontSize: 12,
+                  ),
+                ),
+              if (_statusMessage != null)
+                Text(
+                  _statusMessage!,
+                  style: const TextStyle(
+                    color: zoomTeal,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               FilledButton.tonalIcon(
