@@ -1035,6 +1035,8 @@ void main() {
       expect(find.text('Default tax'), findsOneWidget);
 
       // Jump to Step 4 (Numbering & Document Defaults) and verify live preview
+      await tester.ensureVisible(find.text('4. Numbering & Docs'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('4. Numbering & Docs'));
       await tester.pumpAndSettle();
       expect(
@@ -1255,6 +1257,8 @@ void main() {
       await tester.pumpAndSettle();
 
       // Jump to Step 4 to update Invoice Next number
+      await tester.ensureVisible(find.text('4. Numbering & Docs'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('4. Numbering & Docs'));
       await tester.pumpAndSettle();
       final nextNumField = find.widgetWithText(TextFormField, 'Next number');
@@ -1530,6 +1534,8 @@ void main() {
       expect(find.text('Combined Sales Tax'), findsWidgets);
 
       // Step 3: Add global payment method
+      await tester.ensureVisible(find.text('3. Payments & Info'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('3. Payments & Info'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Add payment method'));
