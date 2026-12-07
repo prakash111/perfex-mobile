@@ -575,13 +575,17 @@ void main() {
       // Step 4 Email configures driver & From email interactively
       expect(find.text('Step 4 of 9'), findsOneWidget);
       await tester.enterText(
-        find.widgetWithText(TextField, 'SMTP Host'),
+        find.widgetWithText(TextField, 'SMTP Host *'),
         'smtp.zoomnearby.com',
+      );
+      await tester.ensureVisible(
+        find.widgetWithText(TextField, 'From email *'),
       );
       await tester.enterText(
         find.widgetWithText(TextField, 'From email *'),
         'crm@zoomnearby.com',
       );
+      await tester.ensureVisible(find.text('Save Email Settings'));
       await tester.tap(find.text('Save Email Settings'));
       await tester.pumpAndSettle();
       expect(find.text('Mail is sent via SMTP.'), findsOneWidget);
@@ -616,6 +620,7 @@ void main() {
         find.widgetWithText(TextField, 'Email address(es) *'),
         'maya@zoomnearby.com',
       );
+      await tester.ensureVisible(find.text('Send invitations'));
       await tester.tap(find.text('Send invitations'));
       await tester.pumpAndSettle();
       expect(find.text('maya@zoomnearby.com'), findsOneWidget);
