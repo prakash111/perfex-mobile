@@ -603,6 +603,9 @@ class _OnboardingStepWizardScreenState
     if (isLast) return 'Save and complete';
     if (_index == 0 && stepKey == 'welcome') return 'Get started';
     if (stepKey == 'scheduler') return 'Check and continue';
+    if (stepKey == 'mail' || stepKey == 'teams' || stepKey == 'invite') {
+      return 'Save and continue';
+    }
     if (_editableFields.isEmpty) return 'Continue';
     return 'Save and continue';
   }
