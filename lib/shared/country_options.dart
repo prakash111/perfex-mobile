@@ -294,9 +294,7 @@ List<Json> normalizeCountryOptions(Object? raw) {
             ?.toString()
             .trim() ??
         '';
-    final value = rawCode.isNotEmpty
-        ? rawCode
-        : resolveCountryCode(rawLabel);
+    final value = rawCode.isNotEmpty ? rawCode : resolveCountryCode(rawLabel);
     final label = rawLabel.isNotEmpty
         ? rawLabel
         : (kBundledCountriesByCode[value.toUpperCase()] ?? value);
@@ -341,10 +339,9 @@ String resolveCountryCode(
   final upper = candidate.toUpperCase();
 
   for (final opt in serverOptions) {
-    final optCode =
-        (opt['value'] ?? opt['code'] ?? opt['iso2'] ?? opt['id'])
-            ?.toString()
-            .trim();
+    final optCode = (opt['value'] ?? opt['code'] ?? opt['iso2'] ?? opt['id'])
+        ?.toString()
+        .trim();
     final optLabel =
         (opt['localized'] ?? opt['label'] ?? opt['name'] ?? opt['short_name'])
             ?.toString()
@@ -380,10 +377,9 @@ String resolveCountryLabel(
   if (key.isEmpty) return '';
   final lower = key.toLowerCase();
   for (final opt in serverOptions) {
-    final optCode =
-        (opt['value'] ?? opt['code'] ?? opt['iso2'] ?? opt['id'])
-            ?.toString()
-            .trim();
+    final optCode = (opt['value'] ?? opt['code'] ?? opt['iso2'] ?? opt['id'])
+        ?.toString()
+        .trim();
     final optLabel =
         (opt['localized'] ?? opt['label'] ?? opt['name'] ?? opt['short_name'])
             ?.toString()
