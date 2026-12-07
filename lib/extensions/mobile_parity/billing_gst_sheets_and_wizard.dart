@@ -46,12 +46,11 @@ Future<Json?> showBillingGstPresetSheet(
                       error = null;
                     });
                     try {
-                      final res = await MobileParityClient(
-                        session,
-                      ).applyBillingGstPreset(
-                        rate: selectedRate,
-                        setDefault: setDefault,
-                      );
+                      final res = await MobileParityClient(session)
+                          .applyBillingGstPreset(
+                            rate: selectedRate,
+                            setDefault: setDefault,
+                          );
                       if (ctx.mounted) Navigator.of(ctx).pop(res);
                     } catch (exception) {
                       if (ctx.mounted) {
@@ -546,9 +545,7 @@ Future<Json?> showBillingTaxGroupEditorSheet(
                               'Tax',
                         ),
                         selected: selectedIds.contains(
-                          int.tryParse(
-                            (tax['id'] ?? tax['value']).toString(),
-                          ),
+                          int.tryParse((tax['id'] ?? tax['value']).toString()),
                         ),
                         onSelected: busy
                             ? null
@@ -787,13 +784,12 @@ Future<Json?> showBillingPaymentTermEditorSheet(
                       error = null;
                     });
                     try {
-                      final res = await MobileParityClient(
-                        session,
-                      ).createBillingPaymentTerm({
-                        'name': name,
-                        'days': days,
-                        'is_default': setDefault,
-                      });
+                      final res = await MobileParityClient(session)
+                          .createBillingPaymentTerm({
+                            'name': name,
+                            'days': days,
+                            'is_default': setDefault,
+                          });
                       if (ctx.mounted) Navigator.of(ctx).pop(res);
                     } catch (exception) {
                       if (ctx.mounted) {
@@ -1204,7 +1200,8 @@ class _BillingSetupWizardScreenState extends State<BillingSetupWizardScreen> {
       case 1:
         final taxes = _optionList('taxes');
         final groups = _optionList('tax_groups');
-        final taxMode = _values['billing_default_tax_mode']?.toString() ?? 'none';
+        final taxMode =
+            _values['billing_default_tax_mode']?.toString() ?? 'none';
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 12,
@@ -1518,8 +1515,7 @@ class _BillingSetupWizardScreenState extends State<BillingSetupWizardScreen> {
           padding:
               int.tryParse((_values['credit_notes_padding'] ?? 5).toString()) ??
               5,
-          format:
-              _values['credit_notes_format']?.toString() ?? 'prefix_number',
+          format: _values['credit_notes_format']?.toString() ?? 'prefix_number',
         );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1697,10 +1693,7 @@ class _BillingSetupWizardScreenState extends State<BillingSetupWizardScreen> {
               children: [
                 if (_error != null)
                   Surface(
-                    child: Text(
-                      _error!,
-                      style: TextStyle(color: colors.error),
-                    ),
+                    child: Text(_error!, style: TextStyle(color: colors.error)),
                   ),
                 _buildStepContent(),
               ],
@@ -1774,10 +1767,7 @@ class _SwitchRow extends StatelessWidget {
               ],
             ),
           ),
-          Switch.adaptive(
-            value: value,
-            onChanged: enabled ? onChanged : null,
-          ),
+          Switch.adaptive(value: value, onChanged: enabled ? onChanged : null),
         ],
       ),
     ),
