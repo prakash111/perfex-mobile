@@ -874,8 +874,7 @@ class _FormState extends State<RecordForm> {
         currentPipelineId != null &&
         (_dealPipelineOptions.isEmpty ||
             _dealPipelineOptions.any(
-              (p) =>
-                  optionValue(p)?.toString() == currentPipelineId.toString(),
+              (p) => optionValue(p)?.toString() == currentPipelineId.toString(),
             ));
 
     if ((currentPipelineId == null ||
@@ -904,7 +903,8 @@ class _FormState extends State<RecordForm> {
           validStages.any(
             (s) => optionValue(s)?.toString() == currentStageId.toString(),
           );
-      if ((currentStageId == null || (!stageStillValid && overwriteIfInvalid)) &&
+      if ((currentStageId == null ||
+              (!stageStillValid && overwriteIfInvalid)) &&
           validStages.isNotEmpty &&
           !_userEditedDealFields.contains(stageAttr)) {
         values[stageAttr] = optionValue(validStages.first);
@@ -1006,7 +1006,8 @@ class _FormState extends State<RecordForm> {
           'is_default': isDef,
           'allow_probability_override': p['allow_probability_override'] == true,
         });
-        for (final rawStage in (p['stages'] as List? ?? const []).whereType<Map>()) {
+        for (final rawStage
+            in (p['stages'] as List? ?? const []).whereType<Map>()) {
           final sid = int.tryParse(
             (rawStage['id'] ?? rawStage['value'] ?? '').toString(),
           );
@@ -1016,7 +1017,8 @@ class _FormState extends State<RecordForm> {
             'label': (rawStage['name'] ?? rawStage['label'] ?? 'Stage $sid')
                 .toString(),
             'pipeline_id': pid,
-            'probability': rawStage['probability'] ?? rawStage['win_probability'],
+            'probability':
+                rawStage['probability'] ?? rawStage['win_probability'],
             'rotting_days': rawStage['rotting_days'],
           });
         }
@@ -2894,9 +2896,11 @@ class _FormState extends State<RecordForm> {
       ];
       final contactFields = <Json>[
         for (final f in writable)
-          if (const {'company_id', 'contact_id', 'contacts'}.contains(
-            f['attribute']?.toString(),
-          ))
+          if (const {
+            'company_id',
+            'contact_id',
+            'contacts',
+          }.contains(f['attribute']?.toString()))
             f,
       ];
       final placed = {
@@ -2910,7 +2914,8 @@ class _FormState extends State<RecordForm> {
       return [
         if (basics.isNotEmpty) ('Basics', basics),
         if (contactFields.isNotEmpty) ('Contact', contactFields),
-        if (details.isNotEmpty || writable.isEmpty) ('Dates & settings', details),
+        if (details.isNotEmpty || writable.isEmpty)
+          ('Dates & settings', details),
       ];
     }
     if (widget.repo.name == 'leads') {
