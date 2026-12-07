@@ -331,11 +331,13 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
   int _stepForField(String groupKey, String fieldKey) {
     if (groupKey == 'invoices_numbering' ||
         groupKey == 'quotes_numbering' ||
+        groupKey == 'estimates_numbering' ||
         groupKey == 'credit_notes_numbering' ||
         groupKey == 'document_defaults' ||
         groupKey == 'recurring_invoices' ||
         fieldKey.startsWith('invoices_') ||
         fieldKey.startsWith('quotes_') ||
+        fieldKey.startsWith('estimates_') ||
         fieldKey.startsWith('credit_notes_') ||
         fieldKey.startsWith('recurring_invoice_')) {
       return 3;
@@ -362,6 +364,10 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
     }
     if (groupKey == 'quotes_numbering' || fieldKey.startsWith('quotes_')) {
       return 'quotes';
+    }
+    if (groupKey == 'estimates_numbering' ||
+        fieldKey.startsWith('estimates_')) {
+      return 'estimates';
     }
     if (groupKey == 'credit_notes_numbering' ||
         fieldKey.startsWith('credit_notes_')) {
@@ -1353,6 +1359,7 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
     final label = switch (scope) {
       'invoices' => 'Next invoice',
       'quotes' => 'Next quote',
+      'estimates' => 'Next estimate',
       'credit_notes' => 'Next credit note',
       _ => 'Next number',
     };
@@ -1403,10 +1410,17 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
   }
 
   Widget _buildStep4NumberingAndDocs(Set<String> matchedKeys) {
+    final hasQuotes =
+        _groupByKey('quotes_numbering') != null ||
+        _values.containsKey('quotes_prefix');
+    final hasEstimates =
+        _groupByKey('estimates_numbering') != null ||
+        _values.containsKey('estimates_prefix');
     final hasRecurring = _groupByKey('recurring_invoices') != null;
     final scopeTabs = <(String, String)>[
       ('invoices', 'Invoices'),
-      ('quotes', 'Quotes'),
+      if (hasQuotes) ('quotes', 'Quotes'),
+      if (hasEstimates) ('estimates', 'Estimates'),
       ('credit_notes', 'Credit Notes'),
       if (hasRecurring) ('recurring', 'Recurring'),
     ];
@@ -1448,6 +1462,11 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
         '${activeScope}_default_terms',
         '${activeScope}_attach_pdf_to_email',
         '${activeScope}_require_logged_in_contact',
+        if (activeScope == 'quotes' || activeScope == 'estimates') ...[
+          '${activeScope}_require_company_signature',
+          '${activeScope}_require_signing_code',
+          '${activeScope}_auto_convert_on_accept',
+        ],
       ];
       final numFields = _buildMatchingFields(numGroupKey, numKeys, matchedKeys);
       final docFields = _buildMatchingFields(
@@ -1457,6 +1476,7 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
       );
       final titlePrefix = switch (activeScope) {
         'quotes' => 'Quote',
+        'estimates' => 'Estimate',
         'credit_notes' => 'Credit Note',
         _ => 'Invoice',
       };
