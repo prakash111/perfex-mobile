@@ -136,7 +136,7 @@ class _AiDraftReviewCardState extends State<AiDraftReviewCard> {
       );
     } catch (err) {
       if (!mounted) return;
-      setState(() => _error = err.toString());
+      setState(() => _error = aiErrorMessage(err));
     } finally {
       if (mounted) setState(() => _creating = false);
     }

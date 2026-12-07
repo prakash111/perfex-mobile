@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../core/session.dart';
 import 'formatters.dart';
+import 'label_resolver.dart';
 import 'motion.dart';
 import 'orbit.dart';
 import 'rich_text_field.dart';
@@ -268,19 +269,17 @@ String display(dynamic v) {
     final text = RichTextDocument.toPlainText(v);
     return text.isEmpty ? '—' : text;
   }
+  if (v is Enum) return LabelResolver.humanizeKey(v.name);
   if (v is Map) {
-    return display(
-      v['label'] ??
-          v['name'] ??
-          v['title'] ??
-          v['display_name'] ??
-          v['formatted'] ??
-          v['value'] ??
-          v['id'] ??
-          '',
-    );
+    return LabelResolver.safeText(v);
   }
-  if (v is List) return v.map(display).join(', ');
+  if (v is List) {
+    final items = [
+      for (final item in v)
+        if (display(item) != '—') display(item),
+    ];
+    return items.isEmpty ? '—' : items.join(', ');
+  }
   if (v is String && _isoDisplayDate.hasMatch(v)) {
     final date = DateTime.tryParse(v);
     if (date != null) {
@@ -289,7 +288,7 @@ String display(dynamic v) {
           : AppDateTimeFormatter.formatDate(date);
     }
   }
-  return v.toString();
+  return LabelResolver.safeText(v);
 }
 
 String recordTitle(Json row) {

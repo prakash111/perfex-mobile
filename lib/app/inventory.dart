@@ -8,6 +8,8 @@ import '../core/session.dart';
 import '../extensions/mobile_parity/mobile_parity_client.dart';
 import '../shared/app_scaffold.dart';
 import '../shared/barcode_scanner.dart';
+import '../shared/formatters.dart';
+import '../shared/label_resolver.dart';
 import '../shared/record_inputs.dart';
 import '../shared/surfaces.dart';
 import '../shared/widgets.dart';
@@ -1044,22 +1046,24 @@ class _InventoryViewState extends State<InventoryView> {
         return Card(
           margin: const EdgeInsets.only(bottom: 8),
           child: ListTile(
-            title: Text(row['item'].toString()),
+            title: Text(LabelResolver.safeText(row['item'], fallback: 'Item')),
             subtitle: Text(
               [
-                row['sku'],
-                row['warehouse'],
-                row['status'],
-                if (row['type'] != null) row['type'],
-                if (row['date'] != null) row['date'],
-              ].join(' · '),
+                LabelResolver.safeText(row['sku'], fallback: ''),
+                LabelResolver.safeText(row['warehouse'], fallback: ''),
+                LabelResolver.status(row['status']),
+                if (row['type'] != null)
+                  LabelResolver.humanizeKey(row['type'].toString()),
+                if (row['date'] != null)
+                  AppDateTimeFormatter.formatRawDate(row['date']?.toString()),
+              ].where((s) => s.isNotEmpty && s != '—').join(' · '),
             ),
             trailing: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  '${row['quantity']} ${row['unit']}',
+                  '${row['quantity'] ?? 0} ${LabelResolver.unit(row['unit'])}',
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 if (row['is_low_stock'] == true)
@@ -1105,16 +1109,19 @@ class _InventoryViewState extends State<InventoryView> {
             title: Text('${pretty(row['type'].toString())} #${row['id']}'),
             subtitle: Text(
               [
-                row['warehouse_name'],
+                row['warehouse_name']?.toString() ?? '',
                 if (row['destination_name'] != null)
                   '→ ${row['destination_name']}',
-                row['effective_date'],
+                if (row['effective_date'] != null)
+                  AppDateTimeFormatter.formatRawDate(
+                    row['effective_date']?.toString(),
+                  ),
                 if ((row['reference'] ?? '').toString().isNotEmpty)
                   row['reference'].toString(),
-              ].join(' · '),
+              ].where((s) => s.isNotEmpty && s != '—').join(' · '),
             ),
             trailing: Pill(
-              pretty(row['state'].toString()),
+              LabelResolver.status(row['state']),
               color: row['state'] == 'posted'
                   ? zoomTeal
                   : row['state'] == 'in_transit'

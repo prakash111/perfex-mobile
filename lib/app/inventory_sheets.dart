@@ -268,7 +268,7 @@ class _OperationDetailSheetState extends State<_OperationDetailSheet> {
           : '${pretty(op['type'].toString())} #${op['id']}',
       subtitle: op == null
           ? null
-          : '${pretty(op['state'].toString())} · ${op['effective_date'] ?? ''}',
+          : '${LabelResolver.status(op['state'])} · ${AppDateTimeFormatter.formatRawDate(op['effective_date']?.toString())}',
       icon: Icons.swap_vert_circle_outlined,
       footer: _loading || op == null
           ? null
@@ -404,7 +404,7 @@ class _OperationDetailSheetState extends State<_OperationDetailSheet> {
                   ),
                   for (final p in _postings)
                     Text(
-                      '• ${pretty(p['action'].toString())} · ${p['actor_name'] ?? 'System'} · ${p['created_at'] ?? ''}${p['reason'] != null ? ' — ${p['reason']}' : ''}',
+                      '• ${LabelResolver.humanizeKey(p['action'].toString())} · ${p['actor_name'] ?? 'System'} · ${AppDateTimeFormatter.formatRawDate(p['created_at']?.toString(), withTime: true)}${p['reason'] != null ? ' — ${p['reason']}' : ''}',
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                 ],

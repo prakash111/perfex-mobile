@@ -7,6 +7,7 @@ import '../../app/theme.dart';
 import '../../core/session.dart';
 import '../../shared/app_scaffold.dart';
 import '../../shared/formatters.dart';
+import '../../shared/label_resolver.dart';
 import '../../shared/record_action_registry.dart';
 import '../../shared/rich_text_field.dart';
 import '../../shared/surfaces.dart';
@@ -253,7 +254,8 @@ class _RecordCollabSlotState extends State<RecordCollabSlot> {
           for (final a in _activity)
             RecordTile(
               title: a['description']?.toString() ?? '',
-              subtitle: '${a['event'] ?? ''} · ${a['created_at'] ?? ''}',
+              subtitle:
+                  '${LabelResolver.humanizeKey((a['event'] ?? '').toString())} · ${AppDateTimeFormatter.formatRawDate(a['created_at']?.toString(), withTime: true)}',
             ),
         ] else if (_tab == 4 && isTask && id != null) ...[
           for (final list in _checklists)

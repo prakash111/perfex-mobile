@@ -6,6 +6,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../app/navigation.dart';
 import '../../core/session.dart';
 import '../../shared/app_scaffold.dart';
+import '../../shared/formatters.dart';
+import '../../shared/label_resolver.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'mobile_parity_client.dart';
@@ -344,7 +346,7 @@ class _AutomationDetailScreenState extends State<AutomationDetailScreen> {
                   const SizedBox(height: 10),
                   Surface(
                     child: Text(
-                      'Dry-run checked: would_execute=${_testResult!['would_execute']} (${(_testResult!['actions_planned'] as List? ?? const []).length} planned actions)',
+                      'Dry-run ${_testResult!['would_execute'] == true ? 'would execute' : 'would not execute'} (${(_testResult!['actions_planned'] as List? ?? const []).length} planned actions)',
                     ),
                   ),
                 ],
@@ -359,7 +361,7 @@ class _AutomationDetailScreenState extends State<AutomationDetailScreen> {
                     RecordTile(
                       title: log['message']?.toString() ?? '',
                       subtitle:
-                          '${log['level'] ?? ''} · ${log['created_at'] ?? ''}',
+                          '${LabelResolver.humanizeKey((log['level'] ?? 'info').toString())} · ${AppDateTimeFormatter.formatRawDate(log['created_at']?.toString(), withTime: true)}',
                     ),
               ],
             ),

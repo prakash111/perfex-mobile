@@ -63,6 +63,9 @@ void openParityModule(BuildContext context, Session session, String key) {
     case 'settings':
       context.push('/ext/parity/profile');
       return;
+    case 'settings_billing':
+      context.push('/ext/parity/settings/billing');
+      return;
     case 'inbox':
       context.push('/more/ext/parity/inbox');
       return;
@@ -605,6 +608,12 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
           for (final d in (nav['deferred_web_modules'] as List? ?? const []))
             if (d is Map) Map<String, dynamic>.from(d),
         ];
+        final settingsPages = state.settingsPages.where((p) {
+          if (q.isEmpty) return true;
+          final title = (p['title'] ?? '').toString().toLowerCase();
+          final key = (p['key'] ?? '').toString().toLowerCase();
+          return title.contains(q) || key.contains(q) || 'settings'.contains(q);
+        }).toList();
 
         return RefreshIndicator(
           onRefresh: () => state.sync(widget.session, refresh: true),
@@ -679,6 +688,49 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
                   ),
                   const SizedBox(height: 16),
                 ],
+              ],
+              if (settingsPages.isNotEmpty) ...[
+                Text(
+                  'Settings',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 8),
+                for (final page in settingsPages)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Surface(
+                      padding: EdgeInsets.zero,
+                      child: ListTile(
+                        leading: Icon(
+                          page['key'] == 'billing'
+                              ? Icons.receipt_long_outlined
+                              : Icons.tune_outlined,
+                        ),
+                        title: Text(
+                          page['title']?.toString() ?? 'Settings',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        subtitle: page['description'] != null
+                            ? Text(page['description'].toString())
+                            : null,
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 6,
+                          children: [
+                            if (page['can_edit'] != true)
+                              const Pill('Read-only', color: zoomAmber),
+                            const Icon(Icons.chevron_right),
+                          ],
+                        ),
+                        onTap: () => context.push(
+                          '/ext/parity/settings/${Uri.encodeComponent(page['key'].toString())}',
+                        ),
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 8),
               ],
               if (q.isEmpty && deferred.isNotEmpty) ...[
                 Text(

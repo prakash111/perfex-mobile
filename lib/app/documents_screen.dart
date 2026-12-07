@@ -9,6 +9,7 @@ import '../core/session.dart';
 import '../extensions/mobile_parity/mobile_parity_client.dart';
 import '../shared/app_scaffold.dart';
 import '../shared/formatters.dart';
+import '../shared/label_resolver.dart';
 import '../shared/record_inputs.dart';
 import '../shared/rich_text_field.dart';
 import '../shared/surfaces.dart';
@@ -508,8 +509,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                         final row = _rows[index];
                         final docId = (row['id'] as num?)?.toInt() ?? 0;
                         final status = row['status']?.toString() ?? 'draft';
-                        final statusLabel =
-                            row['status_label']?.toString() ?? status;
+                        final statusLabel = LabelResolver.status(row);
                         final expired = row['is_expired'] == true;
                         final color = _docStatusColor(
                           status,
@@ -972,7 +972,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                                 ),
                               ),
                               Pill(
-                                doc['status_label']?.toString() ?? status,
+                                LabelResolver.status(doc),
                                 icon: _docStatusIcon(
                                   status,
                                   isExpired: expired,
@@ -1055,7 +1055,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
   Widget _buildOverviewTab(Json doc) {
     final rows = [
       ('Number', doc['formatted_number']),
-      ('Status', doc['status_label']),
+      ('Status', LabelResolver.status(doc)),
       (
         'Issue date',
         formatRecordDate(doc['document_date']?.toString() ?? '', false, null),

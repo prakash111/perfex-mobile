@@ -79,7 +79,7 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
       });
     } catch (err) {
       if (!mounted) return;
-      setState(() => _error = err.toString());
+      setState(() => _error = aiErrorMessage(err));
     } finally {
       if (mounted) setState(() => _loading = false);
     }

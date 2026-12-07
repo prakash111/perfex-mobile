@@ -99,7 +99,7 @@ class _AiRecordHistorySlotState extends State<AiRecordHistorySlot> {
     } catch (err) {
       if (mounted) {
         setState(() {
-          _error = AiExtensionException('error', err.toString());
+          _error = AiExtensionException('error', aiErrorMessage(err));
         });
       }
     } finally {

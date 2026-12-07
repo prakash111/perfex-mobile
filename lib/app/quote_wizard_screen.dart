@@ -12,6 +12,7 @@ import '../extensions/mobile_parity/mobile_parity_client.dart';
 import '../shared/app_scaffold.dart';
 import '../shared/form_wizard.dart';
 import '../shared/formatters.dart';
+import '../shared/label_resolver.dart';
 import '../shared/record_inputs.dart';
 import '../shared/rich_text_field.dart';
 import '../shared/surfaces.dart';
@@ -276,11 +277,31 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
     _docType = widget.initialType;
     _billingPartyLocked = widget.lockBillingParty;
     _navLock = bottomNavVisibility.acquire();
+    MobileParityState.instance.billingSettingsRevision.addListener(
+      _onBillingSettingsChanged,
+    );
     unawaited(_initialize());
+  }
+
+  void _onBillingSettingsChanged() {
+    if (!mounted || _isEdit) return;
+    unawaited(_refreshBillingDefaults());
+  }
+
+  Future<void> _refreshBillingDefaults() async {
+    try {
+      final schema = await _client.fetchDocumentSchema(type: _docType);
+      if (mounted) {
+        setState(() => _applySchema(schema));
+      }
+    } catch (_) {}
   }
 
   @override
   void dispose() {
+    MobileParityState.instance.billingSettingsRevision.removeListener(
+      _onBillingSettingsChanged,
+    );
     _navLock?.call();
     _billNameCtrl.dispose();
     _addr1Ctrl.dispose();
@@ -373,7 +394,9 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
     _supportsSelectableItems = typeInfo['supports_selectable_items'] == true;
     _requiresLineItems = typeInfo['requires_line_items'] != false;
     _formattedNumberPreview =
-        defaults['formatted_number_preview']?.toString() ?? 'Q-DRAFT';
+        defaults['next_number_preview']?.toString() ??
+        defaults['formatted_number_preview']?.toString() ??
+        'Q-DRAFT';
     _taxRounding = defaults['tax_rounding']?.toString() ?? 'per_line';
 
     _typeOptions = _mapList(schema['types']);
@@ -2292,13 +2315,16 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
           title: 'Customer & Address',
           onEdit: () => setState(() => _step = 0),
           lines: [
-            'Bill to: ${_billNameCtrl.text.trim()}',
+            if (_billingParty != null)
+              '${LabelResolver.humanizeKey(_billingPartyType)} · ${recordOptionTitle(_billingParty, resource: _billingPartyType == 'contact' ? 'contacts' : 'companies')}',
+            if (_billNameCtrl.text.trim().isNotEmpty)
+              'Bill to: ${_billNameCtrl.text.trim()}',
             if (_addr1Ctrl.text.trim().isNotEmpty) _addr1Ctrl.text.trim(),
             [
               _cityCtrl.text.trim(),
               _stateCtrl.text.trim(),
               _zipCtrl.text.trim(),
-              _country.trim(),
+              LabelResolver.country(_country),
             ].where((s) => s.isNotEmpty).join(', '),
           ].where((s) => s.isNotEmpty).toList(),
         ),
@@ -2311,6 +2337,9 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
             'Issue date: ${formatRecordDate(_documentDate, false, null)}',
             if ((_expiryDate ?? '').isNotEmpty)
               'Valid until: ${formatRecordDate(_expiryDate ?? '', false, null)}',
+            'Payment terms: ${LabelResolver.paymentTerm(_paymentTerms, serverOptions: _paymentTermsOptions)}',
+            'Tax mode: ${LabelResolver.taxMode(_taxType, serverOptions: _taxTypeOptions)}',
+            'Discount mode: ${LabelResolver.discountMode(_discountType, serverOptions: _discountTypeOptions)}',
             'Currency: $_currency',
             if (_deal != null)
               'Deal: ${recordOptionTitle(_deal, resource: 'deals')}',
@@ -2382,7 +2411,11 @@ class _TotalsSummaryCard extends StatelessWidget {
           if (totals.discountTotal > 0) row('Discount', -totals.discountTotal),
           for (final tax in totals.taxBreakdown)
             row(
-              '${tax.name} (${tax.rate}${tax.type == 'fixed' ? ' $currency' : '%'})',
+              LabelResolver.taxLabel({
+                'name': tax.name,
+                'rate': tax.rate,
+                'type': tax.type,
+              }, currency: currency),
               tax.amount,
             ),
           if (totals.taxBreakdown.isEmpty && totals.taxTotal > 0)

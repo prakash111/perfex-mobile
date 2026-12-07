@@ -877,6 +877,118 @@ void prototypeScreens() {
       matchesGoldenFile('goldens/server-confirmed-phone.png'),
     );
   });
+
+  testWidgets('Invoice review step renders nested contact without raw text', (
+    tester,
+  ) async {
+    final session = _PrototypeSession();
+    final repo = GenericResourceRepository(CrmRepository(session), 'invoices');
+    const fields = <Json>[
+      {
+        'attribute': 'billing_party',
+        'label': 'Customer',
+        'type': 'object',
+        'properties': [
+          {
+            'attribute': 'type',
+            'label': 'Type',
+            'type': 'select',
+            'options': [
+              {'value': 'contact', 'label': 'Contact'},
+              {'value': 'company', 'label': 'Company'},
+            ],
+          },
+          {'attribute': 'id', 'label': 'Linked record', 'type': 'reference'},
+        ],
+      },
+      {'attribute': 'billing_name', 'label': 'Bill to', 'type': 'string'},
+      {
+        'attribute': 'billing_address_line_1',
+        'label': 'Address',
+        'type': 'string',
+      },
+      {'attribute': 'billing_city', 'label': 'City', 'type': 'string'},
+      {'attribute': 'billing_country', 'label': 'Country', 'type': 'string'},
+      {'attribute': 'currency', 'label': 'Currency', 'type': 'string'},
+      {
+        'attribute': 'payment_terms',
+        'label': 'Payment terms',
+        'type': 'select',
+        'options': [
+          {'value': 'net_30', 'label': 'Net 30'},
+        ],
+      },
+      {'attribute': 'invoice_date', 'label': 'Invoice date', 'type': 'date'},
+      {'attribute': 'due_date', 'label': 'Due date', 'type': 'date'},
+      {'attribute': 'tax_type', 'label': 'Tax mode', 'type': 'select'},
+      {
+        'attribute': 'discount_type',
+        'label': 'Discount mode',
+        'type': 'select',
+      },
+      {'attribute': 'line_items', 'label': 'Items', 'type': 'list'},
+      {'attribute': 'customer_notes', 'label': 'Notes', 'type': 'text'},
+    ];
+    await render(
+      tester,
+      RecordForm(
+        repo,
+        fields,
+        null,
+        resourceLabel: 'Invoice',
+        initialStep: 3,
+        prefill: {
+          'billing_party': {
+            'type': 'contact',
+            'id': {
+              'id': 1,
+              'full_name': 'Prakash Singh',
+              'email': 'prakash@zoomnearby.com',
+              'tags': [
+                {'id': 2, 'name': 'delhi', 'color': '#000000'},
+              ],
+              'country': {'code': 'IN', 'localized': 'India'},
+              'created_at': '2026-12-04T09:29:53.000000Z',
+              'open_deals_count': 0,
+              'label': 'Prakash Singh',
+            },
+          },
+          'billing_name': 'Prakash Singh',
+          'billing_address_line_1': 'MG Road',
+          'billing_city': 'Dehradun',
+          'billing_country': {'code': 'IN', 'localized': 'India'},
+          'currency': 'INR',
+          'payment_terms': 'net_30',
+          'invoice_date': '2026-12-07',
+          'due_date': '2027-01-06',
+          'tax_type': 'tax_exclusive',
+          'discount_type': 'after_tax',
+          'line_items': [
+            {
+              'description': 'CRM Setup',
+              'quantity': 1,
+              'unit_price': 1000,
+              'discount_type': 'percentage',
+              'discount_value': 10,
+              'taxes': [
+                {'name': 'gst', 'rate': 18, 'type': 'percentage'},
+              ],
+            },
+          ],
+          'customer_notes': 'Thank you for your business.',
+        },
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Contact'), findsOneWidget);
+    expect(find.text('Net 30'), findsOneWidget);
+    expect(find.text('7 Dec 2026'), findsOneWidget);
+    expect(find.textContaining('{id:'), findsNothing);
+    await expectLater(
+      find.byType(Scaffold),
+      matchesGoldenFile('goldens/invoice-review-phone.png'),
+    );
+  });
 }
 
 const _leadFields = <Json>[

@@ -10,6 +10,7 @@ import '../data/repository.dart';
 import '../extensions/mobile_parity/mobile_parity_client.dart';
 import '../shared/app_scaffold.dart';
 import '../shared/formatters.dart';
+import '../shared/label_resolver.dart';
 import '../shared/record_payment_sheet.dart';
 import '../shared/surfaces.dart';
 import '../shared/widgets.dart';
@@ -1461,11 +1462,8 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
 
   String _formatDateLabel(String? raw) {
     if (raw == null || raw.trim().isEmpty) return '';
-    final parsed = DateTime.tryParse(raw.trim());
-    if (parsed != null && RegExp(r'^\d{4}-\d{2}-\d{2}').hasMatch(raw.trim())) {
-      return DateFormat('d MMM yyyy').format(parsed);
-    }
-    return raw.trim();
+    final formatted = AppDateTimeFormatter.formatRawDate(raw);
+    return formatted == '—' ? '' : formatted;
   }
 
   String _savedViewLabel() {
@@ -1500,7 +1498,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     }
     final code = row['status']?.toString().toLowerCase() ?? '';
     final colors = Theme.of(context).colorScheme;
-    final label = row['status_label']?.toString() ?? pretty(code);
+    final label = LabelResolver.status(row);
     return switch (code) {
       'draft' => (
         label: label,
