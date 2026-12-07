@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import '../../app/navigation.dart';
 import '../../app/theme.dart';
 import '../../core/session.dart';
-import '../../shared/app_scaffold.dart';
 import '../../shared/formatters.dart';
 import '../../shared/label_resolver.dart';
 import '../../shared/record_inputs.dart';
@@ -781,7 +780,7 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
           children: [
             RichTextField(
               value: val,
-              readOnly: readOnly,
+              enabled: !readOnly,
               decoration: InputDecoration(
                 labelText: label,
                 errorText: error,

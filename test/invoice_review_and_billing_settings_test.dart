@@ -307,10 +307,11 @@ class _BillingTestSession extends Session {
   Future<dynamic> call(
     String path, {
     String method = 'GET',
-    dynamic data,
+    Json? data,
     Json? query,
     bool auth = true,
     Options? options,
+    CancelToken? cancelToken,
   }) async {
     final clean = path.replaceFirst(RegExp(r'^/'), '');
     if (clean == 'mobile/nav') {
@@ -507,7 +508,7 @@ class _BillingTestSession extends Session {
 }
 
 Widget _wrapApp(Widget child) =>
-    MaterialApp(theme: AppTheme.light(), home: child);
+    MaterialApp(theme: appTheme(zoomViolet, Brightness.light), home: child);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -796,7 +797,10 @@ void main() {
         ],
       );
       await tester.pumpWidget(
-        MaterialApp.router(theme: AppTheme.light(), routerConfig: router),
+        MaterialApp.router(
+          theme: appTheme(zoomViolet, Brightness.light),
+          routerConfig: router,
+        ),
       );
       await tester.pumpAndSettle();
 

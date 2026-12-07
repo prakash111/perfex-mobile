@@ -1,6 +1,5 @@
 import 'package:intl/intl.dart';
 
-import '../core/session.dart';
 import 'formatters.dart';
 import 'record_inputs.dart';
 
