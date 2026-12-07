@@ -1499,10 +1499,7 @@ void main() {
         find.widgetWithText(TextField, 'Tax name'),
         'State Tax',
       );
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Rate (%)'),
-        '5',
-      );
+      await tester.enterText(find.widgetWithText(TextField, 'Rate (%)'), '5');
       await tester.tap(find.widgetWithText(FilledButton, 'Add tax').last);
       await tester.pumpAndSettle();
       expect(find.text('State Tax (5.0%)'), findsOneWidget);
@@ -1513,10 +1510,7 @@ void main() {
         find.widgetWithText(TextField, 'Tax name'),
         'City Tax',
       );
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Rate (%)'),
-        '2.5',
-      );
+      await tester.enterText(find.widgetWithText(TextField, 'Rate (%)'), '2.5');
       await tester.tap(find.widgetWithText(FilledButton, 'Add tax').last);
       await tester.pumpAndSettle();
       expect(find.text('City Tax (2.5%)'), findsOneWidget);
