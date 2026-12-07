@@ -855,10 +855,13 @@ class _FormState extends State<RecordForm> {
     ];
   }
 
-  void _syncDealPipelineAndStageDefaults({bool overwriteIfInvalid = false}) {
+  void _syncDealPipelineAndStageDefaults({
+    bool overwriteIfInvalid = false,
+    bool preferDefaultPipeline = false,
+  }) {
     final stageAttr = _dealStageAttr();
     var currentPipelineId = optionValue(values['pipeline_id']);
-    final currentStageId = optionValue(values[stageAttr]);
+    var currentStageId = optionValue(values[stageAttr]);
 
     if (currentPipelineId == null && currentStageId != null) {
       final matchedStage = _dealStageOptions
@@ -870,14 +873,35 @@ class _FormState extends State<RecordForm> {
       }
     }
 
+    if (overwriteIfInvalid &&
+        _dealPipelineOptions.isEmpty &&
+        !_userEditedDealFields.contains('pipeline_id') &&
+        !widget.prefill.containsKey('pipeline_id')) {
+      values.remove('pipeline_id');
+      if (!_userEditedDealFields.contains(stageAttr) &&
+          !widget.prefill.containsKey(stageAttr)) {
+        values.remove(stageAttr);
+      }
+      return;
+    }
+
     final pipelineStillValid =
         currentPipelineId != null &&
-        (_dealPipelineOptions.isEmpty ||
-            _dealPipelineOptions.any(
-              (p) => optionValue(p)?.toString() == currentPipelineId.toString(),
-            ));
+        _dealPipelineOptions.any(
+          (p) => optionValue(p)?.toString() == currentPipelineId.toString(),
+        );
+
+    final shouldPreferDefault =
+        preferDefaultPipeline &&
+        _dealDefaultPipelineId != null &&
+        !widget.prefill.containsKey('pipeline_id') &&
+        !widget.prefill.containsKey(stageAttr) &&
+        !_userEditedDealFields.contains('pipeline_id') &&
+        !_userEditedDealFields.contains(stageAttr) &&
+        currentPipelineId?.toString() != _dealDefaultPipelineId.toString();
 
     if ((currentPipelineId == null ||
+            shouldPreferDefault ||
             (!pipelineStillValid && overwriteIfInvalid)) &&
         _dealPipelineOptions.isNotEmpty &&
         !_userEditedDealFields.contains('pipeline_id')) {
@@ -894,6 +918,10 @@ class _FormState extends State<RecordForm> {
           _dealPipelineOptions.first;
       currentPipelineId = optionValue(defOpt);
       values['pipeline_id'] = currentPipelineId;
+      if (shouldPreferDefault) {
+        values.remove(stageAttr);
+        currentStageId = null;
+      }
     }
 
     if (currentPipelineId != null) {
@@ -903,8 +931,7 @@ class _FormState extends State<RecordForm> {
           validStages.any(
             (s) => optionValue(s)?.toString() == currentStageId.toString(),
           );
-      if ((currentStageId == null ||
-              (!stageStillValid && overwriteIfInvalid)) &&
+      if ((currentStageId == null || (!stageStillValid && overwriteIfInvalid)) &&
           validStages.isNotEmpty &&
           !_userEditedDealFields.contains(stageAttr)) {
         values[stageAttr] = optionValue(validStages.first);
@@ -1039,7 +1066,10 @@ class _FormState extends State<RecordForm> {
           ..clear()
           ..addAll(nextOverrides);
         if (creating) {
-          _syncDealPipelineAndStageDefaults(overwriteIfInvalid: true);
+          _syncDealPipelineAndStageDefaults(
+            overwriteIfInvalid: true,
+            preferDefaultPipeline: true,
+          );
           _applyDealBillingDefaults();
         }
         revision++;
