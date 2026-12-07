@@ -49,10 +49,8 @@ Future<Json?> showDealLostReasonEditorSheet(
   Json? existing,
 }) => showAppSheet<Json>(
   context: context,
-  builder: (_) => _DealLostReasonEditorSheet(
-    session: session,
-    existing: existing,
-  ),
+  builder: (_) =>
+      _DealLostReasonEditorSheet(session: session, existing: existing),
 );
 
 Future<int?> _pickMoveTargetStageDialog(
@@ -62,7 +60,9 @@ Future<int?> _pickMoveTargetStageDialog(
 }) async {
   if (targets.isEmpty) return null;
   int selectedId =
-      int.tryParse((targets.first['id'] ?? targets.first['value']).toString()) ??
+      int.tryParse(
+        (targets.first['id'] ?? targets.first['value']).toString(),
+      ) ??
       0;
   return showDialog<int>(
     context: context,
@@ -85,7 +85,8 @@ Future<int?> _pickMoveTargetStageDialog(
               items: [
                 for (final t in targets)
                   DropdownMenuItem<int>(
-                    value: int.tryParse((t['id'] ?? t['value']).toString()) ?? 0,
+                    value:
+                        int.tryParse((t['id'] ?? t['value']).toString()) ?? 0,
                     child: Text(
                       t['label']?.toString() ?? t['name']?.toString() ?? '',
                       overflow: TextOverflow.ellipsis,
@@ -311,9 +312,7 @@ class _DealPipelineEditorSheetState extends State<_DealPipelineEditorSheet> {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             value: _allowOverride,
-            onChanged: _busy
-                ? null
-                : (v) => setState(() => _allowOverride = v),
+            onChanged: _busy ? null : (v) => setState(() => _allowOverride = v),
             title: const Text('Allow probability per deal'),
             subtitle: const Text(
               'Deals in this pipeline may set their own probability instead of their stage\'s.',
@@ -475,7 +474,9 @@ class _DealStageEditorSheetState extends State<_DealStageEditorSheet> {
       return;
     }
     if (prob == null || prob < 0 || prob > 100) {
-      setState(() => _error = 'Probability must be a whole number from 0 to 100.');
+      setState(
+        () => _error = 'Probability must be a whole number from 0 to 100.',
+      );
       return;
     }
     if (rotRaw.isNotEmpty && (rot == null || rot < 1 || rot > 3650)) {
@@ -604,7 +605,8 @@ class _DealLostReasonEditorSheet extends StatefulWidget {
       _DealLostReasonEditorSheetState();
 }
 
-class _DealLostReasonEditorSheetState extends State<_DealLostReasonEditorSheet> {
+class _DealLostReasonEditorSheetState
+    extends State<_DealLostReasonEditorSheet> {
   late final TextEditingController _nameCtrl;
   bool _busy = false;
   String? _error;

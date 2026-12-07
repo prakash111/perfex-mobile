@@ -498,7 +498,10 @@ void main() {
       await tester.pumpAndSettle();
 
       // Step 1: General & Deal Defaults + Billing defaults pills
-      expect(find.text('Step 1 of 3 · General & Deal Defaults'), findsOneWidget);
+      expect(
+        find.text('Step 1 of 3 · General & Deal Defaults'),
+        findsOneWidget,
+      );
       expect(find.text('Require a reason for lost deals'), findsOneWidget);
       expect(find.text('Currency: INR'), findsOneWidget);
 

@@ -243,9 +243,9 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                 ),
                 Text(
                   'New deals inherit base currency, tax calculation mode, and discount mode from Billing Settings.',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
                 Wrap(
                   spacing: 8,
@@ -737,7 +737,8 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                                   Icons.keyboard_arrow_down,
                                   size: 20,
                                 ),
-                                onPressed: _mutating || idx >= reasons.length - 1
+                                onPressed:
+                                    _mutating || idx >= reasons.length - 1
                                     ? null
                                     : () => unawaited(
                                         _reorderLostReasons(idx, 1),
