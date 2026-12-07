@@ -15,6 +15,7 @@ import 'p2_collaboration_and_modules.dart';
 import 'payments_screens.dart';
 import 'profile_workspace_screen.dart';
 import 'schema_module_screen.dart';
+import 'settings_screen.dart';
 import 'users_screens.dart';
 
 const _collabResources = {
@@ -50,6 +51,14 @@ void registerMobileParityExtension() {
           MobileParityState.instance.isExtensionEnabled(session),
       onSessionChanged: (session) async {
         await MobileParityState.instance.sync(session, refresh: true);
+        if (MobileParityState.instance.settingsPages.any(
+          (p) => p['key'] == 'billing',
+        )) {
+          await MobileParityState.instance.loadBillingSettings(
+            session,
+            refresh: true,
+          );
+        }
         AppExtensionRegistry.instance.notifyChanged();
         final creatable = MobileParityState.instance
             .resolvedQuickCreateItems(session)
@@ -118,6 +127,18 @@ void registerMobileParityExtension() {
           path: '/ext/parity/profile',
           builder: (context, session, uri, params) =>
               ProfilePreferencesScreen(session: session),
+        ),
+        ExtensionRoute(
+          path: '/ext/parity/settings/billing',
+          builder: (context, session, uri, params) =>
+              BillingSettingsScreen(session: session),
+        ),
+        ExtensionRoute(
+          path: '/ext/parity/settings',
+          builder: (context, session, uri, params) => SchemaSettingsScreen(
+            session: session,
+            pageKey: uri.queryParameters['page'] ?? 'billing',
+          ),
         ),
         ExtensionRoute(
           path: '/ext/parity/search',

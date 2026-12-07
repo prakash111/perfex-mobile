@@ -8,8 +8,11 @@ import 'package:intl/intl.dart';
 import '../core/extension_registry.dart';
 import '../core/session.dart';
 import '../data/repository.dart';
+import '../extensions/mobile_parity/mobile_parity_client.dart';
 import '../shared/widgets.dart';
 import '../shared/form_wizard.dart';
+import '../shared/formatters.dart';
+import '../shared/label_resolver.dart';
 import '../shared/record_inputs.dart';
 import '../shared/rich_text_field.dart';
 import '../shared/surfaces.dart';
@@ -84,17 +87,8 @@ String formatTaxRate(Object? value) {
   return rate.toString();
 }
 
-String formatTaxLabel(Map tax, {NumberFormat? currencyFormatter}) {
-  final name = (tax['name'] ?? 'Tax').toString();
-  final rate = double.tryParse(tax['rate']?.toString() ?? '') ?? 0;
-  if (optionValue(tax['type']) == 'fixed') {
-    final amount = currencyFormatter != null
-        ? currencyFormatter.format(rate)
-        : formatTaxRate(rate);
-    return '$name — $amount';
-  }
-  return '$name — ${formatTaxRate(rate)}%';
-}
+String formatTaxLabel(Map tax, {NumberFormat? currencyFormatter}) =>
+    LabelResolver.taxLabel(tax, currencyFormatter: currencyFormatter);
 
 double roundMoney(double value, [int precision = 2]) {
   final clean = (value * 100000000).roundToDouble() / 100000000;
@@ -125,6 +119,19 @@ typedef InvoiceDocumentTotals = ({
   List<InvoiceTaxBreakdownRow> taxBreakdown,
 });
 
+double _roundDocumentTax(double value, int precision, String taxRounding) {
+  final clean = (value * 100000000).roundToDouble() / 100000000;
+  final factor = math.pow(10, precision).toDouble();
+  final scaled = clean * factor;
+  return switch (taxRounding) {
+    'per_document_down' =>
+      (scaled < 0 ? scaled.ceilToDouble() : scaled.floorToDouble()) / factor,
+    'per_document_up' =>
+      (scaled < 0 ? scaled.floorToDouble() : scaled.ceilToDouble()) / factor,
+    _ => roundMoney(clean, precision),
+  };
+}
+
 /// Pure document calculator mirroring `Modules\Billing\BillingCalculator`.
 InvoiceDocumentTotals computeInvoiceDocumentTotals(
   Iterable<Map> rows, {
@@ -134,7 +141,7 @@ InvoiceDocumentTotals computeInvoiceDocumentTotals(
   String taxRounding = 'per_line',
   Map<String, List<Map>> groupTaxes = const {},
 }) {
-  final perDoc = taxRounding == 'per_document';
+  final perDoc = taxRounding != 'per_line';
   var subtotal = 0.0;
   var discountTotal = 0.0;
   var chargedTaxTotal = 0.0;
@@ -197,7 +204,7 @@ InvoiceDocumentTotals computeInvoiceDocumentTotals(
     var docCharged = 0.0;
     var docWithheld = 0.0;
     for (final entry in chargedBuckets.values) {
-      final rounded = roundMoney(entry.amount, precision);
+      final rounded = _roundDocumentTax(entry.amount, precision, taxRounding);
       breakdown.add((
         name: entry.name,
         rate: entry.rate,
@@ -674,6 +681,8 @@ class _FormState extends State<RecordForm> {
   bool get drafts => true;
   bool get creating => widget.row == null;
   bool get invoice => widget.repo.name == 'invoices';
+  bool get creditNote => widget.repo.name == 'credit_notes';
+  bool get isBillingDoc => invoice || creditNote;
   bool dirty = false;
   bool closing = false;
   bool prompting = false;
@@ -727,6 +736,11 @@ class _FormState extends State<RecordForm> {
   void initState() {
     super.initState();
     _releaseBottomNav = bottomNavVisibility.acquire();
+    if (isBillingDoc) {
+      MobileParityState.instance.billingSettingsRevision.addListener(
+        _onBillingSettingsChanged,
+      );
+    }
     if (creating) {
       _applyDefaultFieldValues();
     }
@@ -737,10 +751,15 @@ class _FormState extends State<RecordForm> {
     if (drafts && cache != null && (widget.resumeDraft || !creating)) {
       unawaited(restoreDraft());
     }
-    if (invoice) {
+    if (isBillingDoc) {
       unawaited(loadInvoiceOptions());
-      queueTotals();
+      if (invoice) queueTotals();
     }
+  }
+
+  void _onBillingSettingsChanged() {
+    if (!mounted || !isBillingDoc) return;
+    unawaited(loadInvoiceOptions());
   }
 
   void _applyDefaultFieldValues() {
@@ -801,6 +820,11 @@ class _FormState extends State<RecordForm> {
 
   @override
   void dispose() {
+    if (isBillingDoc) {
+      MobileParityState.instance.billingSettingsRevision.removeListener(
+        _onBillingSettingsChanged,
+      );
+    }
     _releaseBottomNav?.call();
     autosave?.cancel();
     totalsTimer?.cancel();
@@ -903,7 +927,7 @@ class _FormState extends State<RecordForm> {
       values['title'],
       values['subject'],
       if (values['billing_party'] is Map)
-        optionLabel(values['billing_party']?['id']),
+        LabelResolver.linkedRecord(values['billing_party'])?.label,
     ]) {
       final text = candidate?.toString().trim() ?? '';
       if (text.isNotEmpty && text != 'Select a record') return text;
@@ -1293,21 +1317,135 @@ class _FormState extends State<RecordForm> {
         } catch (_) {}
       }
       if (!mounted) return;
+      final cachedBilling = MobileParityState.instance.billingSettings;
+      final cachedValues = cachedBilling?['values'] is Map
+          ? Map<String, dynamic>.from(cachedBilling!['values'] as Map)
+          : const <String, dynamic>{};
       setState(() {
         invoiceOptions = {
           ...data,
           if (methods.isNotEmpty) 'payment_methods': methods,
         };
         _paymentMethodsLoaded = true;
-        if (creating &&
-            optionValue(values['tax_type']) == null &&
-            data['default_tax_type'] != null) {
-          values['tax_type'] = data['default_tax_type'];
-        }
-        if (creating &&
-            optionValue(values['discount_type']) == null &&
-            data['default_discount_type'] != null) {
-          values['discount_type'] = data['default_discount_type'];
+        if (creating) {
+          final defaultCurrency =
+              (data['default_currency'] ??
+                      cachedValues['billing_base_currency'])
+                  ?.toString()
+                  .trim();
+          if (optionValue(values['currency']) == null &&
+              defaultCurrency != null &&
+              defaultCurrency.isNotEmpty &&
+              !_userEditedBillingFields.contains('currency')) {
+            values['currency'] = defaultCurrency;
+          }
+          final defaultTermsKey =
+              (data['default_payment_terms'] ??
+                      cachedValues['billing_default_payment_terms'])
+                  ?.toString()
+                  .trim();
+          if (optionValue(values['payment_terms']) == null &&
+              defaultTermsKey != null &&
+              defaultTermsKey.isNotEmpty &&
+              !_userEditedBillingFields.contains('payment_terms')) {
+            values['payment_terms'] = defaultTermsKey;
+          }
+          final invDate = values['invoice_date']?.toString();
+          if ((values['due_date'] == null ||
+                  values['due_date'].toString().isEmpty) &&
+              !_userEditedBillingFields.contains('due_date')) {
+            final computedDue =
+                BillingNumberingFormatter.computeDueDateIso(
+                  invDate,
+                  optionValue(values['payment_terms'])?.toString(),
+                  paymentTermsOptions:
+                      (data['payment_terms'] as List? ?? const [])
+                          .whereType<Map>(),
+                ) ??
+                data['default_due_date']?.toString();
+            if (computedDue != null && computedDue.isNotEmpty) {
+              values['due_date'] = computedDue;
+            }
+          }
+          final defTaxType =
+              data['default_tax_type'] ??
+              cachedValues['billing_default_tax_type'];
+          if (optionValue(values['tax_type']) == null && defTaxType != null) {
+            values['tax_type'] = defTaxType;
+          }
+          final defDiscountType =
+              data['default_discount_type'] ??
+              cachedValues['billing_default_discount_type'];
+          if (optionValue(values['discount_type']) == null &&
+              defDiscountType != null) {
+            values['discount_type'] = defDiscountType;
+          }
+          final defaultNotes = invoice
+              ? (data['default_notes'] ??
+                        cachedValues['invoices_default_notes'])
+                    ?.toString()
+              : null;
+          if (defaultNotes != null &&
+              defaultNotes.isNotEmpty &&
+              (values['customer_notes'] == null ||
+                  values['customer_notes'].toString().trim().isEmpty) &&
+              !_userEditedBillingFields.contains('customer_notes')) {
+            values['customer_notes'] = defaultNotes;
+          }
+          final cnNumbering = data['numbering'] is Map
+              ? (data['numbering'] as Map)['credit_notes']
+              : null;
+          final defaultTerms = creditNote
+              ? ((cnNumbering is Map ? cnNumbering['default_terms'] : null) ??
+                        cachedValues['credit_notes_default_terms'])
+                    ?.toString()
+              : (data['default_terms'] ??
+                        data['terms'] ??
+                        cachedValues['invoices_default_terms'])
+                    ?.toString();
+          if (defaultTerms != null &&
+              defaultTerms.isNotEmpty &&
+              (values['terms'] == null ||
+                  values['terms'].toString().trim().isEmpty)) {
+            values['terms'] = defaultTerms;
+          }
+          final defModes =
+              (data['default_allowed_payment_modes'] as List? ??
+                      cachedValues['billing_default_allowed_payment_modes']
+                          as List? ??
+                      const [])
+                  .map((modeId) => int.tryParse(modeId.toString()))
+                  .whereType<int>()
+                  .toList();
+          if (invoice &&
+              defModes.isNotEmpty &&
+              (values['allowed_payment_modes'] == null ||
+                  (values['allowed_payment_modes'] as List).isEmpty)) {
+            values['allowed_payment_modes'] = defModes;
+          }
+          final defTaxes = (data['default_taxes'] as List? ?? const [])
+              .whereType<Map>()
+              .toList();
+          if (defTaxes.isNotEmpty && values['line_items'] is List) {
+            final lineRows = values['line_items'] as List;
+            for (var i = 0; i < lineRows.length; i++) {
+              final r = lineRows[i];
+              if (r is Map &&
+                  (r['taxes'] == null || (r['taxes'] as List).isEmpty) &&
+                  r['tax_group_id'] == null) {
+                lineRows[i] = {
+                  ...r,
+                  'taxes': [
+                    for (var j = 0; j < defTaxes.length; j++)
+                      normalizedTaxRow(defTaxes[j], j),
+                  ],
+                  if (data['default_tax_group_id'] != null)
+                    'tax_group_id': data['default_tax_group_id'],
+                };
+              }
+            }
+          }
+          revision++;
         }
         for (final group
             in (data['tax_groups'] as List? ?? []).whereType<Json>()) {
@@ -1316,7 +1454,7 @@ class _FormState extends State<RecordForm> {
               .toList();
         }
       });
-      queueTotals();
+      if (invoice) queueTotals();
     } catch (_) {
       if (mounted) setState(() => _paymentMethodsLoaded = true);
     }
@@ -1909,10 +2047,26 @@ class _FormState extends State<RecordForm> {
                     onPressed: max != null && items.length >= max
                         ? null
                         : () {
+                            final defTaxes =
+                                (invoiceOptions['default_taxes'] as List? ??
+                                        const [])
+                                    .whereType<Map>()
+                                    .toList();
                             items.add(
                               f['attribute'] == 'line_items'
                                   ? <String, dynamic>{
-                                      'taxes': <Json>[],
+                                      'taxes': [
+                                        for (
+                                          var j = 0;
+                                          j < defTaxes.length;
+                                          j++
+                                        )
+                                          normalizedTaxRow(defTaxes[j], j),
+                                      ],
+                                      if (invoiceOptions['default_tax_group_id'] !=
+                                          null)
+                                        'tax_group_id':
+                                            invoiceOptions['default_tax_group_id'],
                                       'metadata': <String, dynamic>{},
                                     }
                                   : null,
@@ -2535,6 +2689,24 @@ class _FormState extends State<RecordForm> {
               _userEditedBillingFields.add(attr);
             }
             map[attr] = v;
+            if (prefix.isEmpty &&
+                isBillingDoc &&
+                (attr == 'payment_terms' || attr == 'invoice_date')) {
+              final nextTerm = optionValue(map['payment_terms'])?.toString();
+              if (nextTerm != null && nextTerm != 'custom') {
+                final computedDue = BillingNumberingFormatter.computeDueDateIso(
+                  map['invoice_date']?.toString(),
+                  nextTerm,
+                  paymentTermsOptions:
+                      (invoiceOptions['payment_terms'] as List? ?? const [])
+                          .whereType<Map>(),
+                );
+                if (computedDue != null) {
+                  map['due_date'] = computedDue;
+                  revision++;
+                }
+              }
+            }
             changed();
           },
           prefix.isEmpty ? f['attribute'] : '$prefix.${f['attribute']}',
@@ -3091,6 +3263,41 @@ class _FormState extends State<RecordForm> {
     );
   }
 
+  List<Map> _schemaOptionsFor(String attr) {
+    final collected = <Map>[];
+    void visit(List<Json> list) {
+      for (final f in list) {
+        if (f['attribute']?.toString() == attr && f['options'] is List) {
+          collected.addAll((f['options'] as List).whereType<Map>());
+        }
+        final nested = childrenOf(f);
+        if (nested.isNotEmpty) visit(nested);
+      }
+    }
+
+    visit(widget.fields);
+    return collected;
+  }
+
+  Widget _reviewRow(String label, String value) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 12,
+    children: [
+      SizedBox(
+        width: 112,
+        child: Text(
+          label,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+      Expanded(
+        child: Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
+      ),
+    ],
+  );
+
   Widget _reviewSectionHeader(String title, int targetStep) => Row(
     children: [
       Expanded(
@@ -3109,6 +3316,39 @@ class _FormState extends State<RecordForm> {
     ],
   );
 
+  String? _numberingPreviewText() {
+    final numbering = invoiceOptions['numbering'];
+    final scope = creditNote ? 'credit_notes' : 'invoices';
+    if (numbering is Map && numbering[scope] is Map) {
+      final scopeMap = numbering[scope] as Map;
+      final preview = scopeMap['preview']?.toString().trim();
+      if (preview != null && preview.isNotEmpty) return preview;
+    }
+    final cachedValues = MobileParityState.instance.billingSettings?['values'];
+    if (cachedValues is Map) {
+      final prefix = cachedValues['${scope}_prefix']?.toString();
+      if (prefix != null) {
+        return BillingNumberingFormatter.preview(
+          prefix: prefix,
+          nextNumber:
+              int.tryParse(
+                cachedValues['${scope}_next_number']?.toString() ?? '1',
+              ) ??
+              1,
+          padding:
+              int.tryParse(
+                cachedValues['${scope}_padding']?.toString() ?? '5',
+              ) ??
+              5,
+          format:
+              cachedValues['${scope}_format']?.toString() ?? 'prefix_number',
+          customFormat: cachedValues['${scope}_custom_format']?.toString(),
+        );
+      }
+    }
+    return null;
+  }
+
   Widget buildInvoiceReviewCard(BuildContext context) {
     final rows =
         (values['line_items'] as List? ?? values['items'] as List? ?? const [])
@@ -3120,9 +3360,10 @@ class _FormState extends State<RecordForm> {
         optionValue(values['tax_type'])?.toString() ?? 'tax_exclusive';
     final discountType =
         optionValue(values['discount_type'])?.toString() ?? 'before_tax';
-    final currencyCode =
-        (optionValue(values['currency']) ?? session.bootstrap['currency'] ?? '')
-            .toString();
+    final currencyCode = LabelResolver.currency(
+      optionValue(values['currency']) ?? session.bootstrap['currency'] ?? '',
+      serverOptions: _schemaOptionsFor('currency'),
+    );
 
     final partyObj =
         values['billing_party'] ??
@@ -3130,51 +3371,158 @@ class _FormState extends State<RecordForm> {
         values['customer'] ??
         values['contact_id'] ??
         values['company_id'];
-    final partyLabel = partyObj == null ? null : recordOptionTitle(partyObj);
-    final billTo = values['billing_name']?.toString().trim();
-    final addressParts = [
+    final party = LabelResolver.linkedRecord(
+      partyObj,
+      fallbackType:
+          (values['billing_party'] is Map
+              ? (values['billing_party'] as Map)['type']?.toString()
+              : null) ??
+          values['billing_party_type']?.toString(),
+      details: _lastAppliedPartyDetails,
+    );
+    final billTo = LabelResolver.safeText(
+      values['billing_name'],
+      fallback: '',
+    ).trim();
+    final countryName = LabelResolver.country(
+      values['billing_country'],
+      serverOptions: _schemaOptionsFor('billing_country'),
+    );
+    final addressLines = [
       for (final k in const [
         'billing_address_line_1',
         'billing_address_line_2',
-        'billing_city',
-        'billing_state',
-        'billing_zip',
       ])
-        if ((values[k]?.toString().trim() ?? '').isNotEmpty)
-          values[k].toString().trim(),
-      if (optionLabel(values['billing_country']).trim().isNotEmpty &&
-          optionLabel(values['billing_country']) != 'null')
-        optionLabel(values['billing_country']).trim(),
-    ];
-    final termsText = optionLabel(values['payment_terms']).trim();
+        if (LabelResolver.safeText(values[k], fallback: '').trim().isNotEmpty)
+          LabelResolver.safeText(values[k], fallback: '').trim(),
+      [
+        for (final k in const ['billing_city', 'billing_state', 'billing_zip'])
+          if (LabelResolver.safeText(values[k], fallback: '').trim().isNotEmpty)
+            LabelResolver.safeText(values[k], fallback: '').trim(),
+      ].join(', '),
+      if (countryName.trim().isNotEmpty) countryName.trim(),
+    ].where((line) => line.isNotEmpty).toList();
 
+    final paymentTermsOptions = [
+      ...(invoiceOptions['payment_terms'] as List? ?? const [])
+          .whereType<Map>(),
+      ..._schemaOptionsFor('payment_terms'),
+    ];
+    final termsText = values['payment_terms'] == null
+        ? ''
+        : LabelResolver.paymentTerm(
+            values['payment_terms'],
+            serverOptions: paymentTermsOptions,
+          );
+    final taxModeLabel = LabelResolver.taxMode(
+      taxType,
+      serverOptions: [
+        ...(invoiceOptions['tax_types'] as List? ?? const []).whereType<Map>(),
+        ..._schemaOptionsFor('tax_type'),
+      ],
+    );
+    final discountModeLabel = LabelResolver.discountMode(
+      discountType,
+      serverOptions: [
+        ...(invoiceOptions['discount_types'] as List? ?? const [])
+            .whereType<Map>(),
+        ..._schemaOptionsFor('discount_type'),
+      ],
+    );
+    final notesPreview =
+        RichTextDocument.isDocumentValue(values['customer_notes'])
+        ? RichTextDocument.toPlainText(values['customer_notes']).trim()
+        : LabelResolver.safeText(
+            values['customer_notes'] ?? values['notes'],
+            fallback: '',
+          ).trim();
+    final termsPreview = RichTextDocument.isDocumentValue(values['terms'])
+        ? RichTextDocument.toPlainText(values['terms']).trim()
+        : LabelResolver.safeText(values['terms'], fallback: '').trim();
+
+    final numberPreview = _numberingPreviewText();
     return Surface(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 8,
         children: [
-          Text(
-            'Review invoice',
-            style: Theme.of(
-              context,
-            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Review invoice',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              if (numberPreview != null)
+                Pill('Next: $numberPreview', icon: Icons.tag_outlined),
+            ],
           ),
           _reviewSectionHeader('Customer & billing', 0),
-          if (partyLabel != null && partyLabel.isNotEmpty)
-            Text('Linked record · $partyLabel'),
-          if (billTo != null && billTo.isNotEmpty) Text('Bill to · $billTo'),
-          if (addressParts.isNotEmpty) Text(addressParts.join(', ')),
-          if (currencyCode.isNotEmpty) Text('Currency · $currencyCode'),
-          if (termsText.isNotEmpty && termsText != 'null')
-            Text('Payment terms · $termsText'),
+          if (party != null)
+            MergeSemantics(
+              child: Semantics(
+                label: '${party.typeLabel} · ${party.label}',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 4,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      spacing: 8,
+                      children: [
+                        Pill(
+                          party.typeLabel,
+                          icon: party.type == 'contact'
+                              ? Icons.person_outline
+                              : Icons.business_outlined,
+                        ),
+                        Expanded(
+                          child: Text(
+                            party.label,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (party.subtitle != null)
+                      Text(
+                        party.subtitle!,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          if (billTo.isNotEmpty || addressLines.isNotEmpty)
+            _reviewRow(
+              'Bill to',
+              [if (billTo.isNotEmpty) billTo, ...addressLines].join('\n'),
+            ),
+          if (currencyCode.isNotEmpty && currencyCode != '—')
+            _reviewRow('Currency', currencyCode),
+          if (termsText.isNotEmpty && termsText != '—')
+            _reviewRow('Payment terms', termsText),
           const Divider(height: 8),
           _reviewSectionHeader('Dates & settings', 1),
-          for (final key in ['invoice_date', 'due_date'])
-            if (values[key] is String && (values[key] as String).isNotEmpty)
-              Text(
-                '${pretty(key)} · ${formatRecordDate(values[key] as String, false, null)}',
-              ),
-          Text('${pretty(taxType)} · ${pretty(discountType)}'),
+          if (values['invoice_date'] is String &&
+              (values['invoice_date'] as String).isNotEmpty)
+            _reviewRow(
+              'Invoice date',
+              formatRecordDate(values['invoice_date'] as String, false, null),
+            ),
+          if (values['due_date'] is String &&
+              (values['due_date'] as String).isNotEmpty)
+            _reviewRow(
+              'Due date',
+              formatRecordDate(values['due_date'] as String, false, null),
+            ),
+          _reviewRow('Tax mode', taxModeLabel),
+          _reviewRow('Discount mode', discountModeLabel),
           const Divider(height: 8),
           _reviewSectionHeader('Items (${rows.length})', 2),
           for (final line in rows) ...[
@@ -3194,24 +3542,38 @@ class _FormState extends State<RecordForm> {
                   discountType,
                   precision,
                   perDocumentTaxRounding:
-                      invoiceOptions['tax_rounding'] == 'per_document',
+                      invoiceOptions['tax_rounding'] != null &&
+                      invoiceOptions['tax_rounding'] != 'per_line',
                 );
-                final desc = (line['description'] ?? 'Item').toString();
-                final qty = (line['quantity'] ?? 1).toString();
+                final desc = LabelResolver.safeText(
+                  line['description'] ?? line['name'],
+                  fallback: 'Item',
+                );
+                final qtyNum =
+                    double.tryParse(line['quantity']?.toString() ?? '1') ?? 1;
+                final qty = qtyNum == qtyNum.truncateToDouble()
+                    ? qtyNum.toInt().toString()
+                    : qtyNum.toString();
                 final price = formatter.format(
                   double.tryParse(line['unit_price']?.toString() ?? '') ?? 0,
                 );
                 final taxStr = lineTaxes
-                    .map((t) => formatTaxLabel(t, currencyFormatter: formatter))
+                    .map(
+                      (t) => LabelResolver.taxLabel(
+                        t,
+                        currencyFormatter: formatter,
+                      ),
+                    )
                     .join(', ');
                 return Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
+                  padding: const EdgeInsets.only(bottom: 6),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 2,
                           children: [
                             Text(
                               desc,
@@ -3221,7 +3583,7 @@ class _FormState extends State<RecordForm> {
                             ),
                             Text(
                               '$qty × $price'
-                              '${calc.discount > 0 ? ' · Disc ${formatter.format(calc.discount)}' : ''}'
+                              '${calc.discount > 0 ? ' · Discount ${formatter.format(calc.discount)}' : ''}'
                               '${taxStr.isNotEmpty ? ' · $taxStr' : ''}',
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
@@ -3241,6 +3603,14 @@ class _FormState extends State<RecordForm> {
           ],
           const Divider(height: 8),
           invoiceTotal(context, detailedTaxes: true),
+          if (notesPreview.isNotEmpty || termsPreview.isNotEmpty) ...[
+            const Divider(height: 8),
+            _reviewSectionHeader('Notes & terms', 3),
+            if (notesPreview.isNotEmpty)
+              _ExpandableReviewText(label: 'Notes', text: notesPreview),
+            if (termsPreview.isNotEmpty)
+              _ExpandableReviewText(label: 'Terms', text: termsPreview),
+          ],
         ],
       ),
     );
@@ -3310,7 +3680,11 @@ class _FormState extends State<RecordForm> {
           for (final entry in serverBreakdown.entries)
             Row(
               children: [
-                Expanded(child: Text('Tax · ${entry.key}')),
+                Expanded(
+                  child: Text(
+                    LabelResolver.safeText(entry.key, fallback: 'Tax'),
+                  ),
+                ),
                 Text(
                   formatter.format(num.tryParse(entry.value.toString()) ?? 0),
                 ),
@@ -3325,9 +3699,11 @@ class _FormState extends State<RecordForm> {
               children: [
                 Expanded(
                   child: Text(
-                    t.type == 'fixed'
-                        ? t.name
-                        : '${t.name} (${formatTaxRate(t.rate)}%)',
+                    LabelResolver.taxLabel({
+                      'name': t.name,
+                      'rate': t.rate,
+                      'type': t.type,
+                    }, currencyFormatter: formatter),
                   ),
                 ),
                 Text(formatter.format(t.amount)),
@@ -3375,6 +3751,69 @@ class _FormState extends State<RecordForm> {
   }
 
   Widget _buildWizardBody(BuildContext context) {
+    final scrollBody = SingleChildScrollView(
+      physics: isBillingDoc ? const AlwaysScrollableScrollPhysics() : null,
+      controller: scroll,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (corruptDraft)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Surface(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 8,
+                  children: [
+                    const Text(
+                      'This draft couldn’t be restored',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const Text(
+                      'Saved draft data was outdated or incomplete. You can start fresh or discard it.',
+                    ),
+                    Row(
+                      spacing: 8,
+                      children: [
+                        OutlinedButton(
+                          onPressed: () =>
+                              unawaited(_discardCorruptDraftAndReset()),
+                          child: const Text('Start fresh'),
+                        ),
+                        TextButton(
+                          onPressed: () =>
+                              unawaited(_discardCorruptDraftAndReset()),
+                          child: const Text('Discard'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          for (final (index, section) in sections.indexed)
+            Offstage(
+              offstage: index != step,
+              child: ExcludeFocus(
+                excluding: index != step || busy,
+                child: AbsorbPointer(
+                  absorbing: busy,
+                  child: Form(
+                    key: forms[index],
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 4,
+                      children: formLayout(section.$2, index),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
     final wizard = FormWizard(
       embedded: widget.embedded,
       steps: sections.map((section) => section.$1).toList(),
@@ -3468,68 +3907,18 @@ class _FormState extends State<RecordForm> {
           ),
         ),
       ),
-      child: SingleChildScrollView(
-        controller: scroll,
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (corruptDraft)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Surface(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 8,
-                    children: [
-                      const Text(
-                        'This draft couldn’t be restored',
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      const Text(
-                        'Saved draft data was outdated or incomplete. You can start fresh or discard it.',
-                      ),
-                      Row(
-                        spacing: 8,
-                        children: [
-                          OutlinedButton(
-                            onPressed: () =>
-                                unawaited(_discardCorruptDraftAndReset()),
-                            child: const Text('Start fresh'),
-                          ),
-                          TextButton(
-                            onPressed: () =>
-                                unawaited(_discardCorruptDraftAndReset()),
-                            child: const Text('Discard'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            for (final (index, section) in sections.indexed)
-              Offstage(
-                offstage: index != step,
-                child: ExcludeFocus(
-                  excluding: index != step || busy,
-                  child: AbsorbPointer(
-                    absorbing: busy,
-                    child: Form(
-                      key: forms[index],
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: 4,
-                        children: formLayout(section.$2, index),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
+      child: isBillingDoc
+          ? RefreshIndicator(
+              onRefresh: () async {
+                await MobileParityState.instance.loadBillingSettings(
+                  session,
+                  refresh: true,
+                );
+                await loadInvoiceOptions();
+              },
+              child: scrollBody,
+            )
+          : scrollBody,
     );
     return widget.embedded ? wizard : SafeArea(top: false, child: wizard);
   }
@@ -3587,6 +3976,52 @@ class _FormState extends State<RecordForm> {
               ),
               body: _buildWizardBody(context),
             ),
+    );
+  }
+}
+
+class _ExpandableReviewText extends StatefulWidget {
+  const _ExpandableReviewText({required this.label, required this.text});
+
+  final String label;
+  final String text;
+
+  @override
+  State<_ExpandableReviewText> createState() => _ExpandableReviewTextState();
+}
+
+class _ExpandableReviewTextState extends State<_ExpandableReviewText> {
+  bool _expanded = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final long = widget.text.length > 140 || widget.text.contains('\n');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 2,
+      children: [
+        Text(
+          widget.label,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
+        ),
+        Text(
+          widget.text,
+          maxLines: _expanded || !long ? null : 3,
+          overflow: _expanded || !long ? null : TextOverflow.ellipsis,
+        ),
+        if (long)
+          TextButton(
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            onPressed: () => setState(() => _expanded = !_expanded),
+            child: Text(_expanded ? 'Show less' : 'Show more'),
+          ),
+      ],
     );
   }
 }

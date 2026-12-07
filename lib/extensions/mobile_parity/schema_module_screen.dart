@@ -8,6 +8,7 @@ import '../../core/session.dart';
 import '../../data/repository.dart';
 import '../../shared/app_scaffold.dart';
 import '../../shared/formatters.dart';
+import '../../shared/label_resolver.dart';
 import '../../shared/record_inputs.dart';
 import '../../shared/rich_text_field.dart';
 import '../../shared/surfaces.dart';
@@ -281,8 +282,14 @@ class _SchemaModuleScreenState extends State<SchemaModuleScreen> {
                             title: _titleOf(row),
                             subtitle:
                                 row['customer_name']?.toString() ??
-                                row['status']?.toString() ??
-                                row['frequency']?.toString() ??
+                                (row['status'] != null
+                                    ? LabelResolver.status(row)
+                                    : null) ??
+                                (row['frequency'] != null
+                                    ? LabelResolver.humanizeKey(
+                                        row['frequency'].toString(),
+                                      )
+                                    : null) ??
                                 row['email']?.toString() ??
                                 '',
                             trailing: selected

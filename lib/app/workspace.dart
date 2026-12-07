@@ -10,6 +10,7 @@ import '../extensions/mobile_parity/mobile_parity_client.dart';
 import '../extensions/mobile_parity/p2_collaboration_and_modules.dart';
 import '../shared/app_scaffold.dart';
 import '../shared/formatters.dart';
+import '../shared/label_resolver.dart';
 import '../shared/record_action_registry.dart';
 import '../shared/record_inputs.dart';
 import '../shared/surfaces.dart';
@@ -1643,8 +1644,8 @@ class _RecordDetailState extends State<RecordDetail> {
 
     final priority =
         _row['priority_label']?.toString() ??
-        (labelOf(_row['priority']) != null
-            ? pretty(labelOf(_row['priority'])!)
+        (_row['priority'] != null
+            ? LabelResolver.priority(_row['priority'])
             : null);
     final priorityColor = _parseHexColor(
       _row['priority_color']?.toString(),
@@ -1988,7 +1989,7 @@ class _RecordDetailState extends State<RecordDetail> {
                           currency:
                               item['currency']?.toString() ?? currencyCode,
                         )
-                      : (item['filename'] ?? item)),
+                      : (item['filename'] ?? LabelResolver.safeText(item))),
             )
           else
             MapEntry((index + 1).toString(), item),
@@ -2263,9 +2264,7 @@ class _RecordDetailState extends State<RecordDetail> {
               : null);
     final status = invoicePanels?.statusLabel?.trim().isNotEmpty == true
         ? invoicePanels!.statusLabel!.trim()
-        : (labelOf(row['status']) != null
-              ? pretty(labelOf(row['status'])!)
-              : null);
+        : (row['status'] != null ? LabelResolver.status(row) : null);
     final customerHeading = labelOf(
       row['billing_name'] ??
           row['customer_name'] ??

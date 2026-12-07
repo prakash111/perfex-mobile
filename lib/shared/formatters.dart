@@ -32,7 +32,8 @@ class AppDateTimeFormatter {
     'D, F j, Y' => 'EEE, MMMM d, yyyy',
     'l, F j, Y' => 'EEEE, MMMM d, yyyy',
     'M j, Y' => 'MMM d, yyyy',
-    'd MMM yyyy' => 'd MMM yyyy',
+    'd M, Y' || 'j M, Y' => 'd MMM, yyyy',
+    'd M Y' || 'j M Y' || 'd MMM yyyy' => 'd MMM yyyy',
     _ => 'd MMM yyyy',
   };
 
@@ -75,6 +76,20 @@ class AppDateTimeFormatter {
   static String dateOptionLabel(String token, {DateTime? sample}) {
     final ref = sample ?? DateTime(2026, 12, 7, 14, 30);
     return '${formatDate(ref, formatToken: token)} ($token)';
+  }
+
+  /// Parses an ISO date or timestamp string and formats it using the active
+  /// user preference (default `7 Dec 2026`). Returns `'—'` when empty.
+  static String formatRawDate(String? raw, {bool withTime = false}) {
+    final text = raw?.trim() ?? '';
+    if (text.isEmpty) return '—';
+    final parsed = DateTime.tryParse(text);
+    if (parsed == null) return text;
+    if (!withTime && !(text.contains('T') || text.contains(' '))) {
+      return formatDate(parsed);
+    }
+    if (!withTime) return formatDate(parsed.toLocal());
+    return formatDateTime(parsed.toLocal());
   }
 
   static String timeOptionLabel(String token, {DateTime? sample}) {
@@ -233,5 +248,98 @@ class MoneyFormatter {
       final prefix = effectiveSymbol ?? (code.isNotEmpty ? '$code ' : '');
       return '$prefix$numStr';
     }
+  }
+}
+
+/// Formats document number previews mirroring `Modules\Billing\NumberFormat`.
+class BillingNumberingFormatter {
+  BillingNumberingFormatter._();
+
+  static const Map<String, String> presets = {
+    'prefix_number': '{PREFIX}{NUMBER}',
+    'prefix_year_number': '{PREFIX}{YEAR}-{NUMBER}',
+    'prefix_fiscal_year_number': '{PREFIX}{FY}-{NUMBER}',
+    'prefix_year_slash_number': '{PREFIX}{YEAR}/{NUMBER}',
+    'prefix_year_month_number': '{PREFIX}{YEAR}{MONTH}-{NUMBER}',
+    'prefix_number_short_year': '{PREFIX}{NUMBER}-{YY}',
+    'number_only': '{NUMBER}',
+  };
+
+  static String preview({
+    required String prefix,
+    required int nextNumber,
+    required int padding,
+    required String format,
+    String? customFormat,
+    String? fiscalYear,
+    DateTime? date,
+  }) {
+    final pattern = format == 'custom'
+        ? ((customFormat ?? '').trim().isEmpty
+              ? '{PREFIX}{NUMBER}'
+              : customFormat!.trim())
+        : (presets[format] ?? '{PREFIX}{NUMBER}');
+    final d = date ?? DateTime.now();
+    final fy = (fiscalYear ?? d.year.toString()).trim();
+    final fyShort = fy.length >= 2 ? fy.substring(fy.length - 2) : fy;
+    final padded = nextNumber.toString().padLeft(padding.clamp(1, 10), '0');
+    return pattern
+        .replaceAll('{PREFIX}', prefix)
+        .replaceAll('{YEAR}', d.year.toString())
+        .replaceAll('{YY}', d.year.toString().substring(2))
+        .replaceAll('{MONTH}', d.month.toString().padLeft(2, '0'))
+        .replaceAll('{FY}', fy)
+        .replaceAll('{FY_YY}', fyShort)
+        .replaceAll('{NUMBER}', padded);
+  }
+
+  static bool hasFiscalYearToken(String format, String? customFormat) {
+    final pattern = format == 'custom'
+        ? (customFormat ?? '')
+        : (presets[format] ?? '');
+    return pattern.contains('{FY}') || pattern.contains('{FY_YY}');
+  }
+
+  /// Computes `YYYY-MM-DD` due/expiry date from a document date and a payment-term key.
+  static String? computeDueDateIso(
+    String? documentDateIso,
+    String? paymentTermsKey, {
+    Iterable<Map> paymentTermsOptions = const [],
+  }) {
+    if (documentDateIso == null || documentDateIso.trim().isEmpty) return null;
+    final parsed = DateTime.tryParse(documentDateIso.trim());
+    if (parsed == null) return null;
+    final key = paymentTermsKey?.trim().toLowerCase() ?? '';
+    if (key.isEmpty || key == 'custom') return null;
+
+    if (key == 'due_end_month') {
+      final end = DateTime(parsed.year, parsed.month + 1, 0);
+      return DateFormat('yyyy-MM-dd').format(end);
+    }
+    if (key == 'due_end_next_month') {
+      final end = DateTime(parsed.year, parsed.month + 2, 0);
+      return DateFormat('yyyy-MM-dd').format(end);
+    }
+
+    int? days;
+    for (final opt in paymentTermsOptions) {
+      final optKey = (opt['value'] ?? opt['key'])?.toString().toLowerCase();
+      if (optKey == key && opt['days'] != null) {
+        days = int.tryParse(opt['days'].toString());
+        break;
+      }
+    }
+    days ??= switch (key) {
+      'due_on_receipt' => 0,
+      'net_7' => 7,
+      'net_15' => 15,
+      'net_30' => 30,
+      'net_45' => 45,
+      'net_60' => 60,
+      'net_90' => 90,
+      _ => null,
+    };
+    if (days == null) return null;
+    return DateFormat('yyyy-MM-dd').format(parsed.add(Duration(days: days)));
   }
 }

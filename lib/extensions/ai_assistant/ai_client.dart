@@ -38,6 +38,9 @@ class AiExtensionException implements Exception {
   String toString() => message;
 }
 
+String aiErrorMessage(Object error) =>
+    error is AiExtensionException ? error.message : errorText(error);
+
 /// Shared runtime flag holding the last known remote kill-switch state per session.
 class AiExtensionState {
   static final AiExtensionState instance = AiExtensionState._();

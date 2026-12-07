@@ -8,8 +8,12 @@ import '../data/repository.dart';
 import 'formatters.dart';
 import 'widgets.dart';
 
-Object? optionValue(Object? item) =>
-    item is Map ? item['value'] ?? item['id'] ?? item['code'] : item;
+Object? optionValue(Object? item) {
+  if (item is! Map) return item;
+  final raw = item['value'] ?? item['id'] ?? item['code'];
+  if (raw is Map) return optionValue(raw);
+  return raw;
+}
 
 bool recordIdsEqual(Object? a, Object? b) {
   final av = optionValue(a)?.toString().trim();
@@ -48,6 +52,20 @@ String recordOptionTitle(Object? item, {String? resource}) {
   if (item is! Map) {
     final raw = display(item).trim();
     return raw;
+  }
+  if (item['id'] is Map &&
+      item['label'] == null &&
+      item['name'] == null &&
+      item['full_name'] == null) {
+    final nestedType = item['type']?.toString().toLowerCase().trim() ?? '';
+    final nestedResource =
+        resource ??
+        (nestedType.contains('contact')
+            ? 'contacts'
+            : nestedType.contains('company')
+            ? 'companies'
+            : null);
+    return recordOptionTitle(item['id'], resource: nestedResource);
   }
   final idStr = optionValue(item)?.toString().trim();
   final mod = resource?.toLowerCase().trim() ?? '';
@@ -88,6 +106,7 @@ String recordOptionTitle(Object? item, {String? resource}) {
     if (explicit != null) return explicit;
   } else {
     final explicit =
+        _nonBareText(item['localized'], idStr) ??
         _nonBareText(item['label'], idStr) ??
         _nonBareText(item['display_name'], idStr) ??
         _nonBareText(item['formatted_number'], idStr) ??

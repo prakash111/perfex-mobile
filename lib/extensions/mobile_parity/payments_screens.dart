@@ -7,6 +7,7 @@ import '../../app/theme.dart';
 import '../../core/session.dart';
 import '../../shared/app_scaffold.dart';
 import '../../shared/formatters.dart';
+import '../../shared/label_resolver.dart';
 import '../../shared/record_inputs.dart';
 import '../../shared/record_payment_sheet.dart';
 import '../../shared/surfaces.dart';
@@ -294,9 +295,7 @@ class _PaymentsListScreenState extends State<PaymentsListScreen> {
                           subtitle:
                               '${p['customer_name'] ?? 'Customer'} · ${p['payment_method'] ?? ''} · $dateText',
                           trailing: Pill(
-                            p['status_label']?.toString() ??
-                                p['status']?.toString() ??
-                                '',
+                            LabelResolver.status(p),
                             color: zoomTeal,
                           ),
                           onTap: () => _openDetail(id),
@@ -527,10 +526,7 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
                             style: Theme.of(context).textTheme.headlineSmall
                                 ?.copyWith(fontWeight: FontWeight.w800),
                           ),
-                          Pill(
-                            p['status_label']?.toString() ?? '',
-                            color: zoomTeal,
-                          ),
+                          Pill(LabelResolver.status(p), color: zoomTeal),
                         ],
                       ),
                       Text(

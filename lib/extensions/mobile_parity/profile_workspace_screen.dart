@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../app/navigation.dart';
 import '../../app/theme.dart';
@@ -37,9 +38,10 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
   Object? _emailSignature;
   Json? _profile;
   Json? _options;
+  List<Json> _settingsPages = const [];
   String _locale = 'en';
   String _timezone = 'UTC';
-  String _dateFormat = 'Y-m-d';
+  String _dateFormat = 'd MMM yyyy';
   String _timeFormat = 'H:i';
   String _startPage = 'dashboard';
   String _themeMode = 'system';
@@ -88,12 +90,16 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
       setState(() {
         _profile = user;
         _options = Map<String, dynamic>.from(res['options'] as Map);
+        _settingsPages = [
+          for (final p in (res['settings_pages'] as List? ?? const []))
+            if (p is Map) Map<String, dynamic>.from(p),
+        ];
         _nameCtrl.text = user['name']?.toString() ?? '';
         _emailCtrl.text = user['email']?.toString() ?? '';
         _emailSignature = user['email_signature'];
         _locale = user['locale']?.toString() ?? 'en';
         _timezone = user['timezone']?.toString() ?? 'UTC';
-        _dateFormat = user['date_format']?.toString() ?? 'Y-m-d';
+        _dateFormat = user['date_format']?.toString() ?? 'd MMM yyyy';
         _timeFormat = user['time_format']?.toString() ?? 'H:i';
         _startPage = user['start_page']?.toString().isNotEmpty == true
             ? user['start_page'].toString()
@@ -599,6 +605,46 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                         ],
                       ),
                       const SizedBox(height: 16),
+                      Builder(
+                        builder: (context) {
+                          final pages = _settingsPages.isNotEmpty
+                              ? _settingsPages
+                              : MobileParityState.instance.settingsPages;
+                          if (pages.isEmpty) return const SizedBox.shrink();
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 8,
+                            children: [
+                              Text(
+                                'Workspace Settings',
+                                style: theme.textTheme.titleSmall,
+                              ),
+                              for (final p in pages)
+                                Surface(
+                                  padding: EdgeInsets.zero,
+                                  child: ListTile(
+                                    leading: Icon(
+                                      p['key'] == 'billing'
+                                          ? Icons.receipt_long_outlined
+                                          : Icons.tune_outlined,
+                                    ),
+                                    title: Text(
+                                      p['title']?.toString() ?? 'Settings',
+                                    ),
+                                    subtitle: p['description'] != null
+                                        ? Text(p['description'].toString())
+                                        : null,
+                                    trailing: const Icon(Icons.chevron_right),
+                                    onTap: () => context.push(
+                                      '/ext/parity/settings/${Uri.encodeComponent(p['key'].toString())}',
+                                    ),
+                                  ),
+                                ),
+                              const SizedBox(height: 8),
+                            ],
+                          );
+                        },
+                      ),
                       Row(
                         spacing: 8,
                         children: [

@@ -182,7 +182,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         } catch (_) {}
       }
     } catch (err) {
-      if (mounted) _error = err.toString();
+      if (mounted) _error = aiErrorMessage(err);
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -209,7 +209,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         _status = await _client.fetchStatus();
       }
     } catch (err) {
-      if (mounted) setState(() => _error = err.toString());
+      if (mounted) setState(() => _error = aiErrorMessage(err));
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -355,7 +355,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
             );
             _streamBuffer = '';
           }
-          _error = err.toString();
+          _error = aiErrorMessage(err);
           _retryText = retryPrompt;
         });
         if (!completer.isCompleted) completer.complete();
@@ -538,7 +538,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         toast(context, 'Saved to ${_attachment!.label}');
       }
     } catch (err) {
-      if (mounted) toast(context, err.toString());
+      if (mounted) toast(context, aiErrorMessage(err));
     }
   }
 

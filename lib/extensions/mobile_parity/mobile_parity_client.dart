@@ -16,6 +16,8 @@ class MobileParityState extends ChangeNotifier {
   String? navError;
   bool killSwitched = false;
   final Map<String, Json> _schemaCache = {};
+  final ValueNotifier<int> billingSettingsRevision = ValueNotifier<int>(0);
+  Json? billingSettings;
   List<Json> savedWorkspaces = const [];
   String _syncedServer = '';
   int _syncedEpoch = -1;
@@ -94,6 +96,74 @@ class MobileParityState extends ChangeNotifier {
       ? Map<String, dynamic>.from(nav!['workspace'] as Map)
       : null;
 
+  List<Json> get settingsPages => [
+    for (final row in (nav?['settings_pages'] as List? ?? const []))
+      if (row is Map) Map<String, dynamic>.from(row),
+  ];
+
+  Json? settingsPageEntry(String key) {
+    for (final page in settingsPages) {
+      if (page['key']?.toString() == key) return page;
+    }
+    return null;
+  }
+
+  bool canViewSettingsPage(String key) {
+    final entry = settingsPageEntry(key);
+    if (entry != null) return entry['can_view'] == true;
+    return false;
+  }
+
+  bool canEditSettingsPage(String key) {
+    final entry = settingsPageEntry(key);
+    if (entry != null) return entry['can_edit'] == true;
+    return false;
+  }
+
+  Future<Json?> loadBillingSettings(
+    Session session, {
+    bool refresh = false,
+  }) async {
+    if (session.stage != Stage.ready) return billingSettings;
+    final diskKey = 'mobile_settings_billing';
+    if (billingSettings == null && session.cache != null) {
+      final cached = await session.cache!.read(diskKey);
+      if (cached is Map) {
+        billingSettings = Map<String, dynamic>.from(cached);
+      }
+    }
+    if (!refresh && billingSettings != null) {
+      return billingSettings;
+    }
+    try {
+      final etag = billingSettings?['version']?.toString();
+      final res = await MobileParityClient(
+        session,
+      ).fetchSettingsValues('billing', ifNoneMatch: refresh ? etag : null);
+      if (res != null) {
+        updateCachedBillingSettings(session, res);
+      }
+    } catch (_) {}
+    return billingSettings;
+  }
+
+  void updateCachedBillingSettings(Session session, Json payload) {
+    final merged = <String, dynamic>{
+      ...?billingSettings,
+      ...payload,
+      if (payload['values'] is Map)
+        'values': Map<String, dynamic>.from(payload['values'] as Map),
+    };
+    billingSettings = merged;
+    billingSettingsRevision.value++;
+    unawaited(
+      session.cache
+          ?.put('mobile_settings_billing', merged)
+          .catchError((Object _) {}),
+    );
+    notifyListeners();
+  }
+
   Future<void> sync(Session session, {bool refresh = false}) async {
     if (session.stage != Stage.ready) return;
     final serverChanged =
@@ -138,8 +208,10 @@ class MobileParityState extends ChangeNotifier {
       );
     } catch (e) {
       if (targetEpoch != session.epoch) return;
-      if (e.toString().contains('503') ||
-          e.toString().contains('extension_disabled')) {
+      final isDisabled =
+          (e is DioException && e.response?.statusCode == 503) ||
+          errorText(e).contains('extension_disabled');
+      if (isDisabled) {
         killSwitched = true;
       } else {
         navError = errorText(e);
@@ -236,6 +308,7 @@ class MobileParityState extends ChangeNotifier {
 
   void clearRuntimeCaches() {
     nav = null;
+    billingSettings = null;
     _schemaCache.clear();
     navError = null;
     notifyListeners();
@@ -416,6 +489,42 @@ class MobileParityClient {
   Future<Json> updatePassword(Json data) =>
       _post('profile/password', data: data);
   Future<Json> getWorkspace() => _get('workspace');
+
+  // Generic Settings Engine
+  Future<Json> fetchSettingsSchema(String page) =>
+      _get('settings/$page/schema');
+
+  Future<Json?> fetchSettingsValues(String page, {String? ifNoneMatch}) async {
+    final res = await session.dio.get<dynamic>(
+      '${session.server}/api/mobile/settings/$page',
+      options: Options(
+        headers: {
+          if ((ifNoneMatch ?? '').isNotEmpty) 'If-None-Match': '"$ifNoneMatch"',
+        },
+        validateStatus: (code) =>
+            code != null && (code == 304 || (code >= 200 && code < 300)),
+      ),
+    );
+    if (res.statusCode == 304) return null;
+    final data = res.data;
+    return data is Map ? Map<String, dynamic>.from(data) : <String, dynamic>{};
+  }
+
+  Future<Json> saveSettings(
+    String page, {
+    required Json values,
+    String? section,
+    String? version,
+    bool force = false,
+  }) => _patch(
+    'settings/$page',
+    data: {
+      'values': values,
+      if (section != null && section.isNotEmpty) 'section': section,
+      if (version != null && version.isNotEmpty) 'version': version,
+      if (force) 'force': true,
+    },
+  );
 
   // P2: Record Collab & Workflows
   Future<Json> listNotes(String resource, int id) =>
