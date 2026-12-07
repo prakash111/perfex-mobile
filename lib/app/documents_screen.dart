@@ -209,11 +209,13 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
 
   Future<void> _createNew() async {
     if (!_canCreate) return;
-    final chosen = await showDocumentTypePickerSheet(
-      context,
-      widget.session,
-      types: _types.isNotEmpty ? _types : null,
-    );
+    final chosen = _typeFilter != null
+        ? _typeFilter!
+        : await showDocumentTypePickerSheet(
+            context,
+            widget.session,
+            types: _types.isNotEmpty ? _types : null,
+          );
     if (chosen == null || !mounted) return;
     final saved = await openQuoteWizard(
       context,
@@ -367,8 +369,22 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       ('converted', 'Converted'),
     ];
 
+    final activeTypeInfo = _typeFilter == null
+        ? null
+        : _types.where((t) => t['key'] == _typeFilter).firstOrNull;
+    final screenTitle = _typeFilter == null
+        ? 'Documents'
+        : (activeTypeInfo?['plural_label']?.toString() ??
+              (_typeFilter == 'quote'
+                  ? 'Quotes'
+                  : '${LabelResolver.humanizeKey(_typeFilter!)}s'));
+    final singularLabel = _typeFilter == null
+        ? 'document'
+        : (activeTypeInfo?['label']?.toString().toLowerCase() ??
+              LabelResolver.humanizeKey(_typeFilter!).toLowerCase());
+
     return AppScaffold(
-      title: _typeFilter == 'quote' ? 'Quotes' : 'Documents',
+      title: screenTitle,
       parentRoute: '/more',
       hasInlineSearch: true,
       actions: [
@@ -479,14 +495,14 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                   )
                 : _rows.isEmpty
                 ? StatePanel(
-                    _typeFilter == 'quote'
-                        ? 'No quotes yet'
-                        : 'No documents yet',
+                    _typeFilter == null
+                        ? 'No documents yet'
+                        : 'No ${screenTitle.toLowerCase()} yet',
                     message: _canCreate
-                        ? 'Tap + to create your first quote.'
+                        ? 'Tap + to create your first $singularLabel.'
                         : 'Nothing matches these filters.',
                     action: _canCreate ? _createNew : null,
-                    label: 'Create quote',
+                    label: 'Create $singularLabel',
                   )
                 : RefreshIndicator(
                     onRefresh: _load,
@@ -742,7 +758,10 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         if (sent != null && mounted) {
           _mutated = true;
           setState(() => _doc = sent);
-          toast(context, 'Quote sent.');
+          final label =
+              sent['type_label']?.toString() ??
+              LabelResolver.humanizeKey(sent['type']?.toString() ?? 'document');
+          toast(context, '$label sent.');
         }
         return;
       case 'pdf':

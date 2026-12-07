@@ -28,6 +28,7 @@ IconData parityIcon(String? icon) => switch (icon) {
   'ticket' => Icons.confirmation_number_outlined,
   'check-circle' => Icons.task_alt_outlined,
   'calendar' => Icons.calendar_today_outlined,
+  'calculator' => Icons.calculate_outlined,
   'document-text' => Icons.description_outlined,
   'document-currency-dollar' => Icons.receipt_long_outlined,
   'banknotes' => Icons.payments_outlined,
@@ -370,6 +371,17 @@ class GlobalQuickCreateSheet extends StatefulWidget {
     if (chosen == null || chosen.isEmpty) return;
     final targetContext = rootNavigatorKey.currentContext ?? context;
     if (!targetContext.mounted) return;
+    if (chosen.startsWith('doc:')) {
+      final docType = chosen.substring(4).trim();
+      unawaited(
+        openQuoteWizard(
+          targetContext,
+          session,
+          initialType: docType.isEmpty ? 'quote' : docType,
+        ),
+      );
+      return;
+    }
     switch (chosen) {
       case 'quote':
         unawaited(
@@ -509,9 +521,11 @@ class _GlobalQuickCreateSheetState extends State<GlobalQuickCreateSheet> {
                   itemBuilder: (ctx, i) {
                     final item = items[i];
                     final key = item['key']?.toString() ?? '';
+                    final docType = item['doc_type']?.toString().trim() ?? '';
+                    final popValue = docType.isNotEmpty ? 'doc:$docType' : key;
                     return InkWell(
                       borderRadius: BorderRadius.circular(14),
-                      onTap: () => Navigator.of(ctx).pop(key),
+                      onTap: () => Navigator.of(ctx).pop(popValue),
                       child: Surface(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,

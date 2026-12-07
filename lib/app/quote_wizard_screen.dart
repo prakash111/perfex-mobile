@@ -225,6 +225,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
   List<Json> _saleAgents = const [];
   List<Json> _pdfTemplates = const [];
   List<Json> _customFieldDefs = const [];
+  List<Json> _availableTags = const [];
   List<Json> _savedTerms = const [];
   List<Json> _contentTemplates = const [];
   bool _dealsEnabled = false;
@@ -256,6 +257,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
   Json? _saleAgent;
   Json? _deal;
   Json? _project;
+  List<String> _tags = [];
   final Map<String, dynamic> _customFieldValues = {};
 
   // Form state — Step 3 Items
@@ -410,6 +412,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
     _saleAgents = _mapList(options['sale_agents']);
     _pdfTemplates = _mapList(options['pdf_templates']);
     _customFieldDefs = _mapList(options['custom_fields']);
+    _availableTags = _mapList(options['tags']);
     _savedTerms = _mapList(templates['saved_terms']);
     _contentTemplates = _mapList(templates['content_templates']);
     _dealsEnabled = links['deals_enabled'] == true;
@@ -538,6 +541,15 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
     }
     if (data['line_items'] is List && (data['line_items'] as List).isNotEmpty) {
       _lineItems = _normalizeLineItems(_mapList(data['line_items']));
+    }
+    if (data['tags'] is List) {
+      _tags = [
+        for (final t in data['tags'] as List)
+          if (t is Map && (t['name']?.toString().trim() ?? '').isNotEmpty)
+            t['name'].toString().trim()
+          else if (t != null && t.toString().trim().isNotEmpty)
+            t.toString().trim(),
+      ];
     }
   }
 
@@ -943,6 +955,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
       'customer_notes': _notesCtrl.text.trim(),
       'terms': _termsCtrl.text.trim(),
       if (_contentDoc is Map) 'content': _contentDoc,
+      'tags': _tags,
       if (customFields.isNotEmpty) 'custom_fields': customFields,
       'line_items': [
         for (final item in _lineItems)
@@ -1823,6 +1836,8 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
             _markDirty();
           },
         ),
+        const SizedBox(height: 8),
+        _buildTagsField(context),
         if (_customFieldDefs.isNotEmpty) ...[
           const SizedBox(height: 8),
           Text('Custom fields', style: Theme.of(context).textTheme.titleSmall),
@@ -1849,6 +1864,135 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
       ],
     );
   }
+
+  Future<void> _openTagsPicker() async {
+    final customCtrl = TextEditingController();
+    final selected = List<String>.from(_tags);
+    final saved = await showAppSheet<List<String>>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final allNames = <String>{
+            for (final t in _availableTags)
+              if ((t['name']?.toString().trim() ?? '').isNotEmpty)
+                t['name'].toString().trim(),
+            ...selected,
+          }.toList();
+          allNames.sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+
+          void addTag(String raw) {
+            final clean = raw.trim();
+            if (clean.isEmpty) return;
+            if (!selected.any((s) => s.toLowerCase() == clean.toLowerCase())) {
+              setModalState(() => selected.add(clean));
+            }
+            customCtrl.clear();
+          }
+
+          return AppSheetFrame(
+            title: 'Tags',
+            subtitle: 'Select or add tags for this $_docTypeLabel',
+            icon: Icons.label_outline,
+            footer: Row(
+              spacing: 10,
+              children: [
+                OutlinedButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  child: const Text('Cancel'),
+                ),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () => Navigator.of(ctx).pop(selected),
+                    child: const Text('Done'),
+                  ),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                Row(
+                  spacing: 8,
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: customCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Add tag',
+                          hintText: 'e.g. Priority, Q4',
+                        ),
+                        onSubmitted: addTag,
+                      ),
+                    ),
+                    FilledButton.tonal(
+                      onPressed: () => addTag(customCtrl.text),
+                      child: const Text('Add'),
+                    ),
+                  ],
+                ),
+                if (allNames.isEmpty)
+                  Text(
+                    'No existing tags yet. Add one above.',
+                    style: Theme.of(ctx).textTheme.bodySmall,
+                  )
+                else
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final name in allNames)
+                        FilterChip(
+                          label: Text(name),
+                          selected: selected.any(
+                            (s) => s.toLowerCase() == name.toLowerCase(),
+                          ),
+                          onSelected: (checked) {
+                            setModalState(() {
+                              selected.removeWhere(
+                                (s) => s.toLowerCase() == name.toLowerCase(),
+                              );
+                              if (checked) selected.add(name);
+                            });
+                          },
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+    customCtrl.dispose();
+    if (saved == null || !mounted) return;
+    setState(() => _tags = saved);
+    _markDirty();
+  }
+
+  Widget _buildTagsField(BuildContext context) => InkWell(
+    onTap: _openTagsPicker,
+    borderRadius: BorderRadius.circular(12),
+    child: InputDecorator(
+      decoration: const InputDecoration(
+        labelText: 'Tags',
+        suffixIcon: Icon(Icons.label_outline),
+      ),
+      child: _tags.isEmpty
+          ? Text(
+              'Select or add tags',
+              style: TextStyle(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            )
+          : Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [for (final tag in _tags) Pill(tag)],
+            ),
+    ),
+  );
 
   Widget _buildStep3Items(BuildContext context) {
     final totals = _totals();
@@ -2345,6 +2489,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
               'Deal: ${recordOptionTitle(_deal, resource: 'deals')}',
             if (_project != null)
               'Project: ${recordOptionTitle(_project, resource: 'projects')}',
+            if (_tags.isNotEmpty) 'Tags: ${_tags.join(', ')}',
           ],
         ),
         const SizedBox(height: 10),
