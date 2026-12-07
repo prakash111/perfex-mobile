@@ -608,24 +608,13 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 8,
             children: [
-              TextField(
+              SearchField(
+                key: const ValueKey('invoices-search'),
                 controller: _searchCtrl,
-                decoration: InputDecoration(
-                  hintText: 'Search number, customer, reference…',
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: _searchCtrl.text.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: 'Clear search',
-                          icon: const Icon(Icons.close),
-                          onPressed: () {
-                            _searchCtrl.clear();
-                            unawaited(_loadInvoices());
-                          },
-                        ),
-                ),
-                textInputAction: TextInputAction.search,
+                hintText: 'Search number, customer, reference…',
+                debounce: Duration.zero,
                 onChanged: _onSearchChanged,
+                onCleared: () => unawaited(_loadInvoices()),
                 onSubmitted: (_) => unawaited(_loadInvoices()),
               ),
               if (!_legacyMode)
@@ -1270,24 +1259,13 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 8,
             children: [
-              TextField(
+              SearchField(
+                key: const ValueKey('recurring-invoices-search'),
                 controller: _recurringSearchCtrl,
-                decoration: InputDecoration(
-                  hintText: 'Search recurring templates or customer…',
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: _recurringSearchCtrl.text.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: 'Clear search',
-                          icon: const Icon(Icons.close),
-                          onPressed: () {
-                            _recurringSearchCtrl.clear();
-                            unawaited(_loadRecurring());
-                          },
-                        ),
-                ),
-                textInputAction: TextInputAction.search,
+                hintText: 'Search recurring templates or customer…',
+                debounce: Duration.zero,
                 onChanged: _onSearchChanged,
+                onCleared: () => unawaited(_loadRecurring()),
                 onSubmitted: (_) => unawaited(_loadRecurring()),
               ),
               Row(

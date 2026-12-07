@@ -177,6 +177,9 @@ class _BillingItemsScreenState extends State<BillingItemsScreen> {
   Future<void> _openWizard(Json? existing) async {
     final saved = await Navigator.of(context, rootNavigator: true).push<bool>(
       MaterialPageRoute<bool>(
+        settings: RouteSettings(
+          name: '/wizard/billing-items/${existing == null ? 'new' : 'edit'}',
+        ),
         builder: (_) => BillingItemWizard(
           session: widget.session,
           existing: existing,
@@ -518,24 +521,12 @@ class _BillingItemsScreenState extends State<BillingItemsScreen> {
                   child: Column(
                     spacing: 8,
                     children: [
-                      TextField(
+                      SearchField(
+                        key: const ValueKey('billing-items-search'),
                         controller: _searchCtrl,
-                        textInputAction: TextInputAction.search,
-                        decoration: InputDecoration(
-                          hintText: 'Search item, SKU or description',
-                          prefixIcon: const Icon(Icons.search),
-                          suffixIcon: _searchCtrl.text.isEmpty
-                              ? null
-                              : IconButton(
-                                  tooltip: 'Clear search',
-                                  icon: const Icon(Icons.close),
-                                  onPressed: () {
-                                    _searchCtrl.clear();
-                                    unawaited(_load());
-                                  },
-                                ),
-                        ),
-                        onChanged: (_) => setState(() {}),
+                        hintText: 'Search item, SKU or description',
+                        debounce: const Duration(milliseconds: 220),
+                        onChanged: (_) => unawaited(_load()),
                         onSubmitted: (_) => unawaited(_load()),
                       ),
                       SingleChildScrollView(

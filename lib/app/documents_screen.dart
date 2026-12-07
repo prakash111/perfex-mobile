@@ -397,28 +397,20 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
             ),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: TextField(
+            child: SearchField(
+              key: const ValueKey('documents-search'),
               controller: _searchCtrl,
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search),
-                hintText: 'Search quotes, numbers, customers…',
-                isDense: true,
-                suffixIcon: _searchCtrl.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear, size: 18),
-                        onPressed: () {
-                          _searchCtrl.clear();
-                          unawaited(_load());
-                        },
-                      )
-                    : null,
-              ),
+              dense: true,
+              hintText: 'Search quotes, numbers, customers…',
+              debounce: Duration.zero,
               onChanged: (_) {
                 _debounce?.cancel();
                 _debounce = Timer(const Duration(milliseconds: 300), () {
                   if (mounted) unawaited(_load());
                 });
               },
+              onCleared: () => unawaited(_load()),
+              onSubmitted: (_) => unawaited(_load()),
             ),
           ),
           SizedBox(

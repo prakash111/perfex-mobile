@@ -14,9 +14,9 @@ String dashboardAmount(num amount, String? currency, String? locale) =>
       ).format(amount);
 
 String heroPaidLabel(String period) => switch (period) {
-  'quarter' => 'Paid this quarter',
-  'year' => 'Paid this year',
-  _ => 'Paid this month',
+  'quarter' => 'Collected this quarter',
+  'year' => 'Collected this year',
+  _ => 'Collected this month',
 };
 
 class DashboardHero extends StatelessWidget {

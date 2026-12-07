@@ -28,6 +28,24 @@ final _unsafePath = RegExp(r'^/(?:/|%2f)|\\|%5c', caseSensitive: false);
 bool isWizardLocationPath(String path) =>
     path == '/wizard' || path.startsWith('/wizard/');
 
+String startPageRoute(String? startPageId) {
+  final id = (startPageId ?? '').trim().toLowerCase();
+  if (id.isEmpty || id == 'dashboard' || id == 'home') return '/';
+  if (id == 'leads' || id.startsWith('leads-')) return '/leads';
+  if (id == 'tasks' || id.startsWith('tasks-')) return '/tasks';
+  if (id == 'invoices' || id.startsWith('invoices-')) return '/invoices';
+  if (id == 'deals' || id.startsWith('deals-')) return '/more/deals';
+  if (id == 'contacts' || id.startsWith('contacts-')) return '/more/contacts';
+  if (id == 'companies' || id.startsWith('companies-')) {
+    return '/more/companies';
+  }
+  if (id == 'expenses' || id.startsWith('expenses-')) return '/more/expenses';
+  if (id == 'tickets' || id.startsWith('tickets-')) return '/more/tickets';
+  if (id == 'projects' || id.startsWith('projects-')) return '/more/projects';
+  if (id == 'calendar') return '/more/calendar';
+  return '/';
+}
+
 Uri? _destination(Uri location) {
   final next = _entryPaths.contains(location.path)
       ? location.queryParameters['next']
@@ -57,6 +75,7 @@ String? bootstrapRedirect(
   Uri location,
   AppBootstrapState state, {
   bool wizardActive = false,
+  String? startPage,
 }) {
   final path = location.path;
   final destination = _destination(location);
@@ -78,6 +97,9 @@ String? bootstrapRedirect(
     case BootstrapPhase.authenticated:
       if (state.pushPrompt && !wizardActive && !isWizardLocationPath(path)) {
         return path == '/push' ? null : _entry('/push', destination);
+      }
+      if (_entryPaths.contains(path) && destination == null) {
+        return startPageRoute(startPage);
       }
       final target = _entryPaths.contains(path) ? destination : location;
       final targetPath = target?.path;

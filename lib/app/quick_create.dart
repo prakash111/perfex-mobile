@@ -113,15 +113,26 @@ class _QuickCreateContainer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final maxHeight = MediaQuery.sizeOf(context).height * 0.9;
+    final keyboardBottom = MediaQuery.viewInsetsOf(context).bottom;
+    final reduced = MediaQuery.disableAnimationsOf(context);
     return SafeArea(
       top: false,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maxHeight),
         child: Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.viewInsetsOf(context).bottom,
+          padding: EdgeInsets.only(bottom: keyboardBottom),
+          child: MediaQuery.removeViewInsets(
+            context: context,
+            removeBottom: true,
+            child: AnimatedSize(
+              duration: reduced
+                  ? Duration.zero
+                  : const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: child,
+            ),
           ),
-          child: child,
         ),
       ),
     );

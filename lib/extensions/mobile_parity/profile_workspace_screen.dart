@@ -2,13 +2,24 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../../app/navigation.dart';
 import '../../app/theme.dart';
 import '../../core/session.dart';
 import '../../shared/app_scaffold.dart';
+import '../../shared/formatters.dart';
+import '../../shared/rich_text_field.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'mobile_parity_client.dart';
 import 'more_and_search_screens.dart';
+
+const _accentOptions = [
+  ('', 'Workspace default', zoomViolet),
+  ('#8C7BFF', 'Zoom Violet', Color(0xff8C7BFF)),
+  ('#22C3D6', 'Ocean Teal', Color(0xff22C3D6)),
+  ('#4F46E5', 'Royal Indigo', Color(0xff4F46E5)),
+  ('#E5484D', 'Coral Red', Color(0xffE5484D)),
+];
 
 class ProfilePreferencesScreen extends StatefulWidget {
   const ProfilePreferencesScreen({required this.session, super.key});
@@ -23,23 +34,26 @@ class ProfilePreferencesScreen extends StatefulWidget {
 class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
   final _nameCtrl = TextEditingController();
   final _emailCtrl = TextEditingController();
-  final _sigCtrl = TextEditingController();
+  Object? _emailSignature;
   Json? _profile;
   Json? _options;
   String _locale = 'en';
   String _timezone = 'UTC';
   String _dateFormat = 'Y-m-d';
   String _timeFormat = 'H:i';
-  String? _startPage;
+  String _startPage = 'dashboard';
   String _themeMode = 'system';
   String _accentHex = '';
   bool _loading = true;
   bool _saving = false;
+  bool _dirty = false;
   String? _error;
+  VoidCallback? _releaseBottomNav;
 
   @override
   void initState() {
     super.initState();
+    _releaseBottomNav = bottomNavVisibility.acquire();
     _themeMode = switch (widget.session.brightness) {
       Brightness.dark => 'dark',
       Brightness.light => 'light',
@@ -51,10 +65,14 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
 
   @override
   void dispose() {
+    _releaseBottomNav?.call();
     _nameCtrl.dispose();
     _emailCtrl.dispose();
-    _sigCtrl.dispose();
     super.dispose();
+  }
+
+  void _markDirty() {
+    if (!_dirty) setState(() => _dirty = true);
   }
 
   Future<void> _load() async {
@@ -66,17 +84,29 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
       final res = await MobileParityClient(widget.session).getProfile();
       if (!mounted) return;
       final user = Map<String, dynamic>.from(res['user'] as Map);
+      final appearance = user['appearance'];
       setState(() {
         _profile = user;
         _options = Map<String, dynamic>.from(res['options'] as Map);
         _nameCtrl.text = user['name']?.toString() ?? '';
         _emailCtrl.text = user['email']?.toString() ?? '';
-        _sigCtrl.text = user['email_signature']?.toString() ?? '';
+        _emailSignature = user['email_signature'];
         _locale = user['locale']?.toString() ?? 'en';
         _timezone = user['timezone']?.toString() ?? 'UTC';
         _dateFormat = user['date_format']?.toString() ?? 'Y-m-d';
         _timeFormat = user['time_format']?.toString() ?? 'H:i';
-        _startPage = user['start_page']?.toString();
+        _startPage = user['start_page']?.toString().isNotEmpty == true
+            ? user['start_page'].toString()
+            : 'dashboard';
+        if (appearance is Map) {
+          if (appearance['theme_mode'] != null) {
+            _themeMode = appearance['theme_mode'].toString();
+          }
+          if (appearance['accent'] != null) {
+            _accentHex = appearance['accent'].toString();
+          }
+        }
+        _dirty = false;
         _loading = false;
       });
     } catch (e) {
@@ -87,6 +117,12 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
         });
       }
     }
+  }
+
+  String _signaturePayload() {
+    if (_emailSignature == null) return '';
+    if (_emailSignature is String) return (_emailSignature as String).trim();
+    return RichTextDocument.toEditableText(_emailSignature).trim();
   }
 
   Future<void> _saveProfile() async {
@@ -101,6 +137,11 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
         clearMode: _themeMode == 'system',
         accent: _accentHex,
       );
+      widget.session.updateLocaleFormats(
+        nextDateFormat: _dateFormat,
+        nextTimeFormat: _timeFormat,
+        nextStartPage: _startPage,
+      );
       await MobileParityClient(widget.session).updateProfile({
         'name': _nameCtrl.text.trim(),
         'email': _emailCtrl.text.trim(),
@@ -108,11 +149,12 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
         'timezone': _timezone,
         'date_format': _dateFormat,
         'time_format': _timeFormat,
-        'start_page': _startPage ?? 'dashboard',
-        'email_signature': _sigCtrl.text.trim(),
+        'start_page': _startPage,
+        'email_signature': _signaturePayload(),
         'appearance': {'theme_mode': _themeMode, 'accent': _accentHex},
       });
       if (mounted) {
+        setState(() => _dirty = false);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Profile & preferences saved.')),
         );
@@ -133,10 +175,8 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
       for (final tz in (_options?['timezones'] as List? ?? const []))
         tz.toString(),
     ];
-    final selected = await showModalBottomSheet<String>(
+    final selected = await showAppSheet<String>(
       context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
       builder: (ctx) {
         var q = '';
         return StatefulBuilder(
@@ -144,39 +184,51 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
             final filtered = zones
                 .where((z) => z.toLowerCase().contains(q.toLowerCase()))
                 .toList();
-            return Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: TextField(
+            return AppSheetFrame(
+              title: 'Select Timezone',
+              icon: Icons.public_outlined,
+              footer: OutlinedButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Cancel'),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 10,
+                children: [
+                  SearchField(
                     autofocus: true,
-                    decoration: const InputDecoration(
-                      prefixIcon: Icon(Icons.search),
-                      hintText: 'Search timezone...',
-                    ),
+                    hintText: 'Search timezone...',
+                    debounce: Duration.zero,
                     onChanged: (v) => setSheetState(() => q = v),
                   ),
-                ),
-                Expanded(
-                  child: ListView.builder(
-                    itemCount: filtered.length,
-                    itemBuilder: (_, i) => ListTile(
-                      title: Text(filtered[i]),
-                      trailing: filtered[i] == _timezone
-                          ? const Icon(Icons.check)
-                          : null,
-                      onTap: () => Navigator.of(ctx).pop(filtered[i]),
+                  SizedBox(
+                    height: 320,
+                    child: ListView.builder(
+                      itemCount: filtered.length,
+                      itemBuilder: (_, i) => ListTile(
+                        title: Text(filtered[i]),
+                        trailing: filtered[i] == _timezone
+                            ? Icon(
+                                Icons.check_rounded,
+                                color: Theme.of(ctx).colorScheme.primary,
+                              )
+                            : null,
+                        onTap: () => Navigator.of(ctx).pop(filtered[i]),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             );
           },
         );
       },
     );
-    if (selected != null && mounted) {
-      setState(() => _timezone = selected);
+    if (selected != null && selected != _timezone && mounted) {
+      setState(() {
+        _timezone = selected;
+        _dirty = true;
+      });
     }
   }
 
@@ -265,9 +317,13 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
         if (s is Map) Map<String, dynamic>.from(s),
     ];
 
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
     return AppScaffold(
       title: 'Profile & Preferences',
       parentRoute: '/more',
+      dirty: _dirty,
       actions: [
         IconButton(
           tooltip: 'Switch Workspace / Server',
@@ -279,227 +335,323 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
           ? const SkeletonList()
           : _error != null
           ? StatePanel('Unable to load profile', message: _error, action: _load)
-          : ListView(
-              padding: const EdgeInsets.all(16),
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Surface(
-                  child: Row(
-                    spacing: 12,
+                Expanded(
+                  child: ListView(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: const EdgeInsets.all(16),
                     children: [
-                      CircleAvatar(
-                        radius: 28,
-                        foregroundImage: _profile?['avatar_url'] != null
-                            ? NetworkImage(_profile!['avatar_url'].toString())
-                            : null,
-                        child: Text(
-                          (_nameCtrl.text.isEmpty ? 'U' : _nameCtrl.text[0])
-                              .toUpperCase(),
-                          style: const TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                      ),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                      Surface(
+                        child: Row(
+                          spacing: 12,
                           children: [
-                            Text(
-                              _nameCtrl.text,
-                              style: Theme.of(context).textTheme.titleMedium,
+                            CircleAvatar(
+                              radius: 28,
+                              foregroundImage: _profile?['avatar_url'] != null
+                                  ? NetworkImage(
+                                      _profile!['avatar_url'].toString(),
+                                    )
+                                  : null,
+                              child: Text(
+                                (_nameCtrl.text.isEmpty
+                                        ? 'U'
+                                        : _nameCtrl.text[0])
+                                    .toUpperCase(),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
                             ),
-                            Text(
-                              _emailCtrl.text,
-                              style: Theme.of(context).textTheme.bodySmall,
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _nameCtrl.text,
+                                    style: theme.textTheme.titleMedium,
+                                  ),
+                                  Text(
+                                    _emailCtrl.text,
+                                    style: theme.textTheme.bodySmall,
+                                  ),
+                                ],
+                              ),
                             ),
+                            if (_profile?['avatar_url'] != null)
+                              TextButton(
+                                onPressed: () async {
+                                  await MobileParityClient(
+                                    widget.session,
+                                  ).deleteProfilePhoto();
+                                  unawaited(_load());
+                                },
+                                child: const Text('Remove Photo'),
+                              ),
                           ],
                         ),
                       ),
-                      if (_profile?['avatar_url'] != null)
-                        TextButton(
-                          onPressed: () async {
-                            await MobileParityClient(
-                              widget.session,
-                            ).deleteProfilePhoto();
-                            unawaited(_load());
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: _nameCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Full Name',
+                        ),
+                        onChanged: (_) => _markDirty(),
+                      ),
+                      const SizedBox(height: 10),
+                      TextField(
+                        controller: _emailCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Email Address',
+                        ),
+                        onChanged: (_) => _markDirty(),
+                      ),
+                      const SizedBox(height: 10),
+                      RichTextField(
+                        value: _emailSignature,
+                        decoration: const InputDecoration(
+                          labelText: 'Email Signature',
+                        ),
+                        onChanged: (doc) {
+                          _emailSignature = doc;
+                          _markDirty();
+                        },
+                      ),
+                      const SizedBox(height: 12),
+                      if (locales.isNotEmpty)
+                        DropdownButtonFormField<String>(
+                          initialValue:
+                              locales.any(
+                                (l) =>
+                                    (l['value'] ?? l['id'])?.toString() ==
+                                    _locale,
+                              )
+                              ? _locale
+                              : (locales.first['value'] ?? locales.first['id'])
+                                    ?.toString(),
+                          decoration: const InputDecoration(
+                            labelText: 'Language',
+                          ),
+                          items: [
+                            for (final l in locales)
+                              DropdownMenuItem(
+                                value: (l['value'] ?? l['id']).toString(),
+                                child: Text(
+                                  (l['label'] ??
+                                          l['name'] ??
+                                          l['value'] ??
+                                          l['id'])
+                                      .toString(),
+                                ),
+                              ),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) {
+                              setState(() {
+                                _locale = v;
+                                _dirty = true;
+                              });
+                            }
                           },
-                          child: const Text('Remove Photo'),
                         ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: _nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Full Name'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _emailCtrl,
-                  decoration: const InputDecoration(labelText: 'Email Address'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: _sigCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Email Signature',
-                  ),
-                ),
-                const SizedBox(height: 12),
-                if (locales.isNotEmpty)
-                  DropdownButtonFormField<String>(
-                    initialValue: locales.any((l) => l['value'] == _locale)
-                        ? _locale
-                        : locales.first['value'].toString(),
-                    decoration: const InputDecoration(labelText: 'Language'),
-                    items: [
-                      for (final l in locales)
-                        DropdownMenuItem(
-                          value: l['value'].toString(),
-                          child: Text(l['label'].toString()),
+                      const SizedBox(height: 10),
+                      ListTile(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
                         ),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) setState(() => _locale = v);
-                    },
-                  ),
-                const SizedBox(height: 10),
-                ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    side: BorderSide(
-                      color: Theme.of(context).colorScheme.outlineVariant,
-                    ),
-                  ),
-                  title: const Text('Timezone'),
-                  subtitle: Text(_timezone),
-                  trailing: const Icon(Icons.search),
-                  onTap: _pickTimezone,
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  spacing: 10,
-                  children: [
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        initialValue: dateFormats.contains(_dateFormat)
-                            ? _dateFormat
-                            : dateFormats.firstOrNull,
-                        decoration: const InputDecoration(
-                          labelText: 'Date Format',
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: BorderSide(color: colors.outlineVariant),
                         ),
-                        items: [
-                          for (final d in dateFormats)
-                            DropdownMenuItem(value: d, child: Text(d)),
+                        title: const Text('Timezone'),
+                        subtitle: Text(_timezone),
+                        trailing: const Icon(Icons.search),
+                        onTap: _pickTimezone,
+                      ),
+                      const SizedBox(height: 10),
+                      if (dateFormats.isNotEmpty)
+                        DropdownButtonFormField<String>(
+                          isExpanded: true,
+                          initialValue: dateFormats.contains(_dateFormat)
+                              ? _dateFormat
+                              : dateFormats.first,
+                          decoration: const InputDecoration(
+                            labelText: 'Date Format',
+                          ),
+                          items: [
+                            for (final d in dateFormats)
+                              DropdownMenuItem(
+                                value: d,
+                                child: Text(
+                                  AppDateTimeFormatter.dateOptionLabel(d),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) {
+                              setState(() {
+                                _dateFormat = v;
+                                _dirty = true;
+                              });
+                            }
+                          },
+                        ),
+                      const SizedBox(height: 10),
+                      if (timeFormats.isNotEmpty)
+                        DropdownButtonFormField<String>(
+                          isExpanded: true,
+                          initialValue: timeFormats.contains(_timeFormat)
+                              ? _timeFormat
+                              : timeFormats.first,
+                          decoration: const InputDecoration(
+                            labelText: 'Time Format',
+                          ),
+                          items: [
+                            for (final t in timeFormats)
+                              DropdownMenuItem(
+                                value: t,
+                                child: Text(
+                                  AppDateTimeFormatter.timeOptionLabel(t),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) {
+                              setState(() {
+                                _timeFormat = v;
+                                _dirty = true;
+                              });
+                            }
+                          },
+                        ),
+                      const SizedBox(height: 10),
+                      if (startPages.isNotEmpty)
+                        DropdownButtonFormField<String>(
+                          isExpanded: true,
+                          initialValue:
+                              startPages.any((s) => s['id'] == _startPage)
+                              ? _startPage
+                              : startPages.first['id'].toString(),
+                          decoration: const InputDecoration(
+                            labelText: 'Start Page',
+                          ),
+                          items: [
+                            for (final s in startPages)
+                              DropdownMenuItem(
+                                value: s['id'].toString(),
+                                child: Text(s['label'].toString()),
+                              ),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) {
+                              setState(() {
+                                _startPage = v;
+                                _dirty = true;
+                              });
+                            }
+                          },
+                        ),
+                      const SizedBox(height: 16),
+                      Text('Appearance', style: theme.textTheme.titleSmall),
+                      const SizedBox(height: 6),
+                      SegmentedButton<String>(
+                        segments: const [
+                          ButtonSegment(value: 'system', label: Text('System')),
+                          ButtonSegment(value: 'light', label: Text('Light')),
+                          ButtonSegment(value: 'dark', label: Text('Dark')),
                         ],
-                        onChanged: (v) {
-                          if (v != null) setState(() => _dateFormat = v);
-                        },
+                        selected: {_themeMode},
+                        onSelectionChanged: (v) => setState(() {
+                          _themeMode = v.first;
+                          _dirty = true;
+                        }),
                       ),
-                    ),
-                    Expanded(
-                      child: DropdownButtonFormField<String>(
-                        initialValue: timeFormats.contains(_timeFormat)
-                            ? _timeFormat
-                            : timeFormats.firstOrNull,
-                        decoration: const InputDecoration(
-                          labelText: 'Time Format',
-                        ),
-                        items: [
-                          for (final t in timeFormats)
-                            DropdownMenuItem(value: t, child: Text(t)),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final (hex, name, swatch) in _accentOptions)
+                            ChoiceChip(
+                              avatar: CircleAvatar(
+                                radius: 9,
+                                backgroundColor: swatch,
+                                child: _accentHex == hex
+                                    ? const Icon(
+                                        Icons.check,
+                                        size: 12,
+                                        color: Colors.white,
+                                      )
+                                    : null,
+                              ),
+                              label: Text(name),
+                              selected: _accentHex == hex,
+                              onSelected: (_) => setState(() {
+                                _accentHex = hex;
+                                _dirty = true;
+                              }),
+                            ),
                         ],
-                        onChanged: (v) {
-                          if (v != null) setState(() => _timeFormat = v);
-                        },
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                if (startPages.isNotEmpty)
-                  DropdownButtonFormField<String>(
-                    initialValue: startPages.any((s) => s['id'] == _startPage)
-                        ? _startPage
-                        : null,
-                    decoration: const InputDecoration(labelText: 'Start Page'),
-                    items: [
-                      for (final s in startPages)
-                        DropdownMenuItem(
-                          value: s['id'].toString(),
-                          child: Text(s['label'].toString()),
+                      const SizedBox(height: 16),
+                      Row(
+                        spacing: 8,
+                        children: [
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: _changePassword,
+                              icon: const Icon(Icons.password_outlined),
+                              label: const Text('Change Password'),
+                            ),
+                          ),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              onPressed: () => WorkspaceSwitcherSheet.show(
+                                context,
+                                widget.session,
+                              ),
+                              icon: const Icon(Icons.swap_horiz),
+                              label: const Text('Switch Server'),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: zoomCoral,
                         ),
+                        onPressed: () => widget.session.logout(),
+                        icon: const Icon(Icons.logout_rounded),
+                        label: const Text('Sign Out'),
+                      ),
+                      const SizedBox(height: 16),
                     ],
-                    onChanged: (v) => setState(() => _startPage = v),
                   ),
-                const SizedBox(height: 16),
-                Text(
-                  'Appearance',
-                  style: Theme.of(context).textTheme.titleSmall,
                 ),
-                const SizedBox(height: 6),
-                SegmentedButton<String>(
-                  segments: const [
-                    ButtonSegment(value: 'system', label: Text('System')),
-                    ButtonSegment(value: 'light', label: Text('Light')),
-                    ButtonSegment(value: 'dark', label: Text('Dark')),
-                  ],
-                  selected: {_themeMode},
-                  onSelectionChanged: (v) =>
-                      setState(() => _themeMode = v.first),
-                ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final hex in const [
-                      '',
-                      '#8C7BFF',
-                      '#22C3D6',
-                      '#4F46E5',
-                      '#E5484D',
-                    ])
-                      ChoiceChip(
-                        label: Text(hex.isEmpty ? 'Workspace Default' : hex),
-                        selected: _accentHex == hex,
-                        onSelected: (_) => setState(() => _accentHex = hex),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                GradientButton(
-                  'Save Preferences',
-                  _saving ? null : _saveProfile,
-                  busy: _saving,
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  spacing: 8,
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _changePassword,
-                        icon: const Icon(Icons.password_outlined),
-                        label: const Text('Change Password'),
-                      ),
-                    ),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => WorkspaceSwitcherSheet.show(
-                          context,
-                          widget.session,
+                SafeArea(
+                  top: false,
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                    decoration: BoxDecoration(
+                      color: colors.surface,
+                      border: Border(
+                        top: BorderSide(
+                          color: colors.outline.withValues(alpha: .45),
                         ),
-                        icon: const Icon(Icons.swap_horiz),
-                        label: const Text('Switch Server'),
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(foregroundColor: zoomCoral),
-                  onPressed: () => widget.session.logout(),
-                  icon: const Icon(Icons.logout),
-                  label: const Text('Sign Out'),
+                    child: GradientButton(
+                      'Save Preferences',
+                      _saving ? null : _saveProfile,
+                      busy: _saving,
+                    ),
+                  ),
                 ),
               ],
             ),

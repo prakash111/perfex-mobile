@@ -17,6 +17,9 @@ class MobileParityState extends ChangeNotifier {
   bool killSwitched = false;
   final Map<String, Json> _schemaCache = {};
   List<Json> savedWorkspaces = const [];
+  String _syncedServer = '';
+  int _syncedEpoch = -1;
+  Future<void>? _inFlightSync;
 
   bool isExtensionEnabled(Session session) =>
       session.stage == Stage.ready && !killSwitched;
@@ -25,10 +28,53 @@ class MobileParityState extends ChangeNotifier {
     for (final item in (nav?['pins'] as List? ?? const [])) item.toString(),
   ];
 
+  List<String> get userRoles {
+    final user = nav?['user'];
+    if (user is Map && user['roles'] is List) {
+      return [
+        for (final r in user['roles'] as List)
+          if (r != null && r.toString().trim().isNotEmpty) r.toString().trim(),
+      ];
+    }
+    return const [];
+  }
+
   List<Json> get quickCreateItems => [
     for (final item in (nav?['quick_create'] as List? ?? const []))
       if (item is Map) Map<String, dynamic>.from(item),
   ];
+
+  /// Single unified quick-create resolver shared by Dashboard Quick Actions
+  /// and the Global Quick Create (`⚡`) menu.
+  List<Json> resolvedQuickCreateItems(Session session) {
+    final fromNav = quickCreateItems;
+    if (fromNav.isNotEmpty || nav != null) return fromNav;
+    final perms = session.bootstrap['permissions'];
+    if (perms is! Map) return const [];
+    const fallbackDefs = [
+      ('leads', 'New Lead', 'funnel'),
+      ('deals', 'New Deal', 'briefcase'),
+      ('contacts', 'New Contact', 'user'),
+      ('companies', 'New Company', 'building-office'),
+      ('projects', 'New Project', 'folder'),
+      ('tasks', 'New Task', 'check-circle'),
+      ('tickets', 'New Ticket', 'ticket'),
+      ('documents', 'New Quote', 'document-text'),
+      ('invoices', 'New Invoice', 'document-currency-dollar'),
+      ('expenses', 'New Expense', 'receipt-percent'),
+      ('credit_notes', 'New Credit Note', 'document-minus'),
+    ];
+    return [
+      for (final (key, label, icon) in fallbackDefs)
+        if (perms[key] is Map && perms[key]['create'] == true)
+          <String, dynamic>{
+            'key': key == 'documents' ? 'quote' : key,
+            if (key == 'documents') 'doc_type': 'quote',
+            'label': label,
+            'icon': icon,
+          },
+    ];
+  }
 
   List<Json> get documentTypesFromNav {
     for (final item in (nav?['items'] as List? ?? const [])) {
@@ -50,6 +96,23 @@ class MobileParityState extends ChangeNotifier {
 
   Future<void> sync(Session session, {bool refresh = false}) async {
     if (session.stage != Stage.ready) return;
+    final serverChanged =
+        _syncedServer != session.server || _syncedEpoch != session.epoch;
+    if (serverChanged) {
+      _syncedServer = session.server;
+      _syncedEpoch = session.epoch;
+      nav = null;
+      navError = null;
+      killSwitched = false;
+      _schemaCache.clear();
+      _inFlightSync = null;
+    }
+    if (_inFlightSync != null && !refresh) {
+      return _inFlightSync!;
+    }
+    final targetEpoch = session.epoch;
+    final completer = Completer<void>();
+    _inFlightSync = completer.future;
     loadingNav = true;
     navError = null;
     notifyListeners();
@@ -59,11 +122,13 @@ class MobileParityState extends ChangeNotifier {
       final cached = session.cache == null
           ? null
           : await session.cache!.read('mobile_parity_nav');
+      if (targetEpoch != session.epoch) return;
       if (cached is Map && nav == null && !refresh) {
         nav = Map<String, dynamic>.from(cached);
         notifyListeners();
       }
       final fresh = await MobileParityClient(session).fetchNav();
+      if (targetEpoch != session.epoch) return;
       nav = fresh;
       killSwitched = false;
       unawaited(
@@ -72,6 +137,7 @@ class MobileParityState extends ChangeNotifier {
             .catchError((Object _) {}),
       );
     } catch (e) {
+      if (targetEpoch != session.epoch) return;
       if (e.toString().contains('503') ||
           e.toString().contains('extension_disabled')) {
         killSwitched = true;
@@ -79,8 +145,14 @@ class MobileParityState extends ChangeNotifier {
         navError = errorText(e);
       }
     } finally {
-      loadingNav = false;
-      notifyListeners();
+      if (targetEpoch == session.epoch) {
+        loadingNav = false;
+        notifyListeners();
+      }
+      if (identical(_inFlightSync, completer.future)) {
+        _inFlightSync = null;
+      }
+      if (!completer.isCompleted) completer.complete();
     }
   }
 
@@ -388,8 +460,9 @@ class MobileParityClient {
   Future<Json> dealPipelines() => _get('deals/pipelines');
   Future<Json> dealAction(int id, String action, {Json? data}) =>
       _post('deals/$id/actions/$action', data: data);
-  Future<Json> taskAction(int id, String action) =>
-      _post('tasks/$id/actions/$action');
+  Future<Json> taskStatuses() => _get('tasks/statuses');
+  Future<Json> taskAction(int id, String action, {Json? data}) =>
+      _post('tasks/$id/actions/$action', data: data);
   Future<Json> projectPhases(int id) => _get('projects/$id/phases');
   Future<Json> ticketThread(int id) => _get('tickets/$id/thread');
   Future<Json> ticketAction(int id, String action, {Json? data}) =>

@@ -403,12 +403,11 @@ class _SearchRecordState extends State<SearchRecordSheet> {
               color:
                   Theme.of(context).bottomSheetTheme.modalBackgroundColor ??
                   Theme.of(context).colorScheme.surfaceContainerLow,
-              child: TextField(
+              child: SearchField(
+                labelText: 'Search',
+                hintText: 'Search…',
+                debounce: Duration.zero,
                 onChanged: changeQuery,
-                decoration: const InputDecoration(
-                  labelText: 'Search',
-                  prefixIcon: Icon(Icons.search),
-                ),
               ),
             ),
           ),
@@ -526,27 +525,39 @@ class _PickerSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final reduced = MediaQuery.disableAnimationsOf(context);
     return Padding(
       padding: EdgeInsets.only(bottom: keyboard),
-      child: SafeArea(
-        top: false,
-        minimum: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-        child: LayoutBuilder(
-          builder: (context, constraints) => ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight:
-                  limitHeight && keyboard == 0 && constraints.maxHeight >= 560
-                  ? constraints.maxHeight * .72
-                  : constraints.maxHeight,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Flexible(child: body),
-                const SizedBox(height: 8),
-                footer,
-              ],
+      child: MediaQuery.removeViewInsets(
+        context: context,
+        removeBottom: true,
+        child: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: LayoutBuilder(
+            builder: (context, constraints) => ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight:
+                    limitHeight && keyboard == 0 && constraints.maxHeight >= 560
+                    ? constraints.maxHeight * .78
+                    : constraints.maxHeight,
+              ),
+              child: AnimatedSize(
+                duration: reduced
+                    ? Duration.zero
+                    : const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Flexible(child: body),
+                    const SizedBox(height: 8),
+                    footer,
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -676,9 +687,9 @@ tz.Location _location(String? name) {
 String formatRecordDate(String value, bool withTime, String? zone) {
   final parsed = DateTime.tryParse(value);
   if (parsed == null) return value;
-  if (!withTime) return DateFormat('d MMM yyyy').format(parsed);
+  if (!withTime) return AppDateTimeFormatter.formatDate(parsed);
   final local = tz.TZDateTime.from(parsed, _location(zone));
-  return DateFormat('d MMM yyyy HH:mm').format(local);
+  return AppDateTimeFormatter.formatDateTime(local);
 }
 
 String datePayload(DateTime day, TimeOfDay? time, String? zone) {

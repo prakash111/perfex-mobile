@@ -93,15 +93,63 @@ class GenericResourceRepository {
   );
   Stream<dynamic> detail(String id) =>
       api.watch('$path/${Uri.encodeComponent(id)}');
-  Future<List<Json>> fields(bool edit) async =>
-      (await api
-                  .watch(
-                    '$path/fields',
-                    query: {'view': edit ? 'update' : 'create'},
-                  )
-                  .last
-              as List)
-          .cast<Json>();
+  Future<List<Json>> fields(bool edit, {bool refresh = false}) async {
+    final view = edit ? 'update' : 'create';
+    final query = {'view': view};
+    final cache = api.session.cache;
+    final address = api.key('$path/fields', query);
+    if (!refresh && cache != null) {
+      final cached = await cache.read(address);
+      if (cached is List) {
+        unawaited(
+          api
+              .watch(
+                '$path/fields',
+                query: query,
+                refresh: true,
+                background: true,
+              )
+              .drain<void>()
+              .catchError((Object _) {}),
+        );
+        return cached.whereType<Map>().map(Json.from).toList();
+      }
+    }
+    final fresh = await api.watch('$path/fields', query: query).last;
+    return (fresh as List).whereType<Map>().map(Json.from).toList();
+  }
+
+  static Future<void> prefetchCreateSchemas(
+    CrmRepository api,
+    Iterable<String> resources,
+  ) async {
+    final session = api.session;
+    if (session.isDisposed ||
+        session.cache == null ||
+        session.stage != Stage.ready ||
+        session.offline) {
+      return;
+    }
+    final epoch = session.epoch;
+    await Future.wait([
+      for (final res in resources)
+        Future<void>(() async {
+          if (session.epoch != epoch) return;
+          final repo = GenericResourceRepository(api, res);
+          final addr = api.key('${repo.path}/fields', const {'view': 'create'});
+          final existing = await session.cache?.read(addr);
+          if (existing is List && existing.isNotEmpty) return;
+          await api
+              .watch(
+                '${repo.path}/fields',
+                query: const {'view': 'create'},
+                background: true,
+              )
+              .drain<void>();
+        }).catchError((Object _) {}),
+    ]);
+  }
+
   Future<String?> save(Json data, {String? id, bool force = false}) {
     final s = api.session, cache = s.cache, epoch = s.epoch;
     return serialized(s, () async {
@@ -111,6 +159,7 @@ class GenericResourceRepository {
         if (const {'invoices', 'deals', 'tasks'}.contains(name)) {
           s.invalidateReports();
         }
+        s.invalidateResources(name);
         return created is Map ? created['id']?.toString() : null;
       }
       final target = '$path/${Uri.encodeComponent(id)}';
@@ -119,6 +168,7 @@ class GenericResourceRepository {
         if (const {'invoices', 'deals', 'tasks'}.contains(name)) {
           s.invalidateReports();
         }
+        s.invalidateResources(name);
         return id;
       }
       final jobs = List<Json>.from(
@@ -131,6 +181,7 @@ class GenericResourceRepository {
           if (const {'invoices', 'deals', 'tasks'}.contains(name)) {
             s.invalidateReports();
           }
+          s.invalidateResources(name);
           return id;
         } on DioException catch (e) {
           if (!isOffline(e)) rethrow;

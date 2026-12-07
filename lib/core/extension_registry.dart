@@ -249,7 +249,14 @@ class AppExtensionRegistry extends ChangeNotifier {
     Future<void> Function() loader, {
     Session? session,
   }) async {
-    if (!enabled || _loadedLoaders.contains(key)) return;
+    if (!enabled) return;
+    if (_loadedLoaders.contains(key)) {
+      if (session != null) {
+        await sync(session);
+        notifyListeners();
+      }
+      return;
+    }
     _loadedLoaders.add(key);
     try {
       await loader();

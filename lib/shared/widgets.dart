@@ -1,13 +1,14 @@
 import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../core/session.dart';
 import 'formatters.dart';
 import 'motion.dart';
 import 'orbit.dart';
 import 'rich_text_field.dart';
 import 'surfaces.dart';
+
+export 'search_field.dart';
 
 class StatePanel extends StatelessWidget {
   const StatePanel(
@@ -282,7 +283,11 @@ String display(dynamic v) {
   if (v is List) return v.map(display).join(', ');
   if (v is String && _isoDisplayDate.hasMatch(v)) {
     final date = DateTime.tryParse(v);
-    if (date != null) return DateFormat('d MMM yyyy').format(date);
+    if (date != null) {
+      return v.contains('T') || v.contains(' ')
+          ? AppDateTimeFormatter.formatDateTime(date.toLocal())
+          : AppDateTimeFormatter.formatDate(date);
+    }
   }
   return v.toString();
 }

@@ -903,34 +903,21 @@ class _InventoryViewState extends State<InventoryView> {
                 spacing: 8,
                 children: [
                   Expanded(
-                    child: TextField(
+                    child: SearchField(
+                      key: const ValueKey('inventory-search'),
                       controller: _queryCtrl,
-                      decoration: InputDecoration(
-                        labelText: 'Find item, SKU or barcode',
-                        prefixIcon: const Icon(Icons.search),
-                        suffixIcon: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (!_legacyMode)
-                              IconButton(
-                                tooltip: 'Scan barcode',
-                                icon: const Icon(Icons.qr_code_scanner_rounded),
-                                onPressed: _scanBarcode,
-                              ),
-                            if (_queryCtrl.text.isNotEmpty)
-                              IconButton(
-                                tooltip: 'Clear search',
-                                icon: const Icon(Icons.close),
-                                onPressed: () {
-                                  _queryCtrl.clear();
-                                  unawaited(_loadTab());
-                                },
-                              ),
-                          ],
-                        ),
-                      ),
-                      textInputAction: TextInputAction.search,
-                      onChanged: (_) => setState(() {}),
+                      labelText: 'Find item, SKU or barcode',
+                      hintText: 'Find item, SKU or barcode',
+                      debounce: Duration.zero,
+                      trailingAction: !_legacyMode
+                          ? IconButton(
+                              tooltip: 'Scan barcode',
+                              icon: const Icon(Icons.qr_code_scanner_rounded),
+                              onPressed: _scanBarcode,
+                            )
+                          : null,
+                      onChanged: (_) {},
+                      onCleared: () => unawaited(_loadTab()),
                       onSubmitted: (_) => unawaited(_loadTab()),
                     ),
                   ),

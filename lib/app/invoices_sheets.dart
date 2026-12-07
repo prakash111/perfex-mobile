@@ -247,7 +247,12 @@ extension _InvoicesSheets on _InvoicesScreenState {
               ),
               if (customers.isNotEmpty)
                 DropdownButtonFormField<String?>(
-                  initialValue: localCustomerKey,
+                  initialValue:
+                      customers.any(
+                        (c) => c['key']?.toString() == localCustomerKey,
+                      )
+                      ? localCustomerKey
+                      : null,
                   decoration: const InputDecoration(labelText: 'Customer'),
                   items: [
                     const DropdownMenuItem(value: null, child: Text('Any')),
@@ -267,7 +272,10 @@ extension _InvoicesSheets on _InvoicesScreenState {
                 ),
               if (agents.isNotEmpty)
                 DropdownButtonFormField<String?>(
-                  initialValue: localAgentId,
+                  initialValue:
+                      agents.any((a) => a['id']?.toString() == localAgentId)
+                      ? localAgentId
+                      : null,
                   decoration: const InputDecoration(labelText: 'Sale agent'),
                   items: [
                     const DropdownMenuItem(value: null, child: Text('Any')),
@@ -287,47 +295,72 @@ extension _InvoicesSheets on _InvoicesScreenState {
                 ),
               if (deals.isNotEmpty)
                 DropdownButtonFormField<int?>(
-                  initialValue: localDealId,
+                  initialValue:
+                      deals.any(
+                        (d) =>
+                            int.tryParse(d['id']?.toString() ?? '') ==
+                            localDealId,
+                      )
+                      ? localDealId
+                      : null,
                   decoration: const InputDecoration(labelText: 'Deal'),
                   items: [
                     const DropdownMenuItem(value: null, child: Text('Any')),
                     for (final d in deals)
-                      DropdownMenuItem(
-                        value: d['id'] as int,
-                        child: Text(d['name']?.toString() ?? ''),
-                      ),
+                      if (int.tryParse(d['id']?.toString() ?? '')
+                          case final id?)
+                        DropdownMenuItem(
+                          value: id,
+                          child: Text(d['name']?.toString() ?? ''),
+                        ),
                   ],
                   onChanged: (val) => setSheet(() {
                     localDealId = val;
                     localDealLabel = deals
-                        .where((d) => d['id'] == val)
+                        .where(
+                          (d) => int.tryParse(d['id']?.toString() ?? '') == val,
+                        )
                         .firstOrNull?['name']
                         ?.toString();
                   }),
                 ),
               if (projects.isNotEmpty)
                 DropdownButtonFormField<int?>(
-                  initialValue: localProjectId,
+                  initialValue:
+                      projects.any(
+                        (p) =>
+                            int.tryParse(p['id']?.toString() ?? '') ==
+                            localProjectId,
+                      )
+                      ? localProjectId
+                      : null,
                   decoration: const InputDecoration(labelText: 'Project'),
                   items: [
                     const DropdownMenuItem(value: null, child: Text('Any')),
                     for (final p in projects)
-                      DropdownMenuItem(
-                        value: p['id'] as int,
-                        child: Text(p['name']?.toString() ?? ''),
-                      ),
+                      if (int.tryParse(p['id']?.toString() ?? '')
+                          case final id?)
+                        DropdownMenuItem(
+                          value: id,
+                          child: Text(p['name']?.toString() ?? ''),
+                        ),
                   ],
                   onChanged: (val) => setSheet(() {
                     localProjectId = val;
                     localProjectLabel = projects
-                        .where((p) => p['id'] == val)
+                        .where(
+                          (p) => int.tryParse(p['id']?.toString() ?? '') == val,
+                        )
                         .firstOrNull?['name']
                         ?.toString();
                   }),
                 ),
               if (currencies.isNotEmpty)
                 DropdownButtonFormField<String?>(
-                  initialValue: localCurr,
+                  initialValue:
+                      currencies.any((c) => c['code']?.toString() == localCurr)
+                      ? localCurr
+                      : null,
                   decoration: const InputDecoration(labelText: 'Currency'),
                   items: [
                     const DropdownMenuItem(value: null, child: Text('All')),
@@ -590,7 +623,10 @@ extension _InvoicesSheets on _InvoicesScreenState {
               ),
               if (customers.isNotEmpty)
                 DropdownButtonFormField<String?>(
-                  initialValue: customerKey,
+                  initialValue:
+                      customers.any((c) => c['key']?.toString() == customerKey)
+                      ? customerKey
+                      : null,
                   decoration: const InputDecoration(labelText: 'Customer *'),
                   items: [
                     for (final c in customers)
