@@ -268,9 +268,7 @@ class _OnboardingChecklistScreenState extends State<OnboardingChecklistScreen> {
                       const SizedBox(height: 12),
                       for (final (idx, s) in steps.indexed)
                         RecordTile(
-                          leading: Icon(
-                            onboardingIconForName(s['icon']?.toString()),
-                          ),
+                          icon: onboardingIconForName(s['icon']?.toString()),
                           title: s['title']?.toString() ?? '',
                           subtitle: s['description']?.toString() ?? '',
                           trailing: Pill(
