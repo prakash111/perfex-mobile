@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:perfex_mobile/app/navigation.dart';
-import 'package:perfex_mobile/app/quote_wizard_screen.dart';
 import 'package:perfex_mobile/core/session.dart';
 import 'package:perfex_mobile/extensions/mobile_parity/mobile_parity_client.dart';
 import 'package:perfex_mobile/extensions/mobile_parity/more_and_search_screens.dart';
@@ -38,7 +37,7 @@ class _ParityDocTestSession extends Session {
     Json? query,
     bool auth = true,
     Options? options,
-    bool allowOfflineQueue = false,
+    CancelToken? cancelToken,
   }) async {
     calls.add((method: method, path: path, data: data, query: query));
     if (path == 'api/mobile/nav') {
