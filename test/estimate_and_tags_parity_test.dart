@@ -332,9 +332,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('EST-00001'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('Tags'));
+      await tester.ensureVisible(find.text('Select or add tags'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Tags'));
+      await tester.tap(find.text('Select or add tags'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('VIP'));
       await tester.pumpAndSettle();
@@ -385,6 +385,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('4. Numbering & Docs'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('4. Numbering & Docs'));
     await tester.pumpAndSettle();
 
