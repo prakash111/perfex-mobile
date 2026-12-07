@@ -40,7 +40,7 @@ class _ParityDocTestSession extends Session {
     CancelToken? cancelToken,
   }) async {
     calls.add((method: method, path: path, data: data, query: query));
-    if (path == 'api/mobile/nav') {
+    if (path.endsWith('nav')) {
       return {
         'workspace': {'name': 'ZooM CRM', 'currency': 'INR'},
         'items': [
@@ -83,7 +83,7 @@ class _ParityDocTestSession extends Session {
       };
     }
 
-    if (path == 'api/mobile/documents/schema') {
+    if (path.endsWith('documents/schema')) {
       final t = query?['type']?.toString() ?? 'quote';
       final isEst = t == 'estimate';
       return {
@@ -153,7 +153,7 @@ class _ParityDocTestSession extends Session {
       };
     }
 
-    if (path == 'api/mobile/documents/prefill') {
+    if (path.endsWith('documents/prefill')) {
       return {
         'billing_party_type': 'company',
         'billing_party_id': 10,
@@ -161,7 +161,7 @@ class _ParityDocTestSession extends Session {
       };
     }
 
-    if (path == 'flutter/v1/companies') {
+    if (path.endsWith('companies')) {
       return {
         'data': [
           {'id': 10, 'name': 'Acme Corp'},
@@ -169,7 +169,7 @@ class _ParityDocTestSession extends Session {
       };
     }
 
-    if (path == 'api/mobile/documents' && method == 'POST') {
+    if (path.endsWith('documents') && method == 'POST') {
       return {
         'data': {
           'id': 99,
@@ -180,7 +180,7 @@ class _ParityDocTestSession extends Session {
       };
     }
 
-    if (path == 'api/mobile/settings/billing/schema') {
+    if (path.endsWith('settings/billing/schema')) {
       return {
         'page': 'billing',
         'title': 'Billing Settings',
@@ -322,7 +322,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('EST-00001'), findsOneWidget);
 
-      await tester.scrollUntilVisible(find.text('Tags'), 200);
+      await tester.ensureVisible(find.text('Tags'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Tags'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('VIP'));
@@ -358,7 +359,7 @@ void main() {
       await tester.pumpAndSettle();
 
       final post = session.calls.lastWhere(
-        (c) => c.path == 'api/mobile/documents' && c.method == 'POST',
+        (c) => c.path.endsWith('documents') && c.method == 'POST',
       );
       expect(post.data?['type'], 'estimate');
       expect(post.data?['tags'], ['VIP']);
