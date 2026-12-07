@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../core/extension_registry.dart';
 import '../core/session.dart';
@@ -681,6 +682,7 @@ class _FormState extends State<RecordForm> {
   bool get contact => widget.repo.name == 'contacts';
   bool get drafts => true;
   bool get creating => widget.row == null;
+  bool get deal => widget.repo.name == 'deals';
   bool get invoice => widget.repo.name == 'invoices';
   bool get creditNote => widget.repo.name == 'credit_notes';
   bool get isBillingDoc => invoice || creditNote;
@@ -707,6 +709,12 @@ class _FormState extends State<RecordForm> {
   Json? _lastAppliedPartyDetails;
   bool _loadingBillingParty = false;
   bool _paymentMethodsLoaded = false;
+  bool _dealPipelinesLoaded = false;
+  int? _dealDefaultPipelineId;
+  List<Json> _dealPipelineOptions = const [];
+  List<Json> _dealStageOptions = const [];
+  final Set<int> _dealOverridePipelineIds = <int>{};
+  final Set<String> _userEditedDealFields = <String>{};
 
   static const Set<String> _billingPartyAttrs = {
     'billing_party',
@@ -742,8 +750,27 @@ class _FormState extends State<RecordForm> {
         _onBillingSettingsChanged,
       );
     }
+    if (deal) {
+      MobileParityState.instance.dealsSettingsRevision.addListener(
+        _onDealSettingsChanged,
+      );
+      _seedDealOptionsFromSchema();
+      if (values['pipeline_id'] == null && values['pipeline'] is Map) {
+        values['pipeline_id'] = optionValue(values['pipeline']);
+      }
+      final stageAttr = _dealStageAttr();
+      if (values[stageAttr] == null && values['stage'] is Map) {
+        values[stageAttr] = optionValue(values['stage']);
+      }
+      if (!creating) {
+        _syncDealPipelineAndStageDefaults();
+      }
+    }
     if (creating) {
       _applyDefaultFieldValues();
+    }
+    if (deal) {
+      unawaited(_loadDealDefaultsAndPipelines());
     }
     if (invoice) {
       normalizeInvoiceValues();
@@ -761,6 +788,266 @@ class _FormState extends State<RecordForm> {
   void _onBillingSettingsChanged() {
     if (!mounted || !isBillingDoc) return;
     unawaited(loadInvoiceOptions());
+  }
+
+  void _onDealSettingsChanged() {
+    if (!mounted || !deal) return;
+    unawaited(_loadDealDefaultsAndPipelines());
+  }
+
+  String _dealStageAttr() {
+    for (final f in widget.fields) {
+      final attr = f['attribute']?.toString();
+      if (attr == 'deal_stage_id' || attr == 'stage_id' || attr == 'stage') {
+        return attr!;
+      }
+    }
+    return 'deal_stage_id';
+  }
+
+  void _seedDealOptionsFromSchema() {
+    List<Json> schemaOpts(String attr) {
+      for (final f in widget.fields) {
+        if (f['attribute']?.toString() == attr && f['options'] is List) {
+          return [
+            for (final o in f['options'] as List)
+              if (o is Map) Json.from(o),
+          ];
+        }
+      }
+      return const [];
+    }
+
+    final pipelines = schemaOpts('pipeline_id');
+    final stages = schemaOpts(_dealStageAttr());
+    if (pipelines.isNotEmpty) {
+      _dealPipelineOptions = pipelines;
+      final defOpt =
+          pipelines.where((p) => p['is_default'] == true).firstOrNull ??
+          pipelines.first;
+      _dealDefaultPipelineId = int.tryParse(
+        optionValue(defOpt)?.toString() ?? '',
+      );
+    }
+    if (stages.isNotEmpty) {
+      _dealStageOptions = stages;
+    }
+    for (final f in widget.fields) {
+      if (f['attribute']?.toString() == 'probability_override' &&
+          f['visible_when'] is Map &&
+          (f['visible_when'] as Map)['pipeline_id'] is List) {
+        for (final id in (f['visible_when'] as Map)['pipeline_id'] as List) {
+          final parsed = int.tryParse(id.toString());
+          if (parsed != null) _dealOverridePipelineIds.add(parsed);
+        }
+      }
+    }
+  }
+
+  List<Json> _dealStagesForPipeline(Object? pipelineId) {
+    final pid = optionValue(pipelineId)?.toString();
+    if (pid == null || pid.isEmpty) return const [];
+    return [
+      for (final stage in _dealStageOptions)
+        if (stage['pipeline_id']?.toString() == pid ||
+            !stage.containsKey('pipeline_id'))
+          stage,
+    ];
+  }
+
+  void _syncDealPipelineAndStageDefaults({bool overwriteIfInvalid = false}) {
+    final stageAttr = _dealStageAttr();
+    var currentPipelineId = optionValue(values['pipeline_id']);
+    final currentStageId = optionValue(values[stageAttr]);
+
+    if (currentPipelineId == null && currentStageId != null) {
+      final matchedStage = _dealStageOptions
+          .where((s) => optionValue(s)?.toString() == currentStageId.toString())
+          .firstOrNull;
+      if (matchedStage != null && matchedStage['pipeline_id'] != null) {
+        currentPipelineId = matchedStage['pipeline_id'];
+        values['pipeline_id'] = currentPipelineId;
+      }
+    }
+
+    final pipelineStillValid =
+        currentPipelineId != null &&
+        (_dealPipelineOptions.isEmpty ||
+            _dealPipelineOptions.any(
+              (p) =>
+                  optionValue(p)?.toString() == currentPipelineId.toString(),
+            ));
+
+    if ((currentPipelineId == null ||
+            (!pipelineStillValid && overwriteIfInvalid)) &&
+        _dealPipelineOptions.isNotEmpty &&
+        !_userEditedDealFields.contains('pipeline_id')) {
+      final defOpt =
+          _dealPipelineOptions
+              .where(
+                (p) =>
+                    p['is_default'] == true ||
+                    (_dealDefaultPipelineId != null &&
+                        optionValue(p)?.toString() ==
+                            _dealDefaultPipelineId.toString()),
+              )
+              .firstOrNull ??
+          _dealPipelineOptions.first;
+      currentPipelineId = optionValue(defOpt);
+      values['pipeline_id'] = currentPipelineId;
+    }
+
+    if (currentPipelineId != null) {
+      final validStages = _dealStagesForPipeline(currentPipelineId);
+      final stageStillValid =
+          currentStageId != null &&
+          validStages.any(
+            (s) => optionValue(s)?.toString() == currentStageId.toString(),
+          );
+      if ((currentStageId == null || (!stageStillValid && overwriteIfInvalid)) &&
+          validStages.isNotEmpty &&
+          !_userEditedDealFields.contains(stageAttr)) {
+        values[stageAttr] = optionValue(validStages.first);
+      }
+    }
+  }
+
+  void _applyDealBillingDefaults() {
+    final cachedBilling = MobileParityState.instance.billingSettings;
+    final cachedValues = cachedBilling?['values'] is Map
+        ? Json.from(cachedBilling!['values'] as Map)
+        : const <String, dynamic>{};
+
+    bool hasOption(String attr, Object? candidate) {
+      if (candidate == null) return false;
+      for (final f in widget.fields) {
+        if (f['attribute']?.toString() == attr && f['options'] is List) {
+          final opts = (f['options'] as List).whereType<Map>();
+          if (opts.isEmpty) return true;
+          return opts.any(
+            (o) => optionValue(o)?.toString() == candidate.toString(),
+          );
+        }
+      }
+      return true;
+    }
+
+    if (optionValue(values['tax_type']) == null &&
+        !widget.prefill.containsKey('tax_type') &&
+        !_userEditedDealFields.contains('tax_type')) {
+      final defTax =
+          cachedValues['billing_default_tax_type'] ?? 'tax_exclusive';
+      if (hasOption('tax_type', defTax)) {
+        values['tax_type'] = defTax;
+      }
+    }
+
+    if (optionValue(values['discount_type']) == null &&
+        !widget.prefill.containsKey('discount_type') &&
+        !_userEditedDealFields.contains('discount_type')) {
+      final defDiscount =
+          cachedValues['billing_default_discount_type'] ?? 'before_tax';
+      if (hasOption('discount_type', defDiscount)) {
+        values['discount_type'] = defDiscount;
+      }
+    }
+
+    final baseCurrency = cachedValues['billing_base_currency']
+        ?.toString()
+        .trim();
+    if (baseCurrency != null &&
+        baseCurrency.isNotEmpty &&
+        values['value'] is Map &&
+        ((values['value'] as Map)['currency'] == null ||
+            (values['value'] as Map)['currency'].toString().isEmpty)) {
+      values['value'] = Json.from(values['value'] as Map)
+        ..['currency'] = baseCurrency;
+    }
+  }
+
+  Future<void> _loadDealDefaultsAndPipelines() async {
+    try {
+      final client = MobileParityClient(session);
+      final futures = <Future<dynamic>>[
+        client.dealPipelines(),
+        if (creating && MobileParityState.instance.billingSettings == null)
+          MobileParityState.instance.loadBillingSettings(session),
+      ];
+      final res = await futures.first as Json;
+      if (futures.length > 1) {
+        try {
+          await futures[1];
+        } catch (_) {}
+      }
+      if (!mounted) return;
+
+      final rawPipelines = (res['data'] as List? ?? const [])
+          .whereType<Map>()
+          .map(Json.from)
+          .toList();
+      final nextPipelines = <Json>[];
+      final nextStages = <Json>[];
+      final nextOverrides = <int>{};
+      int? defaultId = int.tryParse(
+        (res['default_pipeline_id'] ?? '').toString(),
+      );
+
+      for (final p in rawPipelines) {
+        final pid = int.tryParse((p['id'] ?? p['value'] ?? '').toString());
+        if (pid == null) continue;
+        final isDef = p['is_default'] == true || (defaultId == pid);
+        if (isDef) defaultId ??= pid;
+        if (p['allow_probability_override'] == true) {
+          nextOverrides.add(pid);
+        }
+        nextPipelines.add({
+          'value': pid,
+          'label': (p['name'] ?? p['label'] ?? 'Pipeline $pid').toString(),
+          'is_default': isDef,
+          'allow_probability_override': p['allow_probability_override'] == true,
+        });
+        for (final rawStage in (p['stages'] as List? ?? const []).whereType<Map>()) {
+          final sid = int.tryParse(
+            (rawStage['id'] ?? rawStage['value'] ?? '').toString(),
+          );
+          if (sid == null) continue;
+          nextStages.add({
+            'value': sid,
+            'label': (rawStage['name'] ?? rawStage['label'] ?? 'Stage $sid')
+                .toString(),
+            'pipeline_id': pid,
+            'probability': rawStage['probability'] ?? rawStage['win_probability'],
+            'rotting_days': rawStage['rotting_days'],
+          });
+        }
+      }
+
+      for (final f in widget.fields) {
+        if (f['attribute']?.toString() == 'probability_override') {
+          f['visible_when'] = {'pipeline_id': nextOverrides.toList()};
+        }
+      }
+
+      setState(() {
+        _dealPipelinesLoaded = true;
+        _dealPipelineOptions = nextPipelines;
+        _dealStageOptions = nextStages;
+        _dealDefaultPipelineId = defaultId;
+        _dealOverridePipelineIds
+          ..clear()
+          ..addAll(nextOverrides);
+        if (creating) {
+          _syncDealPipelineAndStageDefaults(overwriteIfInvalid: true);
+          _applyDealBillingDefaults();
+        }
+        revision++;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _dealPipelinesLoaded = true;
+      });
+    }
   }
 
   void _applyDefaultFieldValues() {
@@ -793,6 +1080,10 @@ class _FormState extends State<RecordForm> {
         }
       }
     }
+    if (deal && creating) {
+      _syncDealPipelineAndStageDefaults();
+      _applyDealBillingDefaults();
+    }
     if (widget.repo.name == 'expenses' &&
         !widget.prefill.containsKey('billing_party') &&
         !widget.prefill.containsKey('linked_id')) {
@@ -824,6 +1115,11 @@ class _FormState extends State<RecordForm> {
     if (isBillingDoc) {
       MobileParityState.instance.billingSettingsRevision.removeListener(
         _onBillingSettingsChanged,
+      );
+    }
+    if (deal) {
+      MobileParityState.instance.dealsSettingsRevision.removeListener(
+        _onDealSettingsChanged,
       );
     }
     _releaseBottomNav?.call();
@@ -1746,6 +2042,34 @@ class _FormState extends State<RecordForm> {
     [],
   );
 
+  List<dynamic> _resolvedFieldChoices(Json f, Map siblings) {
+    final attr = f['attribute']?.toString() ?? '';
+    if (deal && attr == 'pipeline_id' && _dealPipelineOptions.isNotEmpty) {
+      return _dealPipelineOptions;
+    }
+    if (deal &&
+        (attr == 'deal_stage_id' || attr == 'stage_id' || attr == 'stage')) {
+      final parentId =
+          optionValue(siblings['pipeline_id']) ??
+          optionValue(values['pipeline_id']) ??
+          _dealDefaultPipelineId;
+      final source = _dealStageOptions.isNotEmpty
+          ? _dealStageOptions
+          : (f['options'] as List? ?? const []).whereType<Json>().toList();
+      if (parentId == null) return source;
+      return [
+        for (final stage in source)
+          if (stage['pipeline_id']?.toString() == parentId.toString() ||
+              !stage.containsKey('pipeline_id'))
+            stage,
+      ];
+    }
+    final dep = f['depends_on'], parent = optionValue(siblings[dep]);
+    return (f['options'] as List? ?? [])
+        .where((o) => dep == null || o[dep]?.toString() == parent?.toString())
+        .toList();
+  }
+
   Widget field(
     Json f,
     dynamic value,
@@ -1756,9 +2080,7 @@ class _FormState extends State<RecordForm> {
   ) {
     final title = (f['label'] ?? pretty(f['attribute'] ?? 'Value')).toString();
     final dep = f['depends_on'], parent = optionValue(siblings[dep]);
-    final choices = (f['options'] as List? ?? [])
-        .where((o) => dep == null || o[dep]?.toString() == parent?.toString())
-        .toList();
+    final choices = _resolvedFieldChoices(f, siblings);
     final itemsSchema = f['items'] as Json?;
     final isTaxList = invoice && f['attribute'] == 'taxes';
     final isChipList =
@@ -2550,6 +2872,47 @@ class _FormState extends State<RecordForm> {
         if (extras.isNotEmpty) ('Additional details', extras),
       ];
     }
+    if (deal) {
+      final byAttr = <String, Json>{
+        for (final f in writable)
+          if (f['attribute'] != null) f['attribute'].toString(): f,
+      };
+      final basicsOrder = [
+        'title',
+        'pipeline_id',
+        'deal_stage_id',
+        'stage_id',
+        'stage',
+        'probability_override',
+        'value',
+        'tax_type',
+        'discount_type',
+      ];
+      final basics = <Json>[
+        for (final key in basicsOrder)
+          if (byAttr.containsKey(key)) byAttr[key]!,
+      ];
+      final contactFields = <Json>[
+        for (final f in writable)
+          if (const {'company_id', 'contact_id', 'contacts'}.contains(
+            f['attribute']?.toString(),
+          ))
+            f,
+      ];
+      final placed = {
+        for (final f in basics) f['attribute']?.toString(),
+        for (final f in contactFields) f['attribute']?.toString(),
+      };
+      final details = <Json>[
+        for (final f in writable)
+          if (!placed.contains(f['attribute']?.toString())) f,
+      ];
+      return [
+        if (basics.isNotEmpty) ('Basics', basics),
+        if (contactFields.isNotEmpty) ('Contact', contactFields),
+        if (details.isNotEmpty || writable.isEmpty) ('Dates & settings', details),
+      ];
+    }
     if (widget.repo.name == 'leads') {
       final basics = <Json>[], contact = <Json>[], details = <Json>[];
       for (final field in writable) {
@@ -2662,18 +3025,43 @@ class _FormState extends State<RecordForm> {
           relationValue(f, map),
           (v) {
             final attr = f['attribute']?.toString() ?? '';
+            if (deal && prefix.isEmpty) {
+              _userEditedDealFields.add(attr);
+            }
+            if (deal && attr == 'pipeline_id') {
+              final nextPipelineId = optionValue(v);
+              map['pipeline_id'] = v;
+              final stageAttr = _dealStageAttr();
+              final validStages = _dealStagesForPipeline(nextPipelineId);
+              final currentStageId = optionValue(map[stageAttr])?.toString();
+              final keepsCurrent =
+                  currentStageId != null &&
+                  validStages.any(
+                    (s) => optionValue(s)?.toString() == currentStageId,
+                  );
+              if (!keepsCurrent) {
+                map[stageAttr] = validStages.isNotEmpty
+                    ? optionValue(validStages.first)
+                    : null;
+              }
+              final parsedPid = int.tryParse(nextPipelineId?.toString() ?? '');
+              if (parsedPid == null ||
+                  !_dealOverridePipelineIds.contains(parsedPid)) {
+                map.remove('probability_override');
+              }
+              revision++;
+              changed();
+              return;
+            }
+            final fieldPath = prefix.isEmpty ? attr : '$prefix.$attr';
             final dependents = (scope ?? schema)
                 .where((sibling) => sibling['depends_on'] == f['attribute'])
                 .toList();
             if (dependents.isNotEmpty &&
                 optionValue(map[attr])?.toString() !=
                     optionValue(v)?.toString()) {
-              if (_userEditedBillingFields.isEmpty) {
-                _clearDependentBilling(map, dependents);
-                map[attr] = v;
-                revision++;
-                changed();
-              } else {
+              if (_isBillingPartyField(fieldPath, attr) &&
+                  _userEditedBillingFields.isNotEmpty) {
                 unawaited(
                   _confirmClearDependentBilling(map, f, dependents).then((ok) {
                     if (!mounted) return;
@@ -2682,6 +3070,11 @@ class _FormState extends State<RecordForm> {
                     changed();
                   }),
                 );
+              } else {
+                _clearDependentBilling(map, dependents);
+                map[attr] = v;
+                revision++;
+                changed();
               }
               return;
             }
@@ -2786,6 +3179,75 @@ class _FormState extends State<RecordForm> {
     }
     final widgets = group(main, values, changed, '', scope: widget.fields);
     final result = <Widget>[];
+    if (deal &&
+        main.any(
+          (f) =>
+              f['attribute'] == 'pipeline_id' ||
+              f['attribute'] == _dealStageAttr(),
+        )) {
+      final selectedPid = optionValue(values['pipeline_id']);
+      final stagesForSelected = _dealStagesForPipeline(selectedPid);
+      final missingPipeline =
+          _dealPipelinesLoaded && _dealPipelineOptions.isEmpty;
+      final missingStage =
+          _dealPipelinesLoaded &&
+          selectedPid != null &&
+          stagesForSelected.isEmpty;
+      if (missingPipeline || missingStage) {
+        result.add(
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Surface(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 8,
+                children: [
+                  Row(
+                    spacing: 8,
+                    children: [
+                      Icon(
+                        Icons.view_kanban_outlined,
+                        size: 20,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                      Expanded(
+                        child: Text(
+                          missingPipeline
+                              ? 'No deal pipelines configured'
+                              : 'No stages in this pipeline',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    missingPipeline
+                        ? 'Create a pipeline with stages in Deals Settings to organize your deals.'
+                        : 'Add at least one stage to this pipeline in Deals Settings.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton.icon(
+                      onPressed: () async {
+                        await context.push('/ext/parity/settings/deals');
+                        if (mounted) {
+                          await _loadDealDefaultsAndPipelines();
+                        }
+                      },
+                      icon: const Icon(Icons.settings_outlined, size: 18),
+                      label: const Text('Configure Pipelines & Stages'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }
+    }
     for (var index = 0; index < widgets.length; index++) {
       final pair =
           index + 1 < widgets.length &&

@@ -134,6 +134,11 @@ void registerMobileParityExtension() {
               BillingSettingsScreen(session: session),
         ),
         ExtensionRoute(
+          path: '/ext/parity/settings/deals',
+          builder: (context, session, uri, params) =>
+              SchemaSettingsScreen(session: session, pageKey: 'deals'),
+        ),
+        ExtensionRoute(
           path: '/ext/parity/settings',
           builder: (context, session, uri, params) => SchemaSettingsScreen(
             session: session,
