@@ -224,11 +224,7 @@ class _ParityDocTestSession extends Session {
             'key': 'credit_notes_numbering',
             'title': 'Credit Note Numbering',
             'fields': [
-              {
-                'key': 'credit_notes_prefix',
-                'label': 'Prefix',
-                'type': 'text',
-              },
+              {'key': 'credit_notes_prefix', 'label': 'Prefix', 'type': 'text'},
             ],
           },
           {
@@ -370,9 +366,9 @@ void main() {
     },
   );
 
-  testWidgets(
-    'BillingSettingsScreen Step 4 shows Estimates tab and defaults',
-    (tester) async {
+  testWidgets('BillingSettingsScreen Step 4 shows Estimates tab and defaults', (
+    tester,
+  ) async {
     final session = _ParityDocTestSession();
     await tester.pumpWidget(
       MaterialApp(home: BillingSettingsScreen(session: session)),
