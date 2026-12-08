@@ -91,12 +91,16 @@ jobs:
             export ANDROID_KEY_ALIAS="$UPLOADED_KEY_ALIAS"
             export ANDROID_KEY_PASSWORD="$UPLOADED_KEY_PASSWORD"
           fi
-          for value in "$KEYSTORE_B64" "$FIREBASE_B64" "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_ALIAS" "$ANDROID_KEY_PASSWORD"; do
+          for value in "$KEYSTORE_B64" "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_ALIAS" "$ANDROID_KEY_PASSWORD"; do
             test -n "$value" || { echo 'Missing Android release secret'; exit 1; }
             printf '::add-mask::%s\n' "$value"
           done
           printf '%s' "$KEYSTORE_B64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
-          printf '%s' "$FIREBASE_B64" | base64 --decode > android/app/google-services.json
+          if [[ -n "$FIREBASE_B64" ]]; then
+            printf '::add-mask::%s\n' "$FIREBASE_B64"
+            printf '%s' "$FIREBASE_B64" | base64 --decode > android/app/google-services.json
+            python3 -c 'import json, os, pathlib; gs = pathlib.Path("android/app/google-services.json"); pkg = os.environ["PACKAGE_ID"]; data = json.loads(gs.read_text("utf-8")); clients = [c.get("client_info", {}).get("android_client_info", {}).get("package_name") for c in data.get("client", [])]; (print(f"Skipping google-services.json: no client entry matches {pkg}"), gs.unlink(missing_ok=True)) if pkg not in clients else None'
+          fi
           keytool -exportcert -keystore "$ANDROID_KEYSTORE_PATH" -alias "$ANDROID_KEY_ALIAS" \
             -storepass:env ANDROID_KEYSTORE_PASSWORD > "$RUNNER_TEMP/upload-cert.der"
           target=apk
@@ -124,24 +128,3 @@ jobs:
           path: ${{ runner.temp }}/verified-branding/
           if-no-files-found: error
           retention-days: 3
-  ios:
-    env:
-      BUILD_PLATFORM: ios
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
-        with:
-          flutter-version-file: .fvmrc
-          cache: false
-      - run: flutter clean
-      - run: rm -rf -- build
-      - run: python3 tool/branding.py --artwork
-      - run: flutter pub get --enforce-lockfile
-      - run: dart run flutter_launcher_icons -f "$RUNNER_TEMP/branding.yaml"
-      - run: dart run flutter_native_splash:create
-      - run: |
-          flutter build ios --release --no-codesign --build-name="${VERSION%+*}" --build-number="${VERSION##*+}" \
-            --dart-define="APP_NAME=$APP_NAME" --dart-define="SERVER_URL=$SERVER_URL" --dart-define="ACCENT_COLOR=$ACCENT_COLOR"
