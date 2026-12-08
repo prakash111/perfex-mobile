@@ -89,10 +89,7 @@ class _PlatformWebController implements InAppWebController {
 
   @override
   Future<void> loadUrl(String url, {Map<String, String>? headers}) =>
-      _channel.invokeMethod<void>('loadUrl', {
-        'url': url,
-        'headers': ?headers,
-      });
+      _channel.invokeMethod<void>('loadUrl', {'url': url, 'headers': ?headers});
 
   @override
   Future<void> reload() => _channel.invokeMethod<void>('reload');
