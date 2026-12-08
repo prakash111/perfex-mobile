@@ -1,10 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../app/navigation.dart';
 import '../../app/theme.dart';
+import '../../core/biometric_service.dart';
 import '../../core/session.dart';
 import '../../shared/app_scaffold.dart';
 import '../../shared/formatters.dart';
@@ -38,7 +39,6 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
   Object? _emailSignature;
   Json? _profile;
   Json? _options;
-  List<Json> _settingsPages = const [];
   String _locale = 'en';
   String _timezone = 'UTC';
   String _dateFormat = 'd MMM yyyy';
@@ -48,6 +48,7 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
   String _accentHex = '';
   bool _loading = true;
   bool _saving = false;
+  bool _securityBusy = false;
   bool _dirty = false;
   String? _error;
   VoidCallback? _releaseBottomNav;
@@ -62,6 +63,7 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
       null => 'system',
     };
     _accentHex = widget.session.accentOverride ?? '';
+    unawaited(widget.session.refreshBiometricState());
     unawaited(_load());
   }
 
@@ -84,16 +86,13 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
     });
     try {
       final res = await MobileParityClient(widget.session).getProfile();
+      await widget.session.refreshBiometricState();
       if (!mounted) return;
       final user = Map<String, dynamic>.from(res['user'] as Map);
       final appearance = user['appearance'];
       setState(() {
         _profile = user;
         _options = Map<String, dynamic>.from(res['options'] as Map);
-        _settingsPages = [
-          for (final p in (res['settings_pages'] as List? ?? const []))
-            if (p is Map) Map<String, dynamic>.from(p),
-        ];
         _nameCtrl.text = user['name']?.toString() ?? '';
         _emailCtrl.text = user['email']?.toString() ?? '';
         _emailSignature = user['email_signature'];
@@ -132,6 +131,7 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
   }
 
   Future<void> _saveProfile() async {
+    if (!_dirty || _saving) return;
     setState(() => _saving = true);
     try {
       widget.session.appearance(
@@ -173,6 +173,28 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
       }
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _changePhoto() async {
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        maxWidth: 1024,
+        imageQuality: 85,
+      );
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      await MobileParityClient(
+        widget.session,
+      ).uploadProfilePhoto(bytes, picked.name);
+      if (mounted) unawaited(_load());
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(errorText(e))));
+      }
     }
   }
 
@@ -238,6 +260,199 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
     }
   }
 
+  Future<void> _toggleBiometric(bool next) async {
+    if (_securityBusy) return;
+    final caps = widget.session.biometricCapabilities;
+
+    if (next) {
+      if (!caps.hardwareSupported) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Biometric hardware is unavailable on this device.'),
+          ),
+        );
+        return;
+      }
+      if (!caps.enrolledOnDevice) {
+        final openSettings = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Biometrics not set up'),
+            content: const Text(
+              'Add a fingerprint or face unlock in your device security settings first.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('Open device settings'),
+              ),
+            ],
+          ),
+        );
+        if (openSettings == true) {
+          await widget.session.biometricService.openDeviceSecuritySettings();
+          if (mounted) await widget.session.refreshBiometricState();
+        }
+        return;
+      }
+
+      final pwdCtrl = TextEditingController();
+      final confirmedPassword = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('Enable ${caps.kind.featureLabel}'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 10,
+            children: [
+              const Text(
+                'Confirm your current password to enable biometric sign-in on this device.',
+              ),
+              TextField(
+                controller: pwdCtrl,
+                obscureText: true,
+                autofocus: true,
+                decoration: const InputDecoration(
+                  labelText: 'Current Password',
+                ),
+                onSubmitted: (v) => Navigator.of(ctx).pop(v),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(pwdCtrl.text),
+              child: const Text('Continue'),
+            ),
+          ],
+        ),
+      );
+      pwdCtrl.dispose();
+      if (confirmedPassword == null ||
+          confirmedPassword.isEmpty ||
+          !mounted) {
+        return;
+      }
+
+      setState(() => _securityBusy = true);
+      try {
+        await widget.session.enableBiometricWithPassword(
+          confirmedPassword,
+          accountEmail: _emailCtrl.text.trim(),
+        );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('${caps.kind.featureLabel} enabled.')),
+          );
+        }
+      } on BiometricNotEnrolledException {
+        if (mounted) {
+          await widget.session.biometricService.openDeviceSecuritySettings();
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(errorText(e))));
+        }
+      } finally {
+        if (mounted) setState(() => _securityBusy = false);
+      }
+      return;
+    }
+
+    final confirmDisable = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Disable ${caps.kind.featureLabel}?'),
+        content: const Text(
+          'Biometric unlock will be removed from this device and you will use your password to sign in.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Disable'),
+          ),
+        ],
+      ),
+    );
+    if (confirmDisable != true || !mounted) return;
+
+    setState(() => _securityBusy = true);
+    try {
+      await widget.session.disableBiometricDevice();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${caps.kind.featureLabel} disabled.')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(errorText(e))));
+      }
+    } finally {
+      if (mounted) setState(() => _securityBusy = false);
+    }
+  }
+
+  Future<void> _revokeAllBiometrics() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Turn off on all devices?'),
+        content: const Text(
+          'All enrolled biometric devices for your account will stop working immediately.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Turn off everywhere'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+
+    setState(() => _securityBusy = true);
+    try {
+      await widget.session.revokeAllBiometricDevices();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Biometric unlock turned off on all devices.'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(errorText(e))));
+      }
+    } finally {
+      if (mounted) setState(() => _securityBusy = false);
+    }
+  }
+
   Future<void> _changePassword() async {
     final currentCtrl = TextEditingController();
     final newCtrl = TextEditingController();
@@ -286,6 +501,12 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
           'password': newCtrl.text,
           'password_confirmation': confirmCtrl.text,
         });
+        await widget.session.biometricService.clearLocalEnrolment(
+          widget.session.vault,
+          widget.session.server,
+          _emailCtrl.text.trim(),
+        );
+        await widget.session.refreshBiometricState();
         if (mounted) {
           ScaffoldMessenger.of(
             context,
@@ -302,6 +523,32 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
     currentCtrl.dispose();
     newCtrl.dispose();
     confirmCtrl.dispose();
+  }
+
+  Future<void> _confirmSignOut() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Sign out?'),
+        content: const Text(
+          'You can sign back in with your credentials or biometric unlock if enabled.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: zoomCoral),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Sign Out'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await widget.session.logout();
+    }
   }
 
   @override
@@ -330,379 +577,461 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
       title: 'Profile & Preferences',
       parentRoute: '/more',
       dirty: _dirty,
-      actions: [
-        IconButton(
-          tooltip: 'Switch Workspace / Server',
-          icon: const Icon(Icons.workspaces_outline),
-          onPressed: () => WorkspaceSwitcherSheet.show(context, widget.session),
-        ),
-      ],
       body: _loading
           ? const SkeletonList()
           : _error != null
           ? StatePanel('Unable to load profile', message: _error, action: _load)
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: ListView(
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
-                    padding: const EdgeInsets.all(16),
-                    children: [
-                      Surface(
-                        child: Row(
-                          spacing: 12,
-                          children: [
-                            CircleAvatar(
-                              radius: 28,
-                              foregroundImage: _profile?['avatar_url'] != null
-                                  ? NetworkImage(
-                                      _profile!['avatar_url'].toString(),
-                                    )
-                                  : null,
-                              child: Text(
-                                (_nameCtrl.text.isEmpty
-                                        ? 'U'
-                                        : _nameCtrl.text[0])
-                                    .toUpperCase(),
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _nameCtrl.text,
-                                    style: theme.textTheme.titleMedium,
+          : ListenableBuilder(
+              listenable: widget.session,
+              builder: (context, _) {
+                final caps = widget.session.biometricCapabilities;
+                final biometricEnabled =
+                    widget.session.biometric ||
+                    widget.session.canUseBiometricSignIn;
+                final lockTimeout = widget.session.appLockTimeout;
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: ListView(
+                        keyboardDismissBehavior:
+                            ScrollViewKeyboardDismissBehavior.onDrag,
+                        padding: const EdgeInsets.all(16),
+                        children: [
+                          _SectionHeader('Profile'),
+                          Surface(
+                            child: Row(
+                              spacing: 12,
+                              children: [
+                                CircleAvatar(
+                                  radius: 28,
+                                  foregroundImage:
+                                      _profile?['avatar_url'] != null
+                                      ? NetworkImage(
+                                          _profile!['avatar_url'].toString(),
+                                        )
+                                      : null,
+                                  child: Text(
+                                    (_nameCtrl.text.isEmpty
+                                            ? 'U'
+                                            : _nameCtrl.text[0])
+                                        .toUpperCase(),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                    ),
                                   ),
-                                  Text(
-                                    _emailCtrl.text,
-                                    style: theme.textTheme.bodySmall,
+                                ),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        _nameCtrl.text,
+                                        style: theme.textTheme.titleMedium,
+                                      ),
+                                      Text(
+                                        _emailCtrl.text,
+                                        style: theme.textTheme.bodySmall,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Wrap(
+                                  spacing: 4,
+                                  children: [
+                                    TextButton(
+                                      onPressed: _changePhoto,
+                                      child: const Text('Change'),
+                                    ),
+                                    if (_profile?['avatar_url'] != null)
+                                      TextButton(
+                                        onPressed: () async {
+                                          await MobileParityClient(
+                                            widget.session,
+                                          ).deleteProfilePhoto();
+                                          if (mounted) unawaited(_load());
+                                        },
+                                        child: const Text('Remove'),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _nameCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Full Name',
+                            ),
+                            onChanged: (_) => _markDirty(),
+                          ),
+                          const SizedBox(height: 10),
+                          TextField(
+                            controller: _emailCtrl,
+                            decoration: const InputDecoration(
+                              labelText: 'Email Address',
+                            ),
+                            onChanged: (_) => _markDirty(),
+                          ),
+                          const SizedBox(height: 10),
+                          RichTextField(
+                            value: _emailSignature,
+                            decoration: const InputDecoration(
+                              labelText: 'Email Signature',
+                            ),
+                            onChanged: (doc) {
+                              _emailSignature = doc;
+                              _markDirty();
+                            },
+                          ),
+                          const SizedBox(height: 20),
+                          _SectionHeader('Preferences'),
+                          if (locales.isNotEmpty) ...[
+                            DropdownButtonFormField<String>(
+                              initialValue:
+                                  locales.any(
+                                    (l) =>
+                                        (l['value'] ?? l['id'])?.toString() ==
+                                        _locale,
+                                  )
+                                  ? _locale
+                                  : (locales.first['value'] ??
+                                            locales.first['id'])
+                                        ?.toString(),
+                              decoration: const InputDecoration(
+                                labelText: 'Language',
+                              ),
+                              items: [
+                                for (final l in locales)
+                                  DropdownMenuItem(
+                                    value: (l['value'] ?? l['id']).toString(),
+                                    child: Text(
+                                      (l['label'] ??
+                                              l['name'] ??
+                                              l['value'] ??
+                                              l['id'])
+                                          .toString(),
+                                    ),
+                                  ),
+                              ],
+                              onChanged: (v) {
+                                if (v != null) {
+                                  setState(() {
+                                    _locale = v;
+                                    _dirty = true;
+                                  });
+                                }
+                              },
+                            ),
+                            const SizedBox(height: 10),
+                          ],
+                          ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              side: BorderSide(color: colors.outlineVariant),
+                            ),
+                            title: const Text('Timezone'),
+                            subtitle: Text(_timezone),
+                            trailing: const Icon(Icons.search),
+                            onTap: _pickTimezone,
+                          ),
+                          const SizedBox(height: 10),
+                          if (dateFormats.isNotEmpty) ...[
+                            DropdownButtonFormField<String>(
+                              isExpanded: true,
+                              initialValue: dateFormats.contains(_dateFormat)
+                                  ? _dateFormat
+                                  : dateFormats.first,
+                              decoration: const InputDecoration(
+                                labelText: 'Date Format',
+                              ),
+                              items: [
+                                for (final d in dateFormats)
+                                  DropdownMenuItem(
+                                    value: d,
+                                    child: Text(
+                                      AppDateTimeFormatter.dateOptionLabel(d),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                              ],
+                              onChanged: (v) {
+                                if (v != null) {
+                                  setState(() {
+                                    _dateFormat = v;
+                                    _dirty = true;
+                                  });
+                                }
+                              },
+                            ),
+                            const SizedBox(height: 10),
+                          ],
+                          if (timeFormats.isNotEmpty) ...[
+                            DropdownButtonFormField<String>(
+                              isExpanded: true,
+                              initialValue: timeFormats.contains(_timeFormat)
+                                  ? _timeFormat
+                                  : timeFormats.first,
+                              decoration: const InputDecoration(
+                                labelText: 'Time Format',
+                              ),
+                              items: [
+                                for (final t in timeFormats)
+                                  DropdownMenuItem(
+                                    value: t,
+                                    child: Text(
+                                      AppDateTimeFormatter.timeOptionLabel(t),
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                              ],
+                              onChanged: (v) {
+                                if (v != null) {
+                                  setState(() {
+                                    _timeFormat = v;
+                                    _dirty = true;
+                                  });
+                                }
+                              },
+                            ),
+                            const SizedBox(height: 10),
+                          ],
+                          if (startPages.isNotEmpty)
+                            DropdownButtonFormField<String>(
+                              isExpanded: true,
+                              initialValue:
+                                  startPages.any((s) => s['id'] == _startPage)
+                                  ? _startPage
+                                  : startPages.first['id'].toString(),
+                              decoration: const InputDecoration(
+                                labelText: 'Start Page',
+                              ),
+                              items: [
+                                for (final s in startPages)
+                                  DropdownMenuItem(
+                                    value: s['id'].toString(),
+                                    child: Text(s['label'].toString()),
+                                  ),
+                              ],
+                              onChanged: (v) {
+                                if (v != null) {
+                                  setState(() {
+                                    _startPage = v;
+                                    _dirty = true;
+                                  });
+                                }
+                              },
+                            ),
+                          const SizedBox(height: 20),
+                          _SectionHeader('Appearance'),
+                          SegmentedButton<String>(
+                            segments: const [
+                              ButtonSegment(
+                                value: 'system',
+                                label: Text('System'),
+                              ),
+                              ButtonSegment(
+                                value: 'light',
+                                label: Text('Light'),
+                              ),
+                              ButtonSegment(value: 'dark', label: Text('Dark')),
+                            ],
+                            selected: {_themeMode},
+                            onSelectionChanged: (v) => setState(() {
+                              _themeMode = v.first;
+                              _dirty = true;
+                            }),
+                          ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final (hex, name, swatch) in _accentOptions)
+                                ChoiceChip(
+                                  avatar: CircleAvatar(
+                                    radius: 9,
+                                    backgroundColor: swatch,
+                                    child: _accentHex == hex
+                                        ? const Icon(
+                                            Icons.check,
+                                            size: 12,
+                                            color: Colors.white,
+                                          )
+                                        : null,
+                                  ),
+                                  label: Text(name),
+                                  selected: _accentHex == hex,
+                                  onSelected: (_) => setState(() {
+                                    _accentHex = hex;
+                                    _dirty = true;
+                                  }),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 20),
+                          _SectionHeader('Security'),
+                          Surface(
+                            padding: EdgeInsets.zero,
+                            child: Column(
+                              children: [
+                                SwitchListTile.adaptive(
+                                  secondary: Icon(caps.kind.icon),
+                                  title: Text(caps.kind.featureLabel),
+                                  subtitle: Text(
+                                    !caps.hardwareSupported
+                                        ? 'Not supported on this device'
+                                        : !caps.enrolledOnDevice
+                                        ? 'Not enrolled on this device — tap to open settings'
+                                        : biometricEnabled
+                                        ? 'Enabled for quick sign-in on this server'
+                                        : 'Sign in with biometrics instead of typing your password',
+                                  ),
+                                  value: biometricEnabled,
+                                  onChanged: _securityBusy
+                                      ? null
+                                      : _toggleBiometric,
+                                ),
+                                const Divider(height: 1),
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    16,
+                                    10,
+                                    16,
+                                    12,
+                                  ),
+                                  child: DropdownButtonFormField<AppLockTimeout>(
+                                    initialValue: lockTimeout,
+                                    isExpanded: true,
+                                    decoration: const InputDecoration(
+                                      labelText: 'Require unlock',
+                                    ),
+                                    items: [
+                                      for (final option
+                                          in AppLockTimeout.values)
+                                        DropdownMenuItem(
+                                          value: option,
+                                          child: Text(option.label),
+                                        ),
+                                    ],
+                                    onChanged: _securityBusy
+                                        ? null
+                                        : (val) {
+                                            if (val != null) {
+                                              unawaited(
+                                                widget.session
+                                                    .setAppLockTimeout(val),
+                                              );
+                                            }
+                                          },
+                                  ),
+                                ),
+                                const Divider(height: 1),
+                                ListTile(
+                                  leading: const Icon(Icons.password_outlined),
+                                  title: const Text('Change Password'),
+                                  trailing: const Icon(Icons.chevron_right),
+                                  onTap: _securityBusy ? null : _changePassword,
+                                ),
+                                if (biometricEnabled) ...[
+                                  const Divider(height: 1),
+                                  ListTile(
+                                    leading: const Icon(
+                                      Icons.phonelink_erase_outlined,
+                                      color: zoomCoral,
+                                    ),
+                                    title: const Text(
+                                      'Turn off on all devices',
+                                      style: TextStyle(color: zoomCoral),
+                                    ),
+                                    onTap: _securityBusy
+                                        ? null
+                                        : _revokeAllBiometrics,
                                   ),
                                 ],
-                              ),
+                              ],
                             ),
-                            if (_profile?['avatar_url'] != null)
-                              TextButton(
-                                onPressed: () async {
-                                  await MobileParityClient(
+                          ),
+                          const SizedBox(height: 20),
+                          _SectionHeader('Account'),
+                          Surface(
+                            padding: EdgeInsets.zero,
+                            child: Column(
+                              children: [
+                                ListTile(
+                                  leading: const Icon(Icons.swap_horiz),
+                                  title: const Text('Switch Server'),
+                                  trailing: const Icon(Icons.chevron_right),
+                                  onTap: () => WorkspaceSwitcherSheet.show(
+                                    context,
                                     widget.session,
-                                  ).deleteProfilePhoto();
-                                  unawaited(_load());
-                                },
-                                child: const Text('Remove Photo'),
-                              ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      TextField(
-                        controller: _nameCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Full Name',
-                        ),
-                        onChanged: (_) => _markDirty(),
-                      ),
-                      const SizedBox(height: 10),
-                      TextField(
-                        controller: _emailCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Email Address',
-                        ),
-                        onChanged: (_) => _markDirty(),
-                      ),
-                      const SizedBox(height: 10),
-                      RichTextField(
-                        value: _emailSignature,
-                        decoration: const InputDecoration(
-                          labelText: 'Email Signature',
-                        ),
-                        onChanged: (doc) {
-                          _emailSignature = doc;
-                          _markDirty();
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      if (locales.isNotEmpty)
-                        DropdownButtonFormField<String>(
-                          initialValue:
-                              locales.any(
-                                (l) =>
-                                    (l['value'] ?? l['id'])?.toString() ==
-                                    _locale,
-                              )
-                              ? _locale
-                              : (locales.first['value'] ?? locales.first['id'])
-                                    ?.toString(),
-                          decoration: const InputDecoration(
-                            labelText: 'Language',
-                          ),
-                          items: [
-                            for (final l in locales)
-                              DropdownMenuItem(
-                                value: (l['value'] ?? l['id']).toString(),
-                                child: Text(
-                                  (l['label'] ??
-                                          l['name'] ??
-                                          l['value'] ??
-                                          l['id'])
-                                      .toString(),
-                                ),
-                              ),
-                          ],
-                          onChanged: (v) {
-                            if (v != null) {
-                              setState(() {
-                                _locale = v;
-                                _dirty = true;
-                              });
-                            }
-                          },
-                        ),
-                      const SizedBox(height: 10),
-                      ListTile(
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                          side: BorderSide(color: colors.outlineVariant),
-                        ),
-                        title: const Text('Timezone'),
-                        subtitle: Text(_timezone),
-                        trailing: const Icon(Icons.search),
-                        onTap: _pickTimezone,
-                      ),
-                      const SizedBox(height: 10),
-                      if (dateFormats.isNotEmpty)
-                        DropdownButtonFormField<String>(
-                          isExpanded: true,
-                          initialValue: dateFormats.contains(_dateFormat)
-                              ? _dateFormat
-                              : dateFormats.first,
-                          decoration: const InputDecoration(
-                            labelText: 'Date Format',
-                          ),
-                          items: [
-                            for (final d in dateFormats)
-                              DropdownMenuItem(
-                                value: d,
-                                child: Text(
-                                  AppDateTimeFormatter.dateOptionLabel(d),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                          ],
-                          onChanged: (v) {
-                            if (v != null) {
-                              setState(() {
-                                _dateFormat = v;
-                                _dirty = true;
-                              });
-                            }
-                          },
-                        ),
-                      const SizedBox(height: 10),
-                      if (timeFormats.isNotEmpty)
-                        DropdownButtonFormField<String>(
-                          isExpanded: true,
-                          initialValue: timeFormats.contains(_timeFormat)
-                              ? _timeFormat
-                              : timeFormats.first,
-                          decoration: const InputDecoration(
-                            labelText: 'Time Format',
-                          ),
-                          items: [
-                            for (final t in timeFormats)
-                              DropdownMenuItem(
-                                value: t,
-                                child: Text(
-                                  AppDateTimeFormatter.timeOptionLabel(t),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                          ],
-                          onChanged: (v) {
-                            if (v != null) {
-                              setState(() {
-                                _timeFormat = v;
-                                _dirty = true;
-                              });
-                            }
-                          },
-                        ),
-                      const SizedBox(height: 10),
-                      if (startPages.isNotEmpty)
-                        DropdownButtonFormField<String>(
-                          isExpanded: true,
-                          initialValue:
-                              startPages.any((s) => s['id'] == _startPage)
-                              ? _startPage
-                              : startPages.first['id'].toString(),
-                          decoration: const InputDecoration(
-                            labelText: 'Start Page',
-                          ),
-                          items: [
-                            for (final s in startPages)
-                              DropdownMenuItem(
-                                value: s['id'].toString(),
-                                child: Text(s['label'].toString()),
-                              ),
-                          ],
-                          onChanged: (v) {
-                            if (v != null) {
-                              setState(() {
-                                _startPage = v;
-                                _dirty = true;
-                              });
-                            }
-                          },
-                        ),
-                      const SizedBox(height: 16),
-                      Text('Appearance', style: theme.textTheme.titleSmall),
-                      const SizedBox(height: 6),
-                      SegmentedButton<String>(
-                        segments: const [
-                          ButtonSegment(value: 'system', label: Text('System')),
-                          ButtonSegment(value: 'light', label: Text('Light')),
-                          ButtonSegment(value: 'dark', label: Text('Dark')),
-                        ],
-                        selected: {_themeMode},
-                        onSelectionChanged: (v) => setState(() {
-                          _themeMode = v.first;
-                          _dirty = true;
-                        }),
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final (hex, name, swatch) in _accentOptions)
-                            ChoiceChip(
-                              avatar: CircleAvatar(
-                                radius: 9,
-                                backgroundColor: swatch,
-                                child: _accentHex == hex
-                                    ? const Icon(
-                                        Icons.check,
-                                        size: 12,
-                                        color: Colors.white,
-                                      )
-                                    : null,
-                              ),
-                              label: Text(name),
-                              selected: _accentHex == hex,
-                              onSelected: (_) => setState(() {
-                                _accentHex = hex;
-                                _dirty = true;
-                              }),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      Builder(
-                        builder: (context) {
-                          final pages = _settingsPages.isNotEmpty
-                              ? _settingsPages
-                              : MobileParityState.instance.settingsPages;
-                          if (pages.isEmpty) return const SizedBox.shrink();
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            spacing: 8,
-                            children: [
-                              Text(
-                                'Workspace Settings',
-                                style: theme.textTheme.titleSmall,
-                              ),
-                              for (final p in pages)
-                                Surface(
-                                  padding: EdgeInsets.zero,
-                                  child: ListTile(
-                                    leading: Icon(
-                                      p['key'] == 'billing'
-                                          ? Icons.receipt_long_outlined
-                                          : p['key'] == 'deals'
-                                          ? Icons.work_outline
-                                          : Icons.tune_outlined,
-                                    ),
-                                    title: Text(
-                                      p['title']?.toString() ?? 'Settings',
-                                    ),
-                                    subtitle: p['description'] != null
-                                        ? Text(p['description'].toString())
-                                        : null,
-                                    trailing: const Icon(Icons.chevron_right),
-                                    onTap: () => context.push(
-                                      '/ext/parity/settings/${Uri.encodeComponent(p['key'].toString())}',
-                                    ),
                                   ),
                                 ),
-                              const SizedBox(height: 8),
-                            ],
-                          );
-                        },
-                      ),
-                      Row(
-                        spacing: 8,
-                        children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: _changePassword,
-                              icon: const Icon(Icons.password_outlined),
-                              label: const Text('Change Password'),
+                                const Divider(height: 1),
+                                ListTile(
+                                  leading: const Icon(
+                                    Icons.logout_rounded,
+                                    color: zoomCoral,
+                                  ),
+                                  title: const Text(
+                                    'Sign Out',
+                                    style: TextStyle(color: zoomCoral),
+                                  ),
+                                  onTap: _confirmSignOut,
+                                ),
+                              ],
                             ),
                           ),
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: () => WorkspaceSwitcherSheet.show(
-                                context,
-                                widget.session,
-                              ),
-                              icon: const Icon(Icons.swap_horiz),
-                              label: const Text('Switch Server'),
-                            ),
-                          ),
+                          const SizedBox(height: 16),
                         ],
                       ),
-                      const SizedBox(height: 10),
-                      OutlinedButton.icon(
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: zoomCoral,
+                    ),
+                    SafeArea(
+                      top: false,
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                        decoration: BoxDecoration(
+                          color: colors.surface,
+                          border: Border(
+                            top: BorderSide(
+                              color: colors.outline.withValues(alpha: .45),
+                            ),
+                          ),
                         ),
-                        onPressed: () => widget.session.logout(),
-                        icon: const Icon(Icons.logout_rounded),
-                        label: const Text('Sign Out'),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-                  ),
-                ),
-                SafeArea(
-                  top: false,
-                  child: Container(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-                    decoration: BoxDecoration(
-                      color: colors.surface,
-                      border: Border(
-                        top: BorderSide(
-                          color: colors.outline.withValues(alpha: .45),
+                        child: GradientButton(
+                          'Save Preferences',
+                          _dirty && !_saving ? _saveProfile : null,
+                          busy: _saving,
                         ),
                       ),
                     ),
-                    child: GradientButton(
-                      'Save Preferences',
-                      _saving ? null : _saveProfile,
-                      busy: _saving,
-                    ),
-                  ),
-                ),
-              ],
+                  ],
+                );
+              },
             ),
     );
   }
+}
+
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader(this.title);
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(
+      title,
+      style: Theme.of(
+        context,
+      ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+    ),
+  );
 }

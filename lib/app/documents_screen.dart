@@ -3,12 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../core/session.dart';
 import '../extensions/mobile_parity/mobile_parity_client.dart';
 import '../shared/app_scaffold.dart';
 import '../shared/formatters.dart';
+import '../shared/in_app_file_viewer.dart';
 import '../shared/label_resolver.dart';
 import '../shared/record_inputs.dart';
 import '../shared/rich_text_field.dart';
@@ -835,39 +835,14 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
   }
 
   Future<void> _openPdf() async {
-    setState(() => _busy = true);
-    try {
-      final bytes = await _client.downloadDocumentPdf(widget.documentId);
-      final name = '${_doc?['formatted_number'] ?? 'quote'}.pdf'.toLowerCase();
-      final opened = await _documentsChannel.invokeMethod<bool>('save', {
-        'bytes': Uint8List.fromList(bytes),
-        'mime': 'application/pdf',
-        'name': name,
-      });
-      if (opened != true && mounted) {
-        unawaited(
-          launchUrl(
-            Uri.parse(
-              '${widget.session.server}/api/mobile/documents/${widget.documentId}/actions/pdf',
-            ),
-            mode: LaunchMode.externalApplication,
-          ),
-        );
-      }
-    } catch (_) {
-      if (mounted) {
-        unawaited(
-          launchUrl(
-            Uri.parse(
-              '${widget.session.server}/api/mobile/documents/${widget.documentId}/actions/pdf',
-            ),
-            mode: LaunchMode.externalApplication,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+    final name = '${_doc?['formatted_number'] ?? 'document'}.pdf'.toLowerCase();
+    await InAppFileViewerScreen.openFromEndpoint(
+      context,
+      widget.session,
+      endpointPath: 'mobile/documents/${widget.documentId}/actions/pdf',
+      title: _doc?['formatted_number']?.toString() ?? 'Document PDF',
+      fileName: name,
+    );
   }
 
   Future<void> _copyShareLink() async {

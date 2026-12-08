@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/navigation.dart';
 import '../../core/session.dart';
+import '../../shared/app_link_opener.dart';
 import '../../shared/app_scaffold.dart';
 import '../../shared/formatters.dart';
 import '../../shared/label_resolver.dart';
@@ -333,12 +333,16 @@ class _AutomationDetailScreenState extends State<AutomationDetailScreen> {
                     ),
                     if (!editableOnMobile && webUrl != null)
                       OutlinedButton.icon(
-                        onPressed: () => launchUrl(
-                          Uri.parse(webUrl),
-                          mode: LaunchMode.externalApplication,
+                        onPressed: () => unawaited(
+                          AppLinkOpener.openUrl(
+                            context,
+                            widget.session,
+                            Uri.parse(webUrl),
+                            title: a['name']?.toString() ?? 'Automation',
+                          ),
                         ),
-                        icon: const Icon(Icons.open_in_new),
-                        label: const Text('Edit on web'),
+                        icon: const Icon(Icons.tune_outlined),
+                        label: const Text('Open workflow editor'),
                       ),
                   ],
                 ),

@@ -7,13 +7,16 @@ import '../../app/form.dart';
 import '../../app/navigation.dart';
 import '../../app/quote_wizard_screen.dart';
 import '../../app/theme.dart';
+import '../../core/core_settings_repository.dart';
 import '../../core/extension_registry.dart';
 import '../../core/session.dart';
 import '../../data/repository.dart';
+import '../../shared/app_link_opener.dart';
 import '../../shared/app_scaffold.dart';
 import '../../shared/quick_create_controller.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
+import 'core_settings_menu_screen.dart';
 import 'mobile_parity_client.dart';
 
 IconData parityIcon(String? icon) => switch (icon) {
@@ -65,7 +68,14 @@ void openParityModule(BuildContext context, Session session, String key) {
       context.push('/ext/parity/profile');
       return;
     case 'settings_billing':
-      context.push('/ext/parity/settings/billing');
+      unawaited(
+        AppLinkOpener.openCrmPath(
+          context,
+          session,
+          '/admin/settings/billing',
+          title: 'Billing',
+        ),
+      );
       return;
     case 'settings_deals':
       context.push('/ext/parity/settings/deals');
@@ -621,16 +631,44 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
           for (final g in (nav['groups'] as List? ?? const []))
             if (g is Map) Map<String, dynamic>.from(g),
         ];
-        final deferred = [
-          for (final d in (nav['deferred_web_modules'] as List? ?? const []))
-            if (d is Map) Map<String, dynamic>.from(d),
-        ];
-        final settingsPages = state.settingsPages.where((p) {
-          if (q.isEmpty) return true;
-          final title = (p['title'] ?? '').toString().toLowerCase();
-          final key = (p['key'] ?? '').toString().toLowerCase();
-          return title.contains(q) || key.contains(q) || 'settings'.contains(q);
-        }).toList();
+        final settingsSections = <({String label, List<Json> entries})>[];
+        if (state.settingsSections.isNotEmpty) {
+          for (final sec in state.settingsSections) {
+            final entries = [
+              for (final e in (sec['entries'] as List? ?? const []))
+                if (e is Map) Map<String, dynamic>.from(e),
+            ].where((e) {
+              if (q.isEmpty) return true;
+              final title = (e['label'] ?? '').toString().toLowerCase();
+              final desc = (e['description'] ?? '').toString().toLowerCase();
+              final key = (e['key'] ?? '').toString().toLowerCase();
+              return title.contains(q) ||
+                  desc.contains(q) ||
+                  key.contains(q) ||
+                  'settings'.contains(q);
+            }).toList();
+            if (entries.isNotEmpty) {
+              settingsSections.add((
+                label: (sec['label'] ?? '').toString(),
+                entries: entries,
+              ));
+            }
+          }
+        } else {
+          final fallbackEntries = state.settingsPages.where((p) {
+            if (q.isEmpty) return true;
+            final title = (p['label'] ?? p['title'] ?? '')
+                .toString()
+                .toLowerCase();
+            final key = (p['key'] ?? '').toString().toLowerCase();
+            return title.contains(q) ||
+                key.contains(q) ||
+                'settings'.contains(q);
+          }).toList();
+          if (fallbackEntries.isNotEmpty) {
+            settingsSections.add((label: '', entries: fallbackEntries));
+          }
+        }
 
         return RefreshIndicator(
           onRefresh: () => state.sync(widget.session, refresh: true),
@@ -706,99 +744,104 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
                   const SizedBox(height: 16),
                 ],
               ],
-              if (settingsPages.isNotEmpty) ...[
-                Text(
-                  'Settings',
-                  style: Theme.of(
-                    context,
-                  ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
-                ),
-                const SizedBox(height: 8),
-                for (final page in settingsPages)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Surface(
-                      padding: EdgeInsets.zero,
-                      child: ListTile(
-                        leading: Icon(
-                          page['key'] == 'billing'
-                              ? Icons.receipt_long_outlined
-                              : page['key'] == 'deals'
-                              ? Icons.work_outline
-                              : Icons.tune_outlined,
-                        ),
-                        title: Text(
-                          page['title']?.toString() ?? 'Settings',
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        subtitle: page['description'] != null
-                            ? Text(page['description'].toString())
-                            : null,
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          spacing: 6,
-                          children: [
-                            if (page['can_edit'] != true)
-                              const Pill('Read-only', color: zoomAmber),
-                            const Icon(Icons.chevron_right),
-                          ],
-                        ),
-                        onTap: () => context.push(
-                          '/ext/parity/settings/${Uri.encodeComponent(page['key'].toString())}',
+              if (settingsSections.isNotEmpty) ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Settings',
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
                         ),
                       ),
                     ),
-                  ),
-                const SizedBox(height: 8),
-              ],
-              if (q.isEmpty && deferred.isNotEmpty) ...[
-                Text(
-                  'Desktop / Web Only',
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
+                    TextButton(
+                      onPressed: () => context.push('/ext/parity/settings'),
+                      child: const Text('All Settings'),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 6),
-                for (final d in deferred)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 6),
-                    child: Surface(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
-                      ),
-                      child: Row(
-                        spacing: 10,
-                        children: [
-                          Icon(
-                            Icons.open_in_browser_outlined,
-                            size: 18,
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.onSurfaceVariant,
-                          ),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  d['label']?.toString() ?? '',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                Text(
-                                  d['reason']?.toString() ?? '',
-                                  style: Theme.of(context).textTheme.bodySmall,
-                                ),
-                              ],
-                            ),
-                          ),
-                          const Pill('Web', color: zoomMuted),
-                        ],
+                for (final sec in settingsSections) ...[
+                  if (sec.label.isNotEmpty) ...[
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6, bottom: 6),
+                      child: Text(
+                        sec.label,
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                  ),
+                  ],
+                  for (final page in sec.entries)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Surface(
+                        padding: EdgeInsets.zero,
+                        child: ListTile(
+                          leading: Icon(
+                            coreSettingsIcon(page['icon']?.toString()),
+                          ),
+                          title: Text(
+                            (page['label'] ?? page['title'] ?? 'Settings')
+                                .toString(),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          subtitle:
+                              (page['description'] ?? '')
+                                  .toString()
+                                  .trim()
+                                  .isNotEmpty
+                              ? Text(page['description'].toString())
+                              : null,
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: 6,
+                            children: [
+                              if ((page['badge'] ?? '')
+                                  .toString()
+                                  .trim()
+                                  .isNotEmpty)
+                                Pill(page['badge'].toString()),
+                              const Icon(Icons.chevron_right),
+                            ],
+                          ),
+                          onTap: () async {
+                            final path =
+                                page['path']?.toString().trim().isNotEmpty ==
+                                    true
+                                ? page['path'].toString().trim()
+                                : '/admin/settings/${page['key']}';
+                            final label =
+                                (page['label'] ?? page['title'] ?? 'Settings')
+                                    .toString();
+                            await AppLinkOpener.openCrmPath(
+                              context,
+                              widget.session,
+                              path,
+                              title: label,
+                            );
+                            if (context.mounted) {
+                              unawaited(
+                                CoreSettingsRepository.instance.refresh(
+                                  widget.session,
+                                ),
+                              );
+                              unawaited(
+                                state.loadBillingSettings(
+                                  widget.session,
+                                  refresh: true,
+                                ),
+                              );
+                            }
+                          },
+                        ),
+                      ),
+                    ),
+                ],
+                const SizedBox(height: 8),
               ],
             ],
           ),

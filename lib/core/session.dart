@@ -7,7 +7,9 @@ import 'package:local_auth/local_auth.dart';
 import '../data/cache.dart';
 import '../data/models.dart';
 import '../shared/formatters.dart';
+import 'biometric_service.dart';
 import 'bootstrap_navigation.dart';
+import 'core_settings_repository.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -77,16 +79,19 @@ class Session extends ChangeNotifier {
     FlutterSecureStorage? storage,
     this.authenticate,
     Future<DeviceCache> Function(String)? openCache,
+    BiometricService? biometricService,
   }) : vault = storage ?? const FlutterSecureStorage(),
-       openCache = openCache ?? DeviceCache.open;
+       openCache = openCache ?? DeviceCache.open,
+       biometricService = biometricService ?? BiometricService();
   final FlutterSecureStorage vault;
   final Future<bool> Function(String)? authenticate;
   final Future<DeviceCache> Function(String) openCache;
-  Future<bool> biometricCheck(String reason) =>
+  final BiometricService biometricService;
+  Future<bool> biometricCheck(String reason, {bool biometricOnly = true}) =>
       authenticate?.call(reason) ??
       LocalAuthentication().authenticate(
         localizedReason: reason,
-        options: const AuthenticationOptions(biometricOnly: true),
+        options: AuthenticationOptions(biometricOnly: biometricOnly),
       );
   final dio = Dio(
     BaseOptions(
@@ -103,6 +108,26 @@ class Session extends ChangeNotifier {
   String server = '', challenge = '', issue = '';
   Json brand = {}, bootstrap = {}, _tokens = {};
   bool remember = true, biometric = false, offline = false, askPush = false;
+  AppLockTimeout appLockTimeout = AppLockTimeout.off;
+  bool appLocked = false;
+  DateTime? _backgroundedAt;
+  bool _hasStoredBiometricEnrolment = false;
+  String? _biometricAccountEmail;
+  BiometricCapabilities biometricCapabilities = const BiometricCapabilities(
+    hardwareSupported: false,
+    enrolledOnDevice: false,
+    kind: BiometricKind.biometric,
+  );
+  bool get canUseBiometricSignIn =>
+      biometricCapabilities.ready &&
+      _hasStoredBiometricEnrolment &&
+      !biometricService.isLockedOut(server, _biometricAccountEmail);
+  String? get biometricAccountEmail => _biometricAccountEmail;
+  String get currentUserEmail =>
+      (bootstrap['staff'] is Map ? bootstrap['staff']['email'] : null)
+          ?.toString()
+          .trim() ??
+      '';
   String _cacheKey = '';
   DeviceCache? cache;
   Future<void>? _refresh;
@@ -622,6 +647,7 @@ class Session extends ChangeNotifier {
     final data = raw == null ? null : _storedSession(raw, origin);
     if (data == null) {
       if (raw != null || _tokens.isNotEmpty) await clear();
+      await refreshBiometricState();
       final reachable = await configCheck;
       if (attempt == _startupAttempt) {
         if (!reachable) issue = 'The workspace could not be reached.';
@@ -633,8 +659,9 @@ class Session extends ChangeNotifier {
     _tokens = data['tokens'] as Json;
     _cacheKey = data['cache_key'] as String;
     biometric = data['biometric'] == true;
+    await refreshBiometricState();
     remember = true;
-    if (biometric) {
+    if (biometric || appLockTimeout != AppLockTimeout.off) {
       stage = Stage.locked;
     } else {
       final current = epoch;
@@ -648,7 +675,8 @@ class Session extends ChangeNotifier {
         if (attempt != _startupAttempt) return;
         if (error.response?.statusCode != 401) rethrow;
         if (stage != Stage.login) {
-          await clear();
+          await clear(preserveBiometricState: biometric);
+          await refreshBiometricState();
           if (attempt == _startupAttempt) stage = Stage.login;
         }
       }
@@ -657,7 +685,21 @@ class Session extends ChangeNotifier {
   }
 
   Future<void> unlock() async {
-    if (await biometricCheck('Unlock your CRM workspace')) await resume();
+    if (_tokens.isEmpty) {
+      await biometricService.signInWithBiometrics(
+        this,
+        accountEmail: _biometricAccountEmail,
+      );
+      return;
+    }
+    final usePasscodeFallback = appLockTimeout != AppLockTimeout.off;
+    if (await biometricCheck(
+      'Unlock your CRM workspace',
+      biometricOnly: !usePasscodeFallback,
+    )) {
+      appLocked = false;
+      await resume();
+    }
   }
 
   Future<void> enableBiometric(bool value) async {
@@ -666,6 +708,158 @@ class Session extends ChangeNotifier {
     await _persist();
     notifyListeners();
   }
+
+  void setBiometricState({required bool enabled}) {
+    biometric = enabled;
+    _hasStoredBiometricEnrolment = enabled;
+    unawaited(_persist());
+    unawaited(refreshBiometricState());
+    notifyListeners();
+  }
+
+  Future<void> refreshBiometricState() async {
+    biometricCapabilities = await biometricService.detectCapabilities();
+    if (server.isNotEmpty) {
+      appLockTimeout = await biometricService.readAppLockTimeout(vault, server);
+      final targetEmail = currentUserEmail.isNotEmpty
+          ? currentUserEmail
+          : await biometricService.lastEnrolledEmail(vault, server);
+      _biometricAccountEmail = targetEmail;
+      _hasStoredBiometricEnrolment = await biometricService.hasStoredEnrolment(
+        vault,
+        server,
+        targetEmail,
+      );
+      if (!biometric && _hasStoredBiometricEnrolment) {
+        biometric = true;
+      }
+      unawaited(
+        biometricService.setPrivacyScreen(appLockTimeout != AppLockTimeout.off),
+      );
+    } else {
+      _biometricAccountEmail = null;
+      _hasStoredBiometricEnrolment = false;
+    }
+    notifyListeners();
+  }
+
+  Future<void> enableBiometricWithPassword(
+    String password, {
+    String? accountEmail,
+  }) async {
+    final email = (accountEmail ?? currentUserEmail).trim();
+    if (email.isEmpty) {
+      throw const FormatException('Account email is unavailable.');
+    }
+    await biometricService.enrol(
+      this,
+      password: password,
+      accountEmail: email,
+    );
+    _biometricAccountEmail = email;
+    _hasStoredBiometricEnrolment = true;
+    await _persist();
+    notifyListeners();
+  }
+
+  Future<void> disableBiometricDevice() async {
+    await biometricService.disableCurrentDevice(
+      this,
+      accountEmail: currentUserEmail.isNotEmpty
+          ? currentUserEmail
+          : _biometricAccountEmail,
+    );
+    if (appLockTimeout != AppLockTimeout.off) {
+      await setAppLockTimeout(AppLockTimeout.off);
+    }
+    _hasStoredBiometricEnrolment = false;
+    biometric = false;
+    await _persist();
+    notifyListeners();
+  }
+
+  Future<void> revokeAllBiometricDevices() async {
+    await biometricService.revokeAllDevices(
+      this,
+      accountEmail: currentUserEmail.isNotEmpty
+          ? currentUserEmail
+          : _biometricAccountEmail,
+    );
+    if (appLockTimeout != AppLockTimeout.off) {
+      await setAppLockTimeout(AppLockTimeout.off);
+    }
+    _hasStoredBiometricEnrolment = false;
+    biometric = false;
+    await _persist();
+    notifyListeners();
+  }
+
+  Future<void> setAppLockTimeout(AppLockTimeout timeout) async {
+    appLockTimeout = timeout;
+    await biometricService.saveAppLockTimeout(vault, server, timeout);
+    await biometricService.setPrivacyScreen(timeout != AppLockTimeout.off);
+    if (timeout == AppLockTimeout.off) appLocked = false;
+    notifyListeners();
+  }
+
+  void onAppBackgrounded() {
+    if (stage != Stage.ready || appLockTimeout == AppLockTimeout.off) return;
+    _backgroundedAt ??= DateTime.now();
+  }
+
+  void onAppResumed() {
+    final bg = _backgroundedAt;
+    _backgroundedAt = null;
+    if (stage != Stage.ready || bg == null) return;
+    final threshold = appLockTimeout.duration;
+    if (threshold == null) return;
+    if (DateTime.now().difference(bg) >= threshold) {
+      appLocked = true;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> unlockAppLock() async {
+    final ok = await biometricCheck(
+      'Unlock $name',
+      biometricOnly: false,
+    );
+    if (ok) {
+      appLocked = false;
+      notifyListeners();
+    }
+    return ok;
+  }
+
+  Future<void> signInWithBiometrics({String? email}) async {
+    final target = (email != null && email.trim().isNotEmpty)
+        ? email.trim()
+        : _biometricAccountEmail;
+    try {
+      await biometricService.signInWithBiometrics(this, accountEmail: target);
+    } finally {
+      await refreshBiometricState();
+    }
+  }
+
+  Future<String> issueWebViewUrl(String redirectTo) async {
+    final info = await biometricService.deviceInfo();
+    final res = await call(
+      'flutter/v1/webview/session',
+      method: 'POST',
+      data: {
+        'redirect_to': redirectTo.startsWith('/') ? redirectTo : '/admin',
+        'device_id': info['device_id'],
+      },
+    );
+    final url = res is Map ? res['url']?.toString() : null;
+    if (url == null || url.isEmpty) {
+      throw const FormatException('Could not initialize in-app web session.');
+    }
+    return url;
+  }
+
+  Future<void> acceptExternalTokens(Json pair) => _accept(pair);
 
   Future<Json> discover(String address) async {
     final base = serverUri(address).toString();
@@ -708,6 +902,7 @@ class Session extends ChangeNotifier {
 
   Future<void> providers() async {
     await call('flutter/v1/auth/providers', auth: false);
+    await refreshBiometricState();
     move(Stage.login);
   }
 
@@ -981,6 +1176,8 @@ class Session extends ChangeNotifier {
     if (feature('task_timers') && !offline && taskTimer == null) {
       unawaited(hydrateRunningTimer(current));
     }
+    unawaited(refreshBiometricState());
+    unawaited(CoreSettingsRepository.instance.refresh(this));
     move(Stage.ready);
   }
 
@@ -1015,6 +1212,7 @@ class Session extends ChangeNotifier {
   }
 
   Future<void> logout() async {
+    final preservedBiometric = biometric;
     try {
       if (_tokens.isNotEmpty) {
         await call(
@@ -1024,12 +1222,15 @@ class Session extends ChangeNotifier {
         await call('flutter/v1/auth/logout', method: 'POST');
       }
     } finally {
-      await clear();
+      CoreSettingsRepository.instance.clear();
+      unawaited(biometricService.clearWebViewCookies());
+      await clear(preserveBiometricState: preservedBiometric);
+      await refreshBiometricState();
       move(Stage.login);
     }
   }
 
-  Future<void> clear() async {
+  Future<void> clear({bool preserveBiometricState = false}) async {
     epoch++;
     _tokens = {};
     bootstrap = {};
@@ -1038,7 +1239,9 @@ class Session extends ChangeNotifier {
     taskAttention = 0;
     challenge = '';
     askPush = false;
-    biometric = false;
+    appLocked = false;
+    _backgroundedAt = null;
+    if (!preserveBiometricState) biometric = false;
     offline = false;
     final previousCache = cache;
     cache = null;

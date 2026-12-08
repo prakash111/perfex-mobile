@@ -217,6 +217,10 @@ class MobilePush {
       open(session.inventoryAvailable ? '/inventory' : '/more');
     } else if (path.path == '/notifications') {
       open('/notifications');
+    } else if (path.path.startsWith('/admin/') ||
+        path.path == '/admin' ||
+        path.path.startsWith('/settings')) {
+      open(path.toString());
     }
   }
 

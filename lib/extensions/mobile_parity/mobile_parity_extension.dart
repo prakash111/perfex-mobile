@@ -6,8 +6,10 @@ import 'package:go_router/go_router.dart';
 import '../../app/documents_screen.dart';
 import '../../core/extension_registry.dart';
 import '../../data/repository.dart';
+import '../../shared/in_app_web_screen.dart';
 import 'automations_screens.dart';
 import 'billing_items_screen.dart';
+import 'core_settings_menu_screen.dart';
 import 'mobile_parity_client.dart';
 import 'more_and_search_screens.dart';
 import 'onboarding_screens.dart';
@@ -130,8 +132,11 @@ void registerMobileParityExtension() {
         ),
         ExtensionRoute(
           path: '/ext/parity/settings/billing',
-          builder: (context, session, uri, params) =>
-              BillingSettingsScreen(session: session),
+          builder: (context, session, uri, params) => InAppWebScreen(
+            session: session,
+            targetPathOrUrl: '/admin/settings/billing',
+            title: 'Billing',
+          ),
         ),
         ExtensionRoute(
           path: '/ext/parity/settings/deals',
@@ -140,10 +145,20 @@ void registerMobileParityExtension() {
         ),
         ExtensionRoute(
           path: '/ext/parity/settings',
-          builder: (context, session, uri, params) => SchemaSettingsScreen(
-            session: session,
-            pageKey: params['item'] ?? uri.queryParameters['page'] ?? 'billing',
-          ),
+          builder: (context, session, uri, params) {
+            final item = params['item'] ?? uri.queryParameters['page'];
+            if (item == 'deals') {
+              return SchemaSettingsScreen(session: session, pageKey: 'deals');
+            }
+            if (item != null && item.isNotEmpty) {
+              return InAppWebScreen(
+                session: session,
+                targetPathOrUrl: '/admin/settings/$item',
+                title: item,
+              );
+            }
+            return CoreSettingsMenuScreen(session: session);
+          },
         ),
         ExtensionRoute(
           path: '/ext/parity/search',

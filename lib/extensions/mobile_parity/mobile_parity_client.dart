@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../core/core_settings_repository.dart';
 import '../../core/session.dart';
 
 class MobileParityState extends ChangeNotifier {
@@ -98,6 +99,11 @@ class MobileParityState extends ChangeNotifier {
       ? Map<String, dynamic>.from(nav!['workspace'] as Map)
       : null;
 
+  List<Json> get settingsSections => [
+    for (final row in (nav?['settings_sections'] as List? ?? const []))
+      if (row is Map) Map<String, dynamic>.from(row),
+  ];
+
   List<Json> get settingsPages => [
     for (final row in (nav?['settings_pages'] as List? ?? const []))
       if (row is Map) Map<String, dynamic>.from(row),
@@ -127,23 +133,35 @@ class MobileParityState extends ChangeNotifier {
     bool refresh = false,
   }) async {
     if (session.stage != Stage.ready) return billingSettings;
-    final diskKey = 'mobile_settings_billing';
-    if (billingSettings == null && session.cache != null) {
-      final cached = await session.cache!.read(diskKey);
-      if (cached is Map) {
-        billingSettings = Map<String, dynamic>.from(cached);
-      }
-    }
     if (!refresh && billingSettings != null) {
       return billingSettings;
     }
     try {
-      final etag = billingSettings?['version']?.toString();
-      final res = await MobileParityClient(
-        session,
-      ).fetchSettingsValues('billing', ifNoneMatch: refresh ? etag : null);
-      if (res != null) {
-        updateCachedBillingSettings(session, res);
+      final raw = await session.call('mobile/core-settings/billing-defaults');
+      if (raw is Map) {
+        final data = Map<String, dynamic>.from(raw);
+        CoreSettingsRepository.instance.refresh(session);
+        final normalized = <String, dynamic>{
+          'web_url': data['web_url'] ?? '/admin/settings/billing',
+          'values': {
+            'billing_base_currency': data['base_currency'] ?? 'USD',
+            'billing_default_payment_terms': data['default_payment_terms'] ?? '',
+            'billing_fiscal_year_start': data['fiscal_year_start'] ?? '01-01',
+            'billing_default_tax_type': data['default_tax_type'] ?? 'tax_exclusive',
+            'billing_default_discount_type':
+                data['default_discount_type'] ?? 'before_tax',
+            'billing_tax_rounding': data['tax_rounding'] ?? 'per_line',
+            'billing_display_line_item_taxes':
+                data['display_line_item_taxes'] == true,
+          },
+          'options': {
+            'taxes': data['taxes'] ?? const [],
+            'tax_groups': data['tax_groups'] ?? const [],
+            'payment_methods': data['payment_methods'] ?? const [],
+            'payment_terms': data['payment_terms'] ?? const [],
+          },
+        };
+        updateCachedBillingSettings(session, normalized);
       }
     } catch (_) {}
     return billingSettings;
@@ -526,6 +544,12 @@ class MobileParityClient {
     return res is Map ? Map<String, dynamic>.from(res) : <String, dynamic>{};
   }
 
+  Future<Json> uploadProfilePhoto(List<int> bytes, String filename) => _post(
+    'profile/photo',
+    data: {'photo': MultipartFile.fromBytes(bytes, filename: filename)},
+    options: Options(contentType: 'multipart/form-data'),
+  );
+
   Future<Json> updatePassword(Json data) =>
       _post('profile/password', data: data);
   Future<Json> getWorkspace() => _get('workspace');
@@ -577,35 +601,10 @@ class MobileParityClient {
         : <String, dynamic>{'data': res};
   }
 
-  Future<Json> createBillingTax(Json data) =>
-      _post('settings/billing/taxes', data: data);
+  Future<Json> fetchCoreSettingsMenu() => _get('settings/menu');
 
-  Future<Json> updateBillingTax(int id, Json data) =>
-      _patch('settings/billing/taxes/$id', data: data);
-
-  Future<Json> deleteBillingTax(int id) =>
-      _deleteJson('settings/billing/taxes/$id');
-
-  Future<Json> createBillingTaxGroup(Json data) =>
-      _post('settings/billing/tax-groups', data: data);
-
-  Future<Json> updateBillingTaxGroup(int id, Json data) =>
-      _patch('settings/billing/tax-groups/$id', data: data);
-
-  Future<Json> deleteBillingTaxGroup(int id) =>
-      _deleteJson('settings/billing/tax-groups/$id');
-
-  Future<Json> createBillingPaymentMethod(Json data) =>
-      _post('settings/billing/payment-methods', data: data);
-
-  Future<Json> updateBillingPaymentMethod(int id, Json data) =>
-      _patch('settings/billing/payment-methods/$id', data: data);
-
-  Future<Json> deleteBillingPaymentMethod(int id) =>
-      _deleteJson('settings/billing/payment-methods/$id');
-
-  Future<Json> createBillingPaymentTerm(Json data) =>
-      _post('settings/billing/payment-terms', data: data);
+  Future<Json> fetchCoreBillingDefaults() =>
+      _get('core-settings/billing-defaults');
 
   Future<Json> createDealPipeline(Json data) =>
       _post('settings/deals/pipelines', data: data);

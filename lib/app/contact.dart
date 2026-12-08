@@ -2,10 +2,10 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../core/extension_registry.dart';
 import '../core/session.dart';
 import '../data/repository.dart';
+import '../shared/app_link_opener.dart';
 import '../shared/formatters.dart';
 import '../shared/record_inputs.dart';
 import '../shared/surfaces.dart';
@@ -104,10 +104,10 @@ class _ContactDetailState extends State<ContactDetail> {
   Future<void> openLink(String path) async {
     final origin = Uri.parse(session.server);
     final url = origin.resolve(path);
-    if (url.origin != origin.origin ||
-        !await launchUrl(url, mode: LaunchMode.externalApplication)) {
+    if (url.origin != origin.origin) {
       throw const FormatException('Couldn’t open the CRM page.');
     }
+    await AppLinkOpener.openCrmPath(context, session, url.toString());
   }
 
   Future<bool> confirm(String title, String button) async =>
@@ -151,7 +151,10 @@ class _ContactDetailState extends State<ContactDetail> {
 
   Future<void> email(String email) async {
     await mutate('', () async {
-      if (!await launchUrl(Uri(scheme: 'mailto', path: email))) {
+      if (!await AppLinkOpener.openOsScheme(
+        context,
+        Uri(scheme: 'mailto', path: email),
+      )) {
         throw const FormatException('No email app is available.');
       }
     }, reload: false);
@@ -849,13 +852,8 @@ class _ContactDetailState extends State<ContactDetail> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton(
-                    onPressed: () => launchUrl(
-                      Uri.https('www.google.com', '/maps/search/', {
-                        'api': '1',
-                        'query': address,
-                      }),
-                      mode: LaunchMode.externalApplication,
-                    ),
+                    onPressed: () =>
+                        unawaited(AppLinkOpener.openMaps(context, address)),
                     child: const Text('Open in maps'),
                   ),
                 ),
