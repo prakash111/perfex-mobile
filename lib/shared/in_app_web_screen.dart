@@ -8,6 +8,7 @@ import '../app/navigation.dart';
 import '../core/session.dart';
 import 'app_link_opener.dart';
 import 'surfaces.dart';
+import 'widgets.dart';
 
 /// Abstraction over the embedded native WebView controller so widget tests can
 /// inspect navigations and simulate events without real Android/iOS views.
@@ -384,7 +385,7 @@ class _InAppWebScreenState extends State<InAppWebScreen> {
         onPlatformViewCreated: onViewCreated,
       );
     }
-    return const StatePanel(
+    return StatePanel(
       'Web view unavailable',
       message: 'Embedded web views are supported on Android and iOS devices.',
     );

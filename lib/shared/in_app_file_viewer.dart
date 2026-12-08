@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../app/navigation.dart';
 import '../core/session.dart';
 import 'surfaces.dart';
+import 'widgets.dart';
 
 const MethodChannel _documentsChannel = MethodChannel('zoomcrm/documents');
 
