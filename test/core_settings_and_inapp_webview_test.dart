@@ -220,6 +220,11 @@ class _CoreSettingsTestSession extends Session {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  setUp(() {
+    FlutterSecureStorage.setMockInitialValues({});
+    MobileParityState.instance.clearRuntimeCaches();
+  });
+
   tearDown(() {
     InAppWebScreen.debugViewBuilder = null;
     AppLinkOpener.debugLauncher = null;
@@ -271,9 +276,9 @@ void main() {
       await tester.enterText(find.byType(TextField).first, 'Billing');
       await tester.pumpAndSettle();
       expect(find.text('General'), findsNothing);
-      expect(find.text('Billing'), findsOneWidget);
+      expect(find.widgetWithText(ListTile, 'Billing'), findsOneWidget);
 
-      await tester.tap(find.text('Billing'));
+      await tester.tap(find.widgetWithText(ListTile, 'Billing'));
       await tester.pumpAndSettle();
 
       expect(session.issuedSsoTargets, contains('/admin/settings/billing'));
@@ -310,6 +315,9 @@ void main() {
             triggerError = onError;
             triggerBlocked = onBlockedHost;
             onCreated(controller);
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              onPageFinished(initialUrl);
+            });
             return Text('Web:$allowedHost');
           };
 
@@ -328,7 +336,8 @@ void main() {
 
       // First session expiry silently re-issues once
       triggerExpired!();
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
       expect(session.issuedSsoTargets.length, 2);
       expect(controller.loadedUrls.length, 1);
 
@@ -339,7 +348,8 @@ void main() {
 
       // Retry re-issues fresh SSO session
       await tester.tap(find.text('Retry'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
       expect(session.issuedSsoTargets.length, 3);
 
       // Simulated blocked third-party host shows confirmation dialog before opening secondary InAppWebScreen
@@ -426,7 +436,12 @@ void main() {
             required onSessionExpired,
             required onBlockedHost,
             required onOsScheme,
-          }) => const Center(child: Text('Billing Web Screen Active'));
+          }) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              onPageFinished(initialUrl);
+            });
+            return const Center(child: Text('Billing Web Screen Active'));
+          };
 
       final router = GoRouter(
         initialLocation: '/ext/parity/settings/billing',

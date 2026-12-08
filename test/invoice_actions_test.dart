@@ -132,16 +132,87 @@ void main() {
   });
 
   testWidgets(
-    'read-only staff can preview a PDF without seeing write actions',
+    'read-only staff can preview a PDF inside the app without seeing write actions',
     (tester) async {
       final session = _InvoiceSession()..mayUpdate = false;
       addTearDown(session.dispose);
       const channel = MethodChannel('zoomcrm/documents');
-      MethodCall? opened;
+      final methodsCalled = <String>[];
+      final png1x1 = Uint8List.fromList([
+        0x89,
+        0x50,
+        0x4E,
+        0x47,
+        0x0D,
+        0x0A,
+        0x1A,
+        0x0A,
+        0x00,
+        0x00,
+        0x00,
+        0x0D,
+        0x49,
+        0x48,
+        0x44,
+        0x52,
+        0x00,
+        0x00,
+        0x00,
+        0x01,
+        0x00,
+        0x00,
+        0x00,
+        0x01,
+        0x08,
+        0x06,
+        0x00,
+        0x00,
+        0x00,
+        0x1F,
+        0x15,
+        0xC4,
+        0x89,
+        0x00,
+        0x00,
+        0x00,
+        0x0A,
+        0x49,
+        0x44,
+        0x41,
+        0x54,
+        0x78,
+        0x9C,
+        0x63,
+        0x00,
+        0x01,
+        0x00,
+        0x00,
+        0x05,
+        0x00,
+        0x01,
+        0x0D,
+        0x0A,
+        0x2D,
+        0xB4,
+        0x00,
+        0x00,
+        0x00,
+        0x00,
+        0x49,
+        0x45,
+        0x4E,
+        0x44,
+        0xAE,
+        0x42,
+        0x60,
+        0x82,
+      ]);
       final messenger =
           TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
       messenger.setMockMethodCallHandler(channel, (call) async {
-        opened = call;
+        methodsCalled.add(call.method);
+        if (call.method == 'renderPdfInfo') return {'pageCount': 1};
+        if (call.method == 'renderPdfPage') return png1x1;
         return true;
       });
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
@@ -153,8 +224,12 @@ void main() {
       expect(find.text('Send invoice'), findsNothing);
       await tester.tap(find.text('View PDF'));
       await tester.pumpAndSettle();
-      expect(opened?.method, 'preview');
-      expect(opened?.arguments['bytes'], [37, 80, 68, 70]);
+      expect(methodsCalled, contains('renderPdfInfo'));
+      expect(methodsCalled, isNot(contains('preview')));
+      expect(find.text('Page 1 of 1'), findsOneWidget);
+      expect(find.byTooltip('Share'), findsOneWidget);
+      expect(find.byTooltip('Save'), findsOneWidget);
+      expect(find.byTooltip('Print'), findsOneWidget);
     },
   );
 }

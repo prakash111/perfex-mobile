@@ -86,7 +86,7 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
     });
     try {
       final res = await MobileParityClient(widget.session).getProfile();
-      await widget.session.refreshBiometricState();
+      unawaited(widget.session.refreshBiometricState());
       if (!mounted) return;
       final user = Map<String, dynamic>.from(res['user'] as Map);
       final appearance = user['appearance'];

@@ -248,14 +248,36 @@ void main() {
       // Personal headings present, NO Workspace/Billing/Deals Settings
       expect(find.text('Profile'), findsOneWidget);
       expect(find.text('Preferences'), findsOneWidget);
-      expect(find.text('Appearance'), findsOneWidget);
-      expect(find.text('Security'), findsOneWidget);
-      expect(find.text('Account'), findsOneWidget);
       expect(find.text('Workspace Settings'), findsNothing);
       expect(find.text('Billing Settings'), findsNothing);
       expect(find.text('Deals Settings'), findsNothing);
+
+      final scrollable = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(
+        find.text('Appearance'),
+        200,
+        scrollable: scrollable,
+      );
+      expect(find.text('Appearance'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Security'),
+        200,
+        scrollable: scrollable,
+      );
+      expect(find.text('Security'), findsOneWidget);
       expect(find.text('Fingerprint unlock'), findsOneWidget);
       expect(find.text('Require unlock'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Account'),
+        200,
+        scrollable: scrollable,
+      );
+      expect(find.text('Account'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.widgetWithText(TextField, 'Full Name'),
+        -200,
+        scrollable: scrollable,
+      );
 
       // Save button is disabled until a field changes
       FilledButton saveBtn = tester.widget(
