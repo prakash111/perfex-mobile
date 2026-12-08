@@ -44,15 +44,17 @@ class _FakeWebController implements InAppWebController {
   }
 
   @override
-  Future<void> setAllowedHost(String host, {required bool authenticated}) async {}
+  Future<void> setAllowedHost(
+    String host, {
+    required bool authenticated,
+  }) async {}
 
   @override
   void dispose() {}
 }
 
 class _CoreSettingsTestSession extends Session {
-  _CoreSettingsTestSession()
-    : super(storage: const FlutterSecureStorage()) {
+  _CoreSettingsTestSession() : super(storage: const FlutterSecureStorage()) {
     server = 'https://crm.zoomnearby.com';
     stage = Stage.ready;
     brand = {'name': 'ZooM CRM'};
@@ -277,10 +279,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(session.issuedSsoTargets, contains('/admin/settings/billing'));
-      expect(
-        createdInitialUrl,
-        contains('/flutter/webview/login?token=tok-1'),
-      );
+      expect(createdInitialUrl, contains('/flutter/webview/login?token=tok-1'));
       expect(find.text('Embedded CRM WebView'), findsOneWidget);
     },
   );
@@ -459,7 +458,10 @@ void main() {
         session,
       ).fetchNav();
       await CoreSettingsRepository.instance.refresh(session);
-      expect(CoreSettingsRepository.instance.billingDefaults?.baseCurrency, 'INR');
+      expect(
+        CoreSettingsRepository.instance.billingDefaults?.baseCurrency,
+        'INR',
+      );
       expect(
         CoreSettingsRepository.instance.billingDefaults?.taxes.first['name'],
         'GST 18%',
@@ -491,21 +493,79 @@ void main() {
             if (call.method == 'renderPdfPage') {
               // 1x1 transparent PNG
               return Uint8List.fromList([
-                0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00,
-                0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01,
-                0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F,
-                0x15, 0xC4, 0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41,
-                0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00, 0x05, 0x00,
-                0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
-                0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+                0x89,
+                0x50,
+                0x4E,
+                0x47,
+                0x0D,
+                0x0A,
+                0x1A,
+                0x0A,
+                0x00,
+                0x00,
+                0x00,
+                0x0D,
+                0x49,
+                0x48,
+                0x44,
+                0x52,
+                0x00,
+                0x00,
+                0x00,
+                0x01,
+                0x00,
+                0x00,
+                0x00,
+                0x01,
+                0x08,
+                0x06,
+                0x00,
+                0x00,
+                0x00,
+                0x1F,
+                0x15,
+                0xC4,
+                0x89,
+                0x00,
+                0x00,
+                0x00,
+                0x0A,
+                0x49,
+                0x44,
+                0x41,
+                0x54,
+                0x78,
+                0x9C,
+                0x63,
+                0x00,
+                0x01,
+                0x00,
+                0x00,
+                0x05,
+                0x00,
+                0x01,
+                0x0D,
+                0x0A,
+                0x2D,
+                0xB4,
+                0x00,
+                0x00,
+                0x00,
+                0x00,
+                0x49,
+                0x45,
+                0x4E,
+                0x44,
+                0xAE,
+                0x42,
+                0x60,
+                0x82,
               ]);
             }
             return true;
           });
       addTearDown(
-        () => TestDefaultBinaryMessengerBinding
-            .instance
-            .defaultBinaryMessenger
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
             .setMockMethodCallHandler(
               const MethodChannel('zoomcrm/documents'),
               null,

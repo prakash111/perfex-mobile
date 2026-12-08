@@ -634,19 +634,22 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
         final settingsSections = <({String label, List<Json> entries})>[];
         if (state.settingsSections.isNotEmpty) {
           for (final sec in state.settingsSections) {
-            final entries = [
-              for (final e in (sec['entries'] as List? ?? const []))
-                if (e is Map) Map<String, dynamic>.from(e),
-            ].where((e) {
-              if (q.isEmpty) return true;
-              final title = (e['label'] ?? '').toString().toLowerCase();
-              final desc = (e['description'] ?? '').toString().toLowerCase();
-              final key = (e['key'] ?? '').toString().toLowerCase();
-              return title.contains(q) ||
-                  desc.contains(q) ||
-                  key.contains(q) ||
-                  'settings'.contains(q);
-            }).toList();
+            final entries =
+                [
+                  for (final e in (sec['entries'] as List? ?? const []))
+                    if (e is Map) Map<String, dynamic>.from(e),
+                ].where((e) {
+                  if (q.isEmpty) return true;
+                  final title = (e['label'] ?? '').toString().toLowerCase();
+                  final desc = (e['description'] ?? '')
+                      .toString()
+                      .toLowerCase();
+                  final key = (e['key'] ?? '').toString().toLowerCase();
+                  return title.contains(q) ||
+                      desc.contains(q) ||
+                      key.contains(q) ||
+                      'settings'.contains(q);
+                }).toList();
             if (entries.isNotEmpty) {
               settingsSections.add((
                 label: (sec['label'] ?? '').toString(),

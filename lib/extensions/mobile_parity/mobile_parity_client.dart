@@ -145,9 +145,11 @@ class MobileParityState extends ChangeNotifier {
           'web_url': data['web_url'] ?? '/admin/settings/billing',
           'values': {
             'billing_base_currency': data['base_currency'] ?? 'USD',
-            'billing_default_payment_terms': data['default_payment_terms'] ?? '',
+            'billing_default_payment_terms':
+                data['default_payment_terms'] ?? '',
             'billing_fiscal_year_start': data['fiscal_year_start'] ?? '01-01',
-            'billing_default_tax_type': data['default_tax_type'] ?? 'tax_exclusive',
+            'billing_default_tax_type':
+                data['default_tax_type'] ?? 'tax_exclusive',
             'billing_default_discount_type':
                 data['default_discount_type'] ?? 'before_tax',
             'billing_tax_rounding': data['tax_rounding'] ?? 'per_line',

@@ -24,12 +24,11 @@ class CoreBillingDefaults {
   factory CoreBillingDefaults.fromJson(Map<String, dynamic> json) =>
       CoreBillingDefaults(
         baseCurrency: (json['base_currency'] ?? 'USD').toString(),
-        defaultPaymentTerms:
-            (json['default_payment_terms'] ?? '').toString(),
-        defaultTaxType:
-            (json['default_tax_type'] ?? 'tax_exclusive').toString(),
-        defaultDiscountType:
-            (json['default_discount_type'] ?? 'before_tax').toString(),
+        defaultPaymentTerms: (json['default_payment_terms'] ?? '').toString(),
+        defaultTaxType: (json['default_tax_type'] ?? 'tax_exclusive')
+            .toString(),
+        defaultDiscountType: (json['default_discount_type'] ?? 'before_tax')
+            .toString(),
         taxRounding: (json['tax_rounding'] ?? 'per_line').toString(),
         displayLineItemTaxes: json['display_line_item_taxes'] == true,
         paymentTerms: _listOfMaps(json['payment_terms']),

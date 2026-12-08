@@ -337,9 +337,7 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
         ),
       );
       pwdCtrl.dispose();
-      if (confirmedPassword == null ||
-          confirmedPassword.isEmpty ||
-          !mounted) {
+      if (confirmedPassword == null || confirmedPassword.isEmpty || !mounted) {
         return;
       }
 
@@ -906,31 +904,32 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                                     16,
                                     12,
                                   ),
-                                  child: DropdownButtonFormField<AppLockTimeout>(
-                                    initialValue: lockTimeout,
-                                    isExpanded: true,
-                                    decoration: const InputDecoration(
-                                      labelText: 'Require unlock',
-                                    ),
-                                    items: [
-                                      for (final option
-                                          in AppLockTimeout.values)
-                                        DropdownMenuItem(
-                                          value: option,
-                                          child: Text(option.label),
+                                  child:
+                                      DropdownButtonFormField<AppLockTimeout>(
+                                        initialValue: lockTimeout,
+                                        isExpanded: true,
+                                        decoration: const InputDecoration(
+                                          labelText: 'Require unlock',
                                         ),
-                                    ],
-                                    onChanged: _securityBusy
-                                        ? null
-                                        : (val) {
-                                            if (val != null) {
-                                              unawaited(
-                                                widget.session
-                                                    .setAppLockTimeout(val),
-                                              );
-                                            }
-                                          },
-                                  ),
+                                        items: [
+                                          for (final option
+                                              in AppLockTimeout.values)
+                                            DropdownMenuItem(
+                                              value: option,
+                                              child: Text(option.label),
+                                            ),
+                                        ],
+                                        onChanged: _securityBusy
+                                            ? null
+                                            : (val) {
+                                                if (val != null) {
+                                                  unawaited(
+                                                    widget.session
+                                                        .setAppLockTimeout(val),
+                                                  );
+                                                }
+                                              },
+                                      ),
                                 ),
                                 const Divider(height: 1),
                                 ListTile(

@@ -20,7 +20,9 @@ void main() {
           ),
           (
             name: 'direct launchUrl / canLaunchUrl call outside AppLinkOpener',
-            pattern: RegExp(r'\b(?:launchUrl|launchUrlString|canLaunchUrl)\s*\('),
+            pattern: RegExp(
+              r'\b(?:launchUrl|launchUrlString|canLaunchUrl)\s*\(',
+            ),
             allowInOpener: true,
           ),
           (
@@ -58,7 +60,9 @@ void main() {
                 continue;
               }
               if (rule.pattern.hasMatch(line)) {
-                violations.add('$path:${i + 1} [${rule.name}] -> ${line.trim()}');
+                violations.add(
+                  '$path:${i + 1} [${rule.name}] -> ${line.trim()}',
+                );
               }
             }
           }

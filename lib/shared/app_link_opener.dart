@@ -153,7 +153,9 @@ abstract final class AppLinkOpener {
     final ok = await _launchOs(uri, launcher.LaunchMode.externalApplication);
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No compatible app found on this device.')),
+        const SnackBar(
+          content: Text('No compatible app found on this device.'),
+        ),
       );
     }
     return ok;

@@ -751,11 +751,7 @@ class Session extends ChangeNotifier {
     if (email.isEmpty) {
       throw const FormatException('Account email is unavailable.');
     }
-    await biometricService.enrol(
-      this,
-      password: password,
-      accountEmail: email,
-    );
+    await biometricService.enrol(this, password: password, accountEmail: email);
     _biometricAccountEmail = email;
     _hasStoredBiometricEnrolment = true;
     await _persist();
@@ -820,10 +816,7 @@ class Session extends ChangeNotifier {
   }
 
   Future<bool> unlockAppLock() async {
-    final ok = await biometricCheck(
-      'Unlock $name',
-      biometricOnly: false,
-    );
+    final ok = await biometricCheck('Unlock $name', biometricOnly: false);
     if (ok) {
       appLocked = false;
       notifyListeners();

@@ -760,9 +760,11 @@ class _BillingTestSession extends Session {
         'enabled': true,
         'web_url': '/admin/settings/billing',
         'base_currency': settingsValues['billing_base_currency'],
-        'default_payment_terms': settingsValues['billing_default_payment_terms'],
+        'default_payment_terms':
+            settingsValues['billing_default_payment_terms'],
         'default_tax_type': settingsValues['billing_default_tax_type'],
-        'default_discount_type': settingsValues['billing_default_discount_type'],
+        'default_discount_type':
+            settingsValues['billing_default_discount_type'],
         'tax_rounding': settingsValues['billing_tax_rounding'],
         'display_line_item_taxes': false,
         'taxes': taxesList,
