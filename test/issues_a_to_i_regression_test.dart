@@ -1506,11 +1506,31 @@ void main() {
             scrollable: listScrollable,
           );
           expect(dateFinder, findsWidgets);
-          await tester.scrollUntilVisible(
-            find.text('Dashboard'),
-            200,
-            scrollable: listScrollable,
-          );
+          try {
+            await tester.scrollUntilVisible(
+              find.text('Dashboard'),
+              200,
+              scrollable: listScrollable,
+            );
+          } catch (_) {
+            final pos = tester.state<ScrollableState>(listScrollable).position;
+            final all = find
+                .text('Dashboard', skipOffstage: false)
+                .evaluate()
+                .toList();
+            final spOn = find.text('Start Page').evaluate().length;
+            final box = all.isEmpty
+                ? null
+                : all.first.renderObject as RenderBox?;
+            final top = box?.hasSize == true
+                ? box!.localToGlobal(Offset.zero)
+                : null;
+            debugPrint(
+              'CATCH_DASH pixels=${pos.pixels} max=${pos.maxScrollExtent} '
+              'spOn=$spOn off=${all.length} top=$top',
+            );
+            rethrow;
+          }
           expect(find.text('Dashboard'), findsWidgets);
           await tester.scrollUntilVisible(
             find.text('Workspace default'),

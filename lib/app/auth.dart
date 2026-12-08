@@ -148,6 +148,13 @@ class _AuthState extends State<AuthScreen> {
       }
 
       if (stage == Stage.login) return loginLayout();
+      if (stage == Stage.ready) {
+        return const Scaffold(
+          body: SafeArea(
+            child: Center(child: Icon(Icons.check_circle_outline, size: 42)),
+          ),
+        );
+      }
       final connect = stage == Stage.connect;
       final hero = connect;
       final verified =
