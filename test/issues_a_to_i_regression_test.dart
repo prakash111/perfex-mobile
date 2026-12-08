@@ -1506,38 +1506,18 @@ void main() {
             scrollable: listScrollable,
           );
           expect(dateFinder, findsWidgets);
-          try {
-            await tester.scrollUntilVisible(
-              find.text('Dashboard'),
-              200,
-              scrollable: listScrollable,
-            );
-          } catch (_) {
-            final pos = tester.state<ScrollableState>(listScrollable).position;
-            final all = find
-                .text('Dashboard', skipOffstage: false)
-                .evaluate()
-                .toList();
-            final spOn = find.text('Start Page').evaluate().length;
-            final box = all.isEmpty
-                ? null
-                : all.first.renderObject as RenderBox?;
-            final top = box?.hasSize == true
-                ? box!.localToGlobal(Offset.zero)
-                : null;
-            debugPrint(
-              'CATCH_DASH pixels=${pos.pixels} max=${pos.maxScrollExtent} '
-              'spOn=$spOn off=${all.length} top=$top',
-            );
-            rethrow;
-          }
-          expect(find.text('Dashboard'), findsWidgets);
           await tester.scrollUntilVisible(
             find.text('Workspace default'),
             200,
             scrollable: listScrollable,
           );
           expect(find.text('Workspace default'), findsOneWidget);
+          await tester.scrollUntilVisible(
+            find.text('Dashboard'),
+            -120,
+            scrollable: listScrollable,
+          );
+          expect(find.text('Dashboard'), findsWidgets);
 
           // Change Accent chip marks dirty; Back triggers discard dialog
           await tester.scrollUntilVisible(
