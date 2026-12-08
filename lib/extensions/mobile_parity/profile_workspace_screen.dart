@@ -626,6 +626,8 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                                     leading: Icon(
                                       p['key'] == 'billing'
                                           ? Icons.receipt_long_outlined
+                                          : p['key'] == 'deals'
+                                          ? Icons.work_outline
                                           : Icons.tune_outlined,
                                     ),
                                     title: Text(

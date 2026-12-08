@@ -14,6 +14,7 @@ import '../../shared/rich_text_field.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'billing_settings_sheets.dart';
+import 'deals_settings_wizard.dart';
 import 'mobile_parity_client.dart';
 
 class BillingSettingsScreen extends StatelessWidget {
@@ -94,6 +95,7 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
   VoidCallback? _releaseBottomNav;
 
   bool get _isBilling => widget.pageKey == 'billing';
+  bool get _isDeals => widget.pageKey == 'deals';
 
   bool get _canEdit {
     final perms = _schema?['permissions'];
@@ -219,6 +221,11 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
           'billing_default_tax_group_id',
           'billing_default_payment_terms',
           'billing_default_allowed_payment_modes',
+          'default_pipeline_id',
+          'deals_lost_reason_required',
+          'deals_create_on_lead_conversion',
+          'deals_won_on_document_accepted',
+          'deals_rotting_enabled',
         ]) {
           if (nextServerValues.containsKey(k)) {
             _values[k] = nextServerValues[k];
@@ -702,10 +709,16 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
           'options': _options,
         });
         widget.session.invalidateResources('billing_settings');
+      } else if (_isDeals) {
+        MobileParityState.instance.bumpDealsSettings(widget.session);
       }
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Billing settings saved.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${_schema?['title']?.toString() ?? 'Settings'} saved.',
+          ),
+        ),
+      );
     } on DioException catch (e) {
       if (!mounted) return;
       setState(() => _saving = false);
@@ -2416,7 +2429,9 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final title = _schema?['title']?.toString() ?? 'Billing Settings';
+    final title =
+        _schema?['title']?.toString() ??
+        (_isDeals ? 'Deals Settings' : 'Billing Settings');
 
     return PopScope(
       canPop: !_hasChanges,
@@ -2453,6 +2468,24 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
               )
             : _isBilling
             ? _buildBillingWizardBody(context)
+            : _isDeals
+            ? DealsSettingsWizardView(
+                session: widget.session,
+                schema: _schema,
+                values: _values,
+                options: _options,
+                fieldWidgets: [
+                  for (final f in _fieldsOf(_groupByKey('general') ?? const {}))
+                    if (_isFieldVisible(f)) _buildField(f),
+                ],
+                canEdit: _canEdit,
+                hasChanges: _hasChanges,
+                saving: _saving,
+                dirtyKeys: _dirtyKeys,
+                onSave: _save,
+                onRefresh: _load,
+                onSnapshotUpdated: _applyResourceMutationSnapshot,
+              )
             : _buildGenericBody(context),
       ),
     );

@@ -67,6 +67,9 @@ void openParityModule(BuildContext context, Session session, String key) {
     case 'settings_billing':
       context.push('/ext/parity/settings/billing');
       return;
+    case 'settings_deals':
+      context.push('/ext/parity/settings/deals');
+      return;
     case 'inbox':
       context.push('/more/ext/parity/inbox');
       return;
@@ -720,6 +723,8 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
                         leading: Icon(
                           page['key'] == 'billing'
                               ? Icons.receipt_long_outlined
+                              : page['key'] == 'deals'
+                              ? Icons.work_outline
                               : Icons.tune_outlined,
                         ),
                         title: Text(

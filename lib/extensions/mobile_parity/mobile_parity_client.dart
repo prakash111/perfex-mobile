@@ -17,6 +17,7 @@ class MobileParityState extends ChangeNotifier {
   bool killSwitched = false;
   final Map<String, Json> _schemaCache = {};
   final ValueNotifier<int> billingSettingsRevision = ValueNotifier<int>(0);
+  final ValueNotifier<int> dealsSettingsRevision = ValueNotifier<int>(0);
   final ValueNotifier<Json?> onboardingNotifier = ValueNotifier<Json?>(null);
   Json? billingSettings;
   List<Json> savedWorkspaces = const [];
@@ -167,6 +168,12 @@ class MobileParityState extends ChangeNotifier {
 
   void updateCachedOnboarding(Json payload) {
     onboardingNotifier.value = normalizeOnboardingState(payload);
+  }
+
+  void bumpDealsSettings(Session session) {
+    session.invalidateResources('deals');
+    dealsSettingsRevision.value++;
+    notifyListeners();
   }
 
   Future<void> sync(Session session, {bool refresh = false}) async {
@@ -559,8 +566,12 @@ class MobileParityClient {
     },
   );
 
-  Future<Json> _deleteJson(String path) async {
-    final res = await session.call('mobile/$path', method: 'DELETE');
+  Future<Json> _deleteJson(String path, {Json? data}) async {
+    final res = await session.call(
+      'mobile/$path',
+      method: 'DELETE',
+      data: data,
+    );
     return res is Map
         ? Map<String, dynamic>.from(res)
         : <String, dynamic>{'data': res};
@@ -595,6 +606,51 @@ class MobileParityClient {
 
   Future<Json> createBillingPaymentTerm(Json data) =>
       _post('settings/billing/payment-terms', data: data);
+
+  Future<Json> createDealPipeline(Json data) =>
+      _post('settings/deals/pipelines', data: data);
+
+  Future<Json> updateDealPipeline(int id, Json data) =>
+      _patch('settings/deals/pipelines/$id', data: data);
+
+  Future<Json> setDefaultDealPipeline(int id) =>
+      _post('settings/deals/pipelines/$id/default');
+
+  Future<Json> reorderDealPipelines(List<int> order) =>
+      _post('settings/deals/pipelines/reorder', data: {'order': order});
+
+  Future<Json> deleteDealPipeline(int id, {int? moveToStageId}) => _deleteJson(
+    'settings/deals/pipelines/$id',
+    data: moveToStageId == null ? null : {'move_to_stage_id': moveToStageId},
+  );
+
+  Future<Json> createDealStage(Json data) =>
+      _post('settings/deals/stages', data: data);
+
+  Future<Json> updateDealStage(int id, Json data) =>
+      _patch('settings/deals/stages/$id', data: data);
+
+  Future<Json> reorderDealStages(int pipelineId, List<int> order) => _post(
+    'settings/deals/stages/reorder',
+    data: {'pipeline_id': pipelineId, 'order': order},
+  );
+
+  Future<Json> deleteDealStage(int id, {int? moveToStageId}) => _deleteJson(
+    'settings/deals/stages/$id',
+    data: moveToStageId == null ? null : {'move_to_stage_id': moveToStageId},
+  );
+
+  Future<Json> createDealLostReason(Json data) =>
+      _post('settings/deals/lost-reasons', data: data);
+
+  Future<Json> updateDealLostReason(int id, Json data) =>
+      _patch('settings/deals/lost-reasons/$id', data: data);
+
+  Future<Json> reorderDealLostReasons(List<int> order) =>
+      _post('settings/deals/lost-reasons/reorder', data: {'order': order});
+
+  Future<Json> deleteDealLostReason(int id) =>
+      _deleteJson('settings/deals/lost-reasons/$id');
 
   // P2: Record Collab & Workflows
   Future<Json> listNotes(String resource, int id) =>
