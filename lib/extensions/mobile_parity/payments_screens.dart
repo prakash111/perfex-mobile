@@ -134,7 +134,8 @@ class _PaymentsListScreenState extends State<PaymentsListScreen> {
                     InAppFileViewerScreen.openFromEndpoint(
                       context,
                       widget.session,
-                      endpointPath: 'mobile/payments/${result.paymentId}/receipt',
+                      endpointPath:
+                          'mobile/payments/${result.paymentId}/receipt',
                       title: 'Receipt #${result.paymentId}',
                       fileName: 'payment-receipt-${result.paymentId}.pdf',
                     ),

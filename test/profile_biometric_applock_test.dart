@@ -84,11 +84,7 @@ class _ProfileBioSession extends Session {
     stage = Stage.ready;
     brand = {'name': 'ZooM CRM'};
     bootstrap = {
-      'staff': {
-        'id': 1,
-        'name': 'Alex Admin',
-        'email': 'alex@zoomnearby.com',
-      },
+      'staff': {'id': 1, 'name': 'Alex Admin', 'email': 'alex@zoomnearby.com'},
       'currency': 'USD',
       'date_format': 'd MMM yyyy',
       'time_format': 'H:i',
@@ -103,8 +99,10 @@ class _ProfileBioSession extends Session {
   int revokedCount = 0;
 
   @override
-  Future<bool> biometricCheck(String reason, {bool biometricOnly = true}) async =>
-      _onPrompt != null ? _onPrompt(reason) : true;
+  Future<bool> biometricCheck(
+    String reason, {
+    bool biometricOnly = true,
+  }) async => _onPrompt != null ? _onPrompt(reason) : true;
 
   @override
   Future<dynamic> call(
@@ -146,10 +144,7 @@ class _ProfileBioSession extends Session {
     }
     if (path == 'mobile/profile' && method == 'PATCH') {
       return {
-        'user': {
-          'id': 1,
-          ...?data,
-        },
+        'user': {'id': 1, ...?data},
         'options': {
           'locales': [
             {'value': 'en', 'label': 'English'},
@@ -240,7 +235,10 @@ void main() {
           'platform': 'android',
         },
       );
-      final session = _ProfileBioSession(storage: storage, biometricService: bio);
+      final session = _ProfileBioSession(
+        storage: storage,
+        biometricService: bio,
+      );
 
       await tester.pumpWidget(
         MaterialApp(home: ProfilePreferencesScreen(session: session)),
@@ -377,10 +375,7 @@ void main() {
           throwsA(isA<FormatException>()),
         );
       }
-      expect(
-        bio.isLockedOut(session.server, 'alex@zoomnearby.com'),
-        isTrue,
-      );
+      expect(bio.isLockedOut(session.server, 'alex@zoomnearby.com'), isTrue);
     },
   );
 }

@@ -12,13 +12,13 @@ import 'session.dart';
 
 enum AppLockTimeout {
   off(key: 'off', label: 'Off', duration: null),
-  immediately(key: 'immediately', label: 'Immediately', duration: Duration.zero),
-  oneMinute(key: '1m', label: 'After 1 min', duration: Duration(minutes: 1)),
-  fiveMinutes(
-    key: '5m',
-    label: 'After 5 min',
-    duration: Duration(minutes: 5),
+  immediately(
+    key: 'immediately',
+    label: 'Immediately',
+    duration: Duration.zero,
   ),
+  oneMinute(key: '1m', label: 'After 1 min', duration: Duration(minutes: 1)),
+  fiveMinutes(key: '5m', label: 'After 5 min', duration: Duration(minutes: 5)),
   fifteenMinutes(
     key: '15m',
     label: 'After 15 min',
@@ -35,10 +35,8 @@ enum AppLockTimeout {
   final String label;
   final Duration? duration;
 
-  static AppLockTimeout fromKey(String? raw) => values.firstWhere(
-    (v) => v.key == raw,
-    orElse: () => AppLockTimeout.off,
-  );
+  static AppLockTimeout fromKey(String? raw) =>
+      values.firstWhere((v) => v.key == raw, orElse: () => AppLockTimeout.off);
 }
 
 enum BiometricKind {
@@ -181,7 +179,8 @@ class BiometricService {
         return {
           'device_id': info['device_id'].toString(),
           'device_name': info['device_name']?.toString() ?? 'Mobile Device',
-          'platform': info['platform']?.toString() ?? defaultTargetPlatform.name,
+          'platform':
+              info['platform']?.toString() ?? defaultTargetPlatform.name,
         };
       }
     } catch (_) {}
@@ -226,7 +225,9 @@ class BiometricService {
 
   Future<bool> openDeviceSecuritySettings() async {
     try {
-      return await _securityChannel.invokeMethod<bool>('openSecuritySettings') ??
+      return await _securityChannel.invokeMethod<bool>(
+            'openSecuritySettings',
+          ) ??
           false;
     } catch (_) {
       return false;
@@ -381,7 +382,8 @@ class BiometricService {
         'platform': info['platform'],
       },
     );
-    if (response is! Map || (response['biometric_token'] ?? '').toString().isEmpty) {
+    if (response is! Map ||
+        (response['biometric_token'] ?? '').toString().isEmpty) {
       throw const FormatException('Could not register biometric device.');
     }
     final cleanEmail = accountEmail.trim().toLowerCase();
@@ -527,10 +529,7 @@ class BiometricService {
     session.setBiometricState(enabled: false);
   }
 
-  Future<void> revokeAllDevices(
-    Session session, {
-    String? accountEmail,
-  }) async {
+  Future<void> revokeAllDevices(Session session, {String? accountEmail}) async {
     await session.call('flutter/v1/auth/biometric/devices', method: 'DELETE');
     await clearLocalEnrolment(session.vault, session.server, accountEmail);
     session.setBiometricState(enabled: false);

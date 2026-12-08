@@ -46,7 +46,9 @@ class _CoreSettingsMenuScreenState extends State<CoreSettingsMenuScreen> {
       });
     }
     try {
-      final res = await MobileParityClient(widget.session).fetchCoreSettingsMenu();
+      final res = await MobileParityClient(
+        widget.session,
+      ).fetchCoreSettingsMenu();
       final list = [
         for (final s in (res['sections'] as List? ?? const []))
           if (s is Map) Map<String, dynamic>.from(s),
@@ -81,7 +83,12 @@ class _CoreSettingsMenuScreenState extends State<CoreSettingsMenuScreen> {
     );
     if (mounted) {
       unawaited(CoreSettingsRepository.instance.refresh(widget.session));
-      unawaited(MobileParityState.instance.loadBillingSettings(widget.session, refresh: true));
+      unawaited(
+        MobileParityState.instance.loadBillingSettings(
+          widget.session,
+          refresh: true,
+        ),
+      );
       unawaited(_load());
     }
   }
@@ -91,16 +98,17 @@ class _CoreSettingsMenuScreenState extends State<CoreSettingsMenuScreen> {
     final q = _query.trim().toLowerCase();
     final filteredSections = <({String label, List<Json> entries})>[];
     for (final s in _sections) {
-      final entries = [
-        for (final e in (s['entries'] as List? ?? const []))
-          if (e is Map) Map<String, dynamic>.from(e),
-      ].where((e) {
-        if (q.isEmpty) return true;
-        final title = (e['label'] ?? '').toString().toLowerCase();
-        final desc = (e['description'] ?? '').toString().toLowerCase();
-        final id = (e['id'] ?? '').toString().toLowerCase();
-        return title.contains(q) || desc.contains(q) || id.contains(q);
-      }).toList();
+      final entries =
+          [
+            for (final e in (s['entries'] as List? ?? const []))
+              if (e is Map) Map<String, dynamic>.from(e),
+          ].where((e) {
+            if (q.isEmpty) return true;
+            final title = (e['label'] ?? '').toString().toLowerCase();
+            final desc = (e['description'] ?? '').toString().toLowerCase();
+            final id = (e['id'] ?? '').toString().toLowerCase();
+            return title.contains(q) || desc.contains(q) || id.contains(q);
+          }).toList();
       if (entries.isNotEmpty) {
         filteredSections.add((
           label: (s['label'] ?? '').toString(),
@@ -122,7 +130,11 @@ class _CoreSettingsMenuScreenState extends State<CoreSettingsMenuScreen> {
       body: _loading
           ? const SkeletonList()
           : _error != null
-          ? StatePanel('Unable to load settings', message: _error, action: _load)
+          ? StatePanel(
+              'Unable to load settings',
+              message: _error,
+              action: _load,
+            )
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(
@@ -149,9 +161,8 @@ class _CoreSettingsMenuScreenState extends State<CoreSettingsMenuScreen> {
                       if (section.label.isNotEmpty) ...[
                         Text(
                           section.label,
-                          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                          ),
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w800),
                         ),
                         const SizedBox(height: 8),
                       ],
@@ -208,8 +219,9 @@ IconData coreSettingsIcon(String? icon) => switch (icon) {
   'language' => Icons.translate_outlined,
   'code-bracket' || 'code-bracket-square' => Icons.code_outlined,
   'currency-dollar' || 'banknotes' => Icons.payments_outlined,
-  'document-text' || 'document-duplicate' || 'document-check' =>
-    Icons.description_outlined,
+  'document-text' ||
+  'document-duplicate' ||
+  'document-check' => Icons.description_outlined,
   'document-currency-dollar' => Icons.receipt_long_outlined,
   'briefcase' => Icons.work_outline,
   'credit-card' => Icons.credit_card_outlined,

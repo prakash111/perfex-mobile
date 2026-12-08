@@ -207,7 +207,9 @@ class _InAppWebScreenState extends State<InAppWebScreen> {
         url = ssoUrl;
       } else {
         final parsed = Uri.tryParse(widget.targetPathOrUrl.trim());
-        if (parsed != null && !parsed.hasScheme && widget.session.server.isNotEmpty) {
+        if (parsed != null &&
+            !parsed.hasScheme &&
+            widget.session.server.isNotEmpty) {
           url = Uri.parse(widget.session.server).resolveUri(parsed).toString();
         } else {
           url = widget.targetPathOrUrl.trim();
@@ -288,7 +290,8 @@ class _InAppWebScreenState extends State<InAppWebScreen> {
           if (mounted) setState(() => _progress = p);
         },
         onTitleChanged: (t) {
-          if (mounted && (widget.title == null || widget.title!.trim().isEmpty)) {
+          if (mounted &&
+              (widget.title == null || widget.title!.trim().isEmpty)) {
             setState(() => _title = t);
           }
         },
@@ -335,7 +338,8 @@ class _InAppWebScreenState extends State<InAppWebScreen> {
           if (mounted) setState(() => _progress = p);
         },
         onTitleChanged: (t) {
-          if (mounted && (widget.title == null || widget.title!.trim().isEmpty)) {
+          if (mounted &&
+              (widget.title == null || widget.title!.trim().isEmpty)) {
             setState(() => _title = t);
           }
         },
@@ -447,9 +451,8 @@ class _InAppWebScreenState extends State<InAppWebScreen> {
                       const Icon(Icons.wifi_off_rounded, size: 42),
                       Text(
                         'Could not open page',
-                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700),
                       ),
                       Text(_error!, textAlign: TextAlign.center),
                       Row(
