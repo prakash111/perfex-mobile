@@ -6,10 +6,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../core/session.dart';
+import '../shared/app_link_opener.dart';
 import '../shared/app_scaffold.dart';
 import '../shared/formatters.dart';
+import '../shared/in_app_file_viewer.dart';
 import '../shared/record_action_registry.dart';
 import '../shared/record_inputs.dart';
 import '../shared/record_payment_sheet.dart';
@@ -312,13 +313,26 @@ class _InvoiceActionsState extends State<InvoiceActions> {
       options: Options(responseType: ResponseType.bytes),
     );
     if (!mounted) return;
-    final opened = await _documents
-        .invokeMethod<bool>(preview ? 'preview' : 'save', {
-          'name': name,
-          'mime': mime,
-          'bytes': Uint8List.fromList((result as List).cast<int>()),
-        });
-    if (opened == true && mounted && !preview) toast(context, 'File saved');
+    final bytes = Uint8List.fromList((result as List).cast<int>());
+    if (preview) {
+      await Navigator.of(context, rootNavigator: true).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => InAppFileViewerScreen(
+            title: name,
+            fileName: name,
+            mimeType: mime,
+            bytes: bytes,
+          ),
+        ),
+      );
+      return;
+    }
+    final opened = await _documents.invokeMethod<bool>('save', {
+      'name': name,
+      'mime': mime,
+      'bytes': bytes,
+    });
+    if (opened == true && mounted) toast(context, 'File saved');
   }, refresh: false);
 
   Future<void> pdfIn() async {
@@ -408,8 +422,13 @@ class _InvoiceActionsState extends State<InvoiceActions> {
     if (copy) {
       await Clipboard.setData(ClipboardData(text: url.toString()));
       if (mounted) toast(context, 'Public invoice link copied');
-    } else if (!await launchUrl(url, mode: LaunchMode.externalApplication)) {
-      throw const FormatException('Couldn’t open the public invoice.');
+    } else if (mounted) {
+      await AppLinkOpener.openUrl(
+        context,
+        session,
+        url,
+        title: 'Public invoice',
+      );
     }
   }, refresh: false);
 

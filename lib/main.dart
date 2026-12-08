@@ -16,6 +16,8 @@ import 'core/extension_registry.dart';
 import 'core/navigation_diagnostics.dart';
 import 'extensions/extensions_loader.dart';
 import 'data/repository.dart';
+import 'shared/app_lock_overlay.dart';
+import 'shared/in_app_web_screen.dart';
 
 void main() {
   runGuardedApp(() {
@@ -155,6 +157,25 @@ class _MobileAppState extends ConsumerState<MobileApp> {
         wizardActive: appNavigationObserver.hasActiveWizard,
         startPage: session.startPage,
       );
+      if (out == null && navState.phase == BootstrapPhase.authenticated) {
+        final path = state.uri.path;
+        if (path == '/settings') {
+          return '/ext/parity/settings';
+        }
+        if (path == '/settings/profile') {
+          return '/ext/parity/profile';
+        }
+        if (path.startsWith('/settings/')) {
+          final target =
+              '/admin$path${state.uri.hasQuery ? '?${state.uri.query}' : ''}';
+          return '/web?path=${Uri.encodeComponent(target)}';
+        }
+        if (path == '/admin' || path.startsWith('/admin/')) {
+          final target =
+              '$path${state.uri.hasQuery ? '?${state.uri.query}' : ''}';
+          return '/web?path=${Uri.encodeComponent(target)}';
+        }
+      }
       appNavigationObserver.logRedirect(
         state.uri,
         out,
@@ -323,6 +344,21 @@ class _MobileAppState extends ConsumerState<MobileApp> {
         ),
       ),
       GoRoute(
+        path: '/web',
+        pageBuilder: (c, s) => SoftPushRoute(
+          key: s.pageKey,
+          child: InAppWebScreen(
+            session: session,
+            targetPathOrUrl:
+                s.uri.queryParameters['path'] ??
+                s.uri.queryParameters['url'] ??
+                '/admin',
+            title: s.uri.queryParameters['title'],
+            authenticated: s.uri.queryParameters['auth'] != '0',
+          ),
+        ),
+      ),
+      GoRoute(
         path: '/wizard/quote',
         pageBuilder: (c, s) => SoftPushRoute(
           key: s.pageKey,
@@ -360,7 +396,10 @@ class _MobileAppState extends ConsumerState<MobileApp> {
     session.addListener(sessionChanged);
     unawaited(registerAppExtensions());
     lifecycle = AppLifecycleListener(
+      onInactive: session.onAppBackgrounded,
+      onPause: session.onAppBackgrounded,
       onResume: () {
+        session.onAppResumed();
         sessionChanged();
         unawaited(session.refreshInventoryAvailability());
       },
@@ -396,6 +435,13 @@ class _MobileAppState extends ConsumerState<MobileApp> {
           Brightness.light => ThemeMode.light,
           null => ThemeMode.system,
         },
+        builder: (context, child) => Stack(
+          children: [
+            ?child,
+            if (session.appLocked)
+              Positioned.fill(child: AppLockOverlay(session: session)),
+          ],
+        ),
         routerConfig: router,
       );
     },

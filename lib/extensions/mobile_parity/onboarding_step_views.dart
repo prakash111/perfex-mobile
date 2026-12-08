@@ -1378,7 +1378,7 @@ class OnboardingFinishStepView extends StatelessWidget {
                     case 'users':
                       context.push('/ext/parity/users');
                     case 'invoice-numbering':
-                      context.push('/ext/parity/settings/billing');
+                      context.push('/admin/settings/invoices');
                     case 'contacts':
                       context.push('/crm/contacts');
                     default:

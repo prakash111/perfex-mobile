@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../core/session.dart';
+import '../shared/app_link_opener.dart';
 import '../shared/surfaces.dart';
 import '../shared/motion.dart';
 import '../shared/orbit.dart';
@@ -118,10 +118,15 @@ class _AuthState extends State<AuthScreen> {
       session.brand['forgot_password_url'] ??
           '${session.server}/admin/forgot-password',
     );
-    if (url.origin != Uri.parse(session.server).origin ||
-        !await launchUrl(url, mode: LaunchMode.externalApplication)) {
+    if (url.origin != Uri.parse(session.server).origin) {
       throw const FormatException('Cannot open password reset.');
     }
+    await AppLinkOpener.openUnauthenticatedCrmUrl(
+      context,
+      session,
+      url,
+      title: 'Reset password',
+    );
   });
 
   @override
@@ -143,6 +148,13 @@ class _AuthState extends State<AuthScreen> {
       }
 
       if (stage == Stage.login) return loginLayout();
+      if (stage == Stage.ready) {
+        return const Scaffold(
+          body: SafeArea(
+            child: Center(child: Icon(Icons.check_circle_outline, size: 42)),
+          ),
+        );
+      }
       final connect = stage == Stage.connect;
       final hero = connect;
       final verified =
@@ -388,29 +400,55 @@ class _AuthState extends State<AuthScreen> {
     );
   }
 
-  Widget loginActions() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 6,
-    children: [
-      GradientButton('Sign in', signIn, busy: busy, complete: accepted),
-      OutlinedButton.icon(
-        onPressed: busy
-            ? null
-            : () => run(() async {
-                if (session.biometric) {
-                  await session.unlock();
-                } else {
-                  toast(
-                    context,
-                    'Sign in, then enable fingerprint unlock in Settings.',
-                  );
-                }
-              }),
-        icon: const Icon(Icons.fingerprint),
-        label: const Text('Use fingerprint'),
-      ),
-    ],
-  );
+  Widget loginActions() {
+    final targetEmail = email.text.trim().isNotEmpty
+        ? email.text.trim()
+        : session.biometricAccountEmail;
+    final lockedOut =
+        session.server.isNotEmpty &&
+        session.biometricService.isLockedOut(session.server, targetEmail);
+    final caps = session.biometricCapabilities;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        GradientButton('Sign in', signIn, busy: busy, complete: accepted),
+        if (session.canUseBiometricSignIn)
+          OutlinedButton.icon(
+            onPressed: busy
+                ? null
+                : () => run(() async {
+                    HapticFeedback.selectionClick();
+                    try {
+                      await session.signInWithBiometrics(
+                        email: email.text.trim().isNotEmpty
+                            ? email.text.trim()
+                            : null,
+                      );
+                    } catch (error) {
+                      if (mounted) {
+                        setState(() => loginError = errorText(error));
+                      }
+                    }
+                  }),
+            icon: Icon(caps.kind.icon),
+            label: Text(
+              targetEmail != null && email.text.trim().isEmpty
+                  ? '${caps.kind.signInButtonLabel} ($targetEmail)'
+                  : caps.kind.signInButtonLabel,
+            ),
+          )
+        else if (lockedOut)
+          Text(
+            'Too many biometric attempts. Sign in with your password to continue.',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.error,
+            ),
+          ),
+      ],
+    );
+  }
 
   Widget serverButton() => TextButton(
     onPressed: busy ? null : changeServer,
@@ -554,6 +592,11 @@ class _AuthState extends State<AuthScreen> {
         () => run(stage == Stage.locked ? session.unlock : session.retry),
         busy: busy,
       ),
+      if (stage == Stage.locked)
+        TextButton(
+          onPressed: busy ? null : () => run(session.logout),
+          child: const Text('Sign in with password'),
+        ),
     ];
   }
 
@@ -672,7 +715,7 @@ class ResetPasswordScreen extends StatelessWidget {
               'Reset on your server',
               icon: Icons.lock_reset,
               message:
-                  'Open your CRM’s secure password reset page in the browser.',
+                  'Open your CRM’s secure password reset page inside the app.',
             ),
             GradientButton('Open reset page', onOpen, busy: busy),
             TextButton(onPressed: onBack, child: const Text('Back to sign in')),

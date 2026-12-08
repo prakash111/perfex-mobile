@@ -1,10 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
+import '../../core/core_settings_repository.dart';
 import '../../core/session.dart';
+import '../../shared/app_link_opener.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'deals_settings_sheets.dart';
@@ -235,8 +236,24 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                       ),
                     ),
                     TextButton(
-                      onPressed: () =>
-                          context.push('/ext/parity/settings/billing'),
+                      onPressed: () async {
+                        await AppLinkOpener.openCrmPath(
+                          context,
+                          widget.session,
+                          '/admin/settings/billing',
+                          title: 'Billing',
+                        );
+                        if (context.mounted) {
+                          await CoreSettingsRepository.instance.refresh(
+                            widget.session,
+                          );
+                          await MobileParityState.instance.loadBillingSettings(
+                            widget.session,
+                            refresh: true,
+                          );
+                          await widget.onRefresh();
+                        }
+                      },
                       child: const Text('Billing Settings'),
                     ),
                   ],

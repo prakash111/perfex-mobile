@@ -53,7 +53,7 @@ class _ParityTestSession extends Session {
   bool clearCalled = false;
 
   @override
-  Future<void> clear() async {
+  Future<void> clear({bool preserveBiometricState = false}) async {
     clearCalled = true;
     await vault.delete(key: 'session');
   }
@@ -120,11 +120,20 @@ class _ParityTestSession extends Session {
           {'key': 'leads', 'label': 'New Lead', 'icon': 'funnel'},
           {'key': 'payments', 'label': 'Record Payment', 'icon': 'banknotes'},
         ],
-        'deferred_web_modules': [
+        'settings_sections': [
           {
-            'key': 'web_forms',
-            'label': 'Web Forms',
-            'reason': 'Visual CSS layout builder requires desktop browser',
+            'id': 'finance',
+            'label': 'Finance',
+            'entries': [
+              {
+                'id': 'billing',
+                'key': 'billing',
+                'label': 'Billing',
+                'description': 'Billing settings',
+                'icon': 'banknotes',
+                'path': '/admin/settings/billing',
+              },
+            ],
           },
         ],
       };
@@ -372,7 +381,7 @@ void main() {
   });
 
   testWidgets(
-    'Phase 2 dynamic More renders groups, pins, search, and web deferrals',
+    'Phase 2 dynamic More renders groups, pins, search, and Core settings sections without Web Only badges',
     (tester) async {
       final session = _ParityTestSession();
       await MobileParityState.instance.sync(session);
@@ -383,10 +392,21 @@ void main() {
 
       expect(find.text('Pinned Favorites'), findsOneWidget);
       expect(find.text('Getting started'), findsOneWidget);
-      expect(find.text('Finance'), findsOneWidget);
+      expect(find.text('Finance'), findsWidgets);
       expect(find.text('Payments'), findsWidgets);
-      expect(find.text('Web Forms'), findsOneWidget);
+      expect(find.text('Desktop / Web Only'), findsNothing);
+      await tester.scrollUntilVisible(
+        find.text('Billing'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(find.text('Billing'), findsOneWidget);
 
+      await tester.scrollUntilVisible(
+        find.byType(TextField),
+        -200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.enterText(find.byType(TextField), 'Payments');
       await tester.pump();
       expect(find.text('Payments'), findsWidgets);
@@ -477,6 +497,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Aarav Shah'), findsWidgets);
+    await tester.scrollUntilVisible(
+      find.text('Asia/Kolkata'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Asia/Kolkata'), findsOneWidget);
 
     await session.logout();

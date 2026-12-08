@@ -2,14 +2,15 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../core/extension_registry.dart';
 import '../core/session.dart';
 import '../data/repository.dart';
 import '../extensions/mobile_parity/mobile_parity_client.dart';
 import '../extensions/mobile_parity/p2_collaboration_and_modules.dart';
+import '../shared/app_link_opener.dart';
 import '../shared/app_scaffold.dart';
 import '../shared/formatters.dart';
+import '../shared/in_app_file_viewer.dart';
 import '../shared/label_resolver.dart';
 import '../shared/record_action_registry.dart';
 import '../shared/record_inputs.dart';
@@ -1296,19 +1297,22 @@ class _RecordDetailState extends State<RecordDetail> {
   Future<void> openInvoice(BuildContext context, {bool pdf = false}) async {
     final id = _row['id']?.toString() ?? '';
     if (!RegExp(r'^[0-9]+$').hasMatch(id)) return;
-    final url = Uri.parse(
-      '${session.server}/admin/invoices/$id${pdf ? '/pdf' : ''}',
-    );
-    try {
-      if (!await launchUrl(url, mode: LaunchMode.externalApplication) &&
-          context.mounted) {
-        toast(context, 'Couldn’t open the CRM in your browser.');
-      }
-    } catch (_) {
-      if (context.mounted) {
-        toast(context, 'Couldn’t open the CRM in your browser.');
-      }
+    if (pdf) {
+      await InAppFileViewerScreen.openFromEndpoint(
+        context,
+        session,
+        endpointPath: 'flutter/v1/invoices/$id/pdf',
+        title: 'Invoice #$id',
+        fileName: 'invoice-$id.pdf',
+      );
+      return;
     }
+    await AppLinkOpener.openCrmPath(
+      context,
+      session,
+      '/admin/invoices/$id',
+      title: 'Invoice #$id',
+    );
   }
 
   List<Json> _taskStatusesFromRow() {
@@ -2204,11 +2208,14 @@ class _RecordDetailState extends State<RecordDetail> {
                         ? 'documents'
                         : 'credit-notes';
                     unawaited(
-                      launchUrl(
-                        Uri.parse(
-                          '${session.server}/api/mobile/$seg/$recordId/actions/pdf',
-                        ),
-                        mode: LaunchMode.externalApplication,
+                      InAppFileViewerScreen.openFromEndpoint(
+                        context,
+                        session,
+                        endpointPath: 'mobile/$seg/$recordId/actions/pdf',
+                        title: resource == 'documents'
+                            ? 'Document #$recordId'
+                            : 'Credit Note #$recordId',
+                        fileName: '$seg-$recordId.pdf',
                       ),
                     );
                   }

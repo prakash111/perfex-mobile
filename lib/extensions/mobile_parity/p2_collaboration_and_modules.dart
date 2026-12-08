@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/theme.dart';
 import '../../core/session.dart';
 import '../../shared/app_scaffold.dart';
 import '../../shared/formatters.dart';
+import '../../shared/in_app_file_viewer.dart';
 import '../../shared/label_resolver.dart';
 import '../../shared/record_action_registry.dart';
 import '../../shared/rich_text_field.dart';
@@ -599,11 +599,16 @@ class _P2PartyStatementSheetState extends State<P2PartyStatementSheet> {
               IconButton(
                 tooltip: 'Open PDF',
                 icon: const Icon(Icons.picture_as_pdf_outlined),
-                onPressed: () => launchUrl(
-                  Uri.parse(
-                    '${widget.session.server}/api/mobile/statements/${widget.partyType}/${widget.partyId}?period=$_period&format=pdf',
+                onPressed: () => unawaited(
+                  InAppFileViewerScreen.openFromEndpoint(
+                    context,
+                    widget.session,
+                    endpointPath:
+                        'mobile/statements/${widget.partyType}/${widget.partyId}',
+                    query: {'period': _period, 'format': 'pdf'},
+                    title: 'Account Statement',
+                    fileName: 'statement-${widget.partyId}.pdf',
                   ),
-                  mode: LaunchMode.externalApplication,
                 ),
               ),
               IconButton(
@@ -690,9 +695,14 @@ Future<void> runWorkflowActionSheet(
     onViewPdf: () {
       final seg = resource == 'credit_notes' ? 'credit-notes' : 'documents';
       unawaited(
-        launchUrl(
-          Uri.parse('${session.server}/api/mobile/$seg/$recordId/actions/pdf'),
-          mode: LaunchMode.externalApplication,
+        InAppFileViewerScreen.openFromEndpoint(
+          context,
+          session,
+          endpointPath: 'mobile/$seg/$recordId/actions/pdf',
+          title: resource == 'credit_notes'
+              ? 'Credit Note #$recordId'
+              : 'Document #$recordId',
+          fileName: '$seg-$recordId.pdf',
         ),
       );
     },

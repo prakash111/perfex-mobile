@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/theme.dart';
 import '../../core/session.dart';
 import '../../shared/app_scaffold.dart';
 import '../../shared/formatters.dart';
+import '../../shared/in_app_file_viewer.dart';
 import '../../shared/label_resolver.dart';
 import '../../shared/record_inputs.dart';
 import '../../shared/record_payment_sheet.dart';
@@ -130,12 +130,14 @@ class _PaymentsListScreenState extends State<PaymentsListScreen> {
             ? SnackBarAction(
                 label: 'View receipt',
                 onPressed: () {
-                  final url =
-                      '${widget.session.server}/api/mobile/payments/${result.paymentId}/receipt';
                   unawaited(
-                    launchUrl(
-                      Uri.parse(url),
-                      mode: LaunchMode.externalApplication,
+                    InAppFileViewerScreen.openFromEndpoint(
+                      context,
+                      widget.session,
+                      endpointPath:
+                          'mobile/payments/${result.paymentId}/receipt',
+                      title: 'Receipt #${result.paymentId}',
+                      fileName: 'payment-receipt-${result.paymentId}.pdf',
                     ),
                   );
                 },
@@ -383,10 +385,13 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
   }
 
   Future<void> _openReceiptPdf() async {
-    final uri = Uri.parse(
-      '${widget.session.server}/api/mobile/payments/${widget.paymentId}/receipt',
+    await InAppFileViewerScreen.openFromEndpoint(
+      context,
+      widget.session,
+      endpointPath: 'mobile/payments/${widget.paymentId}/receipt',
+      title: 'Receipt #${widget.paymentId}',
+      fileName: 'payment-receipt-${widget.paymentId}.pdf',
     );
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
 
   Future<void> _refund() async {

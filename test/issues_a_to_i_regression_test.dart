@@ -1514,7 +1514,7 @@ void main() {
           expect(find.text('Workspace default'), findsOneWidget);
           await tester.scrollUntilVisible(
             find.text('Dashboard'),
-            200,
+            -120,
             scrollable: listScrollable,
           );
           expect(find.text('Dashboard'), findsWidgets);

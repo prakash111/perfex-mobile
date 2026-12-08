@@ -7,7 +7,6 @@ import 'package:perfex_mobile/app/navigation.dart';
 import 'package:perfex_mobile/core/session.dart';
 import 'package:perfex_mobile/extensions/mobile_parity/mobile_parity_client.dart';
 import 'package:perfex_mobile/extensions/mobile_parity/more_and_search_screens.dart';
-import 'package:perfex_mobile/extensions/mobile_parity/settings_screen.dart';
 import 'package:perfex_mobile/shared/quick_create_controller.dart';
 
 class _ParityDocTestSession extends Session {
@@ -375,32 +374,4 @@ void main() {
       expect(post.data?['tags'], ['VIP']);
     },
   );
-
-  testWidgets('BillingSettingsScreen Step 4 shows Estimates tab and defaults', (
-    tester,
-  ) async {
-    final session = _ParityDocTestSession();
-    await tester.pumpWidget(
-      MaterialApp(home: BillingSettingsScreen(session: session)),
-    );
-    await tester.pumpAndSettle();
-
-    await tester.ensureVisible(find.text('4. Numbering & Docs'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('4. Numbering & Docs'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Quotes'), findsOneWidget);
-    expect(find.text('Estimates'), findsOneWidget);
-
-    await tester.tap(find.text('Estimates'));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Estimate Numbering'), findsOneWidget);
-    expect(find.text('Estimate Defaults & PDF / Email'), findsOneWidget);
-    expect(
-      find.text('Auto-convert accepted estimates to invoice'),
-      findsOneWidget,
-    );
-  });
 }
