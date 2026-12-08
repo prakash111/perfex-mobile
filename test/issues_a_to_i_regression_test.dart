@@ -1507,17 +1507,17 @@ void main() {
           );
           expect(dateFinder, findsWidgets);
           await tester.scrollUntilVisible(
-            find.text('Workspace default'),
-            200,
-            scrollable: listScrollable,
-          );
-          expect(find.text('Workspace default'), findsOneWidget);
-          await tester.scrollUntilVisible(
             find.text('Dashboard'),
             200,
             scrollable: listScrollable,
           );
           expect(find.text('Dashboard'), findsWidgets);
+          await tester.scrollUntilVisible(
+            find.text('Workspace default'),
+            200,
+            scrollable: listScrollable,
+          );
+          expect(find.text('Workspace default'), findsOneWidget);
 
           // Change Accent chip marks dirty; Back triggers discard dialog
           await tester.scrollUntilVisible(

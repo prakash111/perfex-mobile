@@ -713,14 +713,20 @@ class Session extends ChangeNotifier {
     biometric = enabled;
     _hasStoredBiometricEnrolment = enabled;
     unawaited(_persist());
-    unawaited(refreshBiometricState());
     notifyListeners();
   }
 
   Future<void> refreshBiometricState() async {
     biometricCapabilities = await biometricService.detectCapabilities();
     if (server.isNotEmpty) {
-      appLockTimeout = await biometricService.readAppLockTimeout(vault, server);
+      final beforeTimeout = appLockTimeout;
+      final storedTimeout = await biometricService.readAppLockTimeout(
+        vault,
+        server,
+      );
+      if (appLockTimeout == beforeTimeout) {
+        appLockTimeout = storedTimeout;
+      }
       final targetEmail = currentUserEmail.isNotEmpty
           ? currentUserEmail
           : await biometricService.lastEnrolledEmail(vault, server);

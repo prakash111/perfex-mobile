@@ -237,6 +237,7 @@ void main() {
       final session = _CoreSettingsTestSession();
       final controller = _FakeWebController();
       String? createdInitialUrl;
+      String? lastFinishedUrl;
 
       InAppWebScreen.debugViewBuilder =
           ({
@@ -255,9 +256,12 @@ void main() {
           }) {
             createdInitialUrl = initialUrl;
             onCreated(controller);
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              onPageFinished(initialUrl);
-            });
+            if (lastFinishedUrl != initialUrl) {
+              lastFinishedUrl = initialUrl;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                onPageFinished(initialUrl);
+              });
+            }
             return const Center(child: Text('Embedded CRM WebView'));
           };
 
@@ -295,6 +299,7 @@ void main() {
       void Function()? triggerExpired;
       void Function(String)? triggerError;
       void Function(String)? triggerBlocked;
+      String? lastFinishedUrl;
 
       InAppWebScreen.debugViewBuilder =
           ({
@@ -315,9 +320,12 @@ void main() {
             triggerError = onError;
             triggerBlocked = onBlockedHost;
             onCreated(controller);
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              onPageFinished(initialUrl);
-            });
+            if (lastFinishedUrl != initialUrl) {
+              lastFinishedUrl = initialUrl;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                onPageFinished(initialUrl);
+              });
+            }
             return Text('Web:$allowedHost');
           };
 
@@ -422,6 +430,7 @@ void main() {
         session,
       ).fetchNav();
 
+      String? lastFinishedUrl;
       InAppWebScreen.debugViewBuilder =
           ({
             required initialUrl,
@@ -437,9 +446,12 @@ void main() {
             required onBlockedHost,
             required onOsScheme,
           }) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              onPageFinished(initialUrl);
-            });
+            if (lastFinishedUrl != initialUrl) {
+              lastFinishedUrl = initialUrl;
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                onPageFinished(initialUrl);
+              });
+            }
             return const Center(child: Text('Billing Web Screen Active'));
           };
 

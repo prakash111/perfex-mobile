@@ -497,6 +497,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Aarav Shah'), findsWidgets);
+    await tester.scrollUntilVisible(
+      find.text('Asia/Kolkata'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text('Asia/Kolkata'), findsOneWidget);
 
     await session.logout();
