@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 import '../app/navigation.dart';
 import '../core/session.dart';
 import 'app_link_opener.dart';
-import 'surfaces.dart';
 import 'widgets.dart';
 
 /// Abstraction over the embedded native WebView controller so widget tests can
@@ -92,7 +91,7 @@ class _PlatformWebController implements InAppWebController {
   Future<void> loadUrl(String url, {Map<String, String>? headers}) =>
       _channel.invokeMethod<void>('loadUrl', {
         'url': url,
-        if (headers != null) 'headers': headers,
+        'headers': ?headers,
       });
 
   @override

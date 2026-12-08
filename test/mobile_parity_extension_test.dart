@@ -53,7 +53,7 @@ class _ParityTestSession extends Session {
   bool clearCalled = false;
 
   @override
-  Future<void> clear() async {
+  Future<void> clear({bool preserveBiometricState = false}) async {
     clearCalled = true;
     await vault.delete(key: 'session');
   }

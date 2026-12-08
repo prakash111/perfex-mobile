@@ -683,7 +683,6 @@ class DocumentDetailScreen extends StatefulWidget {
 }
 
 class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
-  static const _documentsChannel = MethodChannel('zoomcrm/documents');
   late final MobileParityClient _client = MobileParityClient(widget.session);
 
   bool _loading = true;

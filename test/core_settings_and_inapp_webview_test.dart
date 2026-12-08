@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -408,7 +406,7 @@ void main() {
     'Extension route /ext/parity/settings/billing and wildcard routes resolve cleanly to InAppWebScreen',
     (tester) async {
       final session = _CoreSettingsTestSession();
-      AppExtensionRegistry.instance.clear();
+      AppExtensionRegistry.instance.reset();
       registerMobileParityExtension();
       MobileParityState.instance.nav = await MobileParityClient(
         session,

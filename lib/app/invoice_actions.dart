@@ -422,7 +422,7 @@ class _InvoiceActionsState extends State<InvoiceActions> {
     if (copy) {
       await Clipboard.setData(ClipboardData(text: url.toString()));
       if (mounted) toast(context, 'Public invoice link copied');
-    } else {
+    } else if (mounted) {
       await AppLinkOpener.openUrl(
         context,
         session,

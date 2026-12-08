@@ -5,7 +5,6 @@ import '../core/biometric_service.dart';
 import '../core/session.dart';
 import '../shared/orbit.dart';
 import '../shared/surfaces.dart';
-import '../shared/widgets.dart';
 
 /// Full-screen security cover rendered whenever the app is locked by the
 /// "Require unlock" preference. Hides all underlying CRM data until unlocked.
