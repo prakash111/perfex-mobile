@@ -1,14 +1,17 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/navigation.dart';
 import '../../app/theme.dart';
+import '../../core/module_visibility.dart';
 import '../../core/session.dart';
 import '../../data/repository.dart';
 import '../../shared/app_scaffold.dart';
 import '../../shared/formatters.dart';
 import '../../shared/label_resolver.dart';
+import '../../shared/module_unavailable_screen.dart';
 import '../../shared/record_inputs.dart';
 import '../../shared/rich_text_field.dart';
 import '../../shared/surfaces.dart';
@@ -36,6 +39,7 @@ class _SchemaModuleScreenState extends State<SchemaModuleScreen> {
   Json? _schema;
   List<Json> _rows = const [];
   bool _loading = true;
+  bool _unavailable = false;
   String? _error;
   String _search = '';
   final String _sort = '';
@@ -51,6 +55,7 @@ class _SchemaModuleScreenState extends State<SchemaModuleScreen> {
   Future<void> _load({bool openCreate = false}) async {
     setState(() {
       _loading = true;
+      _unavailable = false;
       _error = null;
     });
     try {
@@ -108,9 +113,14 @@ class _SchemaModuleScreenState extends State<SchemaModuleScreen> {
       }
     } catch (e) {
       if (mounted) {
+        final isUnknownOrHidden =
+            isModuleHiddenInMobileError(e) ||
+            (e is DioException && e.response?.statusCode == 404) ||
+            errorText(e).toLowerCase().contains('unknown module key');
         setState(() {
           _loading = false;
-          _error = errorText(e);
+          _unavailable = isUnknownOrHidden;
+          _error = isUnknownOrHidden ? null : errorText(e);
         });
       }
     }
@@ -243,6 +253,8 @@ class _SchemaModuleScreenState extends State<SchemaModuleScreen> {
           Expanded(
             child: _loading
                 ? const SkeletonList()
+                : _unavailable
+                ? const ModuleUnavailableView()
                 : _error != null
                 ? StatePanel(
                     'Unable to load $title',

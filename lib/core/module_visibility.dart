@@ -353,7 +353,11 @@ class ModuleVisibility {
       return isVisible('lead_forms', ModuleSection.any) ||
           isVisible('leads', ModuleSection.any);
     }
-    if (key == 'web_forms') return isVisible('web_forms', ModuleSection.any);
+    if (key == 'web_forms') {
+      return itemFor('web_forms') != null
+          ? isVisible('web_forms', ModuleSection.any)
+          : isVisible('settings', ModuleSection.any);
+    }
     if (key == 'tickets' || key == 'support') {
       return isVisible('tickets', ModuleSection.any);
     }
@@ -381,6 +385,75 @@ class ModuleVisibility {
   List<ModuleManifestItem> get allModules =>
       List<ModuleManifestItem>.unmodifiable(_modules.values);
 
+  static const Set<String> _supportedNativeModules = {
+    'home',
+    'more',
+    'profile',
+    'notifications',
+    'settings',
+    'leads',
+    'deals',
+    'contacts',
+    'companies',
+    'projects',
+    'tasks',
+    'tickets',
+    'documents',
+    'invoices',
+    'expenses',
+    'credit_notes',
+    'knowledge_articles',
+    'billing_items',
+    'payments',
+    'users',
+    'automations',
+    'onboarding',
+    'inbox',
+    'recurring_invoices',
+    'recurring_expenses',
+    'calendar',
+    'reports',
+    'inventory',
+    'ai_assistant',
+  };
+
+  static const Set<String> _unsupportedWebAdminModules = {
+    'web_forms',
+    'lead_forms',
+    'support_connect',
+    'updater',
+    'localeswitcher',
+    'locale_switcher',
+    'frontend',
+    'privacy',
+    'signing',
+    'translator',
+    'webhooks',
+    'einvoicing',
+    'verifactu',
+    'integrations',
+    'customer_statements',
+  };
+
+  /// True when [moduleKey] is a web/admin-only or internal module without a
+  /// standalone mobile module screen or schema endpoint.
+  static bool isKnownUnsupportedModule(String moduleKey) =>
+      _unsupportedWebAdminModules.contains(canonicalKey(moduleKey));
+
+  /// True when [item] is backed by a native/parity screen, schema endpoint,
+  /// core bootstrap menu entry, or registered Flutter extension.
+  static bool isSupportedModule(
+    ModuleManifestItem item, {
+    Set<String> coreMenuKeys = const {},
+    Set<String> extensionKeys = const {},
+  }) {
+    final key = canonicalKey(item.key);
+    if (key.isEmpty || isKnownUnsupportedModule(key)) return false;
+    if (item.supportsSchema) return true;
+    if (_supportedNativeModules.contains(key)) return true;
+    return coreMenuKeys.contains(key) || extensionKeys.contains(key);
+  }
+
   /// Up to 4 enabled bottom-bar middle modules between Home and More.
   List<ModuleManifestItem> bottomBarModules() => _bottomBar;
 
@@ -397,6 +470,9 @@ class ModuleVisibility {
       'users' => '/ext/parity/users',
       'automations' => '/ext/parity/automations',
       'onboarding' => '/ext/parity/onboarding',
+      'inbox' => '/ext/parity/inbox',
+      'recurring_invoices' => '/ext/parity/schema?module=recurring_invoices',
+      'recurring_expenses' => '/ext/parity/schema?module=recurring_expenses',
       'ai_assistant' => '/ext/ai',
       'notifications' => '/notifications',
       'profile' => '/ext/parity/profile',
@@ -444,12 +520,18 @@ class ModuleVisibility {
     final first = segs.first.toLowerCase();
     if (first == 'settings' ||
         path.startsWith('/ext/parity/profile') ||
+        path.startsWith('/ext/parity/search') ||
         path == '/ext/parity/settings') {
       return null;
     }
     if (path.startsWith('/ext/parity/settings/deals')) {
       return 'deals';
     }
+    if (path.startsWith('/ext/parity/settings/')) {
+      return null;
+    }
+    if (path.startsWith('/ext/parity/documents')) return 'documents';
+    if (path.startsWith('/ext/parity/inbox')) return 'inbox';
     if (path.startsWith('/ext/parity/payments')) return 'payments';
     if (path.startsWith('/ext/parity/users')) return 'users';
     if (path.startsWith('/ext/parity/automations')) return 'automations';
