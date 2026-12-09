@@ -19,6 +19,7 @@ import 'package:perfex_mobile/data/cache.dart';
 import 'package:perfex_mobile/data/repository.dart';
 import 'package:perfex_mobile/extensions/mobile_parity/mobile_parity_client.dart';
 import 'package:perfex_mobile/extensions/mobile_parity/more_and_search_screens.dart';
+import 'package:perfex_mobile/extensions/mobile_parity/schema_module_screen.dart';
 import 'package:perfex_mobile/main.dart';
 import 'package:perfex_mobile/shared/module_unavailable_screen.dart';
 
@@ -621,5 +622,195 @@ void main() {
         MobileParityState.instance.nav = null;
       },
     );
+
+    testWidgets(
+      'More screen filters unsupported web/admin modules and SchemaModuleScreen handles 404 gracefully',
+      (tester) async {
+        const unsupported = [
+          'web_forms',
+          'support_connect',
+          'updater',
+          'localeswitcher',
+          'frontend',
+          'privacy',
+          'signing',
+          'translator',
+          'webhooks',
+        ];
+
+        for (final key in unsupported) {
+          expect(ModuleVisibility.isKnownUnsupportedModule(key), isTrue);
+          expect(
+            ModuleVisibility.isSupportedModule(
+              ModuleManifestItem.fromJson({
+                'key': key,
+                'label': key,
+                'supports_schema': true,
+              }),
+            ),
+            isFalse,
+          );
+        }
+
+        expect(
+          ModuleVisibility.moduleKeyForLocation(
+            Uri.parse('/more/ext/parity/documents'),
+          ),
+          'documents',
+        );
+        expect(
+          ModuleVisibility.moduleKeyForLocation(
+            Uri.parse('/more/ext/parity/inbox'),
+          ),
+          'inbox',
+        );
+        expect(
+          ModuleVisibility.moduleKeyForLocation(
+            Uri.parse('/ext/parity/search'),
+          ),
+          isNull,
+        );
+        expect(
+          ModuleVisibility.routeForModule('recurring_invoices'),
+          '/ext/parity/schema?module=recurring_invoices',
+        );
+        expect(ModuleVisibility.routeForModule('inbox'), '/ext/parity/inbox');
+
+        final cache = _MemCache();
+        final manifest = {
+          'version': 'v-unsupported',
+          'modules': [
+            _moduleEntry('home', 'Home', locked: true),
+            _moduleEntry('more', 'More', locked: true),
+            _moduleEntry('profile', 'Profile', locked: true),
+            _moduleEntry('notifications', 'Notifications', locked: true),
+            _moduleEntry('leads', 'Leads', group: 'getting_started'),
+            _moduleEntry('users', 'Users', group: 'operations'),
+            for (final key in unsupported)
+              {
+                ..._moduleEntry(key, 'Bad $key', group: 'operations'),
+                'supports_schema': true,
+              },
+          ],
+          'items': [
+            _moduleEntry('leads', 'Leads', group: 'getting_started'),
+            _moduleEntry('users', 'Users', group: 'operations'),
+            for (final key in unsupported)
+              {
+                ..._moduleEntry(key, 'Bad $key', group: 'operations'),
+                'supports_schema': true,
+              },
+          ],
+          'groups': [
+            {
+              'key': 'getting_started',
+              'label': 'Getting started',
+              'items': [
+                _moduleEntry('leads', 'Leads', group: 'getting_started'),
+              ],
+            },
+            {
+              'key': 'operations',
+              'label': 'Tools & Administration',
+              'items': [
+                _moduleEntry('users', 'Users', group: 'operations'),
+                for (final key in unsupported)
+                  {
+                    ..._moduleEntry(key, 'Bad $key', group: 'operations'),
+                    'supports_schema': true,
+                  },
+              ],
+            },
+          ],
+          'pins': ['leads', ...unsupported],
+          'bottom_bar': const [],
+        };
+
+        final session = _Schema404Session(
+          cache,
+          navPayload: manifest,
+          bootstrapPayload: {
+            'menu': [
+              {'name': 'leads', 'label': 'Leads', 'icon': 'funnel'},
+            ],
+            'modules': manifest['modules'],
+            'bottom_bar': const [],
+            'features': {'dashboard': true},
+            'staff': {'name': 'Admin'},
+          },
+        );
+
+        MobileParityState.instance.nav = manifest;
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(body: ParityMoreScreen(session: session)),
+          ),
+        );
+        await tester.pump();
+
+        expect(find.text('Users'), findsOneWidget);
+        for (final key in unsupported) {
+          expect(find.text('Bad $key'), findsNothing);
+        }
+
+        // Direct SchemaModuleScreen on an unknown key renders ModuleUnavailableView instead of "Unknown module key."
+        await tester.pumpWidget(
+          MaterialApp(
+            home: SchemaModuleScreen(
+              session: session,
+              moduleKey: 'localeswitcher',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.textContaining('Unknown module key'), findsNothing);
+        expect(find.byType(ModuleUnavailableView), findsOneWidget);
+
+        MobileParityState.instance.nav = null;
+      },
+    );
   });
+}
+
+class _Schema404Session extends _VisibilitySession {
+  _Schema404Session(
+    super.memCache, {
+    required super.navPayload,
+    required super.bootstrapPayload,
+  });
+
+  @override
+  Future<dynamic> call(
+    String path, {
+    String method = 'GET',
+    Json? data,
+    Json? query,
+    bool auth = true,
+    Options? options,
+    CancelToken? cancelToken,
+  }) async {
+    if (path.startsWith('mobile/modules/') && path.endsWith('/schema')) {
+      final req = RequestOptions(path: path);
+      throw DioException(
+        requestOptions: req,
+        response: Response<Map<String, dynamic>>(
+          requestOptions: req,
+          statusCode: 404,
+          data: const {'message': 'Unknown module key.'},
+        ),
+        type: DioExceptionType.badResponse,
+      );
+    }
+    return super.call(
+      path,
+      method: method,
+      data: data,
+      query: query,
+      auth: auth,
+      options: options,
+      cancelToken: cancelToken,
+    );
+  }
 }

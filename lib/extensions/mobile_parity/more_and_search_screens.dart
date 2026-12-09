@@ -47,7 +47,21 @@ IconData parityIcon(String? icon) => switch (icon) {
   _ => Icons.apps_outlined,
 };
 
+const Map<String, String> _webSettingsFallbackPaths = {
+  'web_forms': '/admin/web-forms',
+  'lead_forms': '/admin/web-forms/lead',
+  'translator': '/admin/settings/translator',
+  'updater': '/admin/settings/updater',
+  'privacy': '/admin/settings/privacy',
+  'frontend': '/admin/settings/frontend',
+  'webhooks': '/admin/settings/webhooks',
+  'einvoicing': '/admin/settings/einvoicing',
+  'verifactu': '/admin/settings/verifactu',
+  'integrations': '/admin/user/connected-accounts',
+};
+
 void openParityModule(BuildContext context, Session session, String key) {
+  final canonical = ModuleVisibility.canonicalKey(key);
   final visibility = session.moduleVisibility;
   if (key == 'settings_deals') {
     if (!visibility.isVisible('deals', ModuleSection.any)) {
@@ -72,11 +86,11 @@ void openParityModule(BuildContext context, Session session, String key) {
     );
     return;
   }
-  if (!visibility.isVisible(key, ModuleSection.any)) {
+  if (!visibility.isVisible(canonical, ModuleSection.any)) {
     context.push('/unavailable');
     return;
   }
-  switch (key) {
+  switch (canonical) {
     case 'payments':
       context.push('/more/ext/parity/payments');
       return;
@@ -93,41 +107,60 @@ void openParityModule(BuildContext context, Session session, String key) {
       context.push('/ext/parity/onboarding');
       return;
     case 'profile':
-    case 'settings':
       context.push('/ext/parity/profile');
+      return;
+    case 'settings':
+      context.push('/ext/parity/settings');
       return;
     case 'inbox':
       context.push('/more/ext/parity/inbox');
       return;
     case 'recurring_invoices':
     case 'recurring_expenses':
-      context.push('/more/ext/parity/schema?module=$key');
+      context.push('/more/ext/parity/schema?module=$canonical');
       return;
-    case 'ai':
     case 'ai_assistant':
       context.push('/more/ai');
       return;
-    case 'dashboard':
+    case 'home':
       context.go('/');
       return;
     case 'leads':
     case 'tasks':
     case 'invoices':
-      context.go('/$key');
+      context.go('/$canonical');
+      return;
+    case 'notifications':
+      context.push('/notifications');
       return;
     default:
-      final encoded = Uri.encodeComponent(key);
-      if (session.menu.any((row) => row.name == key) ||
-          [
+      final encoded = Uri.encodeComponent(canonical);
+      final item = visibility.itemFor(canonical);
+      final inCoreMenu = session.menu.any(
+        (row) => ModuleVisibility.canonicalKey(row.name) == canonical,
+      );
+      if (inCoreMenu ||
+          const {
             'calendar',
             'reports',
             'inventory',
             'billing_items',
-            'billing-items',
-          ].contains(key)) {
+          }.contains(canonical)) {
         context.push('/more/$encoded');
-      } else {
+      } else if (_webSettingsFallbackPaths[canonical] case final webPath?) {
+        unawaited(
+          AppLinkOpener.openCrmPath(
+            context,
+            session,
+            webPath,
+            title: item?.label ?? canonical,
+          ),
+        );
+      } else if (item?.supportsSchema == true &&
+          !ModuleVisibility.isKnownUnsupportedModule(canonical)) {
         context.push('/more/ext/parity/schema?module=$encoded');
+      } else {
+        context.push('/unavailable');
       }
   }
 }
@@ -631,17 +664,42 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
           );
         }
 
-        final items = [
-          for (final row in (nav['items'] as List? ?? const []))
-            if (row is Map &&
-                visibility.isVisible(
-                  row['key']?.toString() ?? '',
-                  ModuleSection.more,
-                ))
-              Map<String, dynamic>.from(row),
-        ];
+        final coreMenuKeys = {
+          for (final row in widget.session.menu)
+            ModuleVisibility.canonicalKey(row.name),
+        };
+        final extensionKeys = {
+          for (final ext in AppExtensionRegistry.instance.menuEntries(
+            widget.session,
+          ))
+            ModuleVisibility.canonicalKey(ext.key),
+        };
+        final items = <Map<String, dynamic>>[];
+        for (final row in (nav['items'] as List? ?? const [])) {
+          if (row is! Map) continue;
+          final map = Map<String, dynamic>.from(row);
+          final key = map['key']?.toString() ?? '';
+          if (!visibility.isVisible(key, ModuleSection.more)) continue;
+          final manifestItem =
+              visibility.itemFor(key) ?? ModuleManifestItem.fromJson(map);
+          if (!ModuleVisibility.isSupportedModule(
+            manifestItem,
+            coreMenuKeys: coreMenuKeys,
+            extensionKeys: extensionKeys,
+          )) {
+            continue;
+          }
+          items.add(map);
+        }
+        final visibleKeys = {
+          for (final item in items) item['key']?.toString() ?? '',
+        };
         final pins = state.pins
-            .where((k) => visibility.isVisible(k, ModuleSection.more))
+            .where(
+              (k) =>
+                  visibleKeys.contains(k) &&
+                  visibility.isVisible(k, ModuleSection.more),
+            )
             .toList();
         final q = _query.trim().toLowerCase();
         final filtered = items.where((item) {
