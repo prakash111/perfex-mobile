@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../core/extension_registry.dart';
+import '../core/module_visibility.dart';
 import '../core/session.dart';
 import '../data/repository.dart';
 import '../shared/app_link_opener.dart';
@@ -323,8 +324,38 @@ class _ContactDetailState extends State<ContactDetail> {
     identity: (id, revision),
     load: () => widget.api.watch(path),
     render: (data, reload) {
+      final visibility = session.moduleVisibility;
       final model = data as Json;
       final row = Json.from(model['record'] as Map);
+      bool tabAllowed(String title) {
+        return switch (title) {
+          'Tasks' => visibility.isVisible('tasks', ModuleSection.relatedTabs),
+          'Sales' =>
+            visibility.isVisible('deals', ModuleSection.relatedTabs) ||
+                visibility.isVisible('documents', ModuleSection.relatedTabs),
+          'Billing' =>
+            visibility.isVisible('invoices', ModuleSection.relatedTabs) ||
+                visibility.isVisible('payments', ModuleSection.relatedTabs) ||
+                visibility.isVisible(
+                  'credit_notes',
+                  ModuleSection.relatedTabs,
+                ) ||
+                visibility.isVisible(
+                  'recurring_invoices',
+                  ModuleSection.relatedTabs,
+                ),
+          'Support' => visibility.isVisible(
+            'tickets',
+            ModuleSection.relatedTabs,
+          ),
+          'Conversations' => visibility.isVisible(
+            'inbox',
+            ModuleSection.relatedTabs,
+          ),
+          _ => true,
+        };
+      }
+
       final available = (model['tabs'] as List? ?? const [])
           .map((name) => name.toString().toLowerCase())
           .toSet();
@@ -332,12 +363,21 @@ class _ContactDetailState extends State<ContactDetail> {
         session,
         'contacts',
       );
-      final extSlotTitles = {for (final slot in extSlots) slot.title: slot};
-      final shown =
-          available.contains(tab.toLowerCase()) ||
-              extSlotTitles.containsKey(tab)
-          ? tab
-          : 'Overview';
+      final extSlotTitles = {
+        for (final slot in extSlots)
+          if (!slot.id.toLowerCase().contains('ai') ||
+              (visibility.isVisible('ai_assistant', ModuleSection.ai) &&
+                  visibility.isVisible('contacts', ModuleSection.ai)))
+            slot.title: slot,
+      };
+      final visibleTabs = [
+        for (final key in available)
+          if (_tabs.where((item) => item.toLowerCase() == key).firstOrNull
+              case final String title)
+            if (tabAllowed(title)) title,
+        ...extSlotTitles.keys,
+      ];
+      final shown = visibleTabs.contains(tab) ? tab : 'Overview';
       final update = model['can_update'] == true;
       final web = model['web_url']?.toString() ?? '/admin/contacts/$id';
       return RefreshIndicator(
@@ -353,19 +393,7 @@ class _ContactDetailState extends State<ContactDetail> {
             const SizedBox(height: 10),
             ...stats(model),
             const SizedBox(height: 10),
-            choiceRow(
-              [
-                for (final key in available)
-                  if (_tabs
-                          .where((item) => item.toLowerCase() == key)
-                          .firstOrNull
-                      case final String title)
-                    title,
-                ...extSlotTitles.keys,
-              ],
-              shown,
-              changeTab,
-            ),
+            choiceRow(visibleTabs, shown, changeTab),
             if (busy) const LinearProgressIndicator(),
             const SizedBox(height: 10),
             if (extSlotTitles[shown] case final ExtensionRecordSlot slot)
@@ -512,12 +540,20 @@ class _ContactDetailState extends State<ContactDetail> {
                     value: 'edit',
                     child: Text('Edit contact'),
                   ),
-                if (canCreate('deals'))
+                if (canCreate('deals') &&
+                    session.moduleVisibility.isVisible(
+                      'deals',
+                      ModuleSection.relatedTabs,
+                    ))
                   const PopupMenuItem(
                     value: 'deal',
                     child: Text('Create deal'),
                   ),
-                if (canCreate('documents'))
+                if (canCreate('documents') &&
+                    session.moduleVisibility.isVisible(
+                      'documents',
+                      ModuleSection.relatedTabs,
+                    ))
                   const PopupMenuItem(
                     value: 'quote',
                     child: Text('Create quote'),
@@ -559,10 +595,20 @@ class _ContactDetailState extends State<ContactDetail> {
   }
 
   List<Widget> stats(Json model) {
+    final visibility = session.moduleVisibility;
     final currency =
         model['currency']?.toString() ??
         session.bootstrap['currency']?.toString();
-    final metrics = (model['stats'] as Map? ?? const {}).entries.toList();
+    final metrics = (model['stats'] as Map? ?? const {}).entries.where((entry) {
+      return switch (entry.key.toString()) {
+        'outstanding' || 'paid' =>
+          visibility.isVisible('invoices', ModuleSection.relatedTabs) ||
+              visibility.isVisible('payments', ModuleSection.relatedTabs),
+        'deals' => visibility.isVisible('deals', ModuleSection.relatedTabs),
+        'tickets' => visibility.isVisible('tickets', ModuleSection.relatedTabs),
+        _ => true,
+      };
+    }).toList();
     const labels = {
       'outstanding': 'Outstanding',
       'paid': 'Paid this year',
@@ -613,6 +659,8 @@ class _ContactDetailState extends State<ContactDetail> {
   );
 
   bool canCreate(String resource) =>
+      session.moduleVisibility.isVisible(resource, ModuleSection.any) &&
+      session.moduleVisibility.isVisible(resource, ModuleSection.quickCreate) &&
       session.bootstrap['permissions']?[resource]?['create'] == true;
 
   Widget heading(String title, {String? label, VoidCallback? action}) => Row(
@@ -929,9 +977,16 @@ class _ContactDetailState extends State<ContactDetail> {
   }
 
   List<Widget> sales(Json model, Json contact) {
+    final visibility = session.moduleVisibility;
     final options = [
-      if (model['show_deals'] != false) 'Deals',
-      if (model['documents'] == true) ...['Quotes', 'Estimates'],
+      if (model['show_deals'] != false &&
+          visibility.isVisible('deals', ModuleSection.relatedTabs))
+        'Deals',
+      if (model['documents'] == true &&
+          visibility.isVisible('documents', ModuleSection.relatedTabs)) ...[
+        'Quotes',
+        'Estimates',
+      ],
     ];
     final choice = options.contains(selection)
         ? selection
@@ -944,7 +999,7 @@ class _ContactDetailState extends State<ContactDetail> {
             ? () => createRelated('deals', {
                 'contact_id': {'id': id, 'name': recordTitle(contact)},
               })
-            : choice != 'Deals' && canCreate('documents')
+            : choice != null && choice != 'Deals' && canCreate('documents')
             ? () async {
                 final saved = await openQuoteWizard(
                   context,
@@ -974,10 +1029,20 @@ class _ContactDetailState extends State<ContactDetail> {
   }
 
   List<Widget> billing(Json model, String web) {
+    final visibility = session.moduleVisibility;
     final options = [
-      if (model['show_invoices'] != false) ...['Invoices', 'Payments'],
-      if (model['show_credit_notes'] == true) 'Credit notes',
-      if (model['recurring_invoices'] == true) 'Recurring invoices',
+      if (model['show_invoices'] != false) ...[
+        if (visibility.isVisible('invoices', ModuleSection.relatedTabs))
+          'Invoices',
+        if (visibility.isVisible('payments', ModuleSection.relatedTabs))
+          'Payments',
+      ],
+      if (model['show_credit_notes'] == true &&
+          visibility.isVisible('credit_notes', ModuleSection.relatedTabs))
+        'Credit notes',
+      if (model['recurring_invoices'] == true &&
+          visibility.isVisible('recurring_invoices', ModuleSection.relatedTabs))
+        'Recurring invoices',
     ];
     final choice = options.contains(selection)
         ? selection
@@ -992,7 +1057,9 @@ class _ContactDetailState extends State<ContactDetail> {
       heading(
         'Billing',
         label: 'New invoice',
-        action: canCreate('invoices')
+        action:
+            canCreate('invoices') &&
+                visibility.isVisible('invoices', ModuleSection.relatedTabs)
             ? () => createRelated('invoices', {
                 'billing_party': {
                   'type': 'contact',
@@ -1001,18 +1068,24 @@ class _ContactDetailState extends State<ContactDetail> {
               })
             : null,
       ),
-      choiceRow(options, choice, (value) => setState(() => selection = value)),
-      rows(
-        resource,
-        'No ${choice.toLowerCase()} linked to this contact',
-        (items) => related(
-          resource.replaceAll('-', '_'),
-          items,
-          onOpen: resource == 'payments' || resource == 'recurring-invoices'
-              ? (_) => openLink('$web?tab=billing')
-              : null,
+      if (options.isNotEmpty)
+        choiceRow(
+          options,
+          choice,
+          (value) => setState(() => selection = value),
         ),
-      ),
+      if (options.isNotEmpty)
+        rows(
+          resource,
+          'No ${choice.toLowerCase()} linked to this contact',
+          (items) => related(
+            resource.replaceAll('-', '_'),
+            items,
+            onOpen: resource == 'payments' || resource == 'recurring-invoices'
+                ? (_) => openLink('$web?tab=billing')
+                : null,
+          ),
+        ),
     ];
   }
 

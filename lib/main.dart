@@ -13,11 +13,14 @@ import 'app/push.dart';
 import 'core/session.dart';
 import 'core/bootstrap_navigation.dart';
 import 'core/extension_registry.dart';
+import 'core/module_visibility.dart';
 import 'core/navigation_diagnostics.dart';
 import 'extensions/extensions_loader.dart';
+import 'extensions/mobile_parity/mobile_parity_client.dart';
 import 'data/repository.dart';
 import 'shared/app_lock_overlay.dart';
 import 'shared/in_app_web_screen.dart';
+import 'shared/module_unavailable_screen.dart';
 
 void main() {
   runGuardedApp(() {
@@ -105,9 +108,14 @@ class _MobileAppState extends ConsumerState<MobileApp> {
   late final Session session = ref.read(mobileSessionProvider);
   final messengerKey = GlobalKey<ScaffoldMessengerState>();
   late final AppLifecycleListener lifecycle;
+  ModuleVisibility _previousRedirectVisibility =
+      ModuleVisibility.fromSessionData(bootstrap: const {});
+  ModuleVisibility? _lastSessionVisibility;
+  final ValueNotifier<int> _visibilityTick = ValueNotifier<int>(0);
   late final MobilePush push = MobilePush(
     session,
     open: (path) => router.push(path),
+    onConfigChanged: _refreshRemoteConfiguration,
     foreground: (message) {
       final title = message.notification?.title ?? message.notification?.body;
       if (title != null) {
@@ -126,6 +134,16 @@ class _MobileAppState extends ConsumerState<MobileApp> {
 
   int _lastSyncedEpoch = -1;
 
+  void _refreshRemoteConfiguration() {
+    if (session.stage != Stage.ready) return;
+    unawaited(session.refreshInventoryAvailability());
+    unawaited(
+      MobileParityState.instance
+          .sync(session, refresh: true)
+          .catchError((Object _) {}),
+    );
+  }
+
   Future<void> _syncExtensions() async {
     await registerAppExtensions(session: session);
   }
@@ -142,20 +160,59 @@ class _MobileAppState extends ConsumerState<MobileApp> {
       _lastSyncedEpoch = session.epoch;
       unawaited(_syncExtensions());
     }
+    final nextVis = session.moduleVisibility;
+    if (!identical(nextVis, _lastSessionVisibility)) {
+      final prevVis = _lastSessionVisibility;
+      _lastSessionVisibility = nextVis;
+      if (session.stage == Stage.ready &&
+          prevVis != null &&
+          prevVis.hasManifest &&
+          nextVis.hasManifest) {
+        final currentUri = router.routerDelegate.currentConfiguration.uri;
+        final activeModule = ModuleVisibility.moduleKeyForLocation(currentUri);
+        if (activeModule != null &&
+            prevVis.isVisible(activeModule, ModuleSection.any) &&
+            !nextVis.isVisible(activeModule, ModuleSection.any)) {
+          _previousRedirectVisibility = nextVis;
+          router.go('/');
+          return;
+        }
+      }
+      _visibilityTick.value++;
+    }
   }
 
   late final GoRouter router = GoRouter(
     navigatorKey: rootNavigatorKey,
     initialLocation: '/splash',
     observers: [appNavigationObserver],
-    refreshListenable: session.navigation,
+    refreshListenable: Listenable.merge([session.navigation, _visibilityTick]),
     redirect: (_, state) {
       final navState = session.navigation.value;
+      final visibility = session.moduleVisibility;
+      if (navState.phase == BootstrapPhase.authenticated &&
+          visibility.hasManifest) {
+        final activeModule = ModuleVisibility.moduleKeyForLocation(state.uri);
+        if (activeModule != null &&
+            _previousRedirectVisibility.hasManifest &&
+            _previousRedirectVisibility.isVisible(
+              activeModule,
+              ModuleSection.any,
+            ) &&
+            !visibility.isVisible(activeModule, ModuleSection.any)) {
+          _previousRedirectVisibility = visibility;
+          return '/';
+        }
+        _previousRedirectVisibility = visibility;
+      } else if (!visibility.hasManifest) {
+        _previousRedirectVisibility = visibility;
+      }
       final out = bootstrapRedirect(
         state.uri,
         navState,
         wizardActive: appNavigationObserver.hasActiveWizard,
         startPage: session.startPage,
+        visibility: visibility,
       );
       if (out == null && navState.phase == BootstrapPhase.authenticated) {
         final path = state.uri.path;
@@ -369,6 +426,11 @@ class _MobileAppState extends ConsumerState<MobileApp> {
         ),
       ),
       GoRoute(
+        path: '/unavailable',
+        pageBuilder: (c, s) =>
+            _workspacePage(s, const ModuleUnavailableScreen()),
+      ),
+      GoRoute(
         path: '/:section',
         pageBuilder: (c, s) {
           final sec = s.pathParameters['section'] ?? '';
@@ -393,6 +455,7 @@ class _MobileAppState extends ConsumerState<MobileApp> {
   @override
   void initState() {
     super.initState();
+    _lastSessionVisibility = session.moduleVisibility;
     session.addListener(sessionChanged);
     unawaited(registerAppExtensions());
     lifecycle = AppLifecycleListener(
@@ -401,7 +464,7 @@ class _MobileAppState extends ConsumerState<MobileApp> {
       onResume: () {
         session.onAppResumed();
         sessionChanged();
-        unawaited(session.refreshInventoryAvailability());
+        _refreshRemoteConfiguration();
       },
     );
     unawaited(session.restore());
@@ -411,6 +474,7 @@ class _MobileAppState extends ConsumerState<MobileApp> {
   void dispose() {
     lifecycle.dispose();
     session.removeListener(sessionChanged);
+    _visibilityTick.dispose();
     unawaited(push.stop());
     router.dispose();
     super.dispose();

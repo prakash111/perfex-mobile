@@ -3,15 +3,22 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../core/module_visibility.dart';
 import '../core/session.dart';
 import '../shared/surfaces.dart';
 import '../shared/widgets.dart';
 
 class MobilePush {
-  MobilePush(this.session, {required this.open, required this.foreground});
+  MobilePush(
+    this.session, {
+    required this.open,
+    required this.foreground,
+    this.onConfigChanged,
+  });
   final Session session;
   final ValueChanged<String> open;
   final ValueChanged<RemoteMessage> foreground;
+  final VoidCallback? onConfigChanged;
   final subscriptions = <StreamSubscription<dynamic>>[];
   Future<FirebaseApp>? initializing;
   int? listeningEpoch;
@@ -128,7 +135,12 @@ class MobilePush {
       );
       subscriptions.add(
         FirebaseMessaging.onMessage.listen((message) {
-          if (current(epoch)) foreground(message);
+          if (!current(epoch)) return;
+          if (message.data['type']?.toString() == 'mobile_config_changed') {
+            onConfigChanged?.call();
+            return;
+          }
+          foreground(message);
         }),
       );
       subscriptions.add(
@@ -203,24 +215,51 @@ class MobilePush {
   }
 
   void route(RemoteMessage message) {
+    if (message.data['type']?.toString() == 'mobile_config_changed') {
+      onConfigChanged?.call();
+      return;
+    }
     final path = Uri.tryParse(message.data['deeplink']?.toString() ?? '');
     if (path == null || path.hasAuthority || path.hasScheme) return;
+    final visibility = session.moduleVisibility;
     final parts = path.pathSegments;
     if (parts.length == 3 &&
         parts[0] == 'resources' &&
-        session.menu.any((entry) => entry.name == parts[1]) &&
         RegExp(r'^[A-Za-z0-9_-]+$').hasMatch(parts[2])) {
-      open(
-        '/resources/${Uri.encodeComponent(parts[1])}/${Uri.encodeComponent(parts[2])}',
-      );
+      if (!visibility.isVisible(parts[1], ModuleSection.any)) {
+        open('/unavailable');
+        return;
+      }
+      if (session.menu.any((entry) => entry.name == parts[1]) ||
+          visibility.hasManifest) {
+        open(
+          '/resources/${Uri.encodeComponent(parts[1])}/${Uri.encodeComponent(parts[2])}',
+        );
+      }
     } else if (path.path == '/inventory') {
-      open(session.inventoryAvailable ? '/inventory' : '/more');
+      if (!visibility.isVisible('inventory', ModuleSection.any)) {
+        open(visibility.hasManifest ? '/unavailable' : '/more');
+      } else {
+        open(session.inventoryAvailable ? '/inventory' : '/more');
+      }
     } else if (path.path == '/notifications') {
       open('/notifications');
-    } else if (path.path.startsWith('/admin/') ||
-        path.path == '/admin' ||
-        path.path.startsWith('/settings')) {
-      open(path.toString());
+    } else {
+      final modKey = ModuleVisibility.moduleKeyForLocation(path);
+      if (modKey != null && !visibility.isVisible(modKey, ModuleSection.any)) {
+        open('/unavailable');
+        return;
+      }
+      if (path.path.startsWith('/admin/') ||
+          path.path == '/admin' ||
+          path.path.startsWith('/settings') ||
+          path.path.startsWith('/more/') ||
+          path.path.startsWith('/ext/') ||
+          path.path == '/leads' ||
+          path.path == '/tasks' ||
+          path.path == '/invoices') {
+        open(path.toString());
+      }
     }
   }
 

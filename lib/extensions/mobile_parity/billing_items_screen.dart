@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import '../../app/navigation.dart';
 import '../../app/theme.dart';
 import '../../core/extension_registry.dart';
+import '../../core/module_visibility.dart';
 import '../../core/session.dart';
 import '../../shared/app_scaffold.dart';
 import '../../shared/surfaces.dart';
@@ -310,7 +311,11 @@ class _BillingItemsScreenState extends State<BillingItemsScreen> {
                   ],
                 ),
               ),
-            if (widget.session.inventoryAvailable)
+            if (widget.session.inventoryAvailable &&
+                widget.session.moduleVisibility.isVisible(
+                  'inventory',
+                  ModuleSection.relatedTabs,
+                ))
               Surface(
                 child: Row(
                   spacing: 10,

@@ -1,3 +1,5 @@
+import 'module_visibility.dart';
+
 enum BootstrapPhase {
   initializing,
   needsServer,
@@ -76,6 +78,7 @@ String? bootstrapRedirect(
   AppBootstrapState state, {
   bool wizardActive = false,
   String? startPage,
+  ModuleVisibility? visibility,
 }) {
   final path = location.path;
   final destination = _destination(location);
@@ -99,13 +102,28 @@ String? bootstrapRedirect(
         return path == '/push' ? null : _entry('/push', destination);
       }
       if (_entryPaths.contains(path) && destination == null) {
+        if (visibility != null && visibility.hasManifest) {
+          return ModuleVisibility.fallbackStartRoute(startPage, visibility);
+        }
         return startPageRoute(startPage);
       }
       final target = _entryPaths.contains(path) ? destination : location;
       final targetPath = target?.path;
+      if (path == '/unavailable') return null;
+      if (visibility != null && visibility.hasManifest && target != null) {
+        final moduleKey = ModuleVisibility.moduleKeyForLocation(target);
+        if (moduleKey != null &&
+            !visibility.isVisible(moduleKey, ModuleSection.any)) {
+          return '/unavailable';
+        }
+      }
       if (targetPath == '/inventory' ||
           (targetPath?.startsWith('/resources/inventory/') ?? false)) {
-        final safe = state.inventoryAvailable ? '/inventory' : '/more';
+        final safe = state.inventoryAvailable
+            ? '/inventory'
+            : (visibility != null && visibility.hasManifest
+                  ? '/unavailable'
+                  : '/more');
         return path == safe ? null : safe;
       }
       if (targetPath == '/home' || target == null) {

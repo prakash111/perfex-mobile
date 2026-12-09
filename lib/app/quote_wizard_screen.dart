@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '../core/module_visibility.dart';
 import '../core/session.dart';
 import '../data/repository.dart';
 import '../extensions/mobile_parity/mobile_parity_client.dart';
@@ -403,8 +404,17 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
         'Q-DRAFT';
     _taxRounding = defaults['tax_rounding']?.toString() ?? 'per_line';
 
+    final visibility = _api.session.moduleVisibility;
     _typeOptions = _mapList(schema['types']);
-    _partyTypeOptions = _mapList(options['billing_party_types']);
+    _partyTypeOptions = _mapList(options['billing_party_types']).where((pt) {
+      final res = _partyResource((pt['key'] ?? '').toString());
+      return visibility.isVisible(res, ModuleSection.any);
+    }).toList();
+    if (_partyTypeOptions.isNotEmpty &&
+        !_partyTypeOptions.any((pt) => pt['key'] == _billingPartyType)) {
+      _billingPartyType =
+          _partyTypeOptions.first['key']?.toString() ?? _billingPartyType;
+    }
     _paymentTermsOptions = _mapList(options['payment_terms']);
     _taxTypeOptions = _mapList(options['tax_types']);
     _discountTypeOptions = _mapList(options['discount_types']);
@@ -428,8 +438,12 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
     _availableTags = _mapList(options['tags']);
     _savedTerms = _mapList(templates['saved_terms']);
     _contentTemplates = _mapList(templates['content_templates']);
-    _dealsEnabled = links['deals_enabled'] == true;
-    _projectsEnabled = links['projects_enabled'] == true;
+    _dealsEnabled =
+        links['deals_enabled'] == true &&
+        visibility.isVisible('deals', ModuleSection.relatedTabs);
+    _projectsEnabled =
+        links['projects_enabled'] == true &&
+        visibility.isVisible('projects', ModuleSection.relatedTabs);
 
     if (!_isEdit) {
       _documentDate = defaults['document_date']?.toString() ?? _documentDate;
@@ -2092,11 +2106,15 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
               icon: const Icon(Icons.add, size: 18),
               label: const Text('Add item'),
             ),
-            OutlinedButton.icon(
-              onPressed: _pickCatalogItem,
-              icon: const Icon(Icons.inventory_2_outlined, size: 18),
-              label: const Text('Pick from catalog'),
-            ),
+            if (_api.session.moduleVisibility.isVisible(
+              'billing_items',
+              ModuleSection.any,
+            ))
+              OutlinedButton.icon(
+                onPressed: _pickCatalogItem,
+                icon: const Icon(Icons.inventory_2_outlined, size: 18),
+                label: const Text('Pick from catalog'),
+              ),
           ],
         ),
         const SizedBox(height: 12),

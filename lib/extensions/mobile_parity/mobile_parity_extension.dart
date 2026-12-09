@@ -5,8 +5,11 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/documents_screen.dart';
 import '../../core/extension_registry.dart';
+import '../../core/module_visibility.dart';
+import '../../core/session.dart';
 import '../../data/repository.dart';
 import '../../shared/in_app_web_screen.dart';
+import '../../shared/module_unavailable_screen.dart';
 import 'automations_screens.dart';
 import 'billing_items_screen.dart';
 import 'core_settings_menu_screen.dart';
@@ -44,6 +47,14 @@ const _workflowResources = {
   'contacts',
   'companies',
 };
+
+Widget _guardModule(
+  Session session,
+  String moduleKey,
+  Widget Function() build,
+) => session.moduleVisibility.isVisible(moduleKey, ModuleSection.any)
+    ? build()
+    : const ModuleUnavailableScreen();
 
 void registerMobileParityExtension() {
   AppExtensionRegistry.instance.register(
@@ -90,40 +101,61 @@ void registerMobileParityExtension() {
       routes: [
         ExtensionRoute(
           path: '/ext/parity/documents',
-          builder: (context, session, uri, params) => DocumentsScreen(
-            session: session,
-            initialType: uri.queryParameters['type'],
-            inTab: false,
+          builder: (context, session, uri, params) => _guardModule(
+            session,
+            'documents',
+            () => DocumentsScreen(
+              session: session,
+              initialType: uri.queryParameters['type'],
+              inTab: false,
+            ),
           ),
         ),
         ExtensionRoute(
           path: '/ext/parity/payments',
-          builder: (context, session, uri, params) => PaymentsListScreen(
-            session: session,
-            initialPaymentId: int.tryParse(uri.queryParameters['id'] ?? ''),
-            openCreateOnLaunch: uri.queryParameters['create'] == '1',
+          builder: (context, session, uri, params) => _guardModule(
+            session,
+            'payments',
+            () => PaymentsListScreen(
+              session: session,
+              initialPaymentId: int.tryParse(uri.queryParameters['id'] ?? ''),
+              openCreateOnLaunch: uri.queryParameters['create'] == '1',
+            ),
           ),
         ),
         ExtensionRoute(
           path: '/ext/parity/users',
-          builder: (context, session, uri, params) => UsersListScreen(
-            session: session,
-            initialUserId: int.tryParse(uri.queryParameters['id'] ?? ''),
-            openCreateOnLaunch: uri.queryParameters['create'] == '1',
+          builder: (context, session, uri, params) => _guardModule(
+            session,
+            'users',
+            () => UsersListScreen(
+              session: session,
+              initialUserId: int.tryParse(uri.queryParameters['id'] ?? ''),
+              openCreateOnLaunch: uri.queryParameters['create'] == '1',
+            ),
           ),
         ),
         ExtensionRoute(
           path: '/ext/parity/automations',
-          builder: (context, session, uri, params) => AutomationsListScreen(
-            session: session,
-            initialAutomationId: int.tryParse(uri.queryParameters['id'] ?? ''),
-            openCreateOnLaunch: uri.queryParameters['create'] == '1',
+          builder: (context, session, uri, params) => _guardModule(
+            session,
+            'automations',
+            () => AutomationsListScreen(
+              session: session,
+              initialAutomationId: int.tryParse(
+                uri.queryParameters['id'] ?? '',
+              ),
+              openCreateOnLaunch: uri.queryParameters['create'] == '1',
+            ),
           ),
         ),
         ExtensionRoute(
           path: '/ext/parity/onboarding',
-          builder: (context, session, uri, params) =>
-              OnboardingChecklistScreen(session: session),
+          builder: (context, session, uri, params) => _guardModule(
+            session,
+            'onboarding',
+            () => OnboardingChecklistScreen(session: session),
+          ),
         ),
         ExtensionRoute(
           path: '/ext/parity/profile',
@@ -132,32 +164,49 @@ void registerMobileParityExtension() {
         ),
         ExtensionRoute(
           path: '/ext/parity/settings/billing',
-          builder: (context, session, uri, params) => InAppWebScreen(
-            session: session,
-            targetPathOrUrl: '/admin/settings/billing',
-            title: 'Billing',
-          ),
+          builder: (context, session, uri, params) =>
+              session.moduleVisibility.isSettingsPageVisible('billing')
+              ? InAppWebScreen(
+                  session: session,
+                  targetPathOrUrl: '/admin/settings/billing',
+                  title: 'Billing',
+                )
+              : const ModuleUnavailableScreen(),
         ),
         ExtensionRoute(
           path: '/ext/parity/settings/deals',
-          builder: (context, session, uri, params) =>
-              SchemaSettingsScreen(session: session, pageKey: 'deals'),
+          builder: (context, session, uri, params) => _guardModule(
+            session,
+            'deals',
+            () => SchemaSettingsScreen(session: session, pageKey: 'deals'),
+          ),
         ),
         ExtensionRoute(
           path: '/ext/parity/settings',
           builder: (context, session, uri, params) {
             final item = params['item'] ?? uri.queryParameters['page'];
             if (item == 'deals') {
-              return SchemaSettingsScreen(session: session, pageKey: 'deals');
+              return _guardModule(
+                session,
+                'deals',
+                () => SchemaSettingsScreen(session: session, pageKey: 'deals'),
+              );
             }
             if (item != null && item.isNotEmpty) {
+              if (!session.moduleVisibility.isSettingsPageVisible(item)) {
+                return const ModuleUnavailableScreen();
+              }
               return InAppWebScreen(
                 session: session,
                 targetPathOrUrl: '/admin/settings/$item',
                 title: item,
               );
             }
-            return CoreSettingsMenuScreen(session: session);
+            return _guardModule(
+              session,
+              'settings',
+              () => CoreSettingsMenuScreen(session: session),
+            );
           },
         ),
         ExtensionRoute(
@@ -167,16 +216,26 @@ void registerMobileParityExtension() {
         ),
         ExtensionRoute(
           path: '/ext/parity/inbox',
-          builder: (context, session, uri, params) =>
-              P2InboxScreen(session: session),
+          builder: (context, session, uri, params) => _guardModule(
+            session,
+            'inbox',
+            () => P2InboxScreen(session: session),
+          ),
         ),
         ExtensionRoute(
           path: '/ext/parity/schema',
-          builder: (context, session, uri, params) => SchemaModuleScreen(
-            session: session,
-            moduleKey: uri.queryParameters['module'] ?? 'leads',
-            openCreateOnLaunch: uri.queryParameters['create'] == '1',
-          ),
+          builder: (context, session, uri, params) {
+            final module = uri.queryParameters['module'] ?? 'leads';
+            return _guardModule(
+              session,
+              module,
+              () => SchemaModuleScreen(
+                session: session,
+                moduleKey: module,
+                openCreateOnLaunch: uri.queryParameters['create'] == '1',
+              ),
+            );
+          },
         ),
       ],
       sectionOverrides: [
@@ -266,6 +325,10 @@ void registerMobileParityExtension() {
           location: 'dashboard_top',
           priority: 10,
           supports: (session) =>
+              session.moduleVisibility.isVisible(
+                'onboarding',
+                ModuleSection.dashboard,
+              ) &&
               MobileParityState.instance.nav?['items'] is List &&
               (MobileParityState.instance.nav!['items'] as List).any(
                 (e) => e is Map && e['key'] == 'onboarding',
@@ -278,7 +341,9 @@ void registerMobileParityExtension() {
         ExtensionRecordSlot(
           id: 'parity-collab',
           title: 'Notes & Activity',
-          supports: (session, resource) => _collabResources.contains(resource),
+          supports: (session, resource) =>
+              session.moduleVisibility.isVisible(resource, ModuleSection.any) &&
+              _collabResources.contains(resource),
           builder: (context, host, resource, recordId, row) => RecordCollabSlot(
             session: host.session,
             resource: resource,
@@ -292,6 +357,7 @@ void registerMobileParityExtension() {
           label: 'Actions',
           icon: Icons.bolt_outlined,
           supports: (session, resource) =>
+              session.moduleVisibility.isVisible(resource, ModuleSection.any) &&
               _workflowResources.contains(resource),
           onTap: (context, host, resource, recordId, row) {
             final id = int.tryParse(recordId);

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
+import '../core/module_visibility.dart';
 import '../core/session.dart';
 import '../data/repository.dart';
 import 'formatters.dart';
@@ -255,6 +256,10 @@ Future<List<Json>> searchRecords(
   String resource,
   String term,
 ) async {
+  if (resource != 'users' &&
+      !api.session.moduleVisibility.isVisible(resource, ModuleSection.any)) {
+    return const [];
+  }
   final segment = Uri.encodeComponent(resource);
   final path = resource == 'users'
       ? 'users'

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
+import '../core/module_visibility.dart';
 import '../core/session.dart';
 import '../shared/app_link_opener.dart';
 import '../shared/app_scaffold.dart';
@@ -440,7 +441,12 @@ class _InvoiceActionsState extends State<InvoiceActions> {
   Widget payments() {
     final d = details;
     final rows = _rows(d?['payments']);
-    final canRecord = _allowed(d, 'record-payment');
+    final canRecord =
+        _allowed(d, 'record-payment') &&
+        session.moduleVisibility.isVisible(
+          'payments',
+          ModuleSection.relatedTabs,
+        );
     final reason = d?['record_payment_reason']?.toString();
     final totalNum = num.tryParse(d?['total']?.toString() ?? '') ?? 0;
     final dueNum =
@@ -830,7 +836,8 @@ class _InvoiceActionsState extends State<InvoiceActions> {
 
   @override
   Widget build(BuildContext context) {
-    final resolved = RecordActionRegistry.resolveInvoice(
+    final visibility = session.moduleVisibility;
+    final resolvedRaw = RecordActionRegistry.resolveInvoice(
       row: details ?? const {},
       details: details,
       onRecordPayment: () => unawaited(payment()),
@@ -865,9 +872,29 @@ class _InvoiceActionsState extends State<InvoiceActions> {
       onDelete: () => unawaited(execute('delete', 'Invoice deleted')),
     );
 
-    final primary = resolved.primaryFooter;
-    final secondary = resolved.secondaryFooter;
-    final overflow = resolved.overflowActions;
+    bool actionVisible(RecordActionDef? act) {
+      if (act == null) return false;
+      return switch (act.id) {
+        'record-payment' => visibility.isVisible(
+          'payments',
+          ModuleSection.relatedTabs,
+        ),
+        'copy-to-credit' || 'apply-credit' => visibility.isVisible(
+          'credit_notes',
+          ModuleSection.relatedTabs,
+        ),
+        'reminders' => visibility.isVisible('notifications', ModuleSection.any),
+        _ => true,
+      };
+    }
+
+    final primary = actionVisible(resolvedRaw.primaryFooter)
+        ? resolvedRaw.primaryFooter
+        : null;
+    final secondary = actionVisible(resolvedRaw.secondaryFooter)
+        ? resolvedRaw.secondaryFooter
+        : null;
+    final overflow = resolvedRaw.overflowActions.where(actionVisible).toList();
 
     final footer = Column(
       mainAxisSize: MainAxisSize.min,

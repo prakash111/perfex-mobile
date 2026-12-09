@@ -5,8 +5,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/extension_registry.dart';
+import '../../core/module_visibility.dart';
 import '../../core/session.dart';
 import '../../shared/app_scaffold.dart';
+import '../../shared/module_unavailable_screen.dart';
 import '../../shared/motion.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
@@ -553,10 +555,34 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     }
   }
 
+  bool _templateAllowed(AiTemplateOption tpl) {
+    final visibility = widget.session.moduleVisibility;
+    return switch (tpl.key) {
+      'payment_reminder' =>
+        (visibility.isVisible('invoices', ModuleSection.ai) &&
+                visibility.isVisible('invoices', ModuleSection.any)) ||
+            (visibility.isVisible('payments', ModuleSection.ai) &&
+                visibility.isVisible('payments', ModuleSection.any)),
+      'invoice_notes_terms' =>
+        visibility.isVisible('invoices', ModuleSection.ai) &&
+            visibility.isVisible('invoices', ModuleSection.any),
+      'quotation_cover_letter' =>
+        visibility.isVisible('documents', ModuleSection.ai) &&
+            visibility.isVisible('documents', ModuleSection.any),
+      'product_description' =>
+        visibility.isVisible('billing_items', ModuleSection.ai) ||
+            visibility.isVisible('inventory', ModuleSection.ai),
+      _ => true,
+    };
+  }
+
   Future<void> _openTemplateSheet() async {
-    final templates = _status?.templates.isNotEmpty == true
-        ? _status!.templates
-        : _fallbackTemplates;
+    final templates =
+        (_status?.templates.isNotEmpty == true
+                ? _status!.templates
+                : _fallbackTemplates)
+            .where(_templateAllowed)
+            .toList();
     await showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
@@ -709,11 +735,21 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   }
 
   List<String> get _contextualPrompts {
+    final visibility = widget.session.moduleVisibility;
+    bool allowed(String mod, [ModuleSection sec = ModuleSection.ai]) =>
+        visibility.isVisible(mod, ModuleSection.any) &&
+        visibility.isVisible(mod, sec);
+
     if (_attachment == null) {
-      return const [
-        'Draft quote',
-        'Create an invoice',
-        'Draft a payment reminder',
+      return [
+        if (allowed('documents') &&
+            allowed('documents', ModuleSection.quickCreate))
+          'Draft quote',
+        if (allowed('invoices') &&
+            allowed('invoices', ModuleSection.quickCreate))
+          'Create an invoice',
+        if (allowed('invoices') || allowed('payments'))
+          'Draft a payment reminder',
         'Draft a follow-up',
         'Meeting notes to checklist',
       ];
@@ -729,10 +765,14 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         'Draft a follow-up',
         'Summarize this quotation',
       ],
-      'companies' || 'contacts' || 'leads' || 'deals' || 'projects' => const [
-        'Draft quote',
+      'companies' || 'contacts' || 'leads' || 'deals' || 'projects' => [
+        if (allowed('documents') &&
+            allowed('documents', ModuleSection.quickCreate))
+          'Draft quote',
         'Draft a follow-up email',
-        'Create an invoice for this customer',
+        if (allowed('invoices') &&
+            allowed('invoices', ModuleSection.quickCreate))
+          'Create an invoice for this customer',
         'Summarize this account',
       ],
       _ => const [
@@ -745,6 +785,20 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!widget.session.moduleVisibility.isVisible(
+          'ai_assistant',
+          ModuleSection.any,
+        ) ||
+        !widget.session.moduleVisibility.isVisible(
+          'ai_assistant',
+          ModuleSection.ai,
+        )) {
+      return const AppScaffold(
+        title: 'AI Assistant',
+        parentRoute: '/more',
+        body: ModuleUnavailableView(),
+      );
+    }
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final ready = _status?.isReady ?? false;
@@ -1236,14 +1290,30 @@ class _AttachmentPickerSheetState extends State<_AttachmentPickerSheet> {
   ];
 
   final _search = TextEditingController();
-  String _selectedType = 'invoices';
+  late final List<(String, String)> _visibleTypes = [
+    for (final t in _types)
+      if (widget.client.session.moduleVisibility.isVisible(
+            t.$1,
+            ModuleSection.any,
+          ) &&
+          widget.client.session.moduleVisibility.isVisible(
+            t.$1,
+            ModuleSection.ai,
+          ))
+        t,
+  ];
+  late String _selectedType = _visibleTypes.firstOrNull?.$1 ?? 'contacts';
   List<AiJson> _rows = const [];
   bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    if (_visibleTypes.isNotEmpty) {
+      _load();
+    } else {
+      _loading = false;
+    }
   }
 
   @override
@@ -1296,7 +1366,7 @@ class _AttachmentPickerSheetState extends State<_AttachmentPickerSheet> {
               child: Row(
                 spacing: 6,
                 children: [
-                  for (final pair in _types)
+                  for (final pair in _visibleTypes)
                     ChoiceChip(
                       label: Text(pair.$2),
                       selected: _selectedType == pair.$1,

@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../core/core_settings_repository.dart';
+import '../../core/module_visibility.dart';
 import '../../core/session.dart';
 
 class MobileParityState extends ChangeNotifier {
@@ -52,8 +53,15 @@ class MobileParityState extends ChangeNotifier {
   /// Single unified quick-create resolver shared by Dashboard Quick Actions
   /// and the Global Quick Create (`⚡`) menu.
   List<Json> resolvedQuickCreateItems(Session session) {
-    final fromNav = quickCreateItems;
-    if (fromNav.isNotEmpty || nav != null) return fromNav;
+    final visibility = session.moduleVisibility;
+    bool allowed(String key) =>
+        visibility.isVisible(key, ModuleSection.any) &&
+        visibility.isVisible(key, ModuleSection.quickCreate);
+
+    final fromNav = quickCreateItems
+        .where((item) => allowed(item['key']?.toString() ?? ''))
+        .toList();
+    if (quickCreateItems.isNotEmpty || nav != null) return fromNav;
     final perms = session.bootstrap['permissions'];
     if (perms is! Map) return const [];
     const fallbackDefs = [
@@ -71,7 +79,7 @@ class MobileParityState extends ChangeNotifier {
     ];
     return [
       for (final (key, label, icon) in fallbackDefs)
-        if (perms[key] is Map && perms[key]['create'] == true)
+        if (allowed(key) && perms[key] is Map && perms[key]['create'] == true)
           <String, dynamic>{
             'key': key == 'documents' ? 'quote' : key,
             if (key == 'documents') 'doc_type': 'quote',
@@ -229,12 +237,14 @@ class MobileParityState extends ChangeNotifier {
       if (targetEpoch != session.epoch) return;
       if (cached is Map && nav == null && !refresh) {
         nav = Map<String, dynamic>.from(cached);
+        session.updateNavManifest(nav);
         notifyListeners();
       }
       final fresh = await MobileParityClient(session).fetchNav();
       if (targetEpoch != session.epoch) return;
       nav = fresh;
       killSwitched = false;
+      session.updateNavManifest(fresh);
       unawaited(
         session.cache
             ?.put('mobile_parity_nav', fresh)
