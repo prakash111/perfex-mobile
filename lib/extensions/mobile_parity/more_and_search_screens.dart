@@ -9,6 +9,7 @@ import '../../app/quote_wizard_screen.dart';
 import '../../app/theme.dart';
 import '../../core/core_settings_repository.dart';
 import '../../core/extension_registry.dart';
+import '../../core/module_visibility.dart';
 import '../../core/session.dart';
 import '../../data/repository.dart';
 import '../../shared/app_link_opener.dart';
@@ -47,6 +48,34 @@ IconData parityIcon(String? icon) => switch (icon) {
 };
 
 void openParityModule(BuildContext context, Session session, String key) {
+  final visibility = session.moduleVisibility;
+  if (key == 'settings_deals') {
+    if (!visibility.isVisible('deals', ModuleSection.any)) {
+      context.push('/unavailable');
+      return;
+    }
+    context.push('/ext/parity/settings/deals');
+    return;
+  }
+  if (key == 'settings_billing') {
+    if (!visibility.isSettingsPageVisible('billing')) {
+      context.push('/unavailable');
+      return;
+    }
+    unawaited(
+      AppLinkOpener.openCrmPath(
+        context,
+        session,
+        '/admin/settings/billing',
+        title: 'Billing',
+      ),
+    );
+    return;
+  }
+  if (!visibility.isVisible(key, ModuleSection.any)) {
+    context.push('/unavailable');
+    return;
+  }
   switch (key) {
     case 'payments':
       context.push('/more/ext/parity/payments');
@@ -66,19 +95,6 @@ void openParityModule(BuildContext context, Session session, String key) {
     case 'profile':
     case 'settings':
       context.push('/ext/parity/profile');
-      return;
-    case 'settings_billing':
-      unawaited(
-        AppLinkOpener.openCrmPath(
-          context,
-          session,
-          '/admin/settings/billing',
-          title: 'Billing',
-        ),
-      );
-      return;
-    case 'settings_deals':
-      context.push('/ext/parity/settings/deals');
       return;
     case 'inbox':
       context.push('/more/ext/parity/inbox');
@@ -596,10 +612,14 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: MobileParityState.instance,
+      listenable: Listenable.merge([
+        MobileParityState.instance,
+        widget.session,
+      ]),
       builder: (context, _) {
         final state = MobileParityState.instance;
         final nav = state.nav;
+        final visibility = widget.session.moduleVisibility;
         if (state.loadingNav && nav == null) {
           return const SkeletonList();
         }
@@ -613,9 +633,16 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
 
         final items = [
           for (final row in (nav['items'] as List? ?? const []))
-            if (row is Map) Map<String, dynamic>.from(row),
+            if (row is Map &&
+                visibility.isVisible(
+                  row['key']?.toString() ?? '',
+                  ModuleSection.more,
+                ))
+              Map<String, dynamic>.from(row),
         ];
-        final pins = state.pins;
+        final pins = state.pins
+            .where((k) => visibility.isVisible(k, ModuleSection.more))
+            .toList();
         final q = _query.trim().toLowerCase();
         final filtered = items.where((item) {
           if (q.isEmpty) return true;
@@ -639,15 +666,16 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
                   for (final e in (sec['entries'] as List? ?? const []))
                     if (e is Map) Map<String, dynamic>.from(e),
                 ].where((e) {
+                  final key = (e['key'] ?? e['id'] ?? '').toString();
+                  if (!visibility.isSettingsPageVisible(key)) return false;
                   if (q.isEmpty) return true;
                   final title = (e['label'] ?? '').toString().toLowerCase();
                   final desc = (e['description'] ?? '')
                       .toString()
                       .toLowerCase();
-                  final key = (e['key'] ?? '').toString().toLowerCase();
                   return title.contains(q) ||
                       desc.contains(q) ||
-                      key.contains(q) ||
+                      key.toLowerCase().contains(q) ||
                       'settings'.contains(q);
                 }).toList();
             if (entries.isNotEmpty) {
@@ -659,13 +687,14 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
           }
         } else {
           final fallbackEntries = state.settingsPages.where((p) {
+            final key = (p['key'] ?? '').toString();
+            if (!visibility.isSettingsPageVisible(key)) return false;
             if (q.isEmpty) return true;
             final title = (p['label'] ?? p['title'] ?? '')
                 .toString()
                 .toLowerCase();
-            final key = (p['key'] ?? '').toString().toLowerCase();
             return title.contains(q) ||
-                key.contains(q) ||
+                key.toLowerCase().contains(q) ||
                 'settings'.contains(q);
           }).toList();
           if (fallbackEntries.isNotEmpty) {
@@ -674,7 +703,12 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
         }
 
         return RefreshIndicator(
-          onRefresh: () => state.sync(widget.session, refresh: true),
+          onRefresh: () async {
+            await Future.wait([
+              widget.session.refreshInventoryAvailability(),
+              state.sync(widget.session, refresh: true),
+            ]);
+          },
           child: ListView(
             padding: EdgeInsets.fromLTRB(
               16,
@@ -707,6 +741,14 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
                 ],
               ),
               const SizedBox(height: 14),
+              if (filtered.isEmpty && settingsSections.isEmpty)
+                StatePanel(
+                  q.isEmpty ? 'No modules enabled here' : 'No matching modules',
+                  message: q.isEmpty
+                      ? 'Ask your workspace administrator to enable modules in Mobile Menu settings.'
+                      : 'Try another search term.',
+                  icon: Icons.grid_view_outlined,
+                ),
               if (pinnedItems.isNotEmpty) ...[
                 Text(
                   'Pinned Favorites',
@@ -1025,6 +1067,7 @@ class _ParityGlobalSearchScreenState extends State<ParityGlobalSearchScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final visibility = widget.session.moduleVisibility;
     final filterModules = [
       'leads',
       'deals',
@@ -1036,7 +1079,17 @@ class _ParityGlobalSearchScreenState extends State<ParityGlobalSearchScreen> {
       'tickets',
       'users',
       'automations',
-    ];
+    ].where((k) => visibility.isVisible(k, ModuleSection.search)).toList();
+    final visibleGroups = _groups
+        .where(
+          (g) => visibility.isVisible(
+            (g['resource'] ?? g['route_key'] ?? g['key'] ?? '').toString(),
+            ModuleSection.search,
+          ),
+        )
+        .toList();
+    final filterSet = filterModules.toSet();
+    final activeFilters = _moduleFilter.where(filterSet.contains).toSet();
     return AppScaffold(
       title: 'Global search',
       parentRoute: '/more',
@@ -1049,7 +1102,7 @@ class _ParityGlobalSearchScreenState extends State<ParityGlobalSearchScreen> {
               key: const ValueKey('global-search-field'),
               controller: _controller,
               autofocus: true,
-              hintText: 'Search all CRM modules...',
+              hintText: 'Search CRM modules...',
               debounce: const Duration(milliseconds: 280),
               onChanged: _scheduleSearch,
               onCleared: () => _scheduleSearch(''),
@@ -1065,7 +1118,7 @@ class _ParityGlobalSearchScreenState extends State<ParityGlobalSearchScreen> {
               children: [
                 FilterChip(
                   label: const Text('All modules'),
-                  selected: _moduleFilter.isEmpty,
+                  selected: activeFilters.isEmpty,
                   onSelected: (_) {
                     setState(() => _moduleFilter.clear());
                     unawaited(_runSearch());
@@ -1074,7 +1127,7 @@ class _ParityGlobalSearchScreenState extends State<ParityGlobalSearchScreen> {
                 for (final key in filterModules)
                   FilterChip(
                     label: Text(key),
-                    selected: _moduleFilter.contains(key),
+                    selected: activeFilters.contains(key),
                     onSelected: (selected) {
                       setState(() {
                         if (selected) {
@@ -1096,20 +1149,22 @@ class _ParityGlobalSearchScreenState extends State<ParityGlobalSearchScreen> {
                     message: _error,
                     action: _runSearch,
                   )
-                : _groups.isEmpty
+                : visibleGroups.isEmpty
                 ? StatePanel(
                     _controller.text.trim().isEmpty
                         ? 'Search across CRM'
                         : 'No matching records',
                     message: _controller.text.trim().isEmpty
-                        ? 'Find leads, deals, invoices, payments, users, and automations.'
+                        ? (filterModules.isEmpty
+                              ? 'Search results appear when modules are enabled for mobile search.'
+                              : 'Find records across ${filterModules.take(5).join(', ')}.')
                         : 'Try another keyword or clear module filters.',
                     icon: Icons.manage_search_rounded,
                   )
                 : ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
-                      for (final group in _groups) ...[
+                      for (final group in visibleGroups) ...[
                         Padding(
                           padding: const EdgeInsets.only(bottom: 6, top: 8),
                           child: Text(
@@ -1137,6 +1192,13 @@ class _ParityGlobalSearchScreenState extends State<ParityGlobalSearchScreen> {
                                   : null,
                               onTap: () {
                                 final mod = item['route_key']?.toString() ?? '';
+                                if (!visibility.isVisible(
+                                  mod,
+                                  ModuleSection.any,
+                                )) {
+                                  context.push('/unavailable');
+                                  return;
+                                }
                                 final id = item['id'];
                                 switch (mod) {
                                   case 'payments':

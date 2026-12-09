@@ -40,6 +40,8 @@ class DashboardHero extends StatelessWidget {
     this.onTimer,
     this.extraHeaderActions = const [],
     this.workspaceSwitcher,
+    this.showRevenue = true,
+    this.summaryMetrics = const [],
     super.key,
   });
 
@@ -50,9 +52,10 @@ class DashboardHero extends StatelessWidget {
   final VoidCallback onSearch, onNotifications, onRetry;
   final VoidCallback? onReport, onCreate, onTimer;
   final Json? payload;
-  final bool pending, failed, updated;
+  final bool pending, failed, updated, showRevenue;
   final List<Widget> extraHeaderActions;
   final Widget? workspaceSwitcher;
+  final List<({String label, String value})> summaryMetrics;
 
   @override
   Widget build(BuildContext context) {
@@ -201,152 +204,215 @@ class DashboardHero extends StatelessWidget {
                           ),
                         ],
                       ),
-                      Row(
-                        spacing: 4,
-                        children: [
-                          Text(
-                            'Invoice revenue',
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontSize: 13.5,
-                              color: colors.onPrimary,
-                            ),
-                          ),
-                          Expanded(
-                            child: Align(
-                              alignment: AlignmentDirectional.centerEnd,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                alignment: AlignmentDirectional.centerEnd,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  spacing: 4,
+                      if (!showRevenue ||
+                          payload?['reason']?.toString() ==
+                              'module_hidden_in_mobile') ...[
+                        Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: 8,
+                            children: [
+                              Text(
+                                'Workspace overview',
+                                style: theme.textTheme.titleSmall?.copyWith(
+                                  fontSize: 13.5,
+                                  color: colors.onPrimary,
+                                ),
+                              ),
+                              if (summaryMetrics.isNotEmpty)
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
                                   children: [
-                                    for (final (key, label) in [
-                                      ('month', 'This month'),
-                                      ('quarter', 'Quarter'),
-                                      ('year', 'Year'),
-                                    ])
-                                      PressScale(
-                                        child: ChoiceChip(
-                                          label: Text(label),
-                                          visualDensity: VisualDensity.compact,
-                                          materialTapTargetSize:
-                                              MaterialTapTargetSize.shrinkWrap,
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 3,
-                                            vertical: 2,
+                                    for (final stat in summaryMetrics)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 6,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: tint,
+                                          borderRadius: BorderRadius.circular(
+                                            14,
                                           ),
-                                          labelPadding:
-                                              const EdgeInsets.symmetric(
-                                                horizontal: 6,
+                                        ),
+                                        child: Text(
+                                          '${stat.label}: ${stat.value}',
+                                          style: theme.textTheme.labelMedium
+                                              ?.copyWith(
+                                                color: colors.onPrimary,
+                                                fontWeight: FontWeight.w600,
                                               ),
-                                          labelStyle: TextStyle(
-                                            fontSize: 11.5,
-                                            color: key == period
-                                                ? colors.primary
-                                                : colors.onPrimary,
-                                          ),
-                                          side: BorderSide(color: tint),
-                                          backgroundColor: chipFill,
-                                          selectedColor: colors.onPrimary,
-                                          selected: key == period,
-                                          onSelected: (_) => onPeriod(key),
                                         ),
                                       ),
                                   ],
+                                )
+                              else
+                                Text(
+                                  'Everything enabled for your role is ready below.',
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: colors.onPrimary.withValues(
+                                      alpha: .88,
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ),
+                            ],
                           ),
-                        ],
-                      ),
-                      if (payload == null && pending)
-                        const DashboardSkeleton()
-                      else if (payload == null) ...[
-                        const Text('Could not load invoice revenue.'),
-                        TextButton(
-                          onPressed: onRetry,
-                          style: TextButton.styleFrom(
-                            foregroundColor: colors.onPrimary,
-                          ),
-                          child: const Text('Retry'),
-                        ),
-                      ] else if (payload?['available'] == false)
-                        const Text(
-                          'Invoice revenue is unavailable for this account.',
-                        )
-                      else if (empty) ...[
-                        const Text('No invoices yet'),
-                        SparklineChart(const [], color: colors.onPrimary),
-                        if (onCreate != null)
-                          _HeroLink('Create invoice', onCreate!),
-                      ] else if (revenue != null &&
-                          (revenue != 0 ||
-                              payload?['period_invoice_count'] != 0)) ...[
-                        CountUpAmount(
-                          revenue,
-                          currency: currency,
-                          locale: locale,
-                        ),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              revenue == 0 &&
-                                      (payload?['kpis']?['billed'] as num? ??
-                                              0) >
-                                          0
-                                  ? '${heroPaidLabel(period)} · Total billed ${dashboardAmount(payload!['kpis']['billed'] as num, currency, locale)}'
-                                  : heroPaidLabel(period),
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: colors.onPrimary.withValues(alpha: .88),
-                              ),
-                            ),
-                            if (change != null)
-                              DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: tint,
-                                  borderRadius: BorderRadius.circular(
-                                    radius.pill,
-                                  ),
-                                ),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
-                                  ),
-                                  child: Text(
-                                    '${change > 0 ? '+' : ''}${NumberFormat.decimalPattern(locale).format(change)}% vs previous period',
-                                    style: const TextStyle(fontSize: 11.5),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                        SparklineChart(
-                          points.every((v) => v == 0) ? const [] : points,
-                          color: colors.onPrimary,
                         ),
                       ] else ...[
-                        const Text('No revenue for this period.'),
-                        SparklineChart(const [], color: colors.onPrimary),
-                      ],
-                      if (pending && payload != null)
-                        LinearProgressIndicator(
-                          color: colors.onPrimary,
-                          backgroundColor: tint,
-                        )
-                      else if (failed && payload != null)
-                        TextButton(
-                          onPressed: onRetry,
-                          style: TextButton.styleFrom(
-                            foregroundColor: colors.onPrimary,
-                          ),
-                          child: const Text('Retry revenue refresh'),
+                        Row(
+                          spacing: 4,
+                          children: [
+                            Text(
+                              'Invoice revenue',
+                              style: theme.textTheme.titleSmall?.copyWith(
+                                fontSize: 13.5,
+                                color: colors.onPrimary,
+                              ),
+                            ),
+                            Expanded(
+                              child: Align(
+                                alignment: AlignmentDirectional.centerEnd,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: AlignmentDirectional.centerEnd,
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    spacing: 4,
+                                    children: [
+                                      for (final (key, label) in [
+                                        ('month', 'This month'),
+                                        ('quarter', 'Quarter'),
+                                        ('year', 'Year'),
+                                      ])
+                                        PressScale(
+                                          child: ChoiceChip(
+                                            label: Text(label),
+                                            visualDensity:
+                                                VisualDensity.compact,
+                                            materialTapTargetSize:
+                                                MaterialTapTargetSize
+                                                    .shrinkWrap,
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 3,
+                                              vertical: 2,
+                                            ),
+                                            labelPadding:
+                                                const EdgeInsets.symmetric(
+                                                  horizontal: 6,
+                                                ),
+                                            labelStyle: TextStyle(
+                                              fontSize: 11.5,
+                                              color: key == period
+                                                  ? colors.primary
+                                                  : colors.onPrimary,
+                                            ),
+                                            side: BorderSide(color: tint),
+                                            backgroundColor: chipFill,
+                                            selectedColor: colors.onPrimary,
+                                            selected: key == period,
+                                            onSelected: (_) => onPeriod(key),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      if (onReport != null) _HeroLink('Open report', onReport!),
+                        if (payload == null && pending)
+                          const DashboardSkeleton()
+                        else if (payload == null) ...[
+                          const Text('Could not load invoice revenue.'),
+                          TextButton(
+                            onPressed: onRetry,
+                            style: TextButton.styleFrom(
+                              foregroundColor: colors.onPrimary,
+                            ),
+                            child: const Text('Retry'),
+                          ),
+                        ] else if (payload?['available'] == false)
+                          const Text(
+                            'Invoice revenue is unavailable for this account.',
+                          )
+                        else if (empty) ...[
+                          const Text('No invoices yet'),
+                          SparklineChart(const [], color: colors.onPrimary),
+                          if (onCreate != null)
+                            _HeroLink('Create invoice', onCreate!),
+                        ] else if (revenue != null &&
+                            (revenue != 0 ||
+                                payload?['period_invoice_count'] != 0)) ...[
+                          CountUpAmount(
+                            revenue,
+                            currency: currency,
+                            locale: locale,
+                          ),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                revenue == 0 &&
+                                        (payload?['kpis']?['billed'] as num? ??
+                                                0) >
+                                            0
+                                    ? '${heroPaidLabel(period)} · Total billed ${dashboardAmount(payload!['kpis']['billed'] as num, currency, locale)}'
+                                    : heroPaidLabel(period),
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: colors.onPrimary.withValues(
+                                    alpha: .88,
+                                  ),
+                                ),
+                              ),
+                              if (change != null)
+                                DecoratedBox(
+                                  decoration: BoxDecoration(
+                                    color: tint,
+                                    borderRadius: BorderRadius.circular(
+                                      radius.pill,
+                                    ),
+                                  ),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    child: Text(
+                                      '${change > 0 ? '+' : ''}${NumberFormat.decimalPattern(locale).format(change)}% vs previous period',
+                                      style: const TextStyle(fontSize: 11.5),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          SparklineChart(
+                            points.every((v) => v == 0) ? const [] : points,
+                            color: colors.onPrimary,
+                          ),
+                        ] else ...[
+                          const Text('No revenue for this period.'),
+                          SparklineChart(const [], color: colors.onPrimary),
+                        ],
+                        if (pending && payload != null)
+                          LinearProgressIndicator(
+                            color: colors.onPrimary,
+                            backgroundColor: tint,
+                          )
+                        else if (failed && payload != null)
+                          TextButton(
+                            onPressed: onRetry,
+                            style: TextButton.styleFrom(
+                              foregroundColor: colors.onPrimary,
+                            ),
+                            child: const Text('Retry revenue refresh'),
+                          ),
+                        if (onReport != null)
+                          _HeroLink('Open report', onReport!),
+                      ],
                     ],
                   ),
                 ),

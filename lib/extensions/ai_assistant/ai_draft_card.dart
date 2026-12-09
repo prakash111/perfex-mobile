@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/extension_registry.dart';
+import '../../core/module_visibility.dart';
 import '../../app/quote_wizard_screen.dart';
 import '../../shared/formatters.dart';
 import '../../shared/surfaces.dart';
@@ -83,6 +84,12 @@ class _AiDraftReviewCardState extends State<AiDraftReviewCard> {
   }
 
   Future<void> _pickBillingCustomer() async {
+    final visibility = widget.client.session.moduleVisibility;
+    final types = [
+      if (visibility.isVisible('companies', ModuleSection.any)) 'companies',
+      if (visibility.isVisible('contacts', ModuleSection.any)) 'contacts',
+    ];
+    if (types.isEmpty) return;
     final matches = await showModalBottomSheet<AiJson>(
       context: context,
       useRootNavigator: true,
@@ -92,7 +99,7 @@ class _AiDraftReviewCardState extends State<AiDraftReviewCard> {
       builder: (ctx) => _LookupPickerSheet(
         client: widget.client,
         title: 'Select customer or contact',
-        resourceTypes: const ['companies', 'contacts'],
+        resourceTypes: types,
       ),
     );
     if (matches == null || !mounted) return;
@@ -460,7 +467,26 @@ class _AiDraftReviewCardState extends State<AiDraftReviewCard> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              if (_draft.resourceType == 'documents')
+              if (!widget.client.session.moduleVisibility.isVisible(
+                    _draft.resourceType,
+                    ModuleSection.any,
+                  ) ||
+                  !widget.client.session.moduleVisibility.isVisible(
+                    _draft.resourceType,
+                    ModuleSection.ai,
+                  ) ||
+                  !widget.client.session.moduleVisibility.isVisible(
+                    _draft.resourceType,
+                    ModuleSection.quickCreate,
+                  ))
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: Text(
+                    'This record type is hidden in Mobile Menu settings.',
+                    style: TextStyle(color: colors.onSurfaceVariant),
+                  ),
+                )
+              else if (_draft.resourceType == 'documents')
                 SizedBox(
                   height: 44,
                   child: FilledButton.icon(

@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:table_calendar/table_calendar.dart';
 import '../core/extension_registry.dart';
+import '../core/module_visibility.dart';
 import '../core/session.dart';
 import '../data/repository.dart';
+import '../shared/module_unavailable_screen.dart';
 import '../shared/surfaces.dart';
 import '../shared/motion.dart';
 import 'conversation.dart';
@@ -75,6 +77,16 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
 
   @override
   Widget build(BuildContext context) {
+    final visibility = session.moduleVisibility;
+    final sectionModule = switch (widget.section) {
+      'ai' => 'ai_assistant',
+      'search' || 'notifications' || 'notification-preferences' => null,
+      _ => widget.section,
+    };
+    if (sectionModule != null &&
+        !visibility.isVisible(sectionModule, ModuleSection.any)) {
+      return const ModuleUnavailableView();
+    }
     final override = AppExtensionRegistry.instance.sectionOverride(
       widget.section,
       context,
@@ -137,7 +149,15 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
             load: () =>
                 api.watch('flutter/v1/search', query: {'search': query}),
             render: (data, _) {
-              final groups = rowsOf(data['groups']);
+              final visibility = session.moduleVisibility;
+              final groups = rowsOf(data['groups'])
+                  .where(
+                    (g) => visibility.isVisible(
+                      g['resource']?.toString() ?? '',
+                      ModuleSection.search,
+                    ),
+                  )
+                  .toList();
               if (groups.isEmpty) {
                 return const StatePanel('No results', icon: Icons.search_off);
               }
@@ -194,7 +214,15 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
       query: unreadOnly ? {'unread': 1} : null,
     ),
     render: (data, reload) {
-      final items = rowsOf(data['data']);
+      final visibility = session.moduleVisibility;
+      final items = rowsOf(data['data']).where((row) {
+        final rawPath = Uri.tryParse(row['path']?.toString() ?? '');
+        final segs = rawPath?.pathSegments ?? const [];
+        if (segs.length >= 2 && segs[0] == 'resources') {
+          return visibility.isVisible(segs[1], ModuleSection.notifications);
+        }
+        return true;
+      }).toList();
       final now = widget.clock();
       bool today(Json row) => isSameDay(
         DateTime.tryParse(row['created_at']?.toString() ?? '')?.toLocal(),
@@ -347,7 +375,13 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
     identity: 'reports',
     load: () => api.watch('flutter/v1/reports'),
     render: (data, _) {
-      final reports = rowsOf(data['reports']);
+      final visibility = session.moduleVisibility;
+      final reports = rowsOf(data['reports']).where((r) {
+        if (!visibility.isVisible('reports', ModuleSection.any)) return false;
+        final src = r['source']?.toString() ?? '';
+        if (src.isEmpty || src == 'all') return true;
+        return visibility.isVisible(src, ModuleSection.any);
+      }).toList();
       if (reports.isEmpty) {
         return const StatePanel(
           'No reports available',

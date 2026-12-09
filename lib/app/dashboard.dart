@@ -1,10 +1,13 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../core/extension_registry.dart';
+import '../core/module_visibility.dart';
 import '../core/session.dart';
 import '../extensions/mobile_parity/mobile_parity_client.dart';
+import '../shared/module_unavailable_screen.dart';
 import '../shared/surfaces.dart';
 import '../shared/motion.dart';
 import '../data/repository.dart';
@@ -129,6 +132,10 @@ class _DashboardWorkspaceState extends State<DashboardWorkspace> {
 
   Future<void> refresh() async {
     await Future.wait([
+      widget.api.session.refreshInventoryAvailability(),
+      MobileParityState.instance
+          .sync(widget.api.session, refresh: true)
+          .catchError((Object _) {}),
       for (final section in sections) load(section, refresh: true),
     ]);
     if (mounted && errors.isEmpty && !widget.api.session.offline) {
@@ -136,78 +143,98 @@ class _DashboardWorkspaceState extends State<DashboardWorkspace> {
     }
   }
 
+  bool _shouldShowActiveDraft(ModuleVisibility visibility) {
+    final draft = _activeDraft;
+    if (draft == null || widget.onResumeDraft == null) return false;
+    final resource = draft['resource']?.toString() ?? '';
+    return visibility.isVisible(resource, ModuleSection.any);
+  }
+
   @override
   Widget build(BuildContext context) {
     final session = widget.api.session;
     return ListenableBuilder(
-      listenable: MobileParityState.instance,
-      builder: (context, _) => DashboardContent(
-        data: data['revenue'] ?? const {},
-        agenda: data['agenda'],
-        insights: data['insights'],
-        pending: pending,
-        errors: errors,
-        onRetry: (section) => unawaited(load(section)),
-        onReport: widget.onReport,
-        onTask: (id) => widget.onRecord('tasks', id),
-        onRecord: widget.onRecord,
-        onSearch: widget.onSearch,
-        onNotifications: widget.onNotifications,
-        onTimer: widget.onTimer,
-        staff:
-            (session.bootstrap['staff'] as Map?)?['name']?.toString() ??
-            session.name,
-        locale: session.bootstrap['locale']?.toString(),
-        avatar: (session.bootstrap['staff'] as Map?)?['avatar_url']?.toString(),
-        hour: widget.clock().hour,
-        period: period,
-        onPeriod: (next) {
-          if (period == next) return;
-          setState(() => period = next);
-          unawaited(load('revenue'));
-        },
-        updated: updated,
-        onRefresh: refresh,
-        actions: widget.actions,
-        onAddDeal: widget.onAddDeal,
-        extraActions: [
-          for (final ext in AppExtensionRegistry.instance.quickActions(session))
-            (ext.label, ext.icon, () => ext.onTap(context, session)),
-        ],
-        topSlots: [
-          if (_activeDraft != null && widget.onResumeDraft != null)
-            _ResumeDraftBanner(
-              draft: _activeDraft!,
-              onResume: () {
-                final res = _activeDraft!['resource']?.toString() ?? '';
-                final key = _activeDraft!['draft_key']?.toString() ?? '';
-                if (res.isNotEmpty) widget.onResumeDraft!(res, key);
-              },
-              onDiscard: () {
-                final key = _activeDraft!['draft_key']?.toString() ?? '';
-                if (key.isNotEmpty) {
-                  unawaited(
-                    ActiveDraftStore.discard(widget.api.session.cache, key),
-                  );
-                }
-              },
+      listenable: Listenable.merge([MobileParityState.instance, session]),
+      builder: (context, _) {
+        final visibility = session.moduleVisibility;
+        return DashboardContent(
+          data: data['revenue'] ?? const {},
+          agenda: data['agenda'],
+          insights: data['insights'],
+          pending: pending,
+          errors: errors,
+          moduleVisibility: visibility,
+          onRetry: (section) => unawaited(load(section)),
+          onReport: widget.onReport,
+          onTask: (id) => widget.onRecord('tasks', id),
+          onRecord: widget.onRecord,
+          onSearch: widget.onSearch,
+          onNotifications: widget.onNotifications,
+          onTimer: widget.onTimer,
+          staff:
+              (session.bootstrap['staff'] as Map?)?['name']?.toString() ??
+              session.name,
+          locale: session.bootstrap['locale']?.toString(),
+          avatar: (session.bootstrap['staff'] as Map?)?['avatar_url']
+              ?.toString(),
+          hour: widget.clock().hour,
+          period: period,
+          onPeriod: (next) {
+            if (period == next) return;
+            setState(() => period = next);
+            unawaited(load('revenue'));
+          },
+          updated: updated,
+          onRefresh: refresh,
+          actions: widget.actions,
+          onAddDeal: widget.onAddDeal,
+          extraActions: [
+            for (final ext in AppExtensionRegistry.instance.quickActions(
+              session,
+            ))
+              if (ext.key != 'ai-ask' ||
+                  (visibility.isVisible('ai_assistant', ModuleSection.ai) &&
+                      visibility.isVisible(
+                        'ai_assistant',
+                        ModuleSection.dashboard,
+                      )))
+                (ext.label, ext.icon, () => ext.onTap(context, session)),
+          ],
+          topSlots: [
+            if (_shouldShowActiveDraft(visibility))
+              _ResumeDraftBanner(
+                draft: _activeDraft!,
+                onResume: () {
+                  final res = _activeDraft!['resource']?.toString() ?? '';
+                  final key = _activeDraft!['draft_key']?.toString() ?? '';
+                  if (res.isNotEmpty) widget.onResumeDraft!(res, key);
+                },
+                onDiscard: () {
+                  final key = _activeDraft!['draft_key']?.toString() ?? '';
+                  if (key.isNotEmpty) {
+                    unawaited(
+                      ActiveDraftStore.discard(widget.api.session.cache, key),
+                    );
+                  }
+                },
+              ),
+            ...AppExtensionRegistry.instance.widgetSlots(
+              'dashboard_top',
+              context,
+              session,
             ),
-          ...AppExtensionRegistry.instance.widgetSlots(
-            'dashboard_top',
+          ],
+          heroActionSlots: AppExtensionRegistry.instance.widgetSlots(
+            'dashboard_header_action',
             context,
             session,
           ),
-        ],
-        heroActionSlots: AppExtensionRegistry.instance.widgetSlots(
-          'dashboard_header_action',
-          context,
-          session,
-        ),
-        workspaceSwitcherSlot: AppExtensionRegistry.instance
-            .widgetSlots('dashboard_header_title', context, session)
-            .firstOrNull,
-        currency: session.bootstrap['currency']?.toString(),
-      ),
+          workspaceSwitcherSlot: AppExtensionRegistry.instance
+              .widgetSlots('dashboard_header_title', context, session)
+              .firstOrNull,
+          currency: session.bootstrap['currency']?.toString(),
+        );
+      },
     );
   }
 }
@@ -299,6 +326,7 @@ class DashboardContent extends StatelessWidget {
     this.pending = const {},
     this.errors = const {},
     this.updated = false,
+    this.moduleVisibility,
     super.key,
   });
   final Json data;
@@ -318,6 +346,7 @@ class DashboardContent extends StatelessWidget {
   final VoidCallback? onAddDeal, onSearch, onNotifications, onTimer;
   final Set<String> pending, errors;
   final bool updated;
+  final ModuleVisibility? moduleVisibility;
 
   num? number(Object? value) =>
       value is num ? value : num.tryParse(value?.toString() ?? '');
@@ -364,15 +393,121 @@ class DashboardContent extends StatelessWidget {
       key: ValueKey((visibility, index)),
       child: child,
     );
-    final revenueData = revenue;
+    final modVis = moduleVisibility;
+    final dashboardWidgetsEnabled =
+        modVis == null ||
+        modVis.isVisible('dashboard_widgets', ModuleSection.dashboard);
+    final showRevenue =
+        dashboardWidgetsEnabled &&
+        (modVis == null ||
+            modVis.isVisible('invoices', ModuleSection.dashboard) ||
+            modVis.isVisible('payments', ModuleSection.dashboard));
+    final revenueData = showRevenue ? revenue : null;
     final kpis = revenueData?['kpis'] as Map?;
-    final report = reportAction(revenueData?['report_id']);
-    final rows = rowsOf(
-      agenda?['items'] ?? agenda?['due_today'] ?? data['due_today'],
-    );
+    final report =
+        showRevenue &&
+            (modVis == null ||
+                modVis.isVisible('reports', ModuleSection.dashboard))
+        ? reportAction(revenueData?['report_id'])
+        : null;
+    final rows =
+        rowsOf(agenda?['items'] ?? agenda?['due_today'] ?? data['due_today'])
+            .where(
+              (row) =>
+                  modVis == null ||
+                  modVis.isVisible(
+                    row['resource']?.toString() ?? 'tasks',
+                    ModuleSection.dashboard,
+                  ),
+            )
+            .toList();
     final sources = agenda?['sources'] as List?;
+    final showAgenda =
+        dashboardWidgetsEnabled &&
+        (modVis == null ||
+            const [
+              'tasks',
+              'leads',
+              'invoices',
+              'deals',
+              'tickets',
+              'projects',
+              'calendar',
+            ].any((m) => modVis.isVisible(m, ModuleSection.dashboard)));
+    final showDealsInsight =
+        dashboardWidgetsEnabled &&
+        (modVis == null || modVis.isVisible('deals', ModuleSection.dashboard));
+    final showTasksInsight =
+        dashboardWidgetsEnabled &&
+        (modVis == null || modVis.isVisible('tasks', ModuleSection.dashboard));
+    final showInsightsSection = showDealsInsight || showTasksInsight;
+    final visibleTiles = [
+      for (final (label, modKey, icon, color) in [
+        (
+          'Lead',
+          'leads',
+          Icons.person_add_alt_outlined,
+          theme.colorScheme.primary,
+        ),
+        (
+          'Quote',
+          'documents',
+          Icons.request_quote_outlined,
+          theme.colorScheme.secondary,
+        ),
+        ('Invoice', 'invoices', Icons.receipt_long_outlined, palette.teal),
+        ('Task', 'tasks', Icons.task_alt, palette.amber),
+        ('Expense', 'expenses', Icons.payments_outlined, palette.coral),
+      ])
+        if ((modVis == null ||
+                (modVis.isVisible(modKey, ModuleSection.dashboard) &&
+                    modVis.isVisible(modKey, ModuleSection.quickCreate))) &&
+            actions[label] != null)
+          (label, icon, color, actions[label]!),
+    ];
+    final hasQuickActions = visibleTiles.isNotEmpty || extraActions.isNotEmpty;
+    final hasVisibleDashboardSections =
+        showRevenue ||
+        hasQuickActions ||
+        showAgenda ||
+        showInsightsSection ||
+        topSlots.isNotEmpty;
+    final summaryMetrics = <({String label, String value})>[
+      if (!showRevenue && showAgenda)
+        (label: 'Due today', value: '${rows.length}'),
+      if (!showRevenue &&
+          showDealsInsight &&
+          insights?['deals'] is Map &&
+          rowsOf((insights?['deals'] as Map)['groups']).isNotEmpty)
+        (
+          label: 'Open deals',
+          value: rowsOf((insights!['deals'] as Map)['groups'])
+              .fold<int>(
+                0,
+                (sum, g) => sum + ((g['count'] as num?)?.toInt() ?? 0),
+              )
+              .toString(),
+        ),
+      if (!showRevenue &&
+          showTasksInsight &&
+          insights?['tasks'] is Map &&
+          rowsOf((insights?['tasks'] as Map)['groups']).isNotEmpty)
+        (
+          label: 'Open tasks',
+          value: rowsOf((insights!['tasks'] as Map)['groups'])
+              .fold<int>(
+                0,
+                (sum, g) => sum + ((g['count'] as num?)?.toInt() ?? 0),
+              )
+              .toString(),
+        ),
+    ];
     final account = revenueData?['currency']?.toString() ?? currency;
-    final showKpis = kpis != null && revenueData?['invoice_count'] != 0;
+    final showKpis =
+        showRevenue &&
+        kpis != null &&
+        revenueData?['invoice_count'] != 0 &&
+        revenueData?['available'] != false;
     final kpiHeight = 42 + MediaQuery.textScalerOf(context).scale(36);
     return RefreshIndicator(
       onRefresh: onRefresh,
@@ -400,16 +535,29 @@ class DashboardContent extends StatelessWidget {
                             as int? ??
                         0,
                     payload: revenueData,
-                    pending: pending.contains('revenue'),
-                    failed: errors.contains('revenue'),
+                    pending: showRevenue && pending.contains('revenue'),
+                    failed: showRevenue && errors.contains('revenue'),
                     updated: updated,
                     onRetry: () => onRetry?.call('revenue'),
                     onReport: report,
-                    onCreate: actions['Invoice'],
-                    onTimer: onTimer,
+                    onCreate:
+                        modVis == null ||
+                            modVis.isVisible(
+                              'invoices',
+                              ModuleSection.quickCreate,
+                            )
+                        ? actions['Invoice']
+                        : null,
+                    onTimer:
+                        modVis == null ||
+                            modVis.isVisible('tasks', ModuleSection.any)
+                        ? onTimer
+                        : null,
                     locale: locale,
                     extraHeaderActions: heroActionSlots,
                     workspaceSwitcher: workspaceSwitcherSlot,
+                    showRevenue: showRevenue,
+                    summaryMetrics: summaryMetrics,
                   ),
                 ),
               ),
@@ -454,7 +602,7 @@ class DashboardContent extends StatelessWidget {
               spacing: 8,
               children: [
                 ...topSlots,
-                if (actions.isNotEmpty)
+                if (hasQuickActions)
                   enter(
                     2,
                     Column(
@@ -462,75 +610,48 @@ class DashboardContent extends StatelessWidget {
                       spacing: 4,
                       children: [
                         const _DashboardHeading('Quick actions'),
-                        LayoutBuilder(
-                          builder: (context, constraints) {
-                            final visibleTiles = [
-                              for (final (label, icon, color) in [
-                                (
-                                  'Lead',
-                                  Icons.person_add_alt_outlined,
-                                  theme.colorScheme.primary,
-                                ),
-                                (
-                                  'Quote',
-                                  Icons.request_quote_outlined,
-                                  theme.colorScheme.secondary,
-                                ),
-                                (
-                                  'Invoice',
-                                  Icons.receipt_long_outlined,
-                                  palette.teal,
-                                ),
-                                ('Task', Icons.task_alt, palette.amber),
-                                (
-                                  'Expense',
-                                  Icons.payments_outlined,
-                                  palette.coral,
-                                ),
-                              ])
-                                if (actions[label]
-                                    case final VoidCallback action)
-                                  (label, icon, color, action),
-                            ];
-                            if (visibleTiles.length <= 4 &&
-                                constraints.maxWidth >= 320) {
-                              return Row(
-                                spacing: 6,
-                                children: [
-                                  for (final (label, icon, color, action)
-                                      in visibleTiles)
-                                    Expanded(
-                                      child: QuickActionTile(
-                                        label,
-                                        icon,
-                                        color,
-                                        action,
+                        if (visibleTiles.isNotEmpty)
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              if (visibleTiles.length <= 4 &&
+                                  constraints.maxWidth >= 320) {
+                                return Row(
+                                  spacing: 6,
+                                  children: [
+                                    for (final (label, icon, color, action)
+                                        in visibleTiles)
+                                      Expanded(
+                                        child: QuickActionTile(
+                                          label,
+                                          icon,
+                                          color,
+                                          action,
+                                        ),
                                       ),
-                                    ),
-                                ],
+                                  ],
+                                );
+                              }
+                              return SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  spacing: 6,
+                                  children: [
+                                    for (final (label, icon, color, action)
+                                        in visibleTiles)
+                                      SizedBox(
+                                        width: 82,
+                                        child: QuickActionTile(
+                                          label,
+                                          icon,
+                                          color,
+                                          action,
+                                        ),
+                                      ),
+                                  ],
+                                ),
                               );
-                            }
-                            return SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                spacing: 6,
-                                children: [
-                                  for (final (label, icon, color, action)
-                                      in visibleTiles)
-                                    SizedBox(
-                                      width: 82,
-                                      child: QuickActionTile(
-                                        label,
-                                        icon,
-                                        color,
-                                        action,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
+                            },
+                          ),
                         if (extraActions.isNotEmpty) ...[
                           const SizedBox(height: 6),
                           SingleChildScrollView(
@@ -551,94 +672,161 @@ class DashboardContent extends StatelessWidget {
                       ],
                     ),
                   ),
-                enter(
-                  3,
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 4,
-                    children: [
-                      const _DashboardHeading('Today'),
-                      DashboardCard(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (agenda == null && pending.contains('agenda'))
-                              const DashboardSkeleton()
-                            else if (agenda == null &&
-                                errors.contains('agenda'))
-                              _DashboardError(
-                                'Could not load today’s agenda.',
-                                () => onRetry?.call('agenda'),
-                              )
-                            else if (rows.isEmpty &&
-                                sources?.toSet().containsAll({
-                                      'tasks',
-                                      'leads',
-                                      'invoices',
-                                    }) ==
-                                    true) ...[
-                              Text(
-                                'All clear',
-                                style: theme.textTheme.titleMedium,
-                              ),
-                              const Text(
-                                'No tasks, follow-ups or invoices due today.',
-                              ),
-                            ] else if (rows.isEmpty)
-                              const Text(
-                                'No entries from the available agenda sources.',
-                              ),
-                            for (final (index, row) in rows.indexed) ...[
-                              if (index > 0) const Divider(height: 1),
-                              AgendaRow(row, () {
-                                if (row['resource']
-                                    case final String resource) {
-                                  onRecord?.call(resource, row['id']);
-                                } else {
-                                  onTask?.call(row['id'].toString());
-                                }
-                              }),
+                if (showAgenda)
+                  enter(
+                    3,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 4,
+                      children: [
+                        const _DashboardHeading('Today'),
+                        DashboardCard(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (agenda == null && pending.contains('agenda'))
+                                const DashboardSkeleton()
+                              else if (agenda == null &&
+                                  errors.contains('agenda'))
+                                _DashboardError(
+                                  'Could not load today’s agenda.',
+                                  () => onRetry?.call('agenda'),
+                                )
+                              else if (rows.isEmpty &&
+                                  sources?.toSet().containsAll({
+                                        'tasks',
+                                        'leads',
+                                        'invoices',
+                                      }) ==
+                                      true) ...[
+                                Text(
+                                  'All clear',
+                                  style: theme.textTheme.titleMedium,
+                                ),
+                                const Text(
+                                  'No tasks, follow-ups or invoices due today.',
+                                ),
+                              ] else if (rows.isEmpty)
+                                const Text(
+                                  'No entries from the available agenda sources.',
+                                ),
+                              for (final (index, row) in rows.indexed) ...[
+                                if (index > 0) const Divider(height: 1),
+                                AgendaRow(row, () {
+                                  if (row['resource']
+                                      case final String resource) {
+                                    onRecord?.call(resource, row['id']);
+                                  } else {
+                                    onTask?.call(row['id'].toString());
+                                  }
+                                }),
+                              ],
                             ],
-                          ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (showInsightsSection) ...[
+                  const _DashboardHeading('Insights'),
+                  if (insights == null && pending.contains('insights'))
+                    const DashboardCard(child: DashboardSkeleton())
+                  else if (insights == null && errors.contains('insights'))
+                    DashboardCard(
+                      child: _DashboardError(
+                        'Could not load insights.',
+                        () => onRetry?.call('insights'),
+                      ),
+                    ),
+                  for (final (i, type, heading, allowed) in [
+                    (4, 'deals', 'Open deals by stage', showDealsInsight),
+                    (5, 'tasks', 'Open tasks by status', showTasksInsight),
+                  ])
+                    if (allowed && insights?[type] is Json)
+                      enter(
+                        i,
+                        _InsightCard(
+                          heading,
+                          rowsOf((insights![type] as Json)['groups']),
+                          donut: type == 'tasks',
+                          emptyMessage: type == 'deals'
+                              ? 'No open deals'
+                              : 'No open tasks',
+                          emptyActionLabel: type == 'deals'
+                              ? 'Add deal'
+                              : 'Add task',
+                          onEmptyAction: type == 'deals'
+                              ? (modVis == null ||
+                                        modVis.isVisible(
+                                          'deals',
+                                          ModuleSection.quickCreate,
+                                        )
+                                    ? onAddDeal
+                                    : null)
+                              : (modVis == null ||
+                                        modVis.isVisible(
+                                          'tasks',
+                                          ModuleSection.quickCreate,
+                                        )
+                                    ? actions['Task']
+                                    : null),
+                          onReport:
+                              modVis == null ||
+                                  modVis.isVisible(
+                                    'reports',
+                                    ModuleSection.dashboard,
+                                  )
+                              ? reportAction(
+                                  (insights![type] as Json)['report_id'],
+                                )
+                              : null,
+                          locale: locale,
                         ),
                       ),
-                    ],
-                  ),
-                ),
-                const _DashboardHeading('Insights'),
-                if (insights == null && pending.contains('insights'))
-                  const DashboardCard(child: DashboardSkeleton())
-                else if (insights == null && errors.contains('insights'))
-                  DashboardCard(
-                    child: _DashboardError(
-                      'Could not load insights.',
-                      () => onRetry?.call('insights'),
-                    ),
-                  ),
-                for (final (i, type, heading) in [
-                  (4, 'deals', 'Open deals by stage'),
-                  (5, 'tasks', 'Open tasks by status'),
-                ])
-                  if (insights?[type] case final Json insight)
-                    enter(
-                      i,
-                      _InsightCard(
-                        heading,
-                        rowsOf(insight['groups']),
-                        donut: type == 'tasks',
-                        emptyMessage: type == 'deals'
-                            ? 'No open deals'
-                            : 'No open tasks',
-                        emptyActionLabel: type == 'deals'
-                            ? 'Add deal'
-                            : 'Add task',
-                        onEmptyAction: type == 'deals'
-                            ? onAddDeal
-                            : actions['Task'],
-                        onReport: reportAction(insight['report_id']),
-                        locale: locale,
+                ],
+                if (!hasVisibleDashboardSections)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: DashboardCard(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 10,
+                        children: [
+                          Row(
+                            spacing: 10,
+                            children: [
+                              Icon(
+                                Icons.waving_hand_outlined,
+                                color: theme.colorScheme.primary,
+                              ),
+                              Expanded(
+                                child: Text(
+                                  'Welcome to $staff',
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          Text(
+                            'Your administrator has simplified your mobile home screen. Open More whenever you need your available workspace tools.',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                          FilledButton.tonalIcon(
+                            onPressed: () {
+                              final router = GoRouter.maybeOf(context);
+                              if (router != null) router.go('/more');
+                            },
+                            icon: const Icon(Icons.grid_view_rounded),
+                            label: const Text('Open More'),
+                          ),
+                        ],
                       ),
                     ),
+                  ),
               ],
             ),
           ),
@@ -1172,7 +1360,9 @@ class _ReportScreenState extends State<ReportScreen> {
         : (labelOf(report['title']) ?? '');
 
     Widget body;
-    if (widget.reportKey == null) {
+    if (!session.moduleVisibility.isVisible('reports', ModuleSection.any)) {
+      body = const ModuleUnavailableView();
+    } else if (widget.reportKey == null) {
       body = const StatePanel(
         'Report unavailable',
         icon: Icons.bar_chart_outlined,
@@ -1188,18 +1378,20 @@ class _ReportScreenState extends State<ReportScreen> {
         ],
       );
     } else if (report == null && error != null) {
-      body = ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
-        children: [
-          StatePanel(
-            'Couldn’t load report',
-            message: errorText(error!),
-            icon: Icons.warning_amber_outlined,
-            action: () => unawaited(load(fresh: true)),
-          ),
-        ],
-      );
+      body = isModuleHiddenInMobileError(error!)
+          ? const ModuleUnavailableView()
+          : ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(16),
+              children: [
+                StatePanel(
+                  'Couldn’t load report',
+                  message: errorText(error!),
+                  icon: Icons.warning_amber_outlined,
+                  action: () => unawaited(load(fresh: true)),
+                ),
+              ],
+            );
     } else if (report != null) {
       body = _buildReportBody(
         context,

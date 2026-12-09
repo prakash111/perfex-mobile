@@ -10,6 +10,7 @@ import '../shared/formatters.dart';
 import 'biometric_service.dart';
 import 'bootstrap_navigation.dart';
 import 'core_settings_repository.dart';
+import 'module_visibility.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -107,6 +108,25 @@ class Session extends ChangeNotifier {
   Stage stage = Stage.splash;
   String server = '', challenge = '', issue = '';
   Json brand = {}, bootstrap = {}, _tokens = {};
+  Json? _navManifest;
+  ModuleVisibility? _cachedVisibility;
+
+  ModuleVisibility get moduleVisibility =>
+      _cachedVisibility ??= ModuleVisibility.fromSessionData(
+        bootstrap: bootstrap,
+        navManifest: _navManifest,
+      );
+
+  void _invalidateVisibility() {
+    _cachedVisibility = null;
+  }
+
+  void updateNavManifest(Json? manifest) {
+    _navManifest = manifest;
+    _invalidateVisibility();
+    notifyListeners();
+  }
+
   bool remember = true, biometric = false, offline = false, askPush = false;
   AppLockTimeout appLockTimeout = AppLockTimeout.off;
   bool appLocked = false;
@@ -194,10 +214,18 @@ class Session extends ChangeNotifier {
     notifyListeners();
   }
 
-  List<MenuEntry> get menu => (bootstrap['menu'] as List? ?? [])
-      .map((x) => MenuEntry.fromJson(x as Json))
-      .where((entry) => entry.name != 'inventory' || inventoryAvailable)
-      .toList();
+  List<MenuEntry> get menu {
+    final visibility = moduleVisibility;
+    return (bootstrap['menu'] as List? ?? [])
+        .map((x) => MenuEntry.fromJson(x as Json))
+        .where(
+          (entry) =>
+              (entry.name != 'inventory' || inventoryAvailable) &&
+              visibility.isVisible(entry.name, ModuleSection.any),
+        )
+        .toList();
+  }
+
   Json? taskTimer;
   void trackTask(Json? timer) {
     taskTimer = timer;
@@ -313,13 +341,27 @@ class Session extends ChangeNotifier {
     if (stage != Stage.ready) return;
     final previous = epoch;
     final visible = inventoryAvailable;
+    final prevVersion =
+        (bootstrap['manifest_version'] ?? bootstrap['version'])?.toString() ??
+        '';
+    final prevModules = jsonEncode(bootstrap['modules']);
+    final prevBottomBar = jsonEncode(bootstrap['bottom_bar']);
     try {
       final fresh = await callBackground('flutter/v1/bootstrap') as Json;
       if (epoch != previous || stage != Stage.ready) return;
       bootstrap = fresh;
+      _invalidateVisibility();
       offline = false;
       _inventorySuppressed = false;
-      if (visible != inventoryAvailable) notifyListeners();
+      unawaited(cache?.put('bootstrap', fresh).catchError((Object _) {}));
+      final nextVersion =
+          (fresh['manifest_version'] ?? fresh['version'])?.toString() ?? '';
+      final changed =
+          visible != inventoryAvailable ||
+          prevVersion != nextVersion ||
+          prevModules != jsonEncode(fresh['modules']) ||
+          prevBottomBar != jsonEncode(fresh['bottom_bar']);
+      if (changed) notifyListeners();
     } catch (_) {
       if (epoch == previous) hideInventory();
     }
@@ -1148,11 +1190,18 @@ class Session extends ChangeNotifier {
       if (current != epoch) return;
       if (previous is! Json) rethrow;
       bootstrap = previous;
+      final cachedNav = await activeCache.read('mobile_parity_nav');
+      if (current != epoch) return;
+      if (cachedNav is Map) {
+        _navManifest = Map<String, dynamic>.from(cachedNav);
+      }
+      _invalidateVisibility();
       offline = true;
     }
     if (current != epoch) return;
     if (fresh != null) {
       bootstrap = fresh;
+      _invalidateVisibility();
       _inventorySuppressed = false;
       offline = false;
       unawaited(activeCache.put('bootstrap', fresh).catchError((Object _) {}));
@@ -1233,6 +1282,8 @@ class Session extends ChangeNotifier {
     epoch++;
     _tokens = {};
     bootstrap = {};
+    _navManifest = null;
+    _invalidateVisibility();
     _inventorySuppressed = false;
     taskTimer = null;
     taskAttention = 0;

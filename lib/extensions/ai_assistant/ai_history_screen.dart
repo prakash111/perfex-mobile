@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../core/module_visibility.dart';
 import '../../core/session.dart';
 import '../../shared/app_scaffold.dart';
+import '../../shared/module_unavailable_screen.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'ai_client.dart';
@@ -152,8 +154,32 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final visibility = widget.session.moduleVisibility;
+    if (!visibility.isVisible('ai_assistant', ModuleSection.any) ||
+        !visibility.isVisible('ai_assistant', ModuleSection.ai)) {
+      return const AppScaffold(
+        title: 'AI history',
+        parentRoute: '/more',
+        body: ModuleUnavailableView(),
+      );
+    }
+    final visibleFilters = [
+      for (final f in _filters)
+        if (f.$1 == 'all' ||
+            f.$1 == 'none' ||
+            (visibility.isVisible(f.$1, ModuleSection.any) &&
+                visibility.isVisible(f.$1, ModuleSection.ai)))
+          f,
+    ];
     final grouped = <String, List<AiConversationSummary>>{};
     for (final item in _items) {
+      final rel = item.relType.trim();
+      if (rel.isNotEmpty &&
+          rel != 'none' &&
+          (!visibility.isVisible(rel, ModuleSection.any) ||
+              !visibility.isVisible(rel, ModuleSection.ai))) {
+        continue;
+      }
       grouped.putIfAbsent(item.dateGroup, () => []).add(item);
     }
 
@@ -190,7 +216,7 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
               child: Row(
                 spacing: 6,
                 children: [
-                  for (final filter in _filters)
+                  for (final filter in visibleFilters)
                     ChoiceChip(
                       label: Text(filter.$2),
                       selected: _relType == filter.$1,

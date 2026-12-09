@@ -1,9 +1,9 @@
 import 'dart:async';
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import '../core/session.dart';
 import 'formatters.dart';
 import 'label_resolver.dart';
+import 'module_unavailable_screen.dart';
 import 'motion.dart';
 import 'orbit.dart';
 import 'rich_text_field.dart';
@@ -208,16 +208,10 @@ class _ReadPanelState extends State<ReadPanel> {
     stream: stream,
     builder: (c, s) {
       if (s.hasError) {
-        final error = s.error!;
-        final denied =
-            error is DioException && error.response?.statusCode == 403;
-        return StatePanel(
-          denied ? 'Access restricted' : 'Couldn’t load data',
-          message: denied
-              ? 'Ask your administrator for access.'
-              : errorText(error),
-          icon: denied ? Icons.lock_outline : Icons.warning_amber_outlined,
-          action: denied ? null : retry,
+        return buildMobileErrorOrUnavailablePanel(
+          context,
+          s.error!,
+          onRetry: retry,
         );
       }
       if (!s.hasData) return const SkeletonList();

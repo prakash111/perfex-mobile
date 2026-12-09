@@ -96,6 +96,7 @@ class _CoreSettingsMenuScreenState extends State<CoreSettingsMenuScreen> {
   @override
   Widget build(BuildContext context) {
     final q = _query.trim().toLowerCase();
+    final visibility = widget.session.moduleVisibility;
     final filteredSections = <({String label, List<Json> entries})>[];
     for (final s in _sections) {
       final entries =
@@ -103,11 +104,14 @@ class _CoreSettingsMenuScreenState extends State<CoreSettingsMenuScreen> {
             for (final e in (s['entries'] as List? ?? const []))
               if (e is Map) Map<String, dynamic>.from(e),
           ].where((e) {
+            final key = (e['key'] ?? e['id'] ?? '').toString();
+            if (!visibility.isSettingsPageVisible(key)) return false;
             if (q.isEmpty) return true;
             final title = (e['label'] ?? '').toString().toLowerCase();
             final desc = (e['description'] ?? '').toString().toLowerCase();
-            final id = (e['id'] ?? '').toString().toLowerCase();
-            return title.contains(q) || desc.contains(q) || id.contains(q);
+            return title.contains(q) ||
+                desc.contains(q) ||
+                key.toLowerCase().contains(q);
           }).toList();
       if (entries.isNotEmpty) {
         filteredSections.add((

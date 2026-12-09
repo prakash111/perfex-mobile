@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
+import '../core/module_visibility.dart';
 import '../core/session.dart';
 import '../data/repository.dart';
 import '../shared/app_scaffold.dart';
@@ -72,6 +73,25 @@ const workspaceTabs = [
   ('/invoices', 'Invoices', Icons.receipt_long_outlined),
   ('/more', 'More', Icons.grid_view_rounded),
 ];
+
+typedef BottomNavEntry = ({
+  String key,
+  String route,
+  String label,
+  IconData icon,
+});
+
+String _shellRouteForModule(String moduleKey) {
+  final key = ModuleVisibility.canonicalKey(moduleKey);
+  if (key == 'home') return '/';
+  if (key == 'leads' || key == 'tasks' || key == 'invoices' || key == 'more') {
+    return '/$key';
+  }
+  final target = ModuleVisibility.routeForModule(key);
+  if (target.startsWith('/more/') || target == '/more') return target;
+  if (target.startsWith('/ext/')) return '/more$target';
+  return '/more/$key';
+}
 
 class WorkspaceShell extends StatefulWidget {
   const WorkspaceShell({required this.session, required this.shell, super.key});
@@ -199,15 +219,97 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
                           opacity: hideNav ? 0 : 1,
                           child: ListenableBuilder(
                             listenable: widget.session,
-                            builder: (context, _) => DockedWorkspaceNav(
-                              selected: widget.shell.currentIndex,
-                              taskCount: widget.session.taskAttention,
-                              onTap: (index) => widget.shell.goBranch(
-                                index,
-                                initialLocation:
-                                    index == widget.shell.currentIndex,
-                              ),
-                            ),
+                            builder: (context, _) {
+                              final visibility =
+                                  widget.session.moduleVisibility;
+                              final dynamicTabs = <BottomNavEntry>[
+                                (
+                                  key: 'home',
+                                  route: '/',
+                                  label: 'Home',
+                                  icon: Icons.home_outlined,
+                                ),
+                                for (final item
+                                    in visibility.bottomBarModules())
+                                  (
+                                    key: item.key,
+                                    route: _shellRouteForModule(item.key),
+                                    label: item.label,
+                                    icon: ModuleVisibility.iconForName(
+                                      item.icon,
+                                      item.key,
+                                    ),
+                                  ),
+                                (
+                                  key: 'more',
+                                  route: '/more',
+                                  label: 'More',
+                                  icon: Icons.grid_view_rounded,
+                                ),
+                              ];
+                              final currentUri = GoRouterState.of(context).uri;
+                              final activeModuleKey =
+                                  switch (widget.shell.currentIndex) {
+                                    0 => 'home',
+                                    1 => 'leads',
+                                    2 => 'tasks',
+                                    3 => 'invoices',
+                                    _ =>
+                                      ModuleVisibility.moduleKeyForLocation(
+                                            currentUri,
+                                          ) ??
+                                          'more',
+                                  };
+                              var selectedIdx = dynamicTabs.indexWhere(
+                                (t) => t.key == activeModuleKey,
+                              );
+                              if (selectedIdx < 0) {
+                                selectedIdx = widget.shell.currentIndex == 0
+                                    ? 0
+                                    : dynamicTabs.length - 1;
+                              }
+                              return DockedWorkspaceNav(
+                                selected: selectedIdx,
+                                taskCount: widget.session.taskAttention,
+                                tabs: dynamicTabs,
+                                onTap: (index) {
+                                  final tapped = dynamicTabs[index];
+                                  switch (tapped.route) {
+                                    case '/':
+                                      widget.shell.goBranch(
+                                        0,
+                                        initialLocation:
+                                            widget.shell.currentIndex == 0,
+                                      );
+                                    case '/leads':
+                                      widget.shell.goBranch(
+                                        1,
+                                        initialLocation:
+                                            widget.shell.currentIndex == 1,
+                                      );
+                                    case '/tasks':
+                                      widget.shell.goBranch(
+                                        2,
+                                        initialLocation:
+                                            widget.shell.currentIndex == 2,
+                                      );
+                                    case '/invoices':
+                                      widget.shell.goBranch(
+                                        3,
+                                        initialLocation:
+                                            widget.shell.currentIndex == 3,
+                                      );
+                                    case '/more':
+                                      widget.shell.goBranch(
+                                        4,
+                                        initialLocation: true,
+                                      );
+                                    default:
+                                      GoRouter.of(context).go(tapped.route);
+                                  }
+                                },
+                              );
+                            },
                           ),
                         ),
                       ),
@@ -230,10 +332,12 @@ class DockedWorkspaceNav extends StatelessWidget {
     required this.selected,
     required this.taskCount,
     required this.onTap,
+    this.tabs,
     super.key,
   });
   final int selected, taskCount;
   final ValueChanged<int> onTap;
+  final List<BottomNavEntry>? tabs;
 
   @override
   Widget build(BuildContext context) {
@@ -278,13 +382,26 @@ class DockedWorkspaceNav extends StatelessWidget {
               padding: EdgeInsets.fromLTRB(8, 8, 8, 8 + bottomInset),
               child: Row(
                 children: [
-                  for (final (index, tab) in workspaceTabs.indexed)
+                  for (final (index, tab)
+                      in (tabs ??
+                              [
+                                for (final t in workspaceTabs)
+                                  (
+                                    key: t.$1 == '/'
+                                        ? 'home'
+                                        : t.$1.substring(1),
+                                    route: t.$1,
+                                    label: t.$2,
+                                    icon: t.$3,
+                                  ),
+                              ])
+                          .indexed)
                     Expanded(
                       child: _DockedTabItem(
-                        label: tab.$2,
-                        icon: tab.$3,
+                        label: tab.label,
+                        icon: tab.icon,
                         selected: index == selected,
-                        badgeCount: index == 2 ? taskCount : 0,
+                        badgeCount: tab.key == 'tasks' ? taskCount : 0,
                         reducedMotion: reduced,
                         colors: colors,
                         palette: palette,

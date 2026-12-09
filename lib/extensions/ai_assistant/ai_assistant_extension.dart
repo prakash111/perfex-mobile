@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../core/extension_registry.dart';
+import '../../core/module_visibility.dart';
+import '../../core/session.dart';
+import '../../shared/module_unavailable_screen.dart';
 import '../../shared/record_inputs.dart';
 import 'ai_assistant_screen.dart';
 import 'ai_client.dart';
@@ -75,12 +78,23 @@ String resolveAiRecordLabel(Map row, {String? resource}) {
   return 'this ${singularAiRecordNoun(resource)}';
 }
 
+bool _aiModuleVisible(Session session) =>
+    session.moduleVisibility.isVisible('ai_assistant', ModuleSection.any) &&
+    session.moduleVisibility.isVisible('ai_assistant', ModuleSection.ai);
+
+bool _aiResourceVisible(Session session, String resource) =>
+    _aiModuleVisible(session) &&
+    session.moduleVisibility.isVisible(resource, ModuleSection.any) &&
+    session.moduleVisibility.isVisible(resource, ModuleSection.ai);
+
 /// Registers the isolated AI Assistant extension into [AppExtensionRegistry].
 void registerAiAssistantExtension() {
   AppExtensionRegistry.instance.register(
     AppExtension(
       id: 'ai_assistant',
-      isEnabled: (session) => AiExtensionState.instance.isActive(session),
+      isEnabled: (session) =>
+          AiExtensionState.instance.isActive(session) &&
+          _aiModuleVisible(session),
       onSessionChanged: (session) async {
         try {
           await AiAssistantClient(session).fetchStatus(refresh: true);
@@ -90,27 +104,37 @@ void registerAiAssistantExtension() {
       routes: [
         ExtensionRoute(
           path: '/ext/ai/history',
-          builder: (context, session, uri, params) => AiHistoryScreen(
-            session: session,
-            onOpenConversation: (convId) {
-              Navigator.of(context).pushReplacement(
-                MaterialPageRoute<void>(
-                  builder: (_) => AiAssistantScreen(
-                    session: session,
-                    initialConversationId: convId,
-                  ),
+          builder: (context, session, uri, params) => !_aiModuleVisible(session)
+              ? const ModuleUnavailableScreen()
+              : AiHistoryScreen(
+                  session: session,
+                  onOpenConversation: (convId) {
+                    Navigator.of(context).pushReplacement(
+                      MaterialPageRoute<void>(
+                        builder: (_) => AiAssistantScreen(
+                          session: session,
+                          initialConversationId: convId,
+                        ),
+                      ),
+                    );
+                  },
                 ),
-              );
-            },
-          ),
         ),
         ExtensionRoute(
           path: '/ext/ai',
           builder: (context, session, uri, params) {
+            if (!_aiModuleVisible(session)) {
+              return const ModuleUnavailableScreen();
+            }
             final convId = int.tryParse(
               uri.queryParameters['conversation_id'] ?? '',
             );
             final relType = uri.queryParameters['rel_type'];
+            if (relType != null &&
+                relType.isNotEmpty &&
+                !_aiResourceVisible(session, relType)) {
+              return const ModuleUnavailableScreen();
+            }
             final relId = int.tryParse(uri.queryParameters['rel_id'] ?? '');
             final relLabel = uri.queryParameters['rel_label'];
             return AiAssistantScreen(
@@ -130,26 +154,30 @@ void registerAiAssistantExtension() {
       sectionOverrides: [
         ExtensionSectionOverride(
           section: 'ai',
-          builder: (context, session) => AiAssistantScreen(
-            key: ValueKey(('ai_ext', session.server, session.epoch)),
-            session: session,
-          ),
+          builder: (context, session) => !_aiModuleVisible(session)
+              ? const ModuleUnavailableView()
+              : AiAssistantScreen(
+                  key: ValueKey(('ai_ext', session.server, session.epoch)),
+                  session: session,
+                ),
         ),
         ExtensionSectionOverride(
           section: 'ai-history',
-          builder: (context, session) => AiHistoryScreen(
-            session: session,
-            onOpenConversation: (convId) {
-              Navigator.of(context).pushReplacement(
-                MaterialPageRoute<void>(
-                  builder: (_) => AiAssistantScreen(
-                    session: session,
-                    initialConversationId: convId,
-                  ),
+          builder: (context, session) => !_aiModuleVisible(session)
+              ? const ModuleUnavailableView()
+              : AiHistoryScreen(
+                  session: session,
+                  onOpenConversation: (convId) {
+                    Navigator.of(context).pushReplacement(
+                      MaterialPageRoute<void>(
+                        builder: (_) => AiAssistantScreen(
+                          session: session,
+                          initialConversationId: convId,
+                        ),
+                      ),
+                    );
+                  },
                 ),
-              );
-            },
-          ),
         ),
       ],
       menuEntries: [
@@ -158,7 +186,13 @@ void registerAiAssistantExtension() {
           label: 'AI history',
           icon: Icons.history,
           group: 'Insights',
-          visible: (session) => AiExtensionState.instance.isActive(session),
+          visible: (session) =>
+              AiExtensionState.instance.isActive(session) &&
+              _aiModuleVisible(session) &&
+              session.moduleVisibility.isVisible(
+                'ai_assistant',
+                ModuleSection.more,
+              ),
         ),
       ],
       quickActions: [
@@ -166,7 +200,13 @@ void registerAiAssistantExtension() {
           key: 'ai-ask',
           label: 'Ask AI',
           icon: Icons.auto_awesome_outlined,
-          visible: (session) => AiExtensionState.instance.isActive(session),
+          visible: (session) =>
+              AiExtensionState.instance.isActive(session) &&
+              _aiModuleVisible(session) &&
+              session.moduleVisibility.isVisible(
+                'ai_assistant',
+                ModuleSection.dashboard,
+              ),
           onTap: (context, session) => context.push('/ai'),
         ),
       ],
@@ -177,7 +217,8 @@ void registerAiAssistantExtension() {
           icon: Icons.auto_awesome_outlined,
           supports: (session, resource) =>
               AiExtensionState.instance.isActive(session) &&
-              _aiSupportedRecordTypes.contains(resource),
+              _aiSupportedRecordTypes.contains(resource) &&
+              _aiResourceVisible(session, resource),
           onTap: (context, host, resource, recordId, row) {
             final id = int.tryParse(recordId);
             unawaited(
@@ -209,7 +250,8 @@ void registerAiAssistantExtension() {
           title: 'AI history',
           supports: (session, resource) =>
               AiExtensionState.instance.isActive(session) &&
-              _aiSupportedRecordTypes.contains(resource),
+              _aiSupportedRecordTypes.contains(resource) &&
+              _aiResourceVisible(session, resource),
           builder: (context, host, resource, recordId, row) =>
               AiRecordHistorySlot(
                 host: host,
@@ -227,6 +269,7 @@ void registerAiAssistantExtension() {
           icon: Icons.auto_awesome_outlined,
           supports: (session, resource, attribute, fieldType) =>
               AiExtensionState.instance.isActive(session) &&
+              _aiResourceVisible(session, resource) &&
               (_aiInsertableAttributes.contains(attribute) ||
                   fieldType == 'text'),
           pickText: (context, session, resource, attribute, currentText) async {

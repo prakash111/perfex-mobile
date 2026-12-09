@@ -3,11 +3,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../../app/theme.dart';
+import '../../core/module_visibility.dart';
 import '../../core/session.dart';
 import '../../shared/app_scaffold.dart';
 import '../../shared/formatters.dart';
 import '../../shared/in_app_file_viewer.dart';
 import '../../shared/label_resolver.dart';
+import '../../shared/module_unavailable_screen.dart';
 import '../../shared/record_inputs.dart';
 import '../../shared/record_payment_sheet.dart';
 import '../../shared/surfaces.dart';
@@ -150,9 +152,19 @@ class _PaymentsListScreenState extends State<PaymentsListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final visibility = widget.session.moduleVisibility;
+    if (!visibility.isVisible('payments', ModuleSection.any)) {
+      return AppScaffold(
+        title: 'Payments',
+        parentRoute: '/more',
+        body: const ModuleUnavailableView(),
+      );
+    }
     final canCreate =
+        visibility.isVisible('invoices', ModuleSection.any) &&
+        visibility.isVisible('payments', ModuleSection.quickCreate) &&
         widget.session.bootstrap['permissions']?['invoices']?['view_any'] ==
-        true;
+            true;
     return AppScaffold(
       title: 'Payments',
       parentRoute: '/more',

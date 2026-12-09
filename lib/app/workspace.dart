@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import '../core/extension_registry.dart';
+import '../core/module_visibility.dart';
 import '../core/session.dart';
 import '../data/repository.dart';
 import '../extensions/mobile_parity/mobile_parity_client.dart';
@@ -12,6 +13,7 @@ import '../shared/app_scaffold.dart';
 import '../shared/formatters.dart';
 import '../shared/in_app_file_viewer.dart';
 import '../shared/label_resolver.dart';
+import '../shared/module_unavailable_screen.dart';
 import '../shared/record_action_registry.dart';
 import '../shared/record_inputs.dart';
 import '../shared/surfaces.dart';
@@ -146,7 +148,12 @@ class _WorkspaceState extends State<Workspace> {
   };
 
   void open(String resource, Object? id) {
-    if (id == null || !session.menu.any((row) => row.name == resource)) return;
+    if (id == null) return;
+    if (!session.moduleVisibility.isVisible(resource, ModuleSection.any)) {
+      context.push('/unavailable');
+      return;
+    }
+    if (!session.menu.any((row) => row.name == resource)) return;
     final path =
         '/resources/${Uri.encodeComponent(resource)}/${Uri.encodeComponent(id.toString())}';
     if (MediaQuery.sizeOf(context).width >= 1000 && current == resource) {
@@ -157,6 +164,10 @@ class _WorkspaceState extends State<Workspace> {
   }
 
   void openReport(String key) {
+    if (!session.moduleVisibility.isVisible('reports', ModuleSection.any)) {
+      context.push('/unavailable');
+      return;
+    }
     final focused = FocusManager.instance.primaryFocus;
     unawaited(
       context.push('/report/${Uri.encodeComponent(key)}').then((_) {
@@ -166,6 +177,13 @@ class _WorkspaceState extends State<Workspace> {
   }
 
   Future<void> quickCreate(String resource) async {
+    if (!session.moduleVisibility.isVisible(resource, ModuleSection.any) ||
+        !session.moduleVisibility.isVisible(
+          resource,
+          ModuleSection.quickCreate,
+        )) {
+      return;
+    }
     if (resource == 'documents' || resource == 'quote') {
       final saved = await openQuoteWizard(
         context,
@@ -263,11 +281,15 @@ class _WorkspaceState extends State<Workspace> {
     }
   }
 
-  bool canCreate(String resource) =>
-      session.bootstrap['permissions']?[resource]?['create'] == true ||
-      MobileParityState.instance.quickCreateItems.any(
-        (item) => item['key'] == resource,
-      );
+  bool canCreate(String resource) {
+    if (!session.moduleVisibility.isVisible(resource, ModuleSection.any)) {
+      return false;
+    }
+    return session.bootstrap['permissions']?[resource]?['create'] == true ||
+        MobileParityState.instance.quickCreateItems.any(
+          (item) => item['key'] == resource,
+        );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -284,8 +306,20 @@ class _WorkspaceState extends State<Workspace> {
       openRecord: (_, res, id) => open(res, id),
     );
     final menu = session.menu;
+    final visibility = session.moduleVisibility;
+    final currentVisible =
+        current == 'dashboard' ||
+        current == 'more' ||
+        current == 'search' ||
+        current == 'notifications' ||
+        visibility.isVisible(
+          current == 'report' ? 'reports' : current,
+          ModuleSection.any,
+        );
     final available =
-        current != 'inventory' && menu.any((entry) => entry.name == current);
+        current != 'inventory' &&
+        currentVisible &&
+        menu.any((entry) => entry.name == current);
     final width = MediaQuery.sizeOf(context).width;
     final hasMaster = available && record != null && width >= 1000;
     String label(String key) =>
@@ -299,7 +333,8 @@ class _WorkspaceState extends State<Workspace> {
                 pretty(key),
         };
     final extensionSection =
-        current == 'dashboard' ||
+        !currentVisible ||
+            current == 'dashboard' ||
             current == 'inventory' ||
             current == 'report' ||
             (available &&
@@ -313,7 +348,9 @@ class _WorkspaceState extends State<Workspace> {
           );
     final body =
         extensionSection ??
-        (available
+        (!currentVisible
+            ? const ModuleUnavailableView()
+            : available
             ? record == null
                   ? listing()
                   : hasMaster
@@ -336,6 +373,7 @@ class _WorkspaceState extends State<Workspace> {
                   onNotifications: () => context.push('/notifications'),
                   onTimer:
                       session.taskTimer != null &&
+                          visibility.isVisible('tasks', ModuleSection.any) &&
                           menu.any((row) => row.name == 'tasks')
                       ? () => open('tasks', session.taskTimer!['task_id'])
                       : null,
@@ -347,10 +385,21 @@ class _WorkspaceState extends State<Workspace> {
                       ('tasks', 'Task'),
                       ('expenses', 'Expense'),
                     ])
-                      if (canCreate(key))
+                      if (canCreate(key) &&
+                          visibility.isVisible(key, ModuleSection.dashboard) &&
+                          visibility.isVisible(key, ModuleSection.quickCreate))
                         title: () => unawaited(quickCreate(key)),
                   },
-                  onAddDeal: canCreate('deals')
+                  onAddDeal:
+                      canCreate('deals') &&
+                          visibility.isVisible(
+                            'deals',
+                            ModuleSection.dashboard,
+                          ) &&
+                          visibility.isVisible(
+                            'deals',
+                            ModuleSection.quickCreate,
+                          )
                       ? () => unawaited(quickCreate('deals'))
                       : null,
                   onResumeDraft: (resource, draftKey) {
@@ -368,16 +417,24 @@ class _WorkspaceState extends State<Workspace> {
                 ),
                 'more' => more(),
                 'inventory' => InventoryView(session: session),
-                'leads' || 'tasks' || 'invoices' => const StatePanel(
-                  'Access restricted',
-                  message: 'Ask your administrator to give you access.',
-                  icon: Icons.lock_outline,
-                ),
+                'leads' || 'tasks' || 'invoices' =>
+                  visibility.isVisible(current, ModuleSection.any)
+                      ? const StatePanel(
+                          'Access restricted',
+                          message: 'Ask your administrator to give you access.',
+                          icon: Icons.lock_outline,
+                        )
+                      : const ModuleUnavailableView(),
                 'report' => reportPage(
                   api,
                   record,
                   clock: widget.clock,
-                  onCreateInvoice: canCreate('invoices')
+                  onCreateInvoice:
+                      canCreate('invoices') &&
+                          visibility.isVisible(
+                            'invoices',
+                            ModuleSection.quickCreate,
+                          )
                       ? () => edit(
                           'invoices',
                           null,
@@ -513,7 +570,10 @@ class _WorkspaceState extends State<Workspace> {
           ),
       ],
       floatingActionButton:
-          available && (record == null || hasMaster) && canCreate(current)
+          available &&
+              (record == null || hasMaster) &&
+              canCreate(current) &&
+              visibility.isVisible(current, ModuleSection.quickCreate)
           ? FloatingActionButton.extended(
               heroTag: 'fab-$current',
               onPressed: () =>
@@ -651,7 +711,13 @@ class _WorkspaceState extends State<Workspace> {
                         : 'Try a different search or filter.',
                     icon: sectionIcon(current),
                     label: 'Add ${createLabel(current).toLowerCase()}',
-                    action: search.isEmpty && canCreate(current)
+                    action:
+                        search.isEmpty &&
+                            canCreate(current) &&
+                            session.moduleVisibility.isVisible(
+                              current,
+                              ModuleSection.quickCreate,
+                            )
                         ? () => edit(current, null, reload)
                         : null,
                   ),
@@ -1066,8 +1132,9 @@ class _WorkspaceState extends State<Workspace> {
       session,
     );
     if (override != null) return override;
+    final visibility = session.moduleVisibility;
     final extEntries = AppExtensionRegistry.instance.menuEntries(session);
-    final destinations = {
+    final rawDestinations = {
       for (final entry in session.menu) entry.name: entry.label,
       if (session.feature('calendar')) 'calendar': 'Calendar',
       if (session.feature('reports')) 'reports': 'Reports',
@@ -1075,6 +1142,11 @@ class _WorkspaceState extends State<Workspace> {
       'ai': 'AI Assistant',
       'settings': 'Settings',
       for (final ext in extEntries) ext.key: ext.label,
+    };
+    final destinations = <String, String>{
+      for (final entry in rawDestinations.entries)
+        if (visibility.isVisible(entry.key, ModuleSection.more))
+          entry.key: entry.value,
     };
     final groups = [
       ('Sales', zoomViolet, ['deals', 'companies', 'contacts', 'leads']),
@@ -2069,6 +2141,27 @@ class _RecordDetailState extends State<RecordDetail> {
       return display(val);
     }
 
+    final visibility = session.moduleVisibility;
+    bool relatedTabAllowed(String title) {
+      final mod = switch (title.trim().toLowerCase()) {
+        'payments' => 'payments',
+        'tasks' => 'tasks',
+        'tickets' => 'tickets',
+        'invoices' => 'invoices',
+        'deals' => 'deals',
+        'projects' => 'projects',
+        'contacts' => 'contacts',
+        'leads' => 'leads',
+        'expenses' => 'expenses',
+        'documents' || 'quotes' => 'documents',
+        'credit notes' => 'credit_notes',
+        'reminders' => 'notifications',
+        _ => null,
+      };
+      if (mod == null) return true;
+      return visibility.isVisible(mod, ModuleSection.relatedTabs);
+    }
+
     final sections = <String, List<MapEntry<String, dynamic>>>{
       'Overview': row.entries
           .where(
@@ -2098,7 +2191,8 @@ class _RecordDetailState extends State<RecordDetail> {
           .toList(),
       if (bill) ...{
         'Items': listEntries(row['items'] ?? row['line_items']),
-        'Payments': listEntries(row['payments']),
+        if (relatedTabAllowed('Payments'))
+          'Payments': listEntries(row['payments']),
         'Files': listEntries(row['files'] ?? row['attachments']),
       } else
         for (final entry in row.entries)
@@ -2110,14 +2204,17 @@ class _RecordDetailState extends State<RecordDetail> {
                     'assignee_details',
                     'follower_details',
                     'time_entries',
-                  }.contains(entry.key)))
+                  }.contains(entry.key)) &&
+              relatedTabAllowed(pretty(entry.key)))
             pretty(entry.key): listEntries(entry.value, key: entry.key),
     };
     final invoicePanels = invoice;
     if (invoicePanels != null) {
       sections['Overview']!.addAll(invoicePanels.overview.entries);
       for (final name in invoicePanels.tabs.keys) {
-        sections.putIfAbsent(name, () => []);
+        if (relatedTabAllowed(name)) {
+          sections.putIfAbsent(name, () => []);
+        }
       }
     }
     final recordId = row['id']?.toString() ?? '';
@@ -2126,7 +2223,12 @@ class _RecordDetailState extends State<RecordDetail> {
       session,
       resource,
     );
-    final aiActions = rawExtActions.where((a) => a.id == 'ai-assist').toList();
+    final aiAllowedOnRecord =
+        visibility.isVisible('ai_assistant', ModuleSection.ai) &&
+        visibility.isVisible(resource, ModuleSection.ai);
+    final aiActions = aiAllowedOnRecord
+        ? rawExtActions.where((a) => a.id == 'ai-assist').toList()
+        : const [];
     final otherExtActions = rawExtActions
         .where(
           (a) =>
@@ -2137,108 +2239,147 @@ class _RecordDetailState extends State<RecordDetail> {
                   )),
         )
         .toList();
-    final nonInvoiceWorkflowActions = invoicePanels != null
-        ? const <RecordActionDef>[]
-        : RecordActionRegistry.workflowActionsForRecord(
-            resource: resource,
-            row: row,
-            isFollowingTask: resource == 'tasks' ? _isFollowingTask : null,
-            onChangeTaskStatus: resource == 'tasks'
-                ? () => unawaited(_showChangeTaskStatusSheet(context))
-                : null,
-            onWorkflow: (act) async {
-              if (resource == 'tasks' &&
-                  (act == 'complete' || act == 'reopen')) {
-                await _runTaskStatusTransition(context, action: act);
-                return;
-              }
-              final id = int.tryParse(recordId);
-              if (id == null) return;
-              final client = MobileParityClient(session);
-              try {
-                switch (resource) {
-                  case 'documents':
-                    await client.documentAction(id, act);
-                  case 'credit_notes':
-                    await client.creditNoteAction(id, act);
-                  case 'expenses':
-                    await client.expenseAction(id, act);
-                  case 'deals':
-                    await client.dealAction(id, act);
-                  case 'tickets':
-                    await client.ticketAction(id, act);
-                  case 'tasks':
-                    final res = await client.taskAction(id, act);
-                    if (act == 'toggle_follow' && mounted) {
-                      if (res['task'] is Map) {
-                        setState(() => _row = Json.from(res['task'] as Map));
-                      } else {
-                        setState(
-                          () => _row['is_following'] = res['following'] == true,
-                        );
+    bool workflowActionAllowed(RecordActionDef act) {
+      return switch (act.id) {
+        'record-payment' => visibility.isVisible(
+          'payments',
+          ModuleSection.relatedTabs,
+        ),
+        'convert-to-invoice' =>
+          visibility.isVisible('invoices', ModuleSection.relatedTabs) &&
+              visibility.isVisible('invoices', ModuleSection.quickCreate),
+        'copy-to-credit' || 'apply-credit' => visibility.isVisible(
+          'credit_notes',
+          ModuleSection.relatedTabs,
+        ),
+        'reminders' => visibility.isVisible('notifications', ModuleSection.any),
+        'ai-assist' => aiAllowedOnRecord,
+        _ => true,
+      };
+    }
+
+    final nonInvoiceWorkflowActions =
+        (invoicePanels != null
+                ? const <RecordActionDef>[]
+                : RecordActionRegistry.workflowActionsForRecord(
+                    resource: resource,
+                    row: row,
+                    isFollowingTask: resource == 'tasks'
+                        ? _isFollowingTask
+                        : null,
+                    onChangeTaskStatus: resource == 'tasks'
+                        ? () => unawaited(_showChangeTaskStatusSheet(context))
+                        : null,
+                    onWorkflow: (act) async {
+                      if (resource == 'tasks' &&
+                          (act == 'complete' || act == 'reopen')) {
+                        await _runTaskStatusTransition(context, action: act);
+                        return;
                       }
-                      if (context.mounted) {
-                        toast(
-                          context,
-                          res['following'] == true
-                              ? 'Following task'
-                              : 'Unfollowed task',
-                        );
+                      final id = int.tryParse(recordId);
+                      if (id == null) return;
+                      final client = MobileParityClient(session);
+                      try {
+                        switch (resource) {
+                          case 'documents':
+                            await client.documentAction(id, act);
+                          case 'credit_notes':
+                            await client.creditNoteAction(id, act);
+                          case 'expenses':
+                            await client.expenseAction(id, act);
+                          case 'deals':
+                            await client.dealAction(id, act);
+                          case 'tickets':
+                            await client.ticketAction(id, act);
+                          case 'tasks':
+                            final res = await client.taskAction(id, act);
+                            if (act == 'toggle_follow' && mounted) {
+                              if (res['task'] is Map) {
+                                setState(
+                                  () => _row = Json.from(res['task'] as Map),
+                                );
+                              } else {
+                                setState(
+                                  () => _row['is_following'] =
+                                      res['following'] == true,
+                                );
+                              }
+                              if (context.mounted) {
+                                toast(
+                                  context,
+                                  res['following'] == true
+                                      ? 'Following task'
+                                      : 'Unfollowed task',
+                                );
+                              }
+                            } else if (act == 'copy' && context.mounted) {
+                              toast(context, 'Task duplicated');
+                            }
+                          case 'leads':
+                            await client.leadAction(id, act);
+                          case 'contacts':
+                            if (act == 'bookmark') {
+                              await client.toggleContactBookmark(id);
+                            }
+                        }
+                        onReload();
+                      } catch (e) {
+                        if (context.mounted) toast(context, errorText(e));
                       }
-                    } else if (act == 'copy' && context.mounted) {
-                      toast(context, 'Task duplicated');
-                    }
-                  case 'leads':
-                    await client.leadAction(id, act);
-                  case 'contacts':
-                    if (act == 'bookmark') {
-                      await client.toggleContactBookmark(id);
-                    }
-                }
-                onReload();
-              } catch (e) {
-                if (context.mounted) toast(context, errorText(e));
-              }
-            },
-            onViewPdf:
-                (resource == 'documents' || resource == 'credit_notes') &&
-                    int.tryParse(recordId) != null
-                ? () {
-                    final seg = resource == 'documents'
-                        ? 'documents'
-                        : 'credit-notes';
-                    unawaited(
-                      InAppFileViewerScreen.openFromEndpoint(
-                        context,
-                        session,
-                        endpointPath: 'mobile/$seg/$recordId/actions/pdf',
-                        title: resource == 'documents'
-                            ? 'Document #$recordId'
-                            : 'Credit Note #$recordId',
-                        fileName: '$seg-$recordId.pdf',
-                      ),
-                    );
-                  }
-                : null,
-            onStatement:
-                (resource == 'contacts' || resource == 'companies') &&
-                    int.tryParse(recordId) != null
-                ? () {
-                    unawaited(
-                      P2PartyStatementSheet.show(
-                        context,
-                        session,
-                        resource,
-                        int.parse(recordId),
-                      ),
-                    );
-                  }
-                : null,
-          );
-    final extSlots = AppExtensionRegistry.instance.recordSlots(
-      session,
-      resource,
-    );
+                    },
+                    onViewPdf:
+                        (resource == 'documents' ||
+                                resource == 'credit_notes') &&
+                            int.tryParse(recordId) != null
+                        ? () {
+                            final seg = resource == 'documents'
+                                ? 'documents'
+                                : 'credit-notes';
+                            unawaited(
+                              InAppFileViewerScreen.openFromEndpoint(
+                                context,
+                                session,
+                                endpointPath:
+                                    'mobile/$seg/$recordId/actions/pdf',
+                                title: resource == 'documents'
+                                    ? 'Document #$recordId'
+                                    : 'Credit Note #$recordId',
+                                fileName: '$seg-$recordId.pdf',
+                              ),
+                            );
+                          }
+                        : null,
+                    onStatement:
+                        (resource == 'contacts' || resource == 'companies') &&
+                            int.tryParse(recordId) != null
+                        ? () {
+                            unawaited(
+                              P2PartyStatementSheet.show(
+                                context,
+                                session,
+                                resource,
+                                int.parse(recordId),
+                              ),
+                            );
+                          }
+                        : null,
+                  ))
+            .where(workflowActionAllowed)
+            .toList();
+    final extSlots = AppExtensionRegistry.instance
+        .recordSlots(session, resource)
+        .where((slot) {
+          final slotKey = slot.id.toLowerCase();
+          if (slotKey.contains('ai')) return aiAllowedOnRecord;
+          if (slotKey.contains('payment')) {
+            return visibility.isVisible('payments', ModuleSection.relatedTabs);
+          }
+          if (slotKey.contains('invoice')) {
+            return visibility.isVisible('invoices', ModuleSection.relatedTabs);
+          }
+          return true;
+        })
+        .toList();
     final slotWidgets = <String, Widget>{
       for (final slot in extSlots)
         slot.title:
@@ -2480,6 +2621,14 @@ class _RecordDetailState extends State<RecordDetail> {
                         'deals',
                         'projects',
                       }.contains(resource) &&
+                      visibility.isVisible(
+                        'documents',
+                        ModuleSection.relatedTabs,
+                      ) &&
+                      visibility.isVisible(
+                        'documents',
+                        ModuleSection.quickCreate,
+                      ) &&
                       session.bootstrap['permissions']?['documents']?['create'] ==
                           true &&
                       int.tryParse(recordId) != null) ...[

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../core/extension_registry.dart';
+import '../core/module_visibility.dart';
 import '../core/session.dart';
 import '../data/repository.dart';
 import '../extensions/mobile_parity/mobile_parity_client.dart';
@@ -2290,6 +2291,13 @@ class _FormState extends State<RecordForm> {
       result = invoiceTaxesField(title, value, change, siblings, error);
     } else if (f['type'] == 'reference') {
       final resource = relationResource(f, schema, parent);
+      final visibility = session.moduleVisibility;
+      if (f['required'] != true &&
+          resource != null &&
+          resource != 'users' &&
+          !visibility.isVisible(resource, ModuleSection.relatedTabs)) {
+        return const SizedBox.shrink();
+      }
       final options = choices.whereType<Json>().toList();
       final isPartyAttr = _isBillingPartyField(
         path,
@@ -2342,7 +2350,14 @@ class _FormState extends State<RecordForm> {
         ],
       );
     } else if (f['options'] is List) {
-      final options = choices.whereType<Json>().toList();
+      final visibility = session.moduleVisibility;
+      final options = choices.whereType<Json>().where((opt) {
+        final related = opt['related_resource']?.toString() ?? '';
+        if (related.isNotEmpty && related != 'users') {
+          return visibility.isVisible(related, ModuleSection.any);
+        }
+        return true;
+      }).toList();
       result = pickerField(
         title,
         value,
@@ -2775,6 +2790,14 @@ class _FormState extends State<RecordForm> {
     final resource =
         schema['related_resource']?.toString() ??
         (title == 'Companies' ? 'companies' : null);
+    if (resource != null &&
+        resource != 'users' &&
+        !session.moduleVisibility.isVisible(
+          resource,
+          ModuleSection.relatedTabs,
+        )) {
+      return const SizedBox.shrink();
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
