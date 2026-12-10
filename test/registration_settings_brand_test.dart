@@ -57,6 +57,10 @@ void main() {
   testWidgets('registration opens the verification confirmation', (
     tester,
   ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(480, 1400);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
     final session = _RegistrationSession()
       ..brand = {
         'auth': {'registration_enabled': true, 'require_privacy_policy': true},
@@ -69,13 +73,9 @@ void main() {
       find.widgetWithText(TextFormField, 'First name'),
       'Sam',
     );
-    final privacy = find.text('I accept the privacy policy.');
-    await tester.ensureVisible(privacy);
-    await tester.pumpAndSettle();
-    await tester.tap(privacy);
+    await tester.tap(find.byType(Checkbox));
+    await tester.pump();
     final create = find.widgetWithText(FilledButton, 'Create account');
-    await tester.ensureVisible(create);
-    await tester.pumpAndSettle();
     await tester.tap(create);
     await tester.pumpAndSettle();
     expect(session.submission?['first_name'], 'Sam');
