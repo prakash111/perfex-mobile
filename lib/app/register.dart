@@ -163,6 +163,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             (fields) => fields.any(errors.containsKey),
           );
           if (firstInvalidStep != -1) step = firstInvalidStep;
+          if (_addressFields.any(errors.containsKey)) addressExpanded = true;
           failure = 'Check the highlighted fields.';
         } else {
           failure = errorText(error);
@@ -286,12 +287,10 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
           field('job_title', 'Job title'),
         ];
       case 1:
-        final addressHasError = _addressFields.any(errors.containsKey);
         return [
           ExpansionTile(
-            key: ValueKey(addressHasError),
             title: const Text('Address'),
-            initiallyExpanded: addressExpanded || addressHasError,
+            initiallyExpanded: addressExpanded,
             onExpansionChanged: (expanded) => addressExpanded = expanded,
             maintainState: true,
             children: [
