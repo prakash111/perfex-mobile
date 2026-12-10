@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../core/session.dart';
@@ -27,7 +29,7 @@ class AuthScreen extends StatefulWidget {
   State<AuthScreen> createState() => _AuthState();
 }
 
-class _AuthState extends State<AuthScreen> {
+class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
   final address = TextEditingController();
   final email = TextEditingController();
   final password = TextEditingController();
@@ -43,15 +45,74 @@ class _AuthState extends State<AuthScreen> {
   Json? discovery;
   String? checkedAddress;
   Session get session => widget.session;
+  late Stage _lastStage;
+  bool _loginVisible = false;
+  bool _loginConfigConfirmed = false;
+  bool _asCustomer = false;
+  int _loginConfigRequest = 0;
+
+  bool get showCustomerLogin =>
+      _loginConfigConfirmed && session.customerLoginEnabled;
+  bool get asCustomer => showCustomerLogin && _asCustomer;
 
   @override
   void initState() {
     super.initState();
     address.text = session.server;
+    _lastStage = session.stage;
+    session.addListener(_onStageChanged);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final visible = (ModalRoute.isCurrentOf(context) ?? true) &&
+        !widget.forgotPassword;
+    if (visible == _loginVisible) return;
+    _loginVisible = visible;
+    _loginConfigConfirmed = false;
+    _loginConfigRequest++;
+    if (visible) _scheduleLoginRefresh();
+  }
+
+  void _onStageChanged() {
+    final stage = session.stage;
+    if (_lastStage == stage) return;
+    _lastStage = stage;
+    if (stage == Stage.login && _loginVisible) _scheduleLoginRefresh();
+  }
+
+  void _scheduleLoginRefresh() {
+    _loginConfigConfirmed = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _loginVisible) unawaited(_refreshLoginConfig());
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _loginVisible) {
+      unawaited(_refreshLoginConfig());
+    }
+  }
+
+  Future<void> _refreshLoginConfig() async {
+    if (session.stage != Stage.login) return;
+    final request = ++_loginConfigRequest;
+    setState(() => _loginConfigConfirmed = false);
+    final confirmed = await session.refreshLoginConfig();
+    if (!mounted || request != _loginConfigRequest) return;
+    setState(() {
+      _loginConfigConfirmed = confirmed;
+      if (!showCustomerLogin) _asCustomer = false;
+    });
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    session.removeListener(_onStageChanged);
     for (final controller in [address, email, password, code]) {
       controller.dispose();
     }
@@ -76,11 +137,9 @@ class _AuthState extends State<AuthScreen> {
     checkedAddress = null;
     password.clear();
     code.clear();
-    setState(() => asCustomer = false);
+    setState(() => _asCustomer = false);
     await session.changeStartupServer();
   });
-
-  bool asCustomer = false;
 
   void signIn() {
     if (busy || credentials.currentState?.validate() != true) return;
@@ -350,9 +409,7 @@ class _AuthState extends State<AuthScreen> {
                         ),
                         if (tagline.isNotEmpty && !compact)
                           Text(tagline, textAlign: TextAlign.center),
-                        if (session.registration.containsKey(
-                          'customer_login_enabled',
-                        ))
+                        if (showCustomerLogin)
                           SegmentedButton<bool>(
                             segments: const [
                               ButtonSegment(value: false, label: Text('Staff')),
@@ -365,7 +422,7 @@ class _AuthState extends State<AuthScreen> {
                             onSelectionChanged: busy
                                 ? null
                                 : (selection) => setState(() {
-                                    asCustomer = selection.first;
+                                    _asCustomer = selection.first;
                                     loginError = null;
                                   }),
                           ),
@@ -385,7 +442,8 @@ class _AuthState extends State<AuthScreen> {
                             ),
                           ),
                         ),
-                        if (session.registrationEnabled &&
+                        if (showCustomerLogin &&
+                            session.registrationEnabled &&
                             widget.openRegistration != null)
                           TextButton(
                             onPressed: busy ? null : widget.openRegistration,

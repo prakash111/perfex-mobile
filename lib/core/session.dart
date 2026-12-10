@@ -397,7 +397,8 @@ class Session extends ChangeNotifier {
   }
 
   Json get registration => brand['auth'] is Json ? brand['auth'] as Json : {};
-  bool get registrationEnabled => registration['registration_enabled'] == true;
+  bool get registrationEnabled =>
+      customerLoginEnabled && registration['registration_enabled'] == true;
   bool get customerLoginEnabled =>
       registration['customer_login_enabled'] == true;
   bool get customer => _tokens['account_type'] == 'customer';
@@ -405,6 +406,11 @@ class Session extends ChangeNotifier {
   Future<void> refreshMobileConfig() async {
     final base = server;
     if (base.isNotEmpty) await _refreshBrand(base);
+  }
+
+  Future<bool> refreshLoginConfig() async {
+    final base = server;
+    return base.isNotEmpty && await _refreshBrand(base, requireAuthConfig: true);
   }
 
   Future<Json> registerContact(Json fields) async =>
@@ -474,31 +480,54 @@ class Session extends ChangeNotifier {
     }
   }
 
-  Future<bool> _refreshBrand(String base) async {
+  int _brandRequest = 0;
+
+  Future<bool> _refreshBrand(
+    String base, {
+    bool requireAuthConfig = false,
+  }) async {
     final current = epoch;
+    final request = ++_brandRequest;
     try {
       final result = await dio.get<Json>(
         _apiUrl(base, 'flutter/v1/mobile/config'),
+        options: Options(headers: {'Cache-Control': 'no-cache'}),
       );
       final data = result.data;
-      if (current == epoch && data != null && data['app_name'] is String) {
-        unawaited(_saveBrand(base, {...data, 'accent': data['primary_color']}));
+      if (current != epoch || request != _brandRequest || server != base) {
+        return !requireAuthConfig;
       }
-      return true;
+      if (data != null && data['app_name'] is String) {
+        final config = data['auth'];
+        final hasAuthConfig = config is Json &&
+            config['customer_login_enabled'] is bool &&
+            config['registration_enabled'] is bool;
+        unawaited(
+          _saveBrand(base, {
+            ...data,
+            'accent': data['primary_color'],
+            'auth': hasAuthConfig ? config : <String, dynamic>{},
+          }),
+        );
+        return !requireAuthConfig || hasAuthConfig;
+      }
+      return !requireAuthConfig;
     } on DioException catch (error) {
-      if (error.response?.statusCode == 404) {
-        unawaited(_refreshLegacyBrand(base, current));
+      if (error.response?.statusCode == 404 && !requireAuthConfig) {
+        unawaited(_refreshLegacyBrand(base, current, request));
       }
-      return error.response != null;
+      return !requireAuthConfig && error.response != null;
     } catch (_) {
-      return true;
+      return !requireAuthConfig;
     }
   }
 
-  Future<void> _refreshLegacyBrand(String base, int current) async {
+  Future<void> _refreshLegacyBrand(String base, int current, int request) async {
     try {
       final branding = await discover(base);
-      if (current == epoch) await _saveBrand(base, branding);
+      if (current == epoch && request == _brandRequest) {
+        await _saveBrand(base, branding);
+      }
     } catch (_) {
       // Default or cached branding is sufficient on older servers.
     }
