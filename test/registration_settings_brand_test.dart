@@ -54,34 +54,89 @@ void main() {
     expect(find.text('Create an account'), findsNothing);
   });
 
-  testWidgets('registration opens the verification confirmation', (
-    tester,
-  ) async {
-    tester.view.devicePixelRatio = 1;
-    tester.view.physicalSize = const Size(480, 1400);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    addTearDown(tester.view.resetPhysicalSize);
-    final session = _RegistrationSession()
-      ..brand = {
-        'auth': {'registration_enabled': true, 'require_privacy_policy': true},
-      };
-    addTearDown(session.dispose);
-    await tester.pumpWidget(
-      _host(RegistrationScreen(session: session, signIn: () {})),
-    );
-    await tester.enterText(
-      find.widgetWithText(TextFormField, 'First name'),
-      'Sam',
-    );
-    await tester.tap(find.byType(Checkbox));
-    await tester.pump();
-    final create = find.widgetWithText(FilledButton, 'Create account');
-    await tester.tap(create);
-    await tester.pumpAndSettle();
-    expect(session.submission?['first_name'], 'Sam');
-    expect(session.submission?['accept_privacy_policy'], true);
-    expect(find.text('Check your email'), findsOneWidget);
-  });
+  testWidgets(
+    'registration validates each step and preserves its API payload',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(480, 900);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      final session = _RegistrationSession()
+        ..brand = {
+          'auth': {
+            'registration_enabled': true,
+            'require_privacy_policy': true,
+            'register_as_company': true,
+          },
+        };
+      addTearDown(session.dispose);
+      await tester.pumpWidget(
+        _host(RegistrationScreen(session: session, signIn: () {})),
+      );
+
+      Future<void> enter(String label, String text) =>
+          tester.enterText(find.widgetWithText(TextFormField, label), text);
+      Future<void> press(String label) async {
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+      }
+
+      expect(find.text('Step 1 of 3 · Personal Info'), findsOneWidget);
+      await press('Next');
+      expect(find.text('Enter your first name.'), findsOneWidget);
+      expect(find.text('Enter a valid email address.'), findsOneWidget);
+      await enter('First name', 'Sam');
+      await enter('Email', 'sam@example.test');
+      await press('Next');
+
+      expect(find.text('Step 2 of 3 · Location & Company'), findsOneWidget);
+      await press('Register as a company');
+      await press('Next');
+      expect(find.text('Enter your company name.'), findsOneWidget);
+      await enter('Company name', 'Example Company');
+      await press('Back');
+      expect(
+        tester
+            .widget<TextFormField>(find.byKey(const ValueKey('first_name')))
+            .initialValue,
+        'Sam',
+      );
+      await press('Next');
+      expect(
+        tester
+            .widget<TextFormField>(find.byKey(const ValueKey('name')))
+            .initialValue,
+        'Example Company',
+      );
+      await press('Next');
+
+      expect(find.text('Step 3 of 3 · Security & Terms'), findsOneWidget);
+      await enter('Password', 'fixture-password');
+      await enter('Confirm password', 'different-password');
+      await press('Create account');
+      expect(find.text('Enter the same password.'), findsOneWidget);
+      expect(
+        find.text('Accept the privacy policy to continue.'),
+        findsOneWidget,
+      );
+      expect(session.submission, isNull);
+
+      await enter('Confirm password', 'fixture-password');
+      await tester.tap(find.byType(Checkbox));
+      await tester.pump();
+      await press('Create account');
+      expect(session.submission, {
+        'first_name': 'Sam',
+        'email': 'sam@example.test',
+        'name': 'Example Company',
+        'password': 'fixture-password',
+        'password_confirmation': 'fixture-password',
+        'register_as_company': true,
+        'accept_privacy_policy': true,
+      });
+      expect(find.text('Check your email'), findsOneWidget);
+    },
+  );
 
   test('mobile settings flag guards native settings and web shortcuts', () {
     final visibility = ModuleVisibility.fromSessionData(
