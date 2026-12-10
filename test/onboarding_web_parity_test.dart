@@ -526,9 +526,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     addTearDown(tester.view.resetPhysicalSize);
 
-    await tester.pumpWidget(
-      _wrap(OnboardingChecklistScreen(session: session)),
-    );
+    await tester.pumpWidget(_wrap(OnboardingChecklistScreen(session: session)));
     await tester.pumpAndSettle();
     final review = tester.getRect(
       find.widgetWithText(FilledButton, 'Review steps'),
