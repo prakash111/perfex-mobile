@@ -88,8 +88,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Customer'), findsNothing);
     expect(find.text('Create an account'), findsNothing);
-    await tester.enterText(find.widgetWithText(TextFormField, 'Email'), 'p@example.test');
-    await tester.enterText(find.widgetWithText(TextFormField, 'Password'), 'fixture-password');
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Email'),
+      'p@example.test',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Password'),
+      'fixture-password',
+    );
     await tester.ensureVisible(find.text('Sign in'));
     await tester.tap(find.text('Sign in'));
     await tester.pumpAndSettle();

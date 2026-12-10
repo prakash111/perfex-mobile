@@ -67,8 +67,8 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final visible = (ModalRoute.isCurrentOf(context) ?? true) &&
-        !widget.forgotPassword;
+    final visible =
+        (ModalRoute.isCurrentOf(context) ?? true) && !widget.forgotPassword;
     if (visible == _loginVisible) return;
     _loginVisible = visible;
     _loginConfigConfirmed = false;

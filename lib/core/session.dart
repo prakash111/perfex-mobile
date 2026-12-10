@@ -410,7 +410,8 @@ class Session extends ChangeNotifier {
 
   Future<bool> refreshLoginConfig() async {
     final base = server;
-    return base.isNotEmpty && await _refreshBrand(base, requireAuthConfig: true);
+    return base.isNotEmpty &&
+        await _refreshBrand(base, requireAuthConfig: true);
   }
 
   Future<Json> registerContact(Json fields) async =>
@@ -499,7 +500,8 @@ class Session extends ChangeNotifier {
       }
       if (data != null && data['app_name'] is String) {
         final config = data['auth'];
-        final hasAuthConfig = config is Json &&
+        final hasAuthConfig =
+            config is Json &&
             config['customer_login_enabled'] is bool &&
             config['registration_enabled'] is bool;
         unawaited(
@@ -522,7 +524,11 @@ class Session extends ChangeNotifier {
     }
   }
 
-  Future<void> _refreshLegacyBrand(String base, int current, int request) async {
+  Future<void> _refreshLegacyBrand(
+    String base,
+    int current,
+    int request,
+  ) async {
     try {
       final branding = await discover(base);
       if (current == epoch && request == _brandRequest) {
