@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../app/navigation.dart';
 import '../../core/extension_registry.dart';
 import '../../core/module_visibility.dart';
 import '../../core/session.dart';
@@ -117,6 +118,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   late final AiAssistantClient _client = AiAssistantClient(widget.session);
   final _inputController = TextEditingController();
   final _scrollController = ScrollController();
+  late final VoidCallback _releaseBottomNav;
 
   AiStatusInfo? _status;
   bool _loading = true;
@@ -141,6 +143,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   @override
   void initState() {
     super.initState();
+    _releaseBottomNav = bottomNavVisibility.acquire();
     _selectedTemplate = widget.initialTemplate;
     if (widget.initialPrompt != null && widget.initialPrompt!.isNotEmpty) {
       _inputController.text = widget.initialPrompt!;
@@ -154,6 +157,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
     _activeCancel?.cancel('disposed');
     _inputController.dispose();
     _scrollController.dispose();
+    _releaseBottomNav();
     super.dispose();
   }
 
@@ -808,6 +812,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           ? 'Draft ${widget.targetFieldLabel}'
           : 'AI Assistant',
       parentRoute: '/more',
+      resizeToAvoidBottomInset: true,
       actions: [
         Semantics(
           label: 'Templates and options',
@@ -900,60 +905,58 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                       ),
                     ),
                   ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    16,
-                    6,
-                    16,
-                    12 + MediaQuery.viewPaddingOf(context).bottom,
-                  ),
-                  child: Row(
-                    spacing: 8,
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _inputController,
-                          enabled: ready && !_streaming,
-                          maxLines: 3,
-                          minLines: 1,
-                          decoration: InputDecoration(
-                            hintText: _attachment == null
-                                ? 'Ask AI or say "Create an invoice…"'
-                                : 'Ask about ${_attachment!.label}…',
-                          ),
-                          textInputAction: TextInputAction.send,
-                          onSubmitted: (_) => _sendPrompt(),
-                        ),
-                      ),
-                      if (_streaming)
-                        Semantics(
-                          label: 'Stop generating',
-                          button: true,
-                          child: FilledButton(
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size.square(48),
-                              padding: EdgeInsets.zero,
-                              backgroundColor: colors.error,
-                              foregroundColor: colors.onError,
+                SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+                    child: Row(
+                      spacing: 8,
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: _inputController,
+                            enabled: ready && !_streaming,
+                            maxLines: 3,
+                            minLines: 1,
+                            decoration: InputDecoration(
+                              hintText: _attachment == null
+                                  ? 'Ask AI or say "Create an invoice…"'
+                                  : 'Ask about ${_attachment!.label}…',
                             ),
-                            onPressed: _stopStreaming,
-                            child: const Icon(Icons.stop_rounded),
-                          ),
-                        )
-                      else
-                        Semantics(
-                          label: 'Send',
-                          button: true,
-                          child: FilledButton(
-                            style: FilledButton.styleFrom(
-                              minimumSize: const Size.square(48),
-                              padding: EdgeInsets.zero,
-                            ),
-                            onPressed: ready ? () => _sendPrompt() : null,
-                            child: const Icon(Icons.send_rounded),
+                            textInputAction: TextInputAction.send,
+                            onSubmitted: (_) => _sendPrompt(),
                           ),
                         ),
-                    ],
+                        if (_streaming)
+                          Semantics(
+                            label: 'Stop generating',
+                            button: true,
+                            child: FilledButton(
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size.square(48),
+                                padding: EdgeInsets.zero,
+                                backgroundColor: colors.error,
+                                foregroundColor: colors.onError,
+                              ),
+                              onPressed: _stopStreaming,
+                              child: const Icon(Icons.stop_rounded),
+                            ),
+                          )
+                        else
+                          Semantics(
+                            label: 'Send',
+                            button: true,
+                            child: FilledButton(
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size.square(48),
+                                padding: EdgeInsets.zero,
+                              ),
+                              onPressed: ready ? () => _sendPrompt() : null,
+                              child: const Icon(Icons.send_rounded),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -968,42 +971,46 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 6,
         children: [
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              spacing: 6,
-              children: [
-                if (_attachment != null)
-                  InputChip(
-                    avatar: const Icon(Icons.link, size: 16),
-                    label: Text(
-                      '${_attachment!.displayType}: ${_attachment!.label}',
-                    ),
-                    onDeleted: _streaming
-                        ? null
-                        : () => setState(() {
-                            _attachment = null;
-                            _contextChips = const [];
-                          }),
-                    onPressed: _streaming ? null : _pickAttachment,
-                  )
-                else
-                  ActionChip(
-                    avatar: const Icon(Icons.attach_file, size: 16),
-                    label: const Text('Attach record'),
-                    onPressed: _streaming ? null : _pickAttachment,
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              if (_attachment != null)
+                InputChip(
+                  avatar: const Icon(Icons.link, size: 16),
+                  label: Text(
+                    '${_attachment!.displayType}: ${_attachment!.label}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                if (_selectedTemplate != null)
-                  InputChip(
-                    label: Text('Template: $_selectedTemplate'),
-                    onDeleted: () => setState(() => _selectedTemplate = null),
-                  ),
+                  onDeleted: _streaming
+                      ? null
+                      : () => setState(() {
+                          _attachment = null;
+                          _contextChips = const [];
+                        }),
+                  onPressed: _streaming ? null : _pickAttachment,
+                )
+              else
                 ActionChip(
-                  label: Text('$_tone · $_length · $_language'),
-                  onPressed: _openTemplateSheet,
+                  avatar: const Icon(Icons.attach_file, size: 16),
+                  label: const Text('Attach record'),
+                  onPressed: _streaming ? null : _pickAttachment,
                 ),
-              ],
-            ),
+              if (_selectedTemplate != null)
+                InputChip(
+                  label: Text(
+                    'Template: $_selectedTemplate',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  onDeleted: () => setState(() => _selectedTemplate = null),
+                ),
+              ActionChip(
+                label: Text('$_tone · $_length · $_language'),
+                onPressed: _openTemplateSheet,
+              ),
+            ],
           ),
           if (_contextChips.isNotEmpty)
             Wrap(

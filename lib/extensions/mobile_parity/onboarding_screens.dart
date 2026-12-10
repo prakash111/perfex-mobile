@@ -245,15 +245,17 @@ class _OnboardingChecklistScreenState extends State<OnboardingChecklistScreen> {
                           spacing: 8,
                           children: [
                             Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              spacing: 8,
                               children: [
-                                Text(
-                                  normalized?['completed'] == true
-                                      ? 'Onboarding Completed'
-                                      : 'Setup Progress',
-                                  style: Theme.of(
-                                    context,
-                                  ).textTheme.titleMedium,
+                                Expanded(
+                                  child: Text(
+                                    normalized?['completed'] == true
+                                        ? 'Onboarding Completed'
+                                        : 'Setup Progress',
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleMedium,
+                                  ),
                                 ),
                                 Pill('$percent%', color: zoomTeal),
                               ],
@@ -286,30 +288,42 @@ class _OnboardingChecklistScreenState extends State<OnboardingChecklistScreen> {
                   ),
                 ),
                 if (steps.isNotEmpty)
-                  SafeArea(
-                    top: false,
-                    child: Container(
-                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.surface,
-                        border: Border(
-                          top: BorderSide(
-                            color: Theme.of(
-                              context,
-                            ).colorScheme.outline.withValues(alpha: .45),
-                          ),
-                        ),
-                      ),
-                      child: GradientButton(
-                        normalized?['completed'] == true
-                            ? 'Review steps'
-                            : 'Continue setup',
-                        () => unawaited(_openStepFlow(startIdx)),
-                      ),
+                  _OnboardingFooter(
+                    child: GradientButton(
+                      normalized?['completed'] == true
+                          ? 'Review steps'
+                          : 'Continue setup',
+                      () => unawaited(_openStepFlow(startIdx)),
                     ),
                   ),
               ],
             ),
+    );
+  }
+}
+
+class _OnboardingFooter extends StatelessWidget {
+  const _OnboardingFooter({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(
+          top: BorderSide(color: colors.outline.withValues(alpha: .45)),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+          child: SizedBox(width: double.infinity, child: child),
+        ),
+      ),
     );
   }
 }
@@ -990,6 +1004,7 @@ class _OnboardingStepWizardScreenState
         ),
         body: SafeArea(
           top: false,
+          bottom: false,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -1047,16 +1062,7 @@ class _OnboardingStepWizardScreenState
                   ),
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-                decoration: BoxDecoration(
-                  color: colors.surface,
-                  border: Border(
-                    top: BorderSide(
-                      color: colors.outline.withValues(alpha: .45),
-                    ),
-                  ),
-                ),
+              _OnboardingFooter(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,

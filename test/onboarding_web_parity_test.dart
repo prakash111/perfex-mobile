@@ -517,6 +517,40 @@ Widget _wrap(Widget child) =>
     MaterialApp(theme: appTheme(zoomViolet, Brightness.dark), home: child);
 
 void main() {
+  testWidgets('Review steps matches the full-width Overview footer', (
+    tester,
+  ) async {
+    final session = _OnboardingParitySession()..completedAll = true;
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(360, 640);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(_wrap(OnboardingChecklistScreen(session: session)));
+    await tester.pumpAndSettle();
+    final review = tester.getRect(
+      find.widgetWithText(FilledButton, 'Review steps'),
+    );
+    expect(review.left, 16);
+    expect(review.right, 344);
+
+    await tester.pumpWidget(
+      _wrap(
+        OnboardingStepWizardScreen(
+          session: session,
+          initialData: session.buildPayload(),
+          initialIndex: 0,
+          draftValuesByStep: {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final getStarted = tester.getRect(
+      find.widgetWithText(FilledButton, 'Get started'),
+    );
+    expect(getStarted, review);
+  });
+
   testWidgets(
     'Workspace Setup Home card and 9-step Checklist compute matching real completion counts and never inflate skipped steps',
     (tester) async {
