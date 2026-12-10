@@ -78,6 +78,7 @@ String? bootstrapRedirect(
   Uri location,
   AppBootstrapState state, {
   bool wizardActive = false,
+  bool customer = false,
   String? startPage,
   ModuleVisibility? visibility,
 }) {
@@ -101,6 +102,8 @@ String? bootstrapRedirect(
     case BootstrapPhase.offlineError:
       return path == '/auth' ? null : _entry('/auth', destination);
     case BootstrapPhase.authenticated:
+      if (customer) return path == '/customer' ? null : '/customer';
+      if (path == '/customer' || destination?.path == '/customer') return '/';
       if (state.pushPrompt && !wizardActive && !isWizardLocationPath(path)) {
         return path == '/push' ? null : _entry('/push', destination);
       }

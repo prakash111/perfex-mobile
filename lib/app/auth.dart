@@ -120,10 +120,14 @@ class _AuthState extends State<AuthScreen> {
   });
 
   void resetPassword() => run(() async {
-    final url = Uri.parse(
-      session.brand['forgot_password_url'] ??
-          '${session.server}/admin/forgot-password',
-    );
+    final target = asCustomer
+        ? session.registration['customer_forgot_password_url']
+        : (session.brand['forgot_password_url'] ??
+              '${session.server}/admin/forgot-password');
+    if (target is! String) {
+      throw const FormatException('Customer password reset is unavailable.');
+    }
+    final url = Uri.parse(target);
     if (url.origin != Uri.parse(session.server).origin) {
       throw const FormatException('Cannot open password reset.');
     }
@@ -534,13 +538,16 @@ class _AuthState extends State<AuthScreen> {
             ],
           ),
         ),
-        TextButton(
-          onPressed: busy
-              ? null
-              : widget.openForgotPassword ??
-                    () => setState(() => resetPage = true),
-          child: const Text('Forgot password?'),
-        ),
+        if (!asCustomer || session.customerLoginEnabled)
+          TextButton(
+            onPressed: busy
+                ? null
+                : asCustomer
+                ? resetPassword
+                : widget.openForgotPassword ??
+                      () => setState(() => resetPage = true),
+            child: const Text('Forgot password?'),
+          ),
       ],
     ),
   ];

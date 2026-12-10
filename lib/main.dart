@@ -193,17 +193,9 @@ class _MobileAppState extends ConsumerState<MobileApp> {
     refreshListenable: Listenable.merge([session.navigation, _visibilityTick]),
     redirect: (_, state) {
       final navState = session.navigation.value;
-      if (navState.phase == BootstrapPhase.authenticated &&
-          navState.splashAnimationDone &&
-          session.customer) {
-        return state.uri.path == '/customer' ? null : '/customer';
-      }
-      if (navState.phase == BootstrapPhase.authenticated &&
-          state.uri.path == '/customer') {
-        return '/';
-      }
       final visibility = session.moduleVisibility;
       if (navState.phase == BootstrapPhase.authenticated &&
+          !session.customer &&
           visibility.hasManifest) {
         final activeModule = ModuleVisibility.moduleKeyForLocation(state.uri);
         if (activeModule != null &&
@@ -224,6 +216,7 @@ class _MobileAppState extends ConsumerState<MobileApp> {
         state.uri,
         navState,
         wizardActive: appNavigationObserver.hasActiveWizard,
+        customer: session.customer,
         startPage: session.startPage,
         visibility: visibility,
       );
