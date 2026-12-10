@@ -76,8 +76,11 @@ class _AuthState extends State<AuthScreen> {
     checkedAddress = null;
     password.clear();
     code.clear();
+    setState(() => asCustomer = false);
     await session.changeStartupServer();
   });
+
+  bool asCustomer = false;
 
   void signIn() {
     if (busy || credentials.currentState?.validate() != true) return;
@@ -88,6 +91,7 @@ class _AuthState extends State<AuthScreen> {
         await session.login(
           email.text,
           password.text,
+          asCustomer: asCustomer,
           onAccepted: () async {
             if (!mounted) return;
             setState(() => accepted = true);
@@ -342,6 +346,23 @@ class _AuthState extends State<AuthScreen> {
                         ),
                         if (tagline.isNotEmpty && !compact)
                           Text(tagline, textAlign: TextAlign.center),
+                        if (session.registration.containsKey('customer_login_enabled'))
+                          SegmentedButton<bool>(
+                            segments: const [
+                              ButtonSegment(value: false, label: Text('Staff')),
+                              ButtonSegment(
+                                value: true,
+                                label: Text('Customer'),
+                              ),
+                            ],
+                            selected: {asCustomer},
+                            onSelectionChanged: busy
+                                ? null
+                                : (selection) => setState(() {
+                                    asCustomer = selection.first;
+                                    loginError = null;
+                                  }),
+                          ),
                         Surface(
                           padding: const EdgeInsets.all(16),
                           child: AutofillGroup(
@@ -403,7 +424,7 @@ class _AuthState extends State<AuthScreen> {
       spacing: 8,
       children: [
         GradientButton('Sign in', signIn, busy: busy, complete: accepted),
-        if (session.canUseBiometricSignIn)
+        if (!asCustomer && session.canUseBiometricSignIn)
           OutlinedButton.icon(
             onPressed: busy
                 ? null
@@ -428,7 +449,7 @@ class _AuthState extends State<AuthScreen> {
                   : caps.kind.signInButtonLabel,
             ),
           )
-        else if (lockedOut)
+        else if (!asCustomer && lockedOut)
           Text(
             'Too many biometric attempts. Sign in with your password to continue.',
             textAlign: TextAlign.center,
