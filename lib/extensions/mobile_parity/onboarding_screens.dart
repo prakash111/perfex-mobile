@@ -245,15 +245,17 @@ class _OnboardingChecklistScreenState extends State<OnboardingChecklistScreen> {
                           spacing: 8,
                           children: [
                             Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              spacing: 8,
                               children: [
-                                Text(
-                                  normalized?['completed'] == true
-                                      ? 'Onboarding Completed'
-                                      : 'Setup Progress',
-                                  style: Theme.of(
-                                    context,
-                                  ).textTheme.titleMedium,
+                                Expanded(
+                                  child: Text(
+                                    normalized?['completed'] == true
+                                        ? 'Onboarding Completed'
+                                        : 'Setup Progress',
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleMedium,
+                                  ),
                                 ),
                                 Pill('$percent%', color: zoomTeal),
                               ],
