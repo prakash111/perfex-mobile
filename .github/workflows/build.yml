@@ -115,13 +115,13 @@ jobs:
         run: rm -f -- android/app/google-services.json "$RUNNER_TEMP/upload.jks"
       - name: Verify distribution signatures and sizes
         run: bash tool/check_android_release.sh
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: perfex-${{ inputs.build_id }}-${{ inputs.build_type }}
           path: build/distribution/
           if-no-files-found: error
           retention-days: 3
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: inputs.build_type == 'apk'
         with:
           name: perfex-${{ inputs.build_id }}-branding
