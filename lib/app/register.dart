@@ -145,8 +145,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     if (uri == null ||
         uri.scheme != 'https' ||
         uri.host.isEmpty ||
-        uri.userInfo.isNotEmpty)
+        uri.userInfo.isNotEmpty) {
       return;
+    }
     final sameWorkspace = uri.origin == Uri.tryParse(session.server)?.origin;
     unawaited(
       sameWorkspace
