@@ -502,7 +502,9 @@ class Session extends ChangeNotifier {
         cancelToken: cancelToken,
       );
       final data = result.data;
-      if (current != epoch || server != base || cancelToken?.isCancelled == true) {
+      if (current != epoch ||
+          server != base ||
+          cancelToken?.isCancelled == true) {
         return !requireAuthConfig;
       }
       if (data != null && data['app_name'] is String) {
