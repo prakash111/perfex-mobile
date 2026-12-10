@@ -22,6 +22,7 @@ const _entryPaths = {
   '/server',
   '/auth',
   '/forgot-password',
+  '/register',
   '/push',
 };
 
@@ -92,7 +93,7 @@ String? bootstrapRedirect(
     case BootstrapPhase.needsServer:
       return path == '/server' ? null : _entry('/server', destination);
     case BootstrapPhase.unauthenticated:
-      return path == '/auth' || path == '/forgot-password'
+      return path == '/auth' || path == '/forgot-password' || path == '/register'
           ? null
           : _entry('/auth', destination);
     case BootstrapPhase.offlineError:
@@ -110,6 +111,10 @@ String? bootstrapRedirect(
       final target = _entryPaths.contains(path) ? destination : location;
       final targetPath = target?.path;
       if (path == '/unavailable') return null;
+      if (target != null && visibility?.settingsVisible == false &&
+          ModuleVisibility.isSettingsLocation(target)) {
+        return '/unavailable';
+      }
       if (visibility != null && visibility.hasManifest && target != null) {
         final moduleKey = ModuleVisibility.moduleKeyForLocation(target);
         if (moduleKey != null &&

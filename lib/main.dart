@@ -7,6 +7,7 @@ import 'app/theme.dart';
 import 'app/splash.dart';
 import 'app/navigation.dart';
 import 'app/auth.dart';
+import 'app/register.dart';
 import 'app/quote_wizard_screen.dart';
 import 'app/workspace.dart';
 import 'app/push.dart';
@@ -256,9 +257,22 @@ class _MobileAppState extends ConsumerState<MobileApp> {
           s,
           AuthScreen(
             session,
+            openRegistration: () => c.push(s.uri.replace(path: '/register').toString()),
             openForgotPassword: () =>
                 c.push(s.uri.replace(path: '/forgot-password').toString()),
           ),
+        ),
+      ),
+      GoRoute(
+        path: '/register',
+        pageBuilder: (c, s) => _workspacePage(
+          s, RegistrationScreen(session: session, signIn: () {
+            if (c.canPop()) {
+              c.pop();
+            } else {
+              c.go(s.uri.replace(path: '/auth').toString());
+            }
+          }),
         ),
       ),
       GoRoute(

@@ -60,9 +60,9 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y imagemagick
           fi
-      - run: python3 tool/branding.py --artwork
       - run: flutter pub get --enforce-lockfile
       - run: flutter test
+      - run: python3 tool/branding.py --artwork
       - name: Generate launcher and splash artwork
         run: |
           dart run flutter_launcher_icons -f "$RUNNER_TEMP/branding.yaml"

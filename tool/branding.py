@@ -6,6 +6,7 @@ from pathlib import Path
 import plistlib
 import re
 import socket
+import shutil
 import struct
 import subprocess
 import sys
@@ -21,8 +22,11 @@ def checked(name, pattern):
     return value
 
 
-def https(name):
-    value = checked(name, r"[!-~]{1,2048}")
+def https(name, value=None):
+    if value is None:
+        value = os.environ[name]
+    if not isinstance(value, str) or not re.fullmatch(r"[!-~]{1,2048}", value, flags=re.ASCII):
+        raise SystemExit(f"Invalid {name}")
     url = urlsplit(value)
     if (url.scheme != "https" or url.username is not None or url.password is not None
             or not url.hostname or url.fragment or url.port not in (443, None)
@@ -32,20 +36,24 @@ def https(name):
     return url
 
 
-def artwork(url, platform):
+def fetch_public(url, path, max_bytes):
     # Pin a public address for this transfer and reject redirects.
     addresses = socket.getaddrinfo(url.hostname, 443, socket.AF_INET, socket.SOCK_STREAM)
     if not addresses or not all(ipaddress.ip_address(a[4][0]).is_global for a in addresses):
-        raise SystemExit("Logo host must resolve to a public address")
-    path = Path(os.environ["RUNNER_TEMP"]) / "branding-logo.png"
+        raise SystemExit("Branding host must resolve to a public address")
     status = subprocess.check_output([
         "curl", "--silent", "--show-error", "--fail", "--noproxy", "*",
-        "--proto", "=https", "--max-time", "20", "--max-filesize", "4194304",
+        "--proto", "=https", "--max-time", "20", "--max-filesize", str(max_bytes),
+        "--user-agent", "Mozilla/5.0",
         "--resolve", f"{url.hostname}:443:{addresses[0][4][0]}",
         "--output", str(path), "--write-out", "%{http_code}", "--", url.geturl(),
     ])
     if status != b"200":
-        raise SystemExit("Logo download did not return HTTP 200")
+        raise SystemExit("Branding download did not return HTTP 200")
+
+
+def png(url, path):
+    fetch_public(url, path, 4194304)
     with path.open("rb") as file:
         header = file.read(24)
     if header[:8] != b"\x89PNG\r\n\x1a\n" or header[12:16] != b"IHDR":
@@ -53,6 +61,43 @@ def artwork(url, platform):
     width, height = struct.unpack(">II", header[16:24])
     if not (0 < width <= 4096 and 0 < height <= 4096):
         raise SystemExit("Invalid logo dimensions")
+
+
+def workspace_brand(server, temp):
+    file = temp / "mobile-brand-config.json"
+    url = server._replace(path=server.path.rstrip("/") + "/api/flutter/v1/mobile/config")
+    try:
+        fetch_public(url, file, 262144)
+        data = json.loads(file.read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, ValueError, subprocess.CalledProcessError, SystemExit):
+        return {}
+
+
+def artwork(url, platform, server):
+    temp = Path(os.environ["RUNNER_TEMP"])
+    path = temp / "branding-logo.png"
+    brand = workspace_brand(server, temp)
+    light = brand.get("logo_light_url")
+    dark = brand.get("logo_dark_url")
+    icon = brand.get("app_icon_url")
+    # The builder input is the fallback for servers without branding variants.
+    light_url = https("logo_light_url", light) if light else (
+        https("logo_url", dark or icon) if dark or icon else url
+    )
+    icon_url = https("app_icon_url", icon) if icon else light_url
+    png(icon_url, path)
+    assets = Path("assets/branding")
+    light_path = assets / "workspace-logo-light.png"
+    if light_url == icon_url:
+        shutil.copyfile(path, light_path)
+    else:
+        png(light_url, light_path)
+    dark_path = assets / "workspace-logo-dark.png"
+    if dark and https("logo_dark_url", dark) != light_url:
+        png(https("logo_dark_url", dark), dark_path)
+    else:
+        shutil.copyfile(light_path, dark_path)
     config = Path(os.environ["RUNNER_TEMP"]) / "branding.yaml"
     targets = {
         "android": (
@@ -139,8 +184,8 @@ if __name__ == "__main__":
     checked("VERSION", r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)\+[1-9]\d{0,9}")
     if int(os.environ["VERSION"].split("+")[1]) > 2100000000:
         raise SystemExit("Android version code exceeds the Play limit")
-    https("SERVER_URL")
+    server = https("SERVER_URL")
     logo = https("LOGO_URL")
     if sys.argv[1:] == ["--artwork"]:
-        artwork(logo, platform)
+        artwork(logo, platform, server)
         native_name(platform)

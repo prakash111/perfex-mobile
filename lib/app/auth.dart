@@ -6,6 +6,7 @@ import '../shared/surfaces.dart';
 import '../shared/motion.dart';
 import '../shared/orbit.dart';
 import '../shared/widgets.dart';
+import '../shared/workspace_brand_mark.dart';
 import 'splash.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -13,12 +14,13 @@ class AuthScreen extends StatefulWidget {
     this.session, {
     this.forgotPassword = false,
     this.openForgotPassword,
+    this.openRegistration,
     this.closeForgotPassword,
     super.key,
   });
   final Session session;
   final bool forgotPassword;
-  final VoidCallback? openForgotPassword;
+  final VoidCallback? openForgotPassword, openRegistration;
   final VoidCallback? closeForgotPassword;
 
   @override
@@ -190,7 +192,7 @@ class _AuthState extends State<AuthScreen> {
                               mainAxisAlignment: MainAxisAlignment.center,
                               spacing: 10,
                               children: [
-                                const ZoomMonogram(size: 62),
+                                WorkspaceBrandMark(session, size: 62),
                                 Text(
                                   'Connect your CRM',
                                   style: Theme.of(
@@ -356,6 +358,11 @@ class _AuthState extends State<AuthScreen> {
                             ),
                           ),
                         ),
+                        if (session.registrationEnabled && widget.openRegistration != null)
+                          TextButton(
+                            onPressed: busy ? null : widget.openRegistration,
+                            child: const Text('Create an account'),
+                          ),
                         if (!compact) serverButton(),
                       ],
                     ),
@@ -379,26 +386,8 @@ class _AuthState extends State<AuthScreen> {
     );
   }
 
-  Widget workspaceMark(double size) {
-    final fallback = StartupMark(size: size);
-    final logo = session.logo;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(size / 4),
-      child: logo == null
-          ? fallback
-          : Hero(
-              tag: 'startup-z',
-              child: Image.network(
-                logo.toString(),
-                width: size,
-                height: size,
-                fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) =>
-                    ZoomMonogram(size: size),
-              ),
-            ),
-    );
-  }
+  Widget workspaceMark(double size) =>
+      WorkspaceBrandMark(session, size: size, hero: true);
 
   Widget loginActions() {
     final targetEmail = email.text.trim().isNotEmpty

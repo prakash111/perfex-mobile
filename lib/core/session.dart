@@ -370,15 +370,41 @@ class Session extends ChangeNotifier {
   String get name =>
       (brand['app_name'] as String?) ??
       (brand['name'] as String?) ??
-      'Workspace';
+      const String.fromEnvironment('APP_NAME', defaultValue: 'Workspace');
   String get tagline =>
       (brand['tagline'] as String?)?.trim() ?? 'Connect to your workspace';
-  Uri? get logo {
-    final value = brand['logo_url'];
-    if (value is! String || value.isEmpty || server.isEmpty) return null;
-    final parsed = Uri.parse('$server/').resolve(value);
-    return parsed.scheme == 'https' && parsed.host.isNotEmpty ? parsed : null;
+  Uri? get logo => logoFor(dark: false);
+  bool get brandKnown => brand.containsKey('logo_url');
+
+  Uri? logoFor({required bool dark}) {
+    for (final key in [
+      dark ? 'logo_dark_url' : 'logo_light_url',
+      'logo_url',
+      dark ? 'logo_light_url' : 'logo_dark_url',
+      'app_icon_url',
+    ]) {
+      final value = brand[key];
+      if (value is! String || value.isEmpty || server.isEmpty) continue;
+      final parsed = Uri.tryParse('$server/')?.resolve(value);
+      if (parsed != null && parsed.scheme == 'https' &&
+          parsed.host.isNotEmpty && parsed.userInfo.isEmpty) {
+        return parsed;
+      }
+    }
+    return null;
   }
+
+  Json get registration => brand['auth'] is Json ? brand['auth'] as Json : {};
+  bool get registrationEnabled => registration['registration_enabled'] == true;
+
+  Future<void> refreshMobileConfig() async {
+    final base = server;
+    if (base.isNotEmpty) await _refreshBrand(base);
+  }
+
+  Future<Json> registerContact(Json fields) async => await call(
+    'flutter/v1/auth/register', method: 'POST', data: fields, auth: false,
+  ) as Json;
 
   String _brandKey(String base) => 'mobile_brand:$base';
 
@@ -391,12 +417,15 @@ class Session extends ChangeNotifier {
         'app_name',
         'name',
         'tagline',
-        'logo_url',
         'primary_color',
         'accent',
         'forgot_password_url',
       ])
         if (input[key] case final String value) key: value,
+      for (final key in ['logo_url', 'logo_light_url', 'logo_dark_url', 'app_icon_url'])
+        if (input.containsKey(key) && (input[key] == null || input[key] is String))
+          key: input[key],
+      if (input['auth'] case final Json config) 'auth': config,
     };
   }
 

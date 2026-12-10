@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../app/theme.dart';
 import '../core/biometric_service.dart';
 import '../core/session.dart';
-import '../shared/orbit.dart';
+import 'workspace_brand_mark.dart';
 import '../shared/surfaces.dart';
 
 /// Full-screen security cover rendered whenever the app is locked by the
@@ -61,7 +61,7 @@ class _AppLockOverlayState extends State<AppLockOverlay> {
                   mainAxisSize: MainAxisSize.min,
                   spacing: 14,
                   children: [
-                    const ZoomMonogram(size: 56),
+                    WorkspaceBrandMark(widget.session, size: 56),
                     Text(
                       widget.session.name,
                       textAlign: TextAlign.center,

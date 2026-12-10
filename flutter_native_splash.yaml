@@ -1,13 +1,13 @@
 flutter_native_splash:
   color: '#F4F2FF'
   color_dark: '#0A0D1C'
-  image: assets/branding/startup-z-light.png
-  image_dark: assets/branding/startup-z-dark.png
+  image: assets/branding/workspace-logo-light.png
+  image_dark: assets/branding/workspace-logo-dark.png
   android: true
   ios: true
   web: false
   android_12:
     color: '#F4F2FF'
     color_dark: '#0A0D1C'
-    image: assets/branding/startup-z-light.png
-    image_dark: assets/branding/startup-z-dark.png
+    image: assets/branding/workspace-logo-light.png
+    image_dark: assets/branding/workspace-logo-dark.png
