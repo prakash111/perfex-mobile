@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart' as launcher;
 
 import '../core/session.dart';
+import '../core/module_visibility.dart';
 import 'in_app_web_screen.dart';
 
 typedef ExternalLauncherDelegate =
@@ -27,6 +28,12 @@ abstract final class AppLinkOpener {
     String pathOrUrl, {
     String? title,
   }) async {
+    final target = Uri.tryParse(pathOrUrl);
+    if (target != null &&
+        !session.moduleVisibility.settingsVisible &&
+        ModuleVisibility.isSettingsLocation(target)) {
+      return false;
+    }
     final result = await Navigator.of(context, rootNavigator: true).push<bool>(
       MaterialPageRoute<bool>(
         builder: (_) => InAppWebScreen(

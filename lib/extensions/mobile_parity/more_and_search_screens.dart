@@ -659,7 +659,7 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
             if (g is Map) Map<String, dynamic>.from(g),
         ];
         final settingsSections = <({String label, List<Json> entries})>[];
-        if (state.settingsSections.isNotEmpty) {
+        if (visibility.settingsVisible && state.settingsSections.isNotEmpty) {
           for (final sec in state.settingsSections) {
             final entries =
                 [
@@ -685,7 +685,7 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
               ));
             }
           }
-        } else {
+        } else if (visibility.settingsVisible) {
           final fallbackEntries = state.settingsPages.where((p) {
             final key = (p['key'] ?? '').toString();
             if (!visibility.isSettingsPageVisible(key)) return false;

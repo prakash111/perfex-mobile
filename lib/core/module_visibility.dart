@@ -123,9 +123,11 @@ class ModuleManifestItem {
 class ModuleVisibility {
   ModuleVisibility._({
     required this.hasManifest,
+    required bool settingsAllowed,
     required Map<String, ModuleManifestItem> modules,
     required List<ModuleManifestItem> bottomBar,
-  }) : _modules = modules,
+  }) : _settingsAllowed = settingsAllowed,
+       _modules = modules,
        _bottomBar = bottomBar;
 
   factory ModuleVisibility.fromSessionData({
@@ -175,6 +177,7 @@ class ModuleVisibility {
 
     return ModuleVisibility._(
       hasManifest: true,
+      settingsAllowed: bootstrap['show_settings_menu'] != false,
       modules: map,
       bottomBar: List<ModuleManifestItem>.unmodifiable(bar),
     );
@@ -254,6 +257,7 @@ class ModuleVisibility {
 
     return ModuleVisibility._(
       hasManifest: false,
+      settingsAllowed: bootstrap['show_settings_menu'] != false,
       modules: map,
       bottomBar: legacyBar,
     );
@@ -309,6 +313,7 @@ class ModuleVisibility {
     final key = canonicalKey(moduleKey);
     if (key.isEmpty || _lockedKeys.contains(key)) return true;
 
+    if (key == 'settings' && !_settingsAllowed) return false;
     final entry = _modules[key];
     if (!hasManifest) {
       if (key == 'inventory') {
@@ -330,10 +335,30 @@ class ModuleVisibility {
     return entry.sections[section] ?? false;
   }
 
+  final bool _settingsAllowed;
+  bool get settingsVisible => isVisible('settings', ModuleSection.more);
+
+  static bool isSettingsLocation(Uri uri) {
+    final path = uri.path.toLowerCase();
+    bool within(String value, String prefix) =>
+        value == prefix || value.startsWith('$prefix/');
+    if (path == '/web') {
+      final target = Uri.tryParse(uri.queryParameters['path'] ?? '');
+      return target != null &&
+          within(target.path.toLowerCase(), '/admin/settings');
+    }
+    return within(path, '/settings') ||
+        within(path, '/admin/settings') ||
+        within(path, '/ext/parity/settings') ||
+        within(path, '/more/settings') ||
+        within(path, '/more/ext/parity/settings');
+  }
+
   bool isEnabled(String moduleKey) => isVisible(moduleKey, ModuleSection.any);
 
   /// Whether a settings page configures a visible module (or global settings).
   bool isSettingsPageVisible(String pageKey) {
+    if (!settingsVisible) return false;
     final key = pageKey.trim().toLowerCase().replaceAll('-', '_');
     if (key.isEmpty) return isVisible('settings', ModuleSection.any);
     if (key.contains('deal') || key == 'pipelines') {

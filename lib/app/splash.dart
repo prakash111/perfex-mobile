@@ -2,39 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../core/session.dart';
+import '../shared/workspace_brand_mark.dart';
 import 'theme.dart';
-
-class StartupMark extends StatelessWidget {
-  const StartupMark({this.size = 96, super.key});
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final dark = colors.brightness == Brightness.dark;
-    return Hero(
-      tag: 'startup-z',
-      child: Material(
-        color: dark ? zoomViolet : zoomLightPrimary,
-        borderRadius: BorderRadius.circular(size * 30 / 96),
-        child: SizedBox.square(
-          dimension: size,
-          child: Center(
-            child: Text(
-              'Z',
-              style: TextStyle(
-                color: dark ? zoomInk : colors.onPrimary,
-                fontFamily: zoomHeading,
-                fontSize: size * 46 / 96,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class StartupSplash extends StatefulWidget {
   const StartupSplash(this.session, {super.key});
@@ -159,7 +128,11 @@ class _StartupSplashState extends State<StartupSplash>
               Center(
                 child: AnimatedBuilder(
                   animation: timing,
-                  child: const StartupMark(),
+                  child: ListenableBuilder(
+                    listenable: session,
+                    builder: (context, _) =>
+                        WorkspaceBrandMark(session, size: 96, hero: true),
+                  ),
                   builder: (context, child) {
                     final t = seconds(reduced);
                     final pop = phase(

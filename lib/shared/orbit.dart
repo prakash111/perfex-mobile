@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import '../app/theme.dart';
 
 class OrbitArtwork extends StatelessWidget {
   const OrbitArtwork({
@@ -46,33 +45,4 @@ class _Rings extends CustomPainter {
   @override
   bool shouldRepaint(_Rings old) =>
       color != old.color || phase != old.phase || alignment != old.alignment;
-}
-
-class ZoomMonogram extends StatelessWidget {
-  const ZoomMonogram({this.size = 84, super.key});
-  final double size;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    label: 'Workspace monogram',
-    image: true,
-    child: Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: zoomViolet,
-        borderRadius: BorderRadius.circular(size / 3),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        'Z',
-        style: TextStyle(
-          fontFamily: zoomHeading,
-          fontSize: size * .48,
-          fontWeight: FontWeight.w700,
-          color: zoomInk,
-        ),
-      ),
-    ),
-  );
 }
