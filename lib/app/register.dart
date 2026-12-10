@@ -25,11 +25,22 @@ class RegistrationScreen extends StatefulWidget {
 }
 
 class _RegistrationScreenState extends State<RegistrationScreen> {
-  static const _steps = ['Personal Info', 'Location & Company', 'Security & Terms'];
+  static const _steps = [
+    'Personal Info',
+    'Location & Company',
+    'Security & Terms',
+  ];
   static const _addressFields = ['street', 'city', 'state', 'postal_code'];
   static const _stepFields = [
     ['first_name', 'last_name', 'email', 'phone', 'job_title'],
-    [..._addressFields, 'country', 'locale', 'register_as_company', 'name', 'vat_number'],
+    [
+      ..._addressFields,
+      'country',
+      'locale',
+      'register_as_company',
+      'name',
+      'vat_number',
+    ],
     ['password', 'password_confirmation', 'accept_privacy_policy'],
   ];
   static final _emailPattern = RegExp(r'^[^\s@]+@[^\s@]+$');
@@ -50,8 +61,10 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     unawaited(session.refreshMobileConfig());
   }
 
-  bool get companyAllowed => session.registration['register_as_company'] == true;
-  bool get privacyRequired => session.registration['require_privacy_policy'] == true;
+  bool get companyAllowed =>
+      session.registration['register_as_company'] == true;
+  bool get privacyRequired =>
+      session.registration['require_privacy_policy'] == true;
 
   String valueOf(String key) => values[key]?.toString() ?? '';
 
@@ -71,7 +84,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             errors['first_name'] = 'Enter your first name.';
           }
           final email = valueOf('email');
-          if (email.isEmpty || email.length > 255 || !_emailPattern.hasMatch(email)) {
+          if (email.isEmpty ||
+              email.length > 255 ||
+              !_emailPattern.hasMatch(email)) {
             errors['email'] = 'Enter a valid email address.';
           }
         case 1:
@@ -127,7 +142,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
           'register_as_company': registerAsCompany,
           'accept_privacy_policy': accepted,
         }..removeWhere(
-          (key, _) => !registerAsCompany && {'name', 'vat_number'}.contains(key),
+          (key, _) =>
+              !registerAsCompany && {'name', 'vat_number'}.contains(key),
         ),
       );
       if (mounted) setState(() => confirmation = response);
@@ -138,10 +154,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       setState(() {
         if (violations is Map) {
           for (final entry in violations.entries) {
-            var key = entry.key.toString().replaceFirst(
-              RegExp(r'^data\.'),
-              '',
-            );
+            var key = entry.key.toString().replaceFirst(RegExp(r'^data\.'), '');
             if (key == 'address') key = 'street';
             final value = entry.value;
             errors[key] = value is List ? value.join(' ') : value.toString();
@@ -391,7 +404,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                 if (failure case final String message)
                   Text(
                     message,
-                    style: TextStyle(color: Theme.of(context).colorScheme.error),
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
                   ),
               ],
             ),
@@ -413,14 +428,11 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       Center(child: WorkspaceBrandMark(session, size: 72)),
       const SizedBox(height: 16),
       if (result != null) ...[
-        Text(
-          switch (result['status']) {
-            'check_email' => 'Check your email',
-            'pending_approval' => 'Registration received',
-            _ => 'Continue to the customer portal',
-          },
-          style: Theme.of(context).textTheme.headlineSmall,
-        ),
+        Text(switch (result['status']) {
+          'check_email' => 'Check your email',
+          'pending_approval' => 'Registration received',
+          _ => 'Continue to the customer portal',
+        }, style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 12),
         Text(result['message']?.toString() ?? ''),
         const SizedBox(height: 16),
