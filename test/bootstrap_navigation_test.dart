@@ -15,6 +15,26 @@ void main() {
   String withNext(String path) =>
       Uri(path: path, queryParameters: {'next': deepLink}).toString();
 
+  test('customer sessions enter the portal and never open staff routes', () {
+    const state = (
+      phase: BootstrapPhase.authenticated,
+      splashAnimationDone: true,
+      inventoryAvailable: false,
+      pushPrompt: false,
+    );
+    for (final path in ['/auth', '/', '/invoices', '/more', deepLink]) {
+      expect(
+        bootstrapRedirect(Uri.parse(path), state, customer: true),
+        '/customer',
+      );
+    }
+    expect(
+      bootstrapRedirect(Uri.parse('/customer'), state, customer: true),
+      isNull,
+    );
+    expect(bootstrapRedirect(Uri.parse('/customer'), state), '/');
+  });
+
   test('all startup phases and locations resolve to a fixed point', () {
     final expected = {
       BootstrapPhase.initializing: [

@@ -76,8 +76,11 @@ class _AuthState extends State<AuthScreen> {
     checkedAddress = null;
     password.clear();
     code.clear();
+    setState(() => asCustomer = false);
     await session.changeStartupServer();
   });
+
+  bool asCustomer = false;
 
   void signIn() {
     if (busy || credentials.currentState?.validate() != true) return;
@@ -88,6 +91,7 @@ class _AuthState extends State<AuthScreen> {
         await session.login(
           email.text,
           password.text,
+          asCustomer: asCustomer,
           onAccepted: () async {
             if (!mounted) return;
             setState(() => accepted = true);
@@ -116,10 +120,14 @@ class _AuthState extends State<AuthScreen> {
   });
 
   void resetPassword() => run(() async {
-    final url = Uri.parse(
-      session.brand['forgot_password_url'] ??
-          '${session.server}/admin/forgot-password',
-    );
+    final target = asCustomer
+        ? session.registration['customer_forgot_password_url']
+        : (session.brand['forgot_password_url'] ??
+              '${session.server}/admin/forgot-password');
+    if (target is! String) {
+      throw const FormatException('Customer password reset is unavailable.');
+    }
+    final url = Uri.parse(target);
     if (url.origin != Uri.parse(session.server).origin) {
       throw const FormatException('Cannot open password reset.');
     }
@@ -342,6 +350,25 @@ class _AuthState extends State<AuthScreen> {
                         ),
                         if (tagline.isNotEmpty && !compact)
                           Text(tagline, textAlign: TextAlign.center),
+                        if (session.registration.containsKey(
+                          'customer_login_enabled',
+                        ))
+                          SegmentedButton<bool>(
+                            segments: const [
+                              ButtonSegment(value: false, label: Text('Staff')),
+                              ButtonSegment(
+                                value: true,
+                                label: Text('Customer'),
+                              ),
+                            ],
+                            selected: {asCustomer},
+                            onSelectionChanged: busy
+                                ? null
+                                : (selection) => setState(() {
+                                    asCustomer = selection.first;
+                                    loginError = null;
+                                  }),
+                          ),
                         Surface(
                           padding: const EdgeInsets.all(16),
                           child: AutofillGroup(
@@ -403,7 +430,7 @@ class _AuthState extends State<AuthScreen> {
       spacing: 8,
       children: [
         GradientButton('Sign in', signIn, busy: busy, complete: accepted),
-        if (session.canUseBiometricSignIn)
+        if (!asCustomer && session.canUseBiometricSignIn)
           OutlinedButton.icon(
             onPressed: busy
                 ? null
@@ -428,7 +455,7 @@ class _AuthState extends State<AuthScreen> {
                   : caps.kind.signInButtonLabel,
             ),
           )
-        else if (lockedOut)
+        else if (!asCustomer && lockedOut)
           Text(
             'Too many biometric attempts. Sign in with your password to continue.',
             textAlign: TextAlign.center,
@@ -511,13 +538,16 @@ class _AuthState extends State<AuthScreen> {
             ],
           ),
         ),
-        TextButton(
-          onPressed: busy
-              ? null
-              : widget.openForgotPassword ??
-                    () => setState(() => resetPage = true),
-          child: const Text('Forgot password?'),
-        ),
+        if (!asCustomer || session.customerLoginEnabled)
+          TextButton(
+            onPressed: busy
+                ? null
+                : asCustomer
+                ? resetPassword
+                : widget.openForgotPassword ??
+                      () => setState(() => resetPage = true),
+            child: const Text('Forgot password?'),
+          ),
       ],
     ),
   ];

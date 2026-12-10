@@ -427,11 +427,14 @@ class _SearchRecordState extends State<SearchRecordSheet> {
               color:
                   Theme.of(context).bottomSheetTheme.modalBackgroundColor ??
                   Theme.of(context).colorScheme.surfaceContainerLow,
-              child: SearchField(
-                labelText: 'Search',
-                hintText: 'Search…',
-                debounce: Duration.zero,
-                onChanged: changeQuery,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8, bottom: 4),
+                child: SearchField(
+                  labelText: 'Search',
+                  hintText: 'Search…',
+                  debounce: Duration.zero,
+                  onChanged: changeQuery,
+                ),
               ),
             ),
           ),

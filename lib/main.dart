@@ -7,6 +7,7 @@ import 'app/theme.dart';
 import 'app/splash.dart';
 import 'app/navigation.dart';
 import 'app/auth.dart';
+import 'app/customer_portal.dart';
 import 'app/register.dart';
 import 'app/quote_wizard_screen.dart';
 import 'app/workspace.dart';
@@ -136,7 +137,7 @@ class _MobileAppState extends ConsumerState<MobileApp> {
   int _lastSyncedEpoch = -1;
 
   void _refreshRemoteConfiguration() {
-    if (session.stage != Stage.ready) return;
+    if (session.stage != Stage.ready || session.customer) return;
     unawaited(session.refreshInventoryAvailability());
     unawaited(
       MobileParityState.instance
@@ -157,7 +158,9 @@ class _MobileAppState extends ConsumerState<MobileApp> {
     } else {
       unawaited(push.stop());
     }
-    if (session.stage == Stage.ready && _lastSyncedEpoch != session.epoch) {
+    if (session.stage == Stage.ready &&
+        !session.customer &&
+        _lastSyncedEpoch != session.epoch) {
       _lastSyncedEpoch = session.epoch;
       unawaited(_syncExtensions());
     }
@@ -192,6 +195,7 @@ class _MobileAppState extends ConsumerState<MobileApp> {
       final navState = session.navigation.value;
       final visibility = session.moduleVisibility;
       if (navState.phase == BootstrapPhase.authenticated &&
+          !session.customer &&
           visibility.hasManifest) {
         final activeModule = ModuleVisibility.moduleKeyForLocation(state.uri);
         if (activeModule != null &&
@@ -212,6 +216,7 @@ class _MobileAppState extends ConsumerState<MobileApp> {
         state.uri,
         navState,
         wizardActive: appNavigationObserver.hasActiveWizard,
+        customer: session.customer,
         startPage: session.startPage,
         visibility: visibility,
       );
@@ -247,6 +252,11 @@ class _MobileAppState extends ConsumerState<MobileApp> {
       errorType: state.error.runtimeType.toString(),
     ),
     routes: [
+      GoRoute(
+        path: '/customer',
+        pageBuilder: (_, state) =>
+            _workspacePage(state, CustomerPortalScreen(session: session)),
+      ),
       GoRoute(
         path: '/splash',
         pageBuilder: (c, s) => _workspacePage(s, StartupSplash(session)),

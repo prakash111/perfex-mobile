@@ -398,6 +398,9 @@ class Session extends ChangeNotifier {
 
   Json get registration => brand['auth'] is Json ? brand['auth'] as Json : {};
   bool get registrationEnabled => registration['registration_enabled'] == true;
+  bool get customerLoginEnabled =>
+      registration['customer_login_enabled'] == true;
+  bool get customer => _tokens['account_type'] == 'customer';
 
   Future<void> refreshMobileConfig() async {
     final base = server;
@@ -1028,6 +1031,9 @@ class Session extends ChangeNotifier {
     if (path.startsWith('/') || path.contains('..') || path.contains('://')) {
       throw const FormatException('Invalid API path.');
     }
+    if (auth && customer && !path.startsWith('flutter/v1/customer/')) {
+      throw const FormatException('This action is only available to staff.');
+    }
     final current = epoch, origin = server, bearer = _tokens['access_token'];
     Future<Response<dynamic>> send() => dio.request<dynamic>(
       _apiUrl(origin, path),
@@ -1065,8 +1071,12 @@ class Session extends ChangeNotifier {
       }
       if (!background &&
           status == 403 &&
+          !customer &&
           (path == 'flutter/v1/bootstrap' ||
-              path.startsWith('flutter/v1/auth/'))) {
+              path.startsWith('flutter/v1/auth/')) &&
+          !(path == 'flutter/v1/auth/login' &&
+              data?['account_type'] == 'customer') &&
+          !(path == 'flutter/v1/auth/two-factor' && _customerChallenge)) {
         move(Stage.denied);
         rethrow;
       }
@@ -1103,9 +1113,12 @@ class Session extends ChangeNotifier {
     }
   }
 
+  bool _customerChallenge = false;
+
   Future<void> login(
     String email,
     String password, {
+    bool asCustomer = false,
     Future<void> Function()? onAccepted,
   }) async {
     final result =
@@ -1117,10 +1130,12 @@ class Session extends ChangeNotifier {
                 'email': email.trim(),
                 'password': password,
                 'device': defaultTargetPlatform.name,
+                if (asCustomer) 'account_type': 'customer',
               },
             )
             as Json;
     await onAccepted?.call();
+    _customerChallenge = asCustomer && result['two_factor_required'] == true;
     if (result['two_factor_required'] == true) {
       challenge = result['challenge'] as String;
       move(Stage.challenge);
@@ -1154,6 +1169,7 @@ class Session extends ChangeNotifier {
   Future<void> _accept(Json pair) async {
     epoch++;
     _tokens = pair;
+    if (customer) biometric = false;
     challenge = '';
     _cacheKey = await DeviceCache.newKey();
     cache = await openCache(_cacheKey);
@@ -1211,7 +1227,10 @@ class Session extends ChangeNotifier {
     final cancel = starting ? CancelToken() : null;
     Json? fresh;
     try {
-      final request = call('flutter/v1/bootstrap', cancelToken: cancel);
+      final request = call(
+        customer ? 'flutter/v1/customer/bootstrap' : 'flutter/v1/bootstrap',
+        cancelToken: cancel,
+      );
       fresh =
           (starting
                   ? await request.timeout(const Duration(seconds: 4))
@@ -1266,8 +1285,10 @@ class Session extends ChangeNotifier {
     if (feature('task_timers') && !offline && taskTimer == null) {
       unawaited(hydrateRunningTimer(current));
     }
-    unawaited(refreshBiometricState());
-    unawaited(CoreSettingsRepository.instance.refresh(this));
+    if (!customer) {
+      unawaited(refreshBiometricState());
+      unawaited(CoreSettingsRepository.instance.refresh(this));
+    }
     move(Stage.ready);
   }
 
@@ -1305,11 +1326,16 @@ class Session extends ChangeNotifier {
     final preservedBiometric = biometric;
     try {
       if (_tokens.isNotEmpty) {
+        if (!customer) {
+          await call(
+            'flutter/v1/devices',
+            method: 'DELETE',
+          ).catchError((Object _) {});
+        }
         await call(
-          'flutter/v1/devices',
-          method: 'DELETE',
-        ).catchError((Object _) {});
-        await call('flutter/v1/auth/logout', method: 'POST');
+          customer ? 'flutter/v1/customer/logout' : 'flutter/v1/auth/logout',
+          method: 'POST',
+        );
       }
     } finally {
       CoreSettingsRepository.instance.clear();

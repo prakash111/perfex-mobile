@@ -293,11 +293,18 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             initiallyExpanded: addressExpanded,
             onExpansionChanged: (expanded) => addressExpanded = expanded,
             maintainState: true,
+            childrenPadding: const EdgeInsets.only(top: 14, bottom: 8),
             children: [
-              field('street', 'Street'),
-              field('city', 'City'),
-              field('state', 'State'),
-              field('postal_code', 'Postal code'),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 16,
+                children: [
+                  field('street', 'Street'),
+                  field('city', 'City'),
+                  field('state', 'State'),
+                  field('postal_code', 'Postal code'),
+                ],
+              ),
             ],
           ),
           picker('country', 'Country', 'countries'),

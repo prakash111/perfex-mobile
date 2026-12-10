@@ -90,6 +90,19 @@ void main() {
       await press('Next');
 
       expect(find.text('Step 2 of 3 · Location & Company'), findsOneWidget);
+      await press('Address');
+      final street = tester.getRect(find.byKey(const ValueKey('street')));
+      final city = tester.getRect(find.byKey(const ValueKey('city')));
+      final state = tester.getRect(find.byKey(const ValueKey('state')));
+      final postal = tester.getRect(find.byKey(const ValueKey('postal_code')));
+      expect(
+        street.top - tester.getRect(find.text('Address')).bottom,
+        greaterThan(12),
+      );
+      expect(city.top - street.bottom, 16);
+      expect(state.top - city.bottom, 16);
+      expect(postal.top - state.bottom, 16);
+      await press('Address');
       await press('Register as a company');
       await press('Next');
       expect(find.text('Enter your company name.'), findsOneWidget);
