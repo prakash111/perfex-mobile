@@ -69,12 +69,13 @@ void main() {
       find.widgetWithText(TextFormField, 'First name'),
       'Sam',
     );
-    final form = find.byType(Scrollable).first;
     final privacy = find.text('I accept the privacy policy.');
-    await tester.scrollUntilVisible(privacy, 150, scrollable: form);
+    await tester.ensureVisible(privacy);
+    await tester.pumpAndSettle();
     await tester.tap(privacy);
     final create = find.widgetWithText(FilledButton, 'Create account');
-    await tester.scrollUntilVisible(create, 100, scrollable: form);
+    await tester.ensureVisible(create);
+    await tester.pumpAndSettle();
     await tester.tap(create);
     await tester.pumpAndSettle();
     expect(session.submission?['first_name'], 'Sam');
