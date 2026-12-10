@@ -261,10 +261,8 @@ class _MobileAppState extends ConsumerState<MobileApp> {
     routes: [
       GoRoute(
         path: '/customer',
-        pageBuilder: (_, state) => _workspacePage(
-          state,
-          CustomerPortalScreen(session: session),
-        ),
+        pageBuilder: (_, state) =>
+            _workspacePage(state, CustomerPortalScreen(session: session)),
       ),
       GoRoute(
         path: '/splash',

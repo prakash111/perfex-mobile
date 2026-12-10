@@ -95,7 +95,10 @@ void main() {
       final city = tester.getRect(find.byKey(const ValueKey('city')));
       final state = tester.getRect(find.byKey(const ValueKey('state')));
       final postal = tester.getRect(find.byKey(const ValueKey('postal_code')));
-      expect(street.top - tester.getRect(find.text('Address')).bottom, greaterThan(12));
+      expect(
+        street.top - tester.getRect(find.text('Address')).bottom,
+        greaterThan(12),
+      );
       expect(city.top - street.bottom, 16);
       expect(state.top - city.bottom, 16);
       expect(postal.top - state.bottom, 16);

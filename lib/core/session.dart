@@ -398,7 +398,8 @@ class Session extends ChangeNotifier {
 
   Json get registration => brand['auth'] is Json ? brand['auth'] as Json : {};
   bool get registrationEnabled => registration['registration_enabled'] == true;
-  bool get customerLoginEnabled => registration['customer_login_enabled'] == true;
+  bool get customerLoginEnabled =>
+      registration['customer_login_enabled'] == true;
   bool get customer => _tokens['account_type'] == 'customer';
 
   Future<void> refreshMobileConfig() async {

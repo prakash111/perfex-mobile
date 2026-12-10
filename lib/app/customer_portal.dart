@@ -21,9 +21,9 @@ class _CustomerPortalScreenState extends State<CustomerPortalScreen> {
   late Future<Json> _data;
   bool _signingOut = false;
 
-  List<Json> get _modules => _rows(widget.session.bootstrap['modules'])
-      .where((row) => row['key'] != 'profile')
-      .toList();
+  List<Json> get _modules => _rows(
+    widget.session.bootstrap['modules'],
+  ).where((row) => row['key'] != 'profile').toList();
 
   static List<Json> _rows(Object? value) =>
       value is List ? value.whereType<Json>().toList() : const [];
@@ -41,7 +41,9 @@ class _CustomerPortalScreenState extends State<CustomerPortalScreen> {
     if (_section == section) return;
     setState(() {
       _section = section;
-      _data = section == 'records' ? Future.value(<String, dynamic>{}) : _load();
+      _data = section == 'records'
+          ? Future.value(<String, dynamic>{})
+          : _load();
     });
   }
 
@@ -81,18 +83,29 @@ class _CustomerPortalScreenState extends State<CustomerPortalScreen> {
         ],
       ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: _section == 'profile' ? 2 : records ? 1 : 0,
-        onDestinationSelected: (index) => _select(
-          switch (index) {
-            1 => _modules.firstOrNull?['key']?.toString() ?? 'records',
-            2 => 'profile',
-            _ => 'dashboard',
-          },
-        ),
+        selectedIndex: _section == 'profile'
+            ? 2
+            : records
+            ? 1
+            : 0,
+        onDestinationSelected: (index) => _select(switch (index) {
+          1 => _modules.firstOrNull?['key']?.toString() ?? 'records',
+          2 => 'profile',
+          _ => 'dashboard',
+        }),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Overview'),
-          NavigationDestination(icon: Icon(Icons.folder_outlined), label: 'Records'),
-          NavigationDestination(icon: Icon(Icons.person_outline), label: 'Profile'),
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            label: 'Overview',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.folder_outlined),
+            label: 'Records',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            label: 'Profile',
+          ),
         ],
       ),
       body: SafeArea(
@@ -139,7 +152,8 @@ class _CustomerPortalScreenState extends State<CustomerPortalScreen> {
                               physics: const AlwaysScrollableScrollPhysics(),
                               padding: const EdgeInsets.all(16),
                               children: [
-                                if (_section == 'dashboard') ..._overview(data)
+                                if (_section == 'dashboard')
+                                  ..._overview(data)
                                 else if (_section == 'profile')
                                   _profile(data)
                                 else
@@ -169,7 +183,10 @@ class _CustomerPortalScreenState extends State<CustomerPortalScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Welcome, ${customer?['name'] ?? ''}', style: Theme.of(context).textTheme.titleLarge),
+            Text(
+              'Welcome, ${customer?['name'] ?? ''}',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
             if (data['company'] case final String company) Text(company),
           ],
         ),
@@ -242,10 +259,12 @@ class _CustomerRecordsState extends State<_CustomerRecords> {
       _error = null;
     });
     try {
-      final data = await widget.session.call(
-        'flutter/v1/customer/${widget.section}',
-        query: {'page': page},
-      ) as Json;
+      final data =
+          await widget.session.call(
+                'flutter/v1/customer/${widget.section}',
+                query: {'page': page},
+              )
+              as Json;
       if (!mounted || !identical(initial, widget.initial)) return;
       setState(() {
         _more.addAll(_CustomerPortalScreenState._rows(data['data']));
@@ -268,7 +287,9 @@ class _CustomerRecordsState extends State<_CustomerRecords> {
       ..._CustomerPortalScreenState._rows(widget.initial['data']),
       ..._more,
     ];
-    final page = _more.isEmpty ? widget.initial['next_page'] as int? : _nextPage;
+    final page = _more.isEmpty
+        ? widget.initial['next_page'] as int?
+        : _nextPage;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -276,11 +297,14 @@ class _CustomerRecordsState extends State<_CustomerRecords> {
         for (final row in rows)
           ListTile(
             title: Text(row['name'].toString()),
-            subtitle: Text([
-              if (row['status'] != null) row['status'].toString(),
-              if (DateTime.tryParse(row['date']?.toString() ?? '') case final DateTime date)
-                AppDateTimeFormatter.formatDate(date),
-            ].join(' · ')),
+            subtitle: Text(
+              [
+                if (row['status'] != null) row['status'].toString(),
+                if (DateTime.tryParse(row['date']?.toString() ?? '')
+                    case final DateTime date)
+                  AppDateTimeFormatter.formatDate(date),
+              ].join(' · '),
+            ),
             trailing: _amount(row),
           ),
         if (_error case final String error) Text(error),

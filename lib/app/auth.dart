@@ -346,7 +346,9 @@ class _AuthState extends State<AuthScreen> {
                         ),
                         if (tagline.isNotEmpty && !compact)
                           Text(tagline, textAlign: TextAlign.center),
-                        if (session.registration.containsKey('customer_login_enabled'))
+                        if (session.registration.containsKey(
+                          'customer_login_enabled',
+                        ))
                           SegmentedButton<bool>(
                             segments: const [
                               ButtonSegment(value: false, label: Text('Staff')),
