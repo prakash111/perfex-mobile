@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:perfex_mobile/app/auth.dart';
@@ -10,6 +13,26 @@ import 'package:perfex_mobile/shared/workspace_brand_mark.dart';
 
 class _RegistrationSession extends Session {
   Json? submission;
+  late Completer<Json> loginConfig;
+  bool? customerAttempt;
+
+  @override
+  Future<bool> refreshLoginConfig({CancelToken? cancelToken}) async {
+    final config = await loginConfig.future;
+    brand = {...brand, 'auth': config};
+    notifyNetwork();
+    return true;
+  }
+
+  @override
+  Future<void> login(
+    String email,
+    String password, {
+    bool asCustomer = false,
+    Future<void> Function()? onAccepted,
+  }) async {
+    customerAttempt = asCustomer;
+  }
 
   @override
   Future<void> refreshMobileConfig() async {}
@@ -31,27 +54,62 @@ Widget _host(Widget child) => MaterialApp(
 );
 
 void main() {
-  testWidgets('login shows registration only when the CRM enables it', (
+  testWidgets('login waits for fresh settings and resets customer mode', (
     tester,
   ) async {
-    final session = _RegistrationSession()..stage = Stage.login;
+    final session = _RegistrationSession()
+      ..stage = Stage.login
+      ..brand = {
+        'auth': {'customer_login_enabled': true, 'registration_enabled': true},
+      }
+      ..loginConfig = Completer<Json>();
     addTearDown(session.dispose);
     await tester.pumpWidget(
       _host(AuthScreen(session, openRegistration: () {})),
     );
+    expect(find.text('Customer'), findsNothing);
     expect(find.text('Create an account'), findsNothing);
-    session.brand = {
-      'auth': {'registration_enabled': true},
-    };
-    session.notifyNetwork();
-    await tester.pump();
+
+    session.loginConfig.complete({
+      'customer_login_enabled': true,
+      'registration_enabled': true,
+    });
+    await tester.pumpAndSettle();
     expect(find.text('Create an account'), findsOneWidget);
-    session.brand = {
-      'auth': {'registration_enabled': false},
-    };
-    session.notifyNetwork();
+    await tester.tap(find.text('Customer'));
     await tester.pump();
+
+    void resumeWith(Json config) {
+      session.loginConfig = Completer<Json>()..complete(config);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    }
+
+    resumeWith({'customer_login_enabled': false, 'registration_enabled': true});
+    await tester.pumpAndSettle();
+    expect(find.text('Customer'), findsNothing);
     expect(find.text('Create an account'), findsNothing);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Email'),
+      'p@example.test',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Password'),
+      'fixture-password',
+    );
+    await tester.ensureVisible(find.text('Sign in'));
+    await tester.tap(find.text('Sign in'));
+    await tester.pumpAndSettle();
+    expect(session.customerAttempt, isFalse);
+
+    resumeWith({'customer_login_enabled': true, 'registration_enabled': false});
+    await tester.pumpAndSettle();
+    expect(find.text('Customer'), findsOneWidget);
+    expect(find.text('Create an account'), findsNothing);
+
+    resumeWith({'customer_login_enabled': true, 'registration_enabled': true});
+    await tester.pumpAndSettle();
+    expect(find.text('Create an account'), findsOneWidget);
   });
 
   testWidgets(
@@ -65,6 +123,7 @@ void main() {
         ..brand = {
           'auth': {
             'registration_enabled': true,
+            'customer_login_enabled': true,
             'require_privacy_policy': true,
             'register_as_company': true,
           },
