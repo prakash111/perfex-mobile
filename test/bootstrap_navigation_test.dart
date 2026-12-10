@@ -23,9 +23,15 @@ void main() {
       pushPrompt: false,
     );
     for (final path in ['/auth', '/', '/invoices', '/more', deepLink]) {
-      expect(bootstrapRedirect(Uri.parse(path), state, customer: true), '/customer');
+      expect(
+        bootstrapRedirect(Uri.parse(path), state, customer: true),
+        '/customer',
+      );
     }
-    expect(bootstrapRedirect(Uri.parse('/customer'), state, customer: true), isNull);
+    expect(
+      bootstrapRedirect(Uri.parse('/customer'), state, customer: true),
+      isNull,
+    );
     expect(bootstrapRedirect(Uri.parse('/customer'), state), '/');
   });
 
