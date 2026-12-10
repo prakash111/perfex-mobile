@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../core/session.dart';
 import '../shared/app_link_opener.dart';
+import '../shared/form_wizard.dart';
 import '../shared/record_inputs.dart';
 import '../shared/surfaces.dart';
 import '../shared/workspace_brand_mark.dart';
@@ -24,6 +25,17 @@ class RegistrationScreen extends StatefulWidget {
 }
 
 class _RegistrationScreenState extends State<RegistrationScreen> {
+  static const _steps = ['Personal Info', 'Location & Company', 'Security & Terms'];
+  static const _addressFields = ['street', 'city', 'state', 'postal_code'];
+  static const _stepFields = [
+    ['first_name', 'last_name', 'email', 'phone', 'job_title'],
+    [..._addressFields, 'country', 'locale', 'register_as_company', 'name', 'vat_number'],
+    ['password', 'password_confirmation', 'accept_privacy_policy'],
+  ];
+  static final _emailPattern = RegExp(r'^[^\s@]+@[^\s@]+$');
+
+  int step = 0;
+  bool addressExpanded = false;
   final values = <String, dynamic>{};
   final errors = <String, String>{};
   bool company = false, accepted = false, busy = false;
@@ -38,8 +50,71 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     unawaited(session.refreshMobileConfig());
   }
 
+  bool get companyAllowed => session.registration['register_as_company'] == true;
+  bool get privacyRequired => session.registration['require_privacy_policy'] == true;
+
+  String valueOf(String key) => values[key]?.toString() ?? '';
+
+  void goToStep(int index) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      step = index;
+      failure = null;
+    });
+  }
+
+  bool validateStep(int index) {
+    setState(() {
+      switch (index) {
+        case 0:
+          if (valueOf('first_name').isEmpty) {
+            errors['first_name'] = 'Enter your first name.';
+          }
+          final email = valueOf('email');
+          if (email.isEmpty || email.length > 255 || !_emailPattern.hasMatch(email)) {
+            errors['email'] = 'Enter a valid email address.';
+          }
+        case 1:
+          if (!companyAllowed) errors.remove('register_as_company');
+          if (!company || !companyAllowed) {
+            errors.remove('name');
+            errors.remove('vat_number');
+          } else if (valueOf('name').isEmpty) {
+            errors['name'] = 'Enter your company name.';
+          }
+        case 2:
+          if (valueOf('password').length < 8) {
+            errors['password'] = 'Use at least 8 characters.';
+          }
+          if (valueOf('password_confirmation').isEmpty ||
+              valueOf('password_confirmation') != valueOf('password')) {
+            errors['password_confirmation'] = 'Enter the same password.';
+          }
+          if (!privacyRequired) {
+            errors.remove('accept_privacy_policy');
+          } else if (!accepted) {
+            errors['accept_privacy_policy'] =
+                'Accept the privacy policy to continue.';
+          }
+      }
+    });
+    return !_stepFields[index].any(errors.containsKey);
+  }
+
+  void nextStep() {
+    if (!busy && validateStep(step)) goToStep(step + 1);
+  }
+
   Future<void> submit() async {
     if (busy) return;
+    for (var i = 0; i < _steps.length; i++) {
+      if (!validateStep(i)) {
+        if (step != i) goToStep(i);
+        return;
+      }
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    final registerAsCompany = company && companyAllowed;
     setState(() {
       errors.clear();
       failure = null;
@@ -49,10 +124,10 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       final response = await session.registerContact(
         {
           ...values,
-          'register_as_company': company,
+          'register_as_company': registerAsCompany,
           'accept_privacy_policy': accepted,
         }..removeWhere(
-          (key, _) => !company && {'name', 'vat_number'}.contains(key),
+          (key, _) => !registerAsCompany && {'name', 'vat_number'}.contains(key),
         ),
       );
       if (mounted) setState(() => confirmation = response);
@@ -63,13 +138,18 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       setState(() {
         if (violations is Map) {
           for (final entry in violations.entries) {
-            final key = entry.key.toString().replaceFirst(
+            var key = entry.key.toString().replaceFirst(
               RegExp(r'^data\.'),
               '',
             );
+            if (key == 'address') key = 'street';
             final value = entry.value;
             errors[key] = value is List ? value.join(' ') : value.toString();
           }
+          final firstInvalidStep = _stepFields.indexWhere(
+            (fields) => fields.any(errors.containsKey),
+          );
+          if (firstInvalidStep != -1) step = firstInvalidStep;
           failure = 'Check the highlighted fields.';
         } else {
           failure = errorText(error);
@@ -94,6 +174,10 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     onChanged: (value) => setState(() {
       values[key] = secret ? value : value.trim();
       errors.remove(key);
+      if (key == 'password' &&
+          valueOf('password_confirmation') == values[key]) {
+        errors.remove('password_confirmation');
+      }
     }),
     keyboardType: input,
     obscureText: secret,
@@ -178,6 +262,183 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     }
   }
 
+  List<Widget> fieldsForStep() {
+    switch (step) {
+      case 0:
+        return [
+          field('first_name', 'First name'),
+          field('last_name', 'Last name'),
+          field('email', 'Email', input: TextInputType.emailAddress),
+          field('phone', 'Phone', input: TextInputType.phone),
+          field('job_title', 'Job title'),
+        ];
+      case 1:
+        final addressHasError = _addressFields.any(errors.containsKey);
+        return [
+          ExpansionTile(
+            key: ValueKey(addressHasError),
+            title: const Text('Address'),
+            initiallyExpanded: addressExpanded || addressHasError,
+            onExpansionChanged: (expanded) => addressExpanded = expanded,
+            maintainState: true,
+            children: [
+              field('street', 'Street'),
+              field('city', 'City'),
+              field('state', 'State'),
+              field('postal_code', 'Postal code'),
+            ],
+          ),
+          picker('country', 'Country', 'countries'),
+          picker('locale', 'Locale', 'locales'),
+          if (companyAllowed)
+            SwitchListTile(
+              title: const Text('Register as a company'),
+              subtitle: errors['register_as_company'] == null
+                  ? null
+                  : Text(errors['register_as_company']!),
+              value: company,
+              onChanged: busy
+                  ? null
+                  : (value) => setState(() {
+                      company = value;
+                      errors.remove('register_as_company');
+                      if (!company) {
+                        errors.remove('name');
+                        errors.remove('vat_number');
+                      }
+                    }),
+            ),
+          if (companyAllowed && company) ...[
+            field('name', 'Company name'),
+            field('vat_number', 'Company VAT number'),
+          ],
+        ];
+      default:
+        return [
+          field('password', 'Password', secret: true),
+          field('password_confirmation', 'Confirm password', secret: true),
+          if (privacyRequired) ...[
+            CheckboxListTile(
+              title: const Text('I accept the privacy policy.'),
+              subtitle: errors['accept_privacy_policy'] == null
+                  ? null
+                  : Text(errors['accept_privacy_policy']!),
+              value: accepted,
+              onChanged: busy
+                  ? null
+                  : (value) => setState(() {
+                      accepted = value ?? false;
+                      errors.remove('accept_privacy_policy');
+                    }),
+            ),
+            if (session.registration['privacy_policy_url'] != null)
+              TextButton(
+                onPressed: openPolicy,
+                child: const Text('Read privacy policy'),
+              ),
+          ],
+        ];
+    }
+  }
+
+  Widget buildWizard(BuildContext context) {
+    final last = step == _steps.length - 1;
+    final back = step == 0 ? null : () => goToStep(step - 1);
+    return FormWizard(
+      steps: _steps,
+      index: step,
+      onBack: busy ? null : back,
+      onNext: busy || last ? null : nextStep,
+      actions: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
+          child: Surface(
+            child: Row(
+              spacing: 8,
+              children: [
+                OutlinedButton(
+                  onPressed: busy ? null : back ?? widget.signIn,
+                  child: Text(step == 0 ? 'Cancel' : 'Back'),
+                ),
+                Expanded(
+                  child: GradientButton(
+                    last ? 'Create account' : 'Next',
+                    last ? submit : nextStep,
+                    busy: busy,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      child: ListView(
+        key: ValueKey(step),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (step == 0) ...[
+            Center(child: WorkspaceBrandMark(session, size: 72)),
+            const SizedBox(height: 16),
+          ],
+          Surface(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                ...fieldsForStep(),
+                if (failure case final String message)
+                  Text(
+                    message,
+                    style: TextStyle(color: Theme.of(context).colorScheme.error),
+                  ),
+              ],
+            ),
+          ),
+          if (step == 0) signInLink(),
+        ],
+      ),
+    );
+  }
+
+  Widget signInLink() => TextButton(
+    onPressed: busy ? null : widget.signIn,
+    child: const Text('Already have an account? Sign in'),
+  );
+
+  Widget buildStatus(BuildContext context, Json? result) => ListView(
+    padding: const EdgeInsets.all(18),
+    children: [
+      Center(child: WorkspaceBrandMark(session, size: 72)),
+      const SizedBox(height: 16),
+      if (result != null) ...[
+        Text(
+          switch (result['status']) {
+            'check_email' => 'Check your email',
+            'pending_approval' => 'Registration received',
+            _ => 'Continue to the customer portal',
+          },
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
+        const SizedBox(height: 12),
+        Text(result['message']?.toString() ?? ''),
+        const SizedBox(height: 16),
+        FilledButton(
+          onPressed: () => openPortal(result),
+          child: const Text('Open customer portal'),
+        ),
+      ] else ...[
+        const Text('Account registration is unavailable for this workspace.'),
+        TextButton(
+          onPressed: session.refreshMobileConfig,
+          child: const Text('Check again'),
+        ),
+      ],
+      signInLink(),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: session,
@@ -186,135 +447,13 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       return Scaffold(
         appBar: AppBar(title: const Text('Create an account')),
         body: SafeArea(
+          bottom: false,
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
-              child: ListView(
-                padding: const EdgeInsets.all(18),
-                children: [
-                  Center(child: WorkspaceBrandMark(session, size: 72)),
-                  const SizedBox(height: 16),
-                  if (result != null) ...[
-                    Text(switch (result['status']) {
-                      'check_email' => 'Check your email',
-                      'pending_approval' => 'Registration received',
-                      _ => 'Continue to the customer portal',
-                    }, style: Theme.of(context).textTheme.headlineSmall),
-                    const SizedBox(height: 12),
-                    Text(result['message']?.toString() ?? ''),
-                    const SizedBox(height: 16),
-                    FilledButton(
-                      onPressed: () => openPortal(result),
-                      child: const Text('Open customer portal'),
-                    ),
-                  ] else if (!session.registrationEnabled) ...[
-                    const Text(
-                      'Account registration is unavailable for this workspace.',
-                    ),
-                    TextButton(
-                      onPressed: session.refreshMobileConfig,
-                      child: const Text('Check again'),
-                    ),
-                  ] else
-                    Surface(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: 12,
-                        children: [
-                          field('first_name', 'First name'),
-                          field('last_name', 'Last name'),
-                          field(
-                            'email',
-                            'Email',
-                            input: TextInputType.emailAddress,
-                          ),
-                          field('phone', 'Phone', input: TextInputType.phone),
-                          field('job_title', 'Job title'),
-                          ExpansionTile(
-                            title: const Text('Address'),
-                            initiallyExpanded: [
-                              'street',
-                              'city',
-                              'state',
-                              'postal_code',
-                            ].any(errors.containsKey),
-                            key: ValueKey(
-                              errors.keys.any(
-                                {
-                                  'street',
-                                  'city',
-                                  'state',
-                                  'postal_code',
-                                }.contains,
-                              ),
-                            ),
-                            maintainState: true,
-                            children: [
-                              field('street', 'Street'),
-                              field('city', 'City'),
-                              field('state', 'State'),
-                              field('postal_code', 'Postal code'),
-                            ],
-                          ),
-                          picker('country', 'Country', 'countries'),
-                          picker('locale', 'Locale', 'locales'),
-                          field('password', 'Password', secret: true),
-                          field(
-                            'password_confirmation',
-                            'Confirm password',
-                            secret: true,
-                          ),
-                          if (session.registration['register_as_company'] ==
-                              true)
-                            SwitchListTile(
-                              title: const Text('Register as a company'),
-                              value: company,
-                              onChanged: busy
-                                  ? null
-                                  : (value) => setState(() => company = value),
-                            ),
-                          if (company) ...[
-                            field('name', 'Company name'),
-                            field('vat_number', 'Company VAT number'),
-                          ],
-                          if (session.registration['require_privacy_policy'] ==
-                              true) ...[
-                            CheckboxListTile(
-                              title: const Text('I accept the privacy policy.'),
-                              subtitle: errors['accept_privacy_policy'] == null
-                                  ? null
-                                  : Text(errors['accept_privacy_policy']!),
-                              value: accepted,
-                              onChanged: busy
-                                  ? null
-                                  : (value) => setState(
-                                      () => accepted = value ?? false,
-                                    ),
-                            ),
-                            if (session.registration['privacy_policy_url'] !=
-                                null)
-                              TextButton(
-                                onPressed: openPolicy,
-                                child: const Text('Read privacy policy'),
-                              ),
-                          ],
-                          if (failure case final String message)
-                            Text(
-                              message,
-                              style: TextStyle(
-                                color: Theme.of(context).colorScheme.error,
-                              ),
-                            ),
-                          GradientButton('Create account', submit, busy: busy),
-                        ],
-                      ),
-                    ),
-                  TextButton(
-                    onPressed: busy ? null : widget.signIn,
-                    child: const Text('Already have an account? Sign in'),
-                  ),
-                ],
-              ),
+              child: result == null && session.registrationEnabled
+                  ? buildWizard(context)
+                  : SafeArea(top: false, child: buildStatus(context, result)),
             ),
           ),
         ),
