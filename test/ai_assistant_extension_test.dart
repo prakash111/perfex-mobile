@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:perfex_mobile/app/navigation.dart';
 import 'package:perfex_mobile/app/theme.dart';
 import 'package:perfex_mobile/app/workspace.dart';
 import 'package:perfex_mobile/app/workspace_tools.dart';
@@ -465,6 +466,49 @@ void main() {
       expect(RichTextConverter.toPlainText(doc), contains('[done] Done task'));
     },
   );
+
+  testWidgets('AI composer remains visible across keyboard changes', (
+    tester,
+  ) async {
+    final session = _TestSession();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.padding = const FakeViewPadding(bottom: 24);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetPadding);
+    addTearDown(tester.view.resetViewInsets);
+
+    await tester.pumpWidget(_wrap(AiAssistantScreen(session: session)));
+    await tester.pumpAndSettle();
+
+    final composer = find.byType(TextField);
+    final send = find.bySemanticsLabel('Send');
+    expect(bottomNavVisibility.hidden, isTrue);
+    expect(tester.getRect(composer).bottom, lessThanOrEqualTo(616));
+    expect(tester.getRect(send).bottom, lessThanOrEqualTo(616));
+    expect(
+      tester.getRect(find.text('Professional · Medium · English')).right,
+      lessThanOrEqualTo(304),
+    );
+
+    await tester.tap(composer);
+    tester.view.padding = const FakeViewPadding();
+    tester.view.viewInsets = const FakeViewPadding(bottom: 260);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(composer).bottom, lessThanOrEqualTo(380));
+    expect(tester.getRect(send).bottom, lessThanOrEqualTo(380));
+
+    tester.view.viewInsets = const FakeViewPadding();
+    tester.view.padding = const FakeViewPadding(bottom: 24);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(composer).bottom, greaterThan(550));
+    expect(tester.getRect(send).bottom, lessThanOrEqualTo(616));
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(_wrap(const SizedBox.shrink()));
+    expect(bottomNavVisibility.hidden, isFalse);
+  });
 
   testWidgets(
     'Markdown renders, Copy/Markdown copy write clipboard with haptic feedback & snackbar',
