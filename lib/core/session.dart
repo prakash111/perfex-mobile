@@ -386,8 +386,10 @@ class Session extends ChangeNotifier {
       final value = brand[key];
       if (value is! String || value.isEmpty || server.isEmpty) continue;
       final parsed = Uri.tryParse('$server/')?.resolve(value);
-      if (parsed != null && parsed.scheme == 'https' &&
-          parsed.host.isNotEmpty && parsed.userInfo.isEmpty) {
+      if (parsed != null &&
+          parsed.scheme == 'https' &&
+          parsed.host.isNotEmpty &&
+          parsed.userInfo.isEmpty) {
         return parsed;
       }
     }
@@ -402,9 +404,14 @@ class Session extends ChangeNotifier {
     if (base.isNotEmpty) await _refreshBrand(base);
   }
 
-  Future<Json> registerContact(Json fields) async => await call(
-    'flutter/v1/auth/register', method: 'POST', data: fields, auth: false,
-  ) as Json;
+  Future<Json> registerContact(Json fields) async =>
+      await call(
+            'flutter/v1/auth/register',
+            method: 'POST',
+            data: fields,
+            auth: false,
+          )
+          as Json;
 
   String _brandKey(String base) => 'mobile_brand:$base';
 
@@ -422,8 +429,14 @@ class Session extends ChangeNotifier {
         'forgot_password_url',
       ])
         if (input[key] case final String value) key: value,
-      for (final key in ['logo_url', 'logo_light_url', 'logo_dark_url', 'app_icon_url'])
-        if (input.containsKey(key) && (input[key] == null || input[key] is String))
+      for (final key in [
+        'logo_url',
+        'logo_light_url',
+        'logo_dark_url',
+        'app_icon_url',
+      ])
+        if (input.containsKey(key) &&
+            (input[key] == null || input[key] is String))
           key: input[key],
       if (input['auth'] case final Json config) 'auth': config,
     };

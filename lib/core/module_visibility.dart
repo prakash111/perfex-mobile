@@ -340,10 +340,12 @@ class ModuleVisibility {
 
   static bool isSettingsLocation(Uri uri) {
     final path = uri.path.toLowerCase();
-    bool within(String value, String prefix) => value == prefix || value.startsWith('$prefix/');
+    bool within(String value, String prefix) =>
+        value == prefix || value.startsWith('$prefix/');
     if (path == '/web') {
       final target = Uri.tryParse(uri.queryParameters['path'] ?? '');
-      return target != null && within(target.path.toLowerCase(), '/admin/settings');
+      return target != null &&
+          within(target.path.toLowerCase(), '/admin/settings');
     }
     return within(path, '/settings') ||
         within(path, '/admin/settings') ||

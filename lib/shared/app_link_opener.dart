@@ -29,7 +29,8 @@ abstract final class AppLinkOpener {
     String? title,
   }) async {
     final target = Uri.tryParse(pathOrUrl);
-    if (target != null && !session.moduleVisibility.settingsVisible &&
+    if (target != null &&
+        !session.moduleVisibility.settingsVisible &&
         ModuleVisibility.isSettingsLocation(target)) {
       return false;
     }

@@ -358,7 +358,8 @@ class _AuthState extends State<AuthScreen> {
                             ),
                           ),
                         ),
-                        if (session.registrationEnabled && widget.openRegistration != null)
+                        if (session.registrationEnabled &&
+                            widget.openRegistration != null)
                           TextButton(
                             onPressed: busy ? null : widget.openRegistration,
                             child: const Text('Create an account'),

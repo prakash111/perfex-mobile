@@ -257,7 +257,8 @@ class _MobileAppState extends ConsumerState<MobileApp> {
           s,
           AuthScreen(
             session,
-            openRegistration: () => c.push(s.uri.replace(path: '/register').toString()),
+            openRegistration: () =>
+                c.push(s.uri.replace(path: '/register').toString()),
             openForgotPassword: () =>
                 c.push(s.uri.replace(path: '/forgot-password').toString()),
           ),
@@ -266,13 +267,17 @@ class _MobileAppState extends ConsumerState<MobileApp> {
       GoRoute(
         path: '/register',
         pageBuilder: (c, s) => _workspacePage(
-          s, RegistrationScreen(session: session, signIn: () {
-            if (c.canPop()) {
-              c.pop();
-            } else {
-              c.go(s.uri.replace(path: '/auth').toString());
-            }
-          }),
+          s,
+          RegistrationScreen(
+            session: session,
+            signIn: () {
+              if (c.canPop()) {
+                c.pop();
+              } else {
+                c.go(s.uri.replace(path: '/auth').toString());
+              }
+            },
+          ),
         ),
       ),
       GoRoute(

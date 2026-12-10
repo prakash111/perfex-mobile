@@ -130,7 +130,8 @@ class _StartupSplashState extends State<StartupSplash>
                   animation: timing,
                   child: ListenableBuilder(
                     listenable: session,
-                    builder: (context, _) => WorkspaceBrandMark(session, size: 96, hero: true),
+                    builder: (context, _) =>
+                        WorkspaceBrandMark(session, size: 96, hero: true),
                   ),
                   builder: (context, child) {
                     final t = seconds(reduced);
