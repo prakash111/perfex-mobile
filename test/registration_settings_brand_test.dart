@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:perfex_mobile/app/auth.dart';
@@ -16,7 +17,7 @@ class _RegistrationSession extends Session {
   bool? customerAttempt;
 
   @override
-  Future<bool> refreshLoginConfig() async {
+  Future<bool> refreshLoginConfig({CancelToken? cancelToken}) async {
     final config = await loginConfig.future;
     brand = {...brand, 'auth': config};
     notifyNetwork();

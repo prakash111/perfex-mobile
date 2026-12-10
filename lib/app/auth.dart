@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../core/session.dart';
@@ -49,7 +50,7 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
   bool _loginVisible = false;
   bool _loginConfigConfirmed = false;
   bool _asCustomer = false;
-  int _loginConfigRequest = 0;
+  CancelToken? _loginConfigCancel;
 
   bool get showCustomerLogin =>
       _loginConfigConfirmed && session.customerLoginEnabled;
@@ -72,7 +73,7 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
     if (visible == _loginVisible) return;
     _loginVisible = visible;
     _loginConfigConfirmed = false;
-    _loginConfigRequest++;
+    _loginConfigCancel?.cancel();
     if (visible) _scheduleLoginRefresh();
   }
 
@@ -99,10 +100,11 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
 
   Future<void> _refreshLoginConfig() async {
     if (session.stage != Stage.login) return;
-    final request = ++_loginConfigRequest;
+    _loginConfigCancel?.cancel();
+    final token = _loginConfigCancel = CancelToken();
     setState(() => _loginConfigConfirmed = false);
-    final confirmed = await session.refreshLoginConfig();
-    if (!mounted || request != _loginConfigRequest) return;
+    final confirmed = await session.refreshLoginConfig(cancelToken: token);
+    if (!mounted || token.isCancelled) return;
     setState(() {
       _loginConfigConfirmed = confirmed;
       if (!showCustomerLogin) _asCustomer = false;
@@ -113,6 +115,7 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     session.removeListener(_onStageChanged);
+    _loginConfigCancel?.cancel();
     for (final controller in [address, email, password, code]) {
       controller.dispose();
     }

@@ -408,10 +408,14 @@ class Session extends ChangeNotifier {
     if (base.isNotEmpty) await _refreshBrand(base);
   }
 
-  Future<bool> refreshLoginConfig() async {
+  Future<bool> refreshLoginConfig({CancelToken? cancelToken}) async {
     final base = server;
     return base.isNotEmpty &&
-        await _refreshBrand(base, requireAuthConfig: true);
+        await _refreshBrand(
+          base,
+          requireAuthConfig: true,
+          cancelToken: cancelToken,
+        );
   }
 
   Future<Json> registerContact(Json fields) async =>
@@ -482,10 +486,12 @@ class Session extends ChangeNotifier {
   }
 
   int _brandRequest = 0;
+  int _appliedBrandRequest = 0;
 
   Future<bool> _refreshBrand(
     String base, {
     bool requireAuthConfig = false,
+    CancelToken? cancelToken,
   }) async {
     final current = epoch;
     final request = ++_brandRequest;
@@ -493,9 +499,10 @@ class Session extends ChangeNotifier {
       final result = await dio.get<Json>(
         _apiUrl(base, 'flutter/v1/mobile/config'),
         options: Options(headers: {'Cache-Control': 'no-cache'}),
+        cancelToken: cancelToken,
       );
       final data = result.data;
-      if (current != epoch || request != _brandRequest || server != base) {
+      if (current != epoch || server != base || cancelToken?.isCancelled == true) {
         return !requireAuthConfig;
       }
       if (data != null && data['app_name'] is String) {
@@ -504,14 +511,18 @@ class Session extends ChangeNotifier {
             config is Json &&
             config['customer_login_enabled'] is bool &&
             config['registration_enabled'] is bool;
-        unawaited(
-          _saveBrand(base, {
-            ...data,
-            'accent': data['primary_color'],
-            'auth': hasAuthConfig ? config : <String, dynamic>{},
-          }),
-        );
-        return !requireAuthConfig || hasAuthConfig;
+        final latest = request == _brandRequest;
+        if (request > _appliedBrandRequest) {
+          _appliedBrandRequest = request;
+          final updated = {...data, 'accent': data['primary_color']};
+          if (latest) {
+            updated['auth'] = hasAuthConfig ? config : <String, dynamic>{};
+          } else {
+            updated.remove('auth');
+          }
+          unawaited(_saveBrand(base, updated));
+        }
+        return !requireAuthConfig || (latest && hasAuthConfig);
       }
       return !requireAuthConfig;
     } on DioException catch (error) {

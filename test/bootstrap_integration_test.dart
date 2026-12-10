@@ -245,6 +245,7 @@ void main() {
     await settle(tester);
     expect(location(tester), '/auth');
     expect(session.name, 'Test workspace');
+    await tester.pump(const Duration(seconds: 2));
   });
 
   testWidgets('six-second recovery ends initialization and Retry works', (
@@ -275,6 +276,7 @@ void main() {
     await tester.pump();
     expect(location(tester), '/auth');
     expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 2));
   });
 
   testWidgets('logout then sign-in goes through the same router guard', (
