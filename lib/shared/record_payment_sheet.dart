@@ -498,7 +498,7 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
     if (raw.isEmpty) return _amountTouched ? 'Enter a payment amount.' : null;
     final amount = _parsedAmount;
     if (amount == null || amount <= 0) {
-      return 'Amount must be greater than zero.';
+      return tr('Amount must be greater than zero.');
     }
     final maxDue = _maxDue;
     if (!_isEditing &&
@@ -511,7 +511,7 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
         formatted: _selectedInvoice?.formattedAmountDue,
         symbol: _currencySymbol,
       );
-      return 'Amount cannot exceed balance due ($maxStr).';
+      return tr('Amount cannot exceed balance due ({0}).', [maxStr]);
     }
     return null;
   }

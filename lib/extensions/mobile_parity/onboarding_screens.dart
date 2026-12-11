@@ -603,7 +603,7 @@ class _OnboardingStepWizardScreenState
       }
     }
     if (missing.isEmpty) return null;
-    return 'Required: ${missing.join(', ')}';
+    return tr('Required: {0}', [missing.map((field) => tr(field)).join(', ')]);
   }
 
   String _primaryLabel() {

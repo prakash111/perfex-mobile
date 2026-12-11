@@ -971,7 +971,7 @@ class _BillingItemWizardState extends State<BillingItemWizard> {
                       validator: (v) {
                         final num? parsed = num.tryParse(v?.trim() ?? '');
                         if (parsed == null || parsed < 0) {
-                          return 'Enter a valid non-negative price';
+                          return tr('Enter a valid non-negative price');
                         }
                         return null;
                       },

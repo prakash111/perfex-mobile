@@ -2896,7 +2896,7 @@ class _LineItemEditorSheetState extends State<_LineItemEditorSheet> {
                   items: [
                     const DropdownMenuItem(
                       value: 'percentage',
-                      child: const Text('%'),
+                      child: Text('%'),
                     ),
                     DropdownMenuItem(value: 'fixed', child: Text(tr('Fixed'))),
                   ],

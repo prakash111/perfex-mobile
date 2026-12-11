@@ -614,7 +614,7 @@ class _WorkspaceState extends State<Workspace> {
         child: SearchField(
           key: ValueKey('workspace-search-$current-$searchReset'),
           initialValue: search,
-          hintText: tr('Search {0}…', [pretty(current).toLowerCase()]),
+          hintText: tr('Search {0}…', [tr(pretty(current)).toLowerCase()]),
           debounce: const Duration(milliseconds: 260),
           onChanged: (value) {
             final next = value.trim();
@@ -700,7 +700,7 @@ class _WorkspaceState extends State<Workspace> {
                                 ? ['Today', 'Upcoming', 'Overdue', 'Done']
                                 : groups.keys)
                           ChoiceChip(
-                            label: Text(status),
+                            label: Text(tr(status)),
                             selected: filter == status,
                             onSelected: (_) => setState(() => filter = status),
                           ),
@@ -711,11 +711,11 @@ class _WorkspaceState extends State<Workspace> {
                     (filter != null && (groups[filter]?.isEmpty ?? true)))
                   StatePanel(
                     search.isEmpty && filter == null
-                        ? tr('No {0} yet', [pretty(current).toLowerCase()])
+                        ? tr('No {0} yet', [tr(pretty(current)).toLowerCase()])
                         : tr('No results found'),
                     message: search.isEmpty && filter == null
                         ? tr('New {0} will appear here.', [
-                            pretty(current).toLowerCase(),
+                            tr(pretty(current)).toLowerCase(),
                           ])
                         : tr('Try a different search or filter.'),
                     icon: sectionIcon(current),
@@ -845,7 +845,7 @@ class _WorkspaceState extends State<Workspace> {
                         ),
                       ),
                       Text(
-                        title,
+                        tr(title),
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.labelSmall,
                       ),

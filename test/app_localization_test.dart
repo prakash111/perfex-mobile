@@ -1,9 +1,58 @@
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:perfex_mobile/core/session.dart';
 import 'package:perfex_mobile/i18n/app_strings.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('all shipped catalogs cover core copy and preserve placeholders', () async {
+    Set<String>? keys;
+    final placeholders = RegExp(r'\{\d+\}');
+    List<String> tokens(String text) =>
+        (placeholders.allMatches(text).map((match) => match[0]!).toList()..sort());
+    for (final locale in AppStrings.supportedLocales.skip(1)) {
+      final raw = await rootBundle.loadString('assets/i18n/$locale.json');
+      final messages = Map<String, String>.from(jsonDecode(raw) as Map);
+      keys ??= messages.keys.toSet();
+      expect(messages.keys.toSet(), keys);
+      for (final key in ['Home', 'Create an account', 'Invoice revenue']) {
+        expect(messages[key], isNot(anyOf(isNull, equals(key))));
+      }
+      for (final entry in messages.entries) {
+        expect(entry.value, isNotEmpty);
+        expect(tokens(entry.value), tokens(entry.key), reason: '$locale: ${entry.key}');
+      }
+    }
+  });
+
+  test('applying a language immediately changes the next API request', () async {
+    FlutterSecureStorage.setMockInitialValues({});
+    final session = Session()..server = 'https://workspace.example';
+    addTearDown(session.dispose);
+    final acceptLanguages = <Object?>[];
+    session.dio.interceptors.add(
+      InterceptorsWrapper(
+        onRequest: (request, handler) {
+          acceptLanguages.add(request.headers['Accept-Language']);
+          handler.resolve(Response(requestOptions: request, data: {}));
+        },
+      ),
+    );
+    session.applyLanguage('pt_BR');
+    await session.call('flutter/v1/mobile/config', auth: false);
+    session.applyLanguage('fr');
+    await session.call('flutter/v1/mobile/config', auth: false);
+    expect(acceptLanguages, ['pt-BR', 'fr']);
+    expect(session.localizedCacheKey('menu'), 'fr|menu');
+  });
+
   testWidgets(
     'changing the locale translates active app copy without a restart',
     (tester) async {

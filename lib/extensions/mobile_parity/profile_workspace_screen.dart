@@ -133,6 +133,7 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
 
   Future<void> _saveProfile() async {
     if (!_dirty || _saving) return;
+    final language = _locale;
     setState(() => _saving = true);
     try {
       widget.session.appearance(
@@ -152,7 +153,7 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
       await MobileParityClient(widget.session).updateProfile({
         'name': _nameCtrl.text.trim(),
         'email': _emailCtrl.text.trim(),
-        'locale': _locale,
+        'locale': language,
         'timezone': _timezone,
         'date_format': _dateFormat,
         'time_format': _timeFormat,
@@ -161,14 +162,15 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
         'appearance': {'theme_mode': _themeMode, 'accent': _accentHex},
       });
       final session = widget.session;
-      if (_locale != session.languageCode) {
-        session.applyLanguage(_locale);
+      if (language != session.languageCode) {
+        session.applyLanguage(language);
         final parity = MobileParityState.instance;
         parity.clearRuntimeCaches();
         unawaited(
           Future.wait([
             session.refreshInventoryAvailability(),
             parity.sync(session, refresh: true),
+            _refreshLocalizedProfile(language),
           ]),
         );
       }
@@ -186,6 +188,16 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
       }
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _refreshLocalizedProfile(String language) async {
+    try {
+      final profile = await MobileParityClient(widget.session).getProfile();
+      if (!mounted || widget.session.languageCode != language) return;
+      setState(() => _options = Map<String, dynamic>.from(profile['options'] as Map));
+    } catch (_) {
+      // Keep the available profile options during a transient network failure.
     }
   }
 
