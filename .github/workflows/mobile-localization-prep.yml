@@ -17,11 +17,11 @@ jobs:
           flutter-version-file: .fvmrc
           cache: true
       - run: flutter pub get --enforce-lockfile
-      - run: dart fix --apply --code=prefer_const_constructors,prefer_const_literals_to_create_immutables,unnecessary_import
-      - run: dart format lib test
+      - run: dart fix --apply --code=prefer_const_constructors,prefer_const_literals_to_create_immutables,unnecessary_import,unnecessary_const,curly_braces_in_flow_control_structures
+      - run: dart format lib test integration_test
       - name: Save Dart preparation patch
         if: always()
-        run: git diff --binary -- lib test pubspec.lock > "$RUNNER_TEMP/localization.patch"
+        run: git diff --binary -- lib test integration_test pubspec.lock > "$RUNNER_TEMP/localization.patch"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
