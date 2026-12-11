@@ -1190,7 +1190,7 @@ List<String> shortMonthLabels(List<Json> points) {
   for (final point in points) {
     final month = parseReportMonth(point);
     if (month == null) {
-      labels.add(display(point['label']));
+      labels.add(trLabel(display(point['label'])));
       continue;
     }
     final short = _shortMonths[month.month - 1];
@@ -1368,7 +1368,7 @@ class _ReportScreenState extends State<ReportScreen> {
     final report = data;
     final title = report == null
         ? (error != null ? tr('Unavailable') : '')
-        : (labelOf(report['title']) ?? '');
+        : trLabel(labelOf(report['title']));
 
     Widget body;
     if (!session.moduleVisibility.isVisible('reports', ModuleSection.any)) {
@@ -1645,7 +1645,7 @@ class _ReportScreenState extends State<ReportScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                display(status['label']),
+                                trLabel(display(status['label'])),
                                 style: theme.textTheme.titleSmall,
                               ),
                               Text(
@@ -1904,10 +1904,10 @@ class _ReportScreenState extends State<ReportScreen> {
     for (final s in series) {
       if (s['key'] == key ||
           (key.startsWith('sum:') && s['field'] == primaryField)) {
-        return display(s['label']);
+        return trLabel(s['label']);
       }
     }
-    return pretty(key.replaceFirst(RegExp(r'^(sum|avg|distinct):'), ''));
+    return trLabel(pretty(key.replaceFirst(RegExp(r'^(sum|avg|distinct):'), '')));
   }
 
   String _formatTotalEntry(
@@ -2203,7 +2203,7 @@ class ReportCard extends StatelessWidget {
       for (final row in rawPoints)
         if (parseReportNum(row[key]) != null) row,
     ];
-    final title = labelOf(report['title']) ?? tr('Report');
+    final title = trLabel(report['title'] ?? 'Report');
     final color = Theme.of(context).colorScheme.primary;
     final maximum = points.fold(
       0.0,

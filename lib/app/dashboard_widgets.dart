@@ -626,7 +626,7 @@ class KpiCard extends StatelessWidget {
             spacing: 4,
             children: [
               Text(
-                title,
+                trLabel(title),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: theme.colorScheme.onSurfaceVariant),

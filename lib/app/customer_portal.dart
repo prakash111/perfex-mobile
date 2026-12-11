@@ -214,7 +214,7 @@ class _CustomerPortalScreenState extends State<CustomerPortalScreen> {
           ('locale', 'Locale'),
         ])
           if (data[key]?.toString().isNotEmpty == true)
-            ListTile(title: Text(label), subtitle: Text(data[key].toString())),
+            ListTile(title: Text(trLabel(label)), subtitle: Text(data[key].toString())),
       ],
     ),
   );

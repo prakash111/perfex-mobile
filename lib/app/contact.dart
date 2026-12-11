@@ -645,7 +645,7 @@ class _ContactDetailState extends State<ContactDetail> {
       children: [
         for (final choice in choices)
           ChoiceChip(
-            label: Text(choice),
+            label: Text(trLabel(choice)),
             selected: choice == active,
             onSelected: (_) => select(choice),
           ),
@@ -661,13 +661,13 @@ class _ContactDetailState extends State<ContactDetail> {
   Widget heading(String title, {String? label, VoidCallback? action}) => Row(
     children: [
       Expanded(
-        child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+        child: Text(trLabel(title), style: Theme.of(context).textTheme.titleMedium),
       ),
       if (label != null && action != null)
         TextButton.icon(
           onPressed: busy ? null : action,
           icon: const Icon(Icons.add, size: 18),
-          label: Text(label),
+          label: Text(trLabel(label)),
         ),
     ],
   );
