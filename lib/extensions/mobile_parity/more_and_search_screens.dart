@@ -309,7 +309,10 @@ class _WorkspaceSwitcherSheetState extends State<WorkspaceSwitcherSheet> {
                         Navigator.of(context).pop();
                         context.push('/ext/parity/profile');
                       },
-                      icon: const Icon(Icons.manage_accounts_outlined, size: 18),
+                      icon: const Icon(
+                        Icons.manage_accounts_outlined,
+                        size: 18,
+                      ),
                       label: const Text('Profile & Preferences'),
                     ),
                   ),

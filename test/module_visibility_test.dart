@@ -233,10 +233,12 @@ void main() {
       expect(visibility.isVisible(key), isFalse);
     }
     expect(visibility.isVisible('home'), isTrue);
-    expect(ModuleVisibility.moduleKeyForLocation(Uri.parse('/more/deals')), 'deals');
+    expect(
+      ModuleVisibility.moduleKeyForLocation(Uri.parse('/more/deals')),
+      'deals',
+    );
     expect(visibility.isVisible('deals'), isTrue);
   });
-
 
   setUpAll(() async {
     final font = FontLoader('Inter')
