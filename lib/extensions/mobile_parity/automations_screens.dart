@@ -149,8 +149,10 @@ class _AutomationsListScreenState extends State<AutomationsListScreen> {
                   final enabled = a['enabled'] == true;
                   return RecordTile(
                     title: a['name']?.toString() ?? '',
-                    subtitle:
-                        tr('{0} · {1} runs', [a['subject_key'] ?? '', a['executions_count'] ?? 0]),
+                    subtitle: tr('{0} · {1} runs', [
+                      a['subject_key'] ?? '',
+                      a['executions_count'] ?? 0,
+                    ]),
                     trailing: Switch(
                       value: enabled,
                       onChanged: (next) async {
@@ -318,7 +320,10 @@ class _AutomationDetailScreenState extends State<AutomationDetailScreen> {
                       if ((a['description'] ?? '').toString().isNotEmpty)
                         Text(a['description'].toString()),
                       Text(
-                        tr('Module: {0} · Runs: {1}', [a['subject_key'] ?? '', a['executions_count'] ?? 0]),
+                        tr('Module: {0} · Runs: {1}', [
+                          a['subject_key'] ?? '',
+                          a['executions_count'] ?? 0,
+                        ]),
                       ),
                     ],
                   ),
@@ -351,7 +356,13 @@ class _AutomationDetailScreenState extends State<AutomationDetailScreen> {
                   const SizedBox(height: 10),
                   Surface(
                     child: Text(
-                      tr('Dry-run {0} ({1} planned actions)', [_testResult!['would_execute'] == true ? 'would execute' : 'would not execute', (_testResult!['actions_planned'] as List? ?? const []).length]),
+                      tr('Dry-run {0} ({1} planned actions)', [
+                        _testResult!['would_execute'] == true
+                            ? 'would execute'
+                            : 'would not execute',
+                        (_testResult!['actions_planned'] as List? ?? const [])
+                            .length,
+                      ]),
                     ),
                   ),
                 ],
@@ -480,7 +491,9 @@ class _AutomationWizardScreenState extends State<AutomationWizardScreen> {
     ];
 
     return AppScaffold(
-      title: widget.existing == null ? tr('New Automation') : tr('Edit Automation'),
+      title: widget.existing == null
+          ? tr('New Automation')
+          : tr('Edit Automation'),
       dirty: _nameCtrl.text.trim().isNotEmpty,
       body: ListView(
         padding: const EdgeInsets.all(16),

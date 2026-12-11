@@ -220,8 +220,7 @@ class _BillingItemsScreenState extends State<BillingItemsScreen> {
                         final confirm = await showAppConfirmDialog(
                           ctx,
                           title: tr('Delete billing item?'),
-                          message:
-                              tr('Are you sure you want to delete ?'),
+                          message: tr('Are you sure you want to delete ?'),
                           confirmLabel: tr('Delete'),
                           destructive: true,
                         );
@@ -274,7 +273,9 @@ class _BillingItemsScreenState extends State<BillingItemsScreen> {
                         ),
                       ),
                       Pill(
-                        row['is_active'] == true ? tr('Active') : tr('Inactive'),
+                        row['is_active'] == true
+                            ? tr('Active')
+                            : tr('Inactive'),
                         color: row['is_active'] == true ? zoomTeal : zoomCoral,
                       ),
                     ],
@@ -284,7 +285,9 @@ class _BillingItemsScreenState extends State<BillingItemsScreen> {
                     runSpacing: 6,
                     children: [
                       Pill(
-                        row['type'] == 'product' ? tr('Product') : tr('Service'),
+                        row['type'] == 'product'
+                            ? tr('Product')
+                            : tr('Service'),
                         color: zoomViolet,
                       ),
                       if (row['unit_type'] != null &&
@@ -292,7 +295,10 @@ class _BillingItemsScreenState extends State<BillingItemsScreen> {
                         Pill(tr('Per {0}', [row['unit_type']])),
                       if (row['tax_label'] != null &&
                           row['tax_label'].toString().isNotEmpty)
-                        Pill(tr('Tax: {0}', [row['tax_label']]), color: zoomAmber),
+                        Pill(
+                          tr('Tax: {0}', [row['tax_label']]),
+                          color: zoomAmber,
+                        ),
                     ],
                   ),
                 ],
@@ -339,7 +345,10 @@ class _BillingItemsScreenState extends State<BillingItemsScreen> {
                           ),
                           if (row['inventory_tracked'] == true)
                             Text(
-                              tr('Unit: {0} · Barcode: {1}', [row['inventory_unit'] ?? '', row['inventory_barcode'] ?? 'None']),
+                              tr('Unit: {0} · Barcode: {1}', [
+                                row['inventory_unit'] ?? '',
+                                row['inventory_barcode'] ?? 'None',
+                              ]),
                               style: Theme.of(ctx).textTheme.bodySmall,
                             )
                           else if (canTrackInv)
@@ -432,7 +441,10 @@ class _BillingItemsScreenState extends State<BillingItemsScreen> {
                 ],
               ),
               if (_taxGroups.isNotEmpty) ...[
-                Text(tr('Tax group'), style: Theme.of(ctx).textTheme.labelLarge),
+                Text(
+                  tr('Tax group'),
+                  style: Theme.of(ctx).textTheme.labelLarge,
+                ),
                 DropdownButtonFormField<int?>(
                   initialValue: localTaxGroup,
                   decoration: InputDecoration(labelText: tr('Tax group')),
@@ -516,8 +528,9 @@ class _BillingItemsScreenState extends State<BillingItemsScreen> {
       body: _forbidden
           ? StatePanel(
               tr('Access restricted'),
-              message:
-                  tr('Ask your administrator for permission to view billing items.'),
+              message: tr(
+                'Ask your administrator for permission to view billing items.',
+              ),
               icon: Icons.lock_outline,
             )
           : Column(
@@ -631,8 +644,12 @@ class _BillingItemsScreenState extends State<BillingItemsScreen> {
                                       ? tr('No matching billing items')
                                       : tr('No billing items yet'),
                                   message: _hasFilters
-                                      ? tr('Try clearing your search or filters.')
-                                      : tr('Create reusable products and services for invoices and estimates.'),
+                                      ? tr(
+                                          'Try clearing your search or filters.',
+                                        )
+                                      : tr(
+                                          'Create reusable products and services for invoices and estimates.',
+                                        ),
                                   icon: Icons.inventory_2_outlined,
                                   label: _hasFilters
                                       ? tr('Clear filters')
@@ -894,17 +911,21 @@ class _BillingItemWizardState extends State<BillingItemWizard> {
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: _nameCtrl,
-                      decoration: InputDecoration(
-                        labelText: tr('Item name *'),
-                      ),
+                      decoration: InputDecoration(labelText: tr('Item name *')),
                       validator: (v) =>
                           (v == null || v.trim().isEmpty) ? 'Required' : null,
                     ),
                     const SizedBox(height: 12),
                     SegmentedButton<String>(
                       segments: [
-                        ButtonSegment(value: 'service', label: Text(tr('Service'))),
-                        ButtonSegment(value: 'product', label: Text(tr('Product'))),
+                        ButtonSegment(
+                          value: 'service',
+                          label: Text(tr('Service')),
+                        ),
+                        ButtonSegment(
+                          value: 'product',
+                          label: Text(tr('Product')),
+                        ),
                       ],
                       selected: {_type},
                       onSelectionChanged: (s) => setState(() {
@@ -984,9 +1005,7 @@ class _BillingItemWizardState extends State<BillingItemWizard> {
                     TextFormField(
                       controller: _descCtrl,
                       maxLines: 4,
-                      decoration: InputDecoration(
-                        labelText: tr('Description'),
-                      ),
+                      decoration: InputDecoration(labelText: tr('Description')),
                     ),
                   ] else ...[
                     Text(
@@ -998,7 +1017,10 @@ class _BillingItemWizardState extends State<BillingItemWizard> {
                       segments: [
                         ButtonSegment(value: 'none', label: Text(tr('No tax'))),
                         ButtonSegment(value: 'tax', label: Text(tr('Tax'))),
-                        ButtonSegment(value: 'group', label: Text(tr('Tax group'))),
+                        ButtonSegment(
+                          value: 'group',
+                          label: Text(tr('Tax group')),
+                        ),
                       ],
                       selected: {_taxMode},
                       onSelectionChanged: (s) => setState(() {

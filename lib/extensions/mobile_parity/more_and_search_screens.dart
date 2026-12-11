@@ -536,7 +536,10 @@ class _GlobalQuickCreateSheetState extends State<GlobalQuickCreateSheet> {
                       Text(
                         state.navError != null
                             ? tr('Could not load quick-create permissions.')
-                            : tr('No quick-create permissions enabled for your role{0}.', [roleSuffix]),
+                            : tr(
+                                'No quick-create permissions enabled for your role{0}.',
+                                [roleSuffix],
+                              ),
                       ),
                       if (state.navError != null)
                         OutlinedButton(
@@ -754,9 +757,13 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
               const SizedBox(height: 14),
               if (filtered.isEmpty && settingsSections.isEmpty)
                 StatePanel(
-                  q.isEmpty ? tr('No modules enabled here') : tr('No matching modules'),
+                  q.isEmpty
+                      ? tr('No modules enabled here')
+                      : tr('No matching modules'),
                   message: q.isEmpty
-                      ? tr('Ask your workspace administrator to enable modules in Mobile Menu settings.')
+                      ? tr(
+                          'Ask your workspace administrator to enable modules in Mobile Menu settings.',
+                        )
                       : tr('Try another search term.'),
                   icon: Icons.grid_view_outlined,
                 ),
@@ -871,7 +878,9 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
                                 ? page['path'].toString().trim()
                                 : '/admin/settings/${page['key']}';
                             final label =
-                                (page['label'] ?? page['title'] ?? tr('Settings'))
+                                (page['label'] ??
+                                        page['title'] ??
+                                        tr('Settings'))
                                     .toString();
                             await AppLinkOpener.openCrmPath(
                               context,
@@ -1167,8 +1176,12 @@ class _ParityGlobalSearchScreenState extends State<ParityGlobalSearchScreen> {
                         : tr('No matching records'),
                     message: _controller.text.trim().isEmpty
                         ? (filterModules.isEmpty
-                              ? tr('Search results appear when modules are enabled for mobile search.')
-                              : tr('Find records across {0}.', [filterModules.take(5).join(', ')]))
+                              ? tr(
+                                  'Search results appear when modules are enabled for mobile search.',
+                                )
+                              : tr('Find records across {0}.', [
+                                  filterModules.take(5).join(', '),
+                                ]))
                         : tr('Try another keyword or clear module filters.'),
                     icon: Icons.manage_search_rounded,
                   )

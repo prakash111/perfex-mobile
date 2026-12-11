@@ -194,7 +194,12 @@ class DashboardHero extends StatelessWidget {
                               onTimer!,
                               tint,
                             ),
-                          _HeroButton(Icons.search, tr('Search'), onSearch, tint),
+                          _HeroButton(
+                            Icons.search,
+                            tr('Search'),
+                            onSearch,
+                            tint,
+                          ),
                           if (onNotifications != null)
                             _HeroButton(
                               Icons.notifications_outlined,
@@ -253,7 +258,9 @@ class DashboardHero extends StatelessWidget {
                                 )
                               else
                                 Text(
-                                  tr('Everything enabled for your role is ready below.'),
+                                  tr(
+                                    'Everything enabled for your role is ready below.',
+                                  ),
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     color: colors.onPrimary.withValues(
                                       alpha: .88,
@@ -338,7 +345,9 @@ class DashboardHero extends StatelessWidget {
                           ),
                         ] else if (payload?['available'] == false)
                           Text(
-                            tr('Invoice revenue is unavailable for this account.'),
+                            tr(
+                              'Invoice revenue is unavailable for this account.',
+                            ),
                           )
                         else if (empty) ...[
                           Text(tr('No invoices yet')),
@@ -363,7 +372,14 @@ class DashboardHero extends StatelessWidget {
                                         (payload?['kpis']?['billed'] as num? ??
                                                 0) >
                                             0
-                                    ? tr('{0} · Total billed {1}', [heroPaidLabel(period), dashboardAmount(payload!['kpis']['billed'] as num, currency, locale)])
+                                    ? tr('{0} · Total billed {1}', [
+                                        heroPaidLabel(period),
+                                        dashboardAmount(
+                                          payload!['kpis']['billed'] as num,
+                                          currency,
+                                          locale,
+                                        ),
+                                      ])
                                     : heroPaidLabel(period),
                                 style: theme.textTheme.labelMedium?.copyWith(
                                   color: colors.onPrimary.withValues(
@@ -385,7 +401,12 @@ class DashboardHero extends StatelessWidget {
                                       vertical: 3,
                                     ),
                                     child: Text(
-                                      tr('{0}{1}% vs previous period', [change > 0 ? '+' : '', NumberFormat.decimalPattern(locale).format(change)]),
+                                      tr('{0}{1}% vs previous period', [
+                                        change > 0 ? '+' : '',
+                                        NumberFormat.decimalPattern(
+                                          locale,
+                                        ).format(change),
+                                      ]),
                                       style: const TextStyle(fontSize: 11.5),
                                     ),
                                   ),
@@ -751,7 +772,9 @@ class SparklineChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final noData = points.isEmpty || points.every((v) => v == 0);
     return Semantics(
-      label: noData ? tr('No payments yet') : tr('Net invoice revenue over time'),
+      label: noData
+          ? tr('No payments yet')
+          : tr('Net invoice revenue over time'),
       child: noData
           ? SizedBox(
               height: 26,

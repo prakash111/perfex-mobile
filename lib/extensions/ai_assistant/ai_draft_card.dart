@@ -140,7 +140,10 @@ class _AiDraftReviewCardState extends State<AiDraftReviewCard> {
       widget.onUpdated?.call(next);
       toast(
         context,
-        tr('Created {0} {1}', [_draft.title.replaceFirst("Draft ", ""), createdNumber]),
+        tr('Created {0} {1}', [
+          _draft.title.replaceFirst("Draft ", ""),
+          createdNumber,
+        ]),
       );
     } catch (err) {
       if (!mounted) return;
@@ -240,7 +243,10 @@ class _AiDraftReviewCardState extends State<AiDraftReviewCard> {
                 Icon(Icons.check_circle_outline, color: colors.primary),
                 Expanded(
                   child: Text(
-                    tr('Created {0}', [_draft.createdRecordNumber ?? "#${_draft.createdRecordId}"]),
+                    tr('Created {0}', [
+                      _draft.createdRecordNumber ??
+                          "#${_draft.createdRecordId}",
+                    ]),
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
@@ -384,7 +390,7 @@ class _AiDraftReviewCardState extends State<AiDraftReviewCard> {
               child: InputDecorator(
                 decoration: InputDecoration(
                   labelText: tr('Customer'),
-                  suffixIcon: Icon(Icons.search),
+                  suffixIcon: const Icon(Icons.search),
                 ),
                 child: Text(
                   billingParty?['name']?.toString() ??
@@ -436,7 +442,10 @@ class _AiDraftReviewCardState extends State<AiDraftReviewCard> {
           ],
 
           if (items.isNotEmpty) ...[
-            Text(tr('Line items ({0})', [currency]), style: theme.textTheme.labelLarge),
+            Text(
+              tr('Line items ({0})', [currency]),
+              style: theme.textTheme.labelLarge,
+            ),
             for (final (idx, item) in items.indexed)
               _DraftLineItemTile(
                 index: idx,
@@ -639,7 +648,9 @@ class _DraftLineItemTile extends StatelessWidget {
               Expanded(
                 child: TextFormField(
                   initialValue: item['name']?.toString() ?? '',
-                  decoration: InputDecoration(labelText: tr('Item {0}', [index + 1])),
+                  decoration: InputDecoration(
+                    labelText: tr('Item {0}', [index + 1]),
+                  ),
                   onChanged: (v) => onChanged({...item, 'name': v}),
                 ),
               ),
@@ -795,7 +806,9 @@ class _LookupPickerSheetState extends State<_LookupPickerSheet> {
                 children: [
                   for (final t in widget.resourceTypes)
                     ChoiceChip(
-                      label: Text(t == 'companies' ? tr('Companies') : tr('Contacts')),
+                      label: Text(
+                        t == 'companies' ? tr('Companies') : tr('Contacts'),
+                      ),
                       selected: _type == t,
                       onSelected: (_) {
                         setState(() => _type = t);
@@ -808,7 +821,7 @@ class _LookupPickerSheetState extends State<_LookupPickerSheet> {
               controller: _controller,
               decoration: InputDecoration(
                 hintText: tr('Search…'),
-                prefixIcon: Icon(Icons.search),
+                prefixIcon: const Icon(Icons.search),
               ),
               onSubmitted: (_) => _load(),
               onChanged: (_) => _load(),

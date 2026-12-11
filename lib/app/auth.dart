@@ -304,7 +304,7 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
                                       decoration: InputDecoration(
                                         labelText: tr('CRM server URL'),
                                         hintText: tr('crm.yourcompany.com'),
-                                        prefixIcon: Icon(Icons.language),
+                                        prefixIcon: const Icon(Icons.language),
                                       ),
                                       onChanged: (_) {
                                         if (discovery != null) {
@@ -416,7 +416,10 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
                         if (showCustomerLogin)
                           SegmentedButton<bool>(
                             segments: [
-                              ButtonSegment(value: false, label: Text(tr('Staff'))),
+                              ButtonSegment(
+                                value: false,
+                                label: Text(tr('Staff')),
+                              ),
                               ButtonSegment(
                                 value: true,
                                 label: Text(tr('Customer')),
@@ -519,7 +522,9 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
           )
         else if (!asCustomer && lockedOut)
           Text(
-            tr('Too many biometric attempts. Sign in with your password to continue.'),
+            tr(
+              'Too many biometric attempts. Sign in with your password to continue.',
+            ),
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(context).colorScheme.error,
@@ -532,7 +537,9 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
   Widget serverButton() => TextButton(
     onPressed: busy ? null : changeServer,
     child: Text(
-      tr('{0} · Change server', [Uri.tryParse(session.server)?.host ?? session.server]),
+      tr('{0} · Change server', [
+        Uri.tryParse(session.server)?.host ?? session.server,
+      ]),
     ),
   );
 
@@ -549,7 +556,7 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
             : 'Enter your work email',
         decoration: InputDecoration(
           labelText: tr('Email'),
-          prefixIcon: Icon(Icons.mail_outline),
+          prefixIcon: const Icon(Icons.mail_outline),
         ),
       ),
     ),
@@ -796,8 +803,9 @@ class ResetPasswordScreen extends StatelessWidget {
             StatePanel(
               tr('Reset on your server'),
               icon: Icons.lock_reset,
-              message:
-                  tr('Open your CRM’s secure password reset page inside the app.'),
+              message: tr(
+                'Open your CRM’s secure password reset page inside the app.',
+              ),
             ),
             GradientButton(tr('Open reset page'), onOpen, busy: busy),
             TextButton(onPressed: onBack, child: Text(tr('Back to sign in'))),

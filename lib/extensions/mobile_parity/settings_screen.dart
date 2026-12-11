@@ -326,7 +326,9 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
             title: Text(tr('Settings changed on web')),
             content: Text(
               body['message']?.toString() ??
-                  tr('Someone updated these settings since you opened them. Reload the latest values or overwrite with your changes?'),
+                  tr(
+                    'Someone updated these settings since you opened them. Reload the latest values or overwrite with your changes?',
+                  ),
             ),
             actions: [
               TextButton(

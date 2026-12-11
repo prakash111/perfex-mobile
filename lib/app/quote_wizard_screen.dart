@@ -561,14 +561,18 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
       _project = {
         'id': projId,
         'value': projId,
-        'label': data['project_name']?.toString() ?? tr('Project #{0}', [projId]),
+        'label':
+            data['project_name']?.toString() ?? tr('Project #{0}', [projId]),
       };
     }
     final agentId = intValue(data['sale_agent_id']);
     if (agentId != null) {
       _saleAgent =
           _saleAgents.where((u) => intValue(u['id']) == agentId).firstOrNull ??
-          {'id': agentId, 'label': tr('User #{0}', [agentId])};
+          {
+            'id': agentId,
+            'label': tr('User #{0}', [agentId]),
+          };
     }
     if (data['line_items'] is List && (data['line_items'] as List).isNotEmpty) {
       _lineItems = _normalizeLineItems(_mapList(data['line_items']));
@@ -706,7 +710,12 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
         context: context,
         builder: (ctx) => AlertDialog(
           title: Text(tr('Resume saved draft?')),
-          content: Text(tr('You have an unsaved {0} draft from {1}.', [_docTypeLabel, when])),
+          content: Text(
+            tr('You have an unsaved {0} draft from {1}.', [
+              _docTypeLabel,
+              when,
+            ]),
+          ),
           actions: [
             TextButton(
               onPressed: () {
@@ -750,7 +759,9 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
       builder: (ctx) => AlertDialog(
         title: Text(tr('Discard changes?')),
         content: Text(
-          tr('Your unsaved changes will be kept in local draft storage, or you can discard them.'),
+          tr(
+            'Your unsaved changes will be kept in local draft storage, or you can discard them.',
+          ),
         ),
         actions: [
           TextButton(
@@ -1324,7 +1335,10 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
       padding: const EdgeInsets.all(16),
       children: [
         if (!_isEdit && _typeOptions.length > 1 && !_billingPartyLocked) ...[
-          Text(tr('Document type'), style: Theme.of(context).textTheme.labelLarge),
+          Text(
+            tr('Document type'),
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
           const SizedBox(height: 6),
           Wrap(
             spacing: 8,
@@ -1389,8 +1403,10 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                 ),
                 Expanded(
                   child: Text(
-                    tr('Quotes for Leads cannot convert directly to an invoice until reassigned to a Company or Contact.'),
-                    style: TextStyle(fontSize: 12),
+                    tr(
+                      'Quotes for Leads cannot convert directly to an invoice until reassigned to a Company or Contact.',
+                    ),
+                    style: const TextStyle(fontSize: 12),
                   ),
                 ),
               ],
@@ -1403,8 +1419,12 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
           borderRadius: BorderRadius.circular(12),
           child: InputDecorator(
             decoration: InputDecoration(
-              labelText:
-                  tr('Linked {0} *', [_partyTypeOptions.where((e) => e['key'] == _billingPartyType).firstOrNull?['label'] ?? pretty(_billingPartyType)]),
+              labelText: tr('Linked {0} *', [
+                _partyTypeOptions
+                        .where((e) => e['key'] == _billingPartyType)
+                        .firstOrNull?['label'] ??
+                    pretty(_billingPartyType),
+              ]),
               errorText: _fieldErrors['billing_party_id'],
               suffixIcon: Icon(
                 _billingPartyLocked ? Icons.lock_outline : Icons.search,
@@ -1471,9 +1491,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
               child: TextFormField(
                 controller: _zipCtrl,
                 onChanged: (_) => _markDirty(),
-                decoration: InputDecoration(
-                  labelText: tr('ZIP / Postal code'),
-                ),
+                decoration: InputDecoration(labelText: tr('ZIP / Postal code')),
               ),
             ),
             Expanded(
@@ -1505,7 +1523,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                 child: InputDecorator(
                   decoration: InputDecoration(
                     labelText: tr('Country'),
-                    suffixIcon: Icon(Icons.search),
+                    suffixIcon: const Icon(Icons.search),
                   ),
                   child: Text(
                     _country.isEmpty
@@ -1726,7 +1744,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                 child: InputDecorator(
                   decoration: InputDecoration(
                     labelText: tr('Currency'),
-                    suffixIcon: Icon(Icons.search),
+                    suffixIcon: const Icon(Icons.search),
                   ),
                   child: Text(_currency),
                 ),
@@ -1785,7 +1803,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
           child: InputDecorator(
             decoration: InputDecoration(
               labelText: tr('Sale agent'),
-              suffixIcon: Icon(Icons.search),
+              suffixIcon: const Icon(Icons.search),
             ),
             child: Text(saleAgentLabel ?? tr('Select sale agent')),
           ),
@@ -1813,7 +1831,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
             child: InputDecorator(
               decoration: InputDecoration(
                 labelText: tr('Deal (optional)'),
-                suffixIcon: Icon(Icons.search),
+                suffixIcon: const Icon(Icons.search),
               ),
               child: Text(dealLabel ?? tr('Select deal')),
             ),
@@ -1842,7 +1860,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
             child: InputDecorator(
               decoration: InputDecoration(
                 labelText: tr('Project (optional)'),
-                suffixIcon: Icon(Icons.search),
+                suffixIcon: const Icon(Icons.search),
               ),
               child: Text(projectLabel ?? tr('Select project')),
             ),
@@ -1887,7 +1905,10 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
         _buildTagsField(context),
         if (_customFieldDefs.isNotEmpty) ...[
           const SizedBox(height: 8),
-          Text(tr('Custom fields'), style: Theme.of(context).textTheme.titleSmall),
+          Text(
+            tr('Custom fields'),
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
           const SizedBox(height: 8),
           for (final cf in _customFieldDefs) ...[
             TextFormField(
@@ -2024,7 +2045,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
     child: InputDecorator(
       decoration: InputDecoration(
         labelText: tr('Tags'),
-        suffixIcon: Icon(Icons.label_outline),
+        suffixIcon: const Icon(Icons.label_outline),
       ),
       child: _tags.isEmpty
           ? Text(
@@ -2129,7 +2150,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
           ),
         if (_lineItems.isEmpty)
           Surface(
-            padding: EdgeInsets.all(20),
+            padding: const EdgeInsets.all(20),
             child: Center(
               child: Text(
                 tr('No items added yet. Tap Add item or Pick from catalog.'),
@@ -2214,7 +2235,24 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       Text(
-                        tr('Qty {0}{1} × {2}{3}', [item['quantity'], item['unit_type'] != null ? ' ${item['unit_type']}' : '', MoneyFormatter.format(item['unit_price'], currency: _currency), (double.tryParse(item['discount_value']?.toString() ?? '') ?? 0) > 0 ? ' · Disc ${item['discount_value']}${item['discount_type'] == 'fixed' ? ' $_currency' : '%'}' : '']),
+                        tr('Qty {0}{1} × {2}{3}', [
+                          item['quantity'],
+                          item['unit_type'] != null
+                              ? ' ${item['unit_type']}'
+                              : '',
+                          MoneyFormatter.format(
+                            item['unit_price'],
+                            currency: _currency,
+                          ),
+                          (double.tryParse(
+                                        item['discount_value']?.toString() ??
+                                            '',
+                                      ) ??
+                                      0) >
+                                  0
+                              ? ' · Disc ${item['discount_value']}${item['discount_type'] == 'fixed' ? ' $_currency' : '%'}'
+                              : '',
+                        ]),
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
@@ -2330,7 +2368,10 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                 ),
                 Expanded(
                   child: Text(
-                    tr('Preserving {0} web content block(s) (tables/images/signatures) when saving.', [_nonMobileBlocksCount]),
+                    tr(
+                      'Preserving {0} web content block(s) (tables/images/signatures) when saving.',
+                      [_nonMobileBlocksCount],
+                    ),
                     style: const TextStyle(fontSize: 12.5),
                   ),
                 ),
@@ -2494,7 +2535,10 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                 ),
                 Expanded(
                   child: Text(
-                    tr('You are offline. Reconnect to save or send this {0}; your draft stays saved locally.', [_docTypeLabel]),
+                    tr(
+                      'You are offline. Reconnect to save or send this {0}; your draft stays saved locally.',
+                      [_docTypeLabel],
+                    ),
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.error,
                     ),
@@ -2850,7 +2894,10 @@ class _LineItemEditorSheetState extends State<_LineItemEditorSheet> {
                   initialValue: _discType,
                   decoration: InputDecoration(labelText: tr('Discount type')),
                   items: [
-                    DropdownMenuItem(value: 'percentage', child: Text('%')),
+                    const DropdownMenuItem(
+                      value: 'percentage',
+                      child: const Text('%'),
+                    ),
                     DropdownMenuItem(value: 'fixed', child: Text(tr('Fixed'))),
                   ],
                   onChanged: (v) =>
@@ -2863,12 +2910,16 @@ class _LineItemEditorSheetState extends State<_LineItemEditorSheet> {
             controller: _discCtrl,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
-              labelText:
-                  tr('Discount {0}', [_discType == 'fixed' ? widget.currency : '%']),
+              labelText: tr('Discount {0}', [
+                _discType == 'fixed' ? widget.currency : '%',
+              ]),
             ),
           ),
           if (widget.taxGroups.isNotEmpty) ...[
-            Text(tr('Tax groups'), style: Theme.of(context).textTheme.labelMedium),
+            Text(
+              tr('Tax groups'),
+              style: Theme.of(context).textTheme.labelMedium,
+            ),
             Wrap(
               spacing: 6,
               children: [
@@ -3077,7 +3128,9 @@ class _SendDocumentSheetState extends State<_SendDocumentSheet> {
                 ),
                 if (_recipients.isEmpty)
                   Text(
-                    tr('No email recipients available on this customer record.'),
+                    tr(
+                      'No email recipients available on this customer record.',
+                    ),
                   )
                 else
                   for (final r in _recipients)

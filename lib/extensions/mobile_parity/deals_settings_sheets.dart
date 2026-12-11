@@ -76,7 +76,9 @@ Future<int?> _pickMoveTargetStageDialog(
           spacing: 12,
           children: [
             Text(
-              tr('Deals are still in it. Choose the stage they move to before it is deleted.'),
+              tr(
+                'Deals are still in it. Choose the stage they move to before it is deleted.',
+              ),
             ),
             DropdownButtonFormField<int>(
               initialValue: selectedId,
@@ -315,7 +317,9 @@ class _DealPipelineEditorSheetState extends State<_DealPipelineEditorSheet> {
             onChanged: _busy ? null : (v) => setState(() => _allowOverride = v),
             title: Text(tr('Allow probability per deal')),
             subtitle: Text(
-              tr('Deals in this pipeline may set their own probability instead of their stage\'s.'),
+              tr(
+                'Deals in this pipeline may set their own probability instead of their stage\'s.',
+              ),
             ),
           ),
           if (!widget.isDefault)
@@ -325,7 +329,9 @@ class _DealPipelineEditorSheetState extends State<_DealPipelineEditorSheet> {
               onChanged: _busy ? null : (v) => setState(() => _isDefault = v),
               title: Text(tr('Make default pipeline')),
               subtitle: Text(
-                tr('New deals start in this pipeline unless another is chosen.'),
+                tr(
+                  'New deals start in this pipeline unless another is chosen.',
+                ),
               ),
             ),
           if (!_isEdit)
@@ -337,7 +343,9 @@ class _DealPipelineEditorSheetState extends State<_DealPipelineEditorSheet> {
                   : (v) => setState(() => _withStartingStages = v),
               title: Text(tr('Create starting stages')),
               subtitle: Text(
-                tr('Adds Qualified, Discovery, Proposal sent, and Negotiation.'),
+                tr(
+                  'Adds Qualified, Discovery, Proposal sent, and Negotiation.',
+                ),
               ),
             ),
         ],
@@ -583,7 +591,9 @@ class _DealStageEditorSheetState extends State<_DealStageEditorSheet> {
             ],
           ),
           Text(
-            tr('Deals idle longer than Rotting days highlight on the board when rotting is enabled.'),
+            tr(
+              'Deals idle longer than Rotting days highlight on the board when rotting is enabled.',
+            ),
             style: Theme.of(
               context,
             ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),

@@ -462,7 +462,9 @@ class _DockedTabItem extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: badgeCount > 0 ? tr('{0}, {1} due or overdue', [label, badgeCount]) : label,
+      label: badgeCount > 0
+          ? tr('{0}, {1} due or overdue', [label, badgeCount])
+          : label,
       onTap: onTap,
       child: ExcludeSemantics(
         child: InkWell(

@@ -12,28 +12,37 @@ import 'session.dart';
 import '../i18n/app_strings.dart';
 
 enum AppLockTimeout {
-  off(key: 'off', label: tr('Off'), duration: null),
+  off(key: 'off', label: 'Off', duration: null),
   immediately(
     key: 'immediately',
-    label: tr('Immediately'),
+    label: 'Immediately',
     duration: Duration.zero,
   ),
-  oneMinute(key: '1m', label: tr('After 1 min'), duration: Duration(minutes: 1)),
-  fiveMinutes(key: '5m', label: tr('After 5 min'), duration: Duration(minutes: 5)),
+  oneMinute(
+    key: '1m',
+    label: 'After 1 min',
+    duration: Duration(minutes: 1),
+  ),
+  fiveMinutes(
+    key: '5m',
+    label: 'After 5 min',
+    duration: Duration(minutes: 5),
+  ),
   fifteenMinutes(
     key: '15m',
-    label: tr('After 15 min'),
+    label: 'After 15 min',
     duration: Duration(minutes: 15),
   );
 
   const AppLockTimeout({
     required this.key,
-    required this.label,
+    required String label,
     required this.duration,
-  });
+  }) : _label = label;
 
   final String key;
-  final String label;
+  final String _label;
+  String get label => tr(_label);
   final Duration? duration;
 
   static AppLockTimeout fromKey(String? raw) =>
@@ -46,15 +55,15 @@ enum BiometricKind {
   biometric;
 
   String get featureLabel => switch (this) {
-    BiometricKind.fingerprint => 'Fingerprint unlock',
-    BiometricKind.face => 'Face unlock',
-    BiometricKind.biometric => 'Biometric unlock',
+    BiometricKind.fingerprint => tr('Fingerprint unlock'),
+    BiometricKind.face => tr('Face unlock'),
+    BiometricKind.biometric => tr('Biometric unlock'),
   };
 
   String get signInButtonLabel => switch (this) {
-    BiometricKind.fingerprint => 'Use fingerprint',
-    BiometricKind.face => 'Use face unlock',
-    BiometricKind.biometric => 'Use biometric unlock',
+    BiometricKind.fingerprint => tr('Use fingerprint'),
+    BiometricKind.face => tr('Use face unlock'),
+    BiometricKind.biometric => tr('Use biometric unlock'),
   };
 
   IconData get icon => switch (this) {
@@ -472,7 +481,9 @@ class BiometricService {
       await clearLocalEnrolment(session.vault, session.server, targetEmail);
       session.setBiometricState(enabled: false);
       throw FormatException(
-        tr('Device biometrics changed. Sign in with your password to re-enable biometric unlock.'),
+        tr(
+          'Device biometrics changed. Sign in with your password to re-enable biometric unlock.',
+        ),
       );
     }
 
@@ -527,7 +538,9 @@ class BiometricService {
         await clearLocalEnrolment(session.vault, session.server, targetEmail);
         session.setBiometricState(enabled: false);
         throw FormatException(
-          tr('Biometric session expired or revoked. Sign in with your password.'),
+          tr(
+            'Biometric session expired or revoked. Sign in with your password.',
+          ),
         );
       }
       rethrow;

@@ -85,7 +85,9 @@ class _OnboardingDashboardCardState extends State<OnboardingDashboardCard> {
                   ),
                   LinearProgressIndicator(value: percent / 100),
                   Text(
-                    tr('Finish configuring company info, billing, mail, and team.'),
+                    tr(
+                      'Finish configuring company info, billing, mail, and team.',
+                    ),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
@@ -263,7 +265,10 @@ class _OnboardingChecklistScreenState extends State<OnboardingChecklistScreen> {
                             ),
                             LinearProgressIndicator(value: percent / 100),
                             Text(
-                              tr('{0} of {1} steps complete', [completedCount, totalCount]),
+                              tr('{0} of {1} steps complete', [
+                                completedCount,
+                                totalCount,
+                              ]),
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ],

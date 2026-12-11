@@ -153,7 +153,9 @@ class _InvoiceActionsState extends State<InvoiceActions> {
       toast(context, tr('The customer has no billing email.'));
       return;
     }
-    final label = payment == null ? tr('Send invoice') : tr('Email payment receipt');
+    final label = payment == null
+        ? tr('Send invoice')
+        : tr('Email payment receipt');
     final sent = await actionForm(
       (context) => _SendInvoiceDialog(
         label: label,
@@ -173,7 +175,10 @@ class _InvoiceActionsState extends State<InvoiceActions> {
       ),
     );
     if (sent == true && mounted) {
-      toast(context, payment == null ? tr('Invoice sent') : tr('Payment receipt sent'));
+      toast(
+        context,
+        payment == null ? tr('Invoice sent') : tr('Payment receipt sent'),
+      );
       session.invalidateReports();
       await load();
       if (mounted) widget.reload();
@@ -546,7 +551,7 @@ class _InvoiceActionsState extends State<InvoiceActions> {
             children: [
               Text(
                 tr('No payments recorded yet'),
-                style: TextStyle(fontWeight: FontWeight.w700),
+                style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               if (canRecord)
                 GradientButton(
@@ -605,7 +610,13 @@ class _InvoiceActionsState extends State<InvoiceActions> {
             children: [
               ListTile(
                 title: Text(
-                  tr('Payment · {0}', [MoneyFormatter.format(row['amount'], currency: currency, formatted: row['formatted_amount']?.toString())]),
+                  tr('Payment · {0}', [
+                    MoneyFormatter.format(
+                      row['amount'],
+                      currency: currency,
+                      formatted: row['formatted_amount']?.toString(),
+                    ),
+                  ]),
                 ),
                 subtitle: Text(row['status']?.toString() ?? ''),
               ),
@@ -627,7 +638,13 @@ class _InvoiceActionsState extends State<InvoiceActions> {
               for (final refund in _rows(row['refunds']))
                 ListTile(
                   title: Text(
-                    tr('Refund · {0}', [MoneyFormatter.format(refund['amount'], currency: currency, formatted: refund['formatted_amount']?.toString())]),
+                    tr('Refund · {0}', [
+                      MoneyFormatter.format(
+                        refund['amount'],
+                        currency: currency,
+                        formatted: refund['formatted_amount']?.toString(),
+                      ),
+                    ]),
                   ),
                   subtitle: Text(refund['status']?.toString() ?? ''),
                 ),
@@ -774,8 +791,7 @@ class _InvoiceActionsState extends State<InvoiceActions> {
         title: Text(tr('Add note')),
         onTap: busy ? null : () => editNote(),
       ),
-    if (_rows(details?['notes']).isEmpty)
-      ListTile(title: Text(tr('No notes'))),
+    if (_rows(details?['notes']).isEmpty) ListTile(title: Text(tr('No notes'))),
     for (final row in _rows(details?['notes']))
       ListTile(
         leading: row['pinned'] == true

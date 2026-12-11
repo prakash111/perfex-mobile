@@ -193,7 +193,7 @@ class _AiRecordHistorySlotState extends State<AiRecordHistorySlot> {
                   Expanded(
                     child: Text(
                       tr('Offline — showing previously cached AI history.'),
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
                       ),
@@ -221,7 +221,9 @@ class _AiRecordHistorySlotState extends State<AiRecordHistorySlot> {
                   ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 Text(
-                  tr('Start a conversation to generate notes, drafts, or summaries linked to this record.'),
+                  tr(
+                    'Start a conversation to generate notes, drafts, or summaries linked to this record.',
+                  ),
                 ),
               ],
             ),
@@ -351,7 +353,7 @@ class _AiRecordHistorySlotState extends State<AiRecordHistorySlot> {
               Expanded(
                 child: Text(
                   tr('Couldn’t load AI history'),
-                  style: TextStyle(fontWeight: FontWeight.w800),
+                  style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               ),
             ],
@@ -367,10 +369,7 @@ class _AiRecordHistorySlotState extends State<AiRecordHistorySlot> {
             spacing: 8,
             children: [
               Expanded(
-                child: FilledButton(
-                  onPressed: _load,
-                  child: Text(tr('Retry')),
-                ),
+                child: FilledButton(onPressed: _load, child: Text(tr('Retry'))),
               ),
               OutlinedButton.icon(
                 onPressed: () => _copyDiagnostics(error),

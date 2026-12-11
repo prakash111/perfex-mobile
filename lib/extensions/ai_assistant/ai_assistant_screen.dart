@@ -511,7 +511,10 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           spacing: 8,
           children: [
             Text(
-              tr('Save to {0} {1}', [_attachment!.displayType, _attachment!.label]),
+              tr('Save to {0} {1}', [
+                _attachment!.displayType,
+                _attachment!.label,
+              ]),
               style: Theme.of(ctx).textTheme.titleLarge,
             ),
             for (final target in targets)
@@ -801,7 +804,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       return AppScaffold(
         title: tr('AI Assistant'),
         parentRoute: '/more',
-        body: ModuleUnavailableView(),
+        body: const ModuleUnavailableView(),
       );
     }
     final theme = Theme.of(context);
@@ -858,8 +861,9 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                               StatePanel(
                                 tr('AI Assistant'),
                                 icon: Icons.auto_awesome_outlined,
-                                message:
-                                    tr('Draft content with templates, attach a CRM record for context, or ask me to prepare an invoice, quote, contact, or task.'),
+                                message: tr(
+                                  'Draft content with templates, attach a CRM record for context, or ask me to prepare an invoice, quote, contact, or task.',
+                                ),
                               ),
                             for (final (index, entry) in _messages.indexed)
                               _buildBubble(
@@ -1390,7 +1394,7 @@ class _AttachmentPickerSheetState extends State<_AttachmentPickerSheet> {
               controller: _search,
               decoration: InputDecoration(
                 hintText: tr('Search record…'),
-                prefixIcon: Icon(Icons.search),
+                prefixIcon: const Icon(Icons.search),
               ),
               onChanged: (_) => _load(),
               onSubmitted: (_) => _load(),

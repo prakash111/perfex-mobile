@@ -71,7 +71,10 @@ class _AppLockOverlayState extends State<AppLockOverlay> {
                       ),
                     ),
                     Text(
-                      tr('This workspace is locked. Verify with {0} or your device passcode to continue.', [kind == BiometricKind.face ? 'face ID' : 'biometrics']),
+                      tr(
+                        'This workspace is locked. Verify with {0} or your device passcode to continue.',
+                        [kind == BiometricKind.face ? 'face ID' : 'biometrics'],
+                      ),
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,

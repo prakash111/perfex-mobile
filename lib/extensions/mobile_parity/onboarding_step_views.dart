@@ -541,7 +541,7 @@ class _OnboardingMailStepViewState extends State<OnboardingMailStepView> {
             children: [
               Text(
                 tr('Mail Driver & Sender'),
-                style: TextStyle(fontWeight: FontWeight.w800),
+                style: const TextStyle(fontWeight: FontWeight.w800),
               ),
               if (!sendsWithEnv && _drivers.isNotEmpty)
                 DropdownButtonFormField<String>(
@@ -577,7 +577,9 @@ class _OnboardingMailStepViewState extends State<OnboardingMailStepView> {
                           ? '${f['label']} *'
                           : f['label']?.toString(),
                       helperText: f['secret_stored'] == true
-                          ? tr('Saved on server (leave blank to keep existing).')
+                          ? tr(
+                              'Saved on server (leave blank to keep existing).',
+                            )
                           : null,
                     ),
                   ),
@@ -620,7 +622,7 @@ class _OnboardingMailStepViewState extends State<OnboardingMailStepView> {
               children: [
                 Text(
                   tr('Send Test Email'),
-                  style: TextStyle(fontWeight: FontWeight.w800),
+                  style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
                 Row(
                   spacing: 8,
@@ -698,7 +700,7 @@ class OnboardingTeamsStepView extends StatelessWidget {
                   Expanded(
                     child: Text(
                       tr('Workspace Teams'),
-                      style: TextStyle(fontWeight: FontWeight.w800),
+                      style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                   ),
                   FilledButton.tonalIcon(
@@ -717,7 +719,9 @@ class OnboardingTeamsStepView extends StatelessWidget {
               ),
               if (teams.isEmpty)
                 Text(
-                  tr('No teams created yet. Add a team with a manager and members.'),
+                  tr(
+                    'No teams created yet. Add a team with a manager and members.',
+                  ),
                   style: theme.textTheme.bodySmall,
                 )
               else
@@ -762,7 +766,9 @@ class OnboardingTeamsStepView extends StatelessWidget {
                                       .toString()
                                       .isNotEmpty)
                                     tr('Manager: {0}', [team['manager_name']]),
-                                  tr('{0} member(s)', [team['members_count'] ?? 0]),
+                                  tr('{0} member(s)', [
+                                    team['members_count'] ?? 0,
+                                  ]),
                                 ].join(' · '),
                                 style: theme.textTheme.bodySmall,
                               ),
@@ -997,7 +1003,7 @@ class _TeamEditorSheetState extends State<_TeamEditorSheet> {
             child: InputDecorator(
               decoration: InputDecoration(
                 labelText: tr('Team manager *'),
-                suffixIcon: Icon(Icons.chevron_right),
+                suffixIcon: const Icon(Icons.chevron_right),
               ),
               child: Text(mgrName),
             ),
@@ -1005,7 +1011,7 @@ class _TeamEditorSheetState extends State<_TeamEditorSheet> {
           if (widget.users.isNotEmpty) ...[
             Text(
               tr('Team members'),
-              style: TextStyle(fontWeight: FontWeight.w600),
+              style: const TextStyle(fontWeight: FontWeight.w600),
             ),
             Wrap(
               spacing: 8,
@@ -1169,7 +1175,7 @@ class _OnboardingInviteStepViewState extends State<OnboardingInviteStepView> {
             children: [
               Text(
                 tr('Invite Team Members'),
-                style: TextStyle(fontWeight: FontWeight.w800),
+                style: const TextStyle(fontWeight: FontWeight.w800),
               ),
               TextField(
                 controller: _emailsCtrl,
@@ -1179,13 +1185,15 @@ class _OnboardingInviteStepViewState extends State<OnboardingInviteStepView> {
                 decoration: InputDecoration(
                   labelText: tr('Email address(es) *'),
                   hintText: tr('alex@company.com, sam@company.com'),
-                  helperText: tr('Separate multiple emails with commas or spaces.'),
+                  helperText: tr(
+                    'Separate multiple emails with commas or spaces.',
+                  ),
                 ),
               ),
               if (roles.isNotEmpty) ...[
                 Text(
                   tr('Roles'),
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 Wrap(
                   spacing: 8,
@@ -1215,7 +1223,7 @@ class _OnboardingInviteStepViewState extends State<OnboardingInviteStepView> {
               if (teams.isNotEmpty) ...[
                 Text(
                   tr('Teams'),
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 Wrap(
                   spacing: 8,
@@ -1286,7 +1294,7 @@ class _OnboardingInviteStepViewState extends State<OnboardingInviteStepView> {
               children: [
                 Text(
                   tr('Invitations sent'),
-                  style: TextStyle(fontWeight: FontWeight.w800),
+                  style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
                 for (final inv in invitations)
                   Row(

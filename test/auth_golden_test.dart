@@ -409,7 +409,7 @@ void main() {
         tester,
         RecordForm(
           GenericResourceRepository(CrmRepository(session), 'invoices'),
-          [
+          const [
             ..._invoiceFields,
             {
               'attribute': 'invoice_date',
@@ -417,7 +417,11 @@ void main() {
               'type': 'date',
             },
           ],
-          {'id': 4, 'billing_city': 'Mumbai', 'invoice_date': '2026-12-11'},
+          const {
+            'id': 4,
+            'billing_city': 'Mumbai',
+            'invoice_date': '2026-12-11',
+          },
           resourceLabel: 'Invoice',
         ),
       );
@@ -937,17 +941,17 @@ void prototypeScreens() {
         null,
         resourceLabel: 'Invoice',
         initialStep: 3,
-        prefill: {
-          'billing_party': {
+        prefill: const {
+          'billing_party': const {
             'type': 'contact',
-            'id': {
+            'id': const {
               'id': 1,
               'full_name': 'Prakash Singh',
               'email': 'prakash@zoomnearby.com',
-              'tags': [
+              'tags': const [
                 {'id': 2, 'name': 'delhi', 'color': '#000000'},
               ],
-              'country': {'code': 'IN', 'localized': 'India'},
+              'country': const {'code': 'IN', 'localized': 'India'},
               'created_at': '2026-12-04T09:29:53.000000Z',
               'open_deals_count': 0,
               'label': 'Prakash Singh',
@@ -956,21 +960,21 @@ void prototypeScreens() {
           'billing_name': 'Prakash Singh',
           'billing_address_line_1': 'MG Road',
           'billing_city': 'Dehradun',
-          'billing_country': {'code': 'IN', 'localized': 'India'},
+          'billing_country': const {'code': 'IN', 'localized': 'India'},
           'currency': 'INR',
           'payment_terms': 'net_30',
           'invoice_date': '2026-12-07',
           'due_date': '2027-01-06',
           'tax_type': 'tax_exclusive',
           'discount_type': 'after_tax',
-          'line_items': [
+          'line_items': const [
             {
               'description': 'CRM Setup',
               'quantity': 1,
               'unit_price': 1000,
               'discount_type': 'percentage',
               'discount_value': 10,
-              'taxes': [
+              'taxes': const [
                 {'name': 'gst', 'rate': 18, 'type': 'percentage'},
               ],
             },

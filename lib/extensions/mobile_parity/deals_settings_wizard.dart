@@ -203,7 +203,9 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
         Surface(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Text(
-            tr('Configure the default pipeline, lost-reason enforcement, lead conversion automation, and rotting deal alerts.'),
+            tr(
+              'Configure the default pipeline, lost-reason enforcement, lead conversion automation, and rotting deal alerts.',
+            ),
             style: Theme.of(
               context,
             ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
@@ -216,7 +218,7 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
             children: [
               Text(
                 tr('General Settings'),
-                style: TextStyle(fontWeight: FontWeight.w800),
+                style: const TextStyle(fontWeight: FontWeight.w800),
               ),
               ...widget.fieldWidgets,
             ],
@@ -233,7 +235,7 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                     Expanded(
                       child: Text(
                         tr('Deal Currency & Tax Defaults'),
-                        style: TextStyle(fontWeight: FontWeight.w800),
+                        style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
                     ),
                     TextButton(
@@ -260,7 +262,9 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                   ],
                 ),
                 Text(
-                  tr('New deals inherit base currency, tax calculation mode, and discount mode from Billing Settings.'),
+                  tr(
+                    'New deals inherit base currency, tax calculation mode, and discount mode from Billing Settings.',
+                  ),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),
@@ -274,7 +278,10 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                     if (taxLabel.isNotEmpty)
                       Pill(tr('Tax: {0}', [taxLabel]), color: zoomTeal),
                     if (discountLabel.isNotEmpty)
-                      Pill(tr('Discount: {0}', [discountLabel]), color: zoomAmber),
+                      Pill(
+                        tr('Discount: {0}', [discountLabel]),
+                        color: zoomAmber,
+                      ),
                   ],
                 ),
               ],
@@ -304,10 +311,12 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                   children: [
                     Text(
                       tr('Pipelines & Stages'),
-                      style: TextStyle(fontWeight: FontWeight.w800),
+                      style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                     Text(
-                      tr('Each pipeline is a sales process with ordered stages, win probabilities, and rotting thresholds.'),
+                      tr(
+                        'Each pipeline is a sales process with ordered stages, win probabilities, and rotting thresholds.',
+                      ),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: colors.onSurfaceVariant,
                       ),
@@ -337,8 +346,9 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
           Surface(
             child: StatePanel(
               tr('No pipelines yet'),
-              message:
-                  tr('Add your first sales pipeline so deals can move through stages.'),
+              message: tr(
+                'Add your first sales pipeline so deals can move through stages.',
+              ),
               icon: Icons.view_kanban_outlined,
               label: tr('Add pipeline'),
               action: widget.canEdit
@@ -398,8 +408,7 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                               fontSize: 15,
                             ),
                           ),
-                          if (isDefault)
-                            Pill(tr('Default'), color: zoomAmber),
+                          if (isDefault) Pill(tr('Default'), color: zoomAmber),
                           Pill(
                             '$dealsCount ${dealsCount == 1 ? 'deal' : 'deals'}',
                             color: colors.primary,
@@ -559,7 +568,10 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
           ),
           if (rotDays != null)
             Text(
-              tr('• Rots after {0} {1}', [rotDays, rotDays == 1 ? 'day' : 'days']),
+              tr('• Rots after {0} {1}', [
+                rotDays,
+                rotDays == 1 ? 'day' : 'days',
+              ]),
               style: const TextStyle(color: zoomCoral, fontSize: 12),
             ),
           Text(
@@ -663,7 +675,7 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                   children: [
                     Text(
                       tr('Lost Reasons'),
-                      style: TextStyle(fontWeight: FontWeight.w800),
+                      style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                     Text(
                       tr('The reasons offered when a deal is marked as lost.'),
@@ -696,8 +708,9 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
           Surface(
             child: StatePanel(
               tr('No lost reasons yet'),
-              message:
-                  tr('Add lost reasons so team members can record why deals did not close.'),
+              message: tr(
+                'Add lost reasons so team members can record why deals did not close.',
+              ),
               icon: Icons.flag_outlined,
               label: tr('Add reason'),
               action: widget.canEdit
@@ -725,7 +738,9 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     subtitle: Text(
-                      tr('{0} deals lost for this reason', [reasons[idx]['deals_count'] ?? 0]),
+                      tr('{0} deals lost for this reason', [
+                        reasons[idx]['deals_count'] ?? 0,
+                      ]),
                       style: TextStyle(
                         color: colors.onSurfaceVariant,
                         fontSize: 12,
@@ -816,11 +831,13 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
             child: Row(
               spacing: 8,
               children: [
-                Icon(Icons.visibility_outlined, size: 18),
+                const Icon(Icons.visibility_outlined, size: 18),
                 Expanded(
                   child: Text(
-                    tr('Read-only view: you can inspect Deals settings, but lack permission to edit them.'),
-                    style: TextStyle(fontSize: 12),
+                    tr(
+                      'Read-only view: you can inspect Deals settings, but lack permission to edit them.',
+                    ),
+                    style: const TextStyle(fontSize: 12),
                   ),
                 ),
               ],
@@ -833,7 +850,11 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
             spacing: 7,
             children: [
               Text(
-                tr('Step {0} of {1} · {2}', [_step + 1, _stepTitles.length, _stepTitles[_step]]),
+                tr('Step {0} of {1} · {2}', [
+                  _step + 1,
+                  _stepTitles.length,
+                  _stepTitles[_step],
+                ]),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(

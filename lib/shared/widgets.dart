@@ -371,20 +371,20 @@ class OfflineNotice extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
           ),
           child: Padding(
-            padding: EdgeInsets.all(10),
+            padding: const EdgeInsets.all(10),
             child: Row(
               spacing: 7,
               children: [
-                Icon(
+                const Icon(
                   Icons.cloud_off_outlined,
                   size: 19,
-                  color: Color(0xff2b1700),
+                  color: const Color(0xff2b1700),
                 ),
                 Expanded(
                   child: Text(
                     tr('You’re offline · showing cached data'),
-                    style: TextStyle(
-                      color: Color(0xff2b1700),
+                    style: const TextStyle(
+                      color: const Color(0xff2b1700),
                       fontWeight: FontWeight.w700,
                       fontSize: 12,
                     ),
@@ -402,7 +402,10 @@ class OfflineNotice extends StatelessWidget {
                 child: Text(
                   pending == 0
                       ? tr('Check for a connection')
-                      : tr('{0} {1} waiting to sync', [pending, pending == 1 ? 'change' : 'changes']),
+                      : tr('{0} {1} waiting to sync', [
+                          pending,
+                          pending == 1 ? 'change' : 'changes',
+                        ]),
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),

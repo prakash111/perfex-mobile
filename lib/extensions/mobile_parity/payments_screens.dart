@@ -385,7 +385,9 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
       ).emailPaymentReceipt(widget.paymentId);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('Receipt emailed to {0}', [res['recipient']]))),
+          SnackBar(
+            content: Text(tr('Receipt emailed to {0}', [res['recipient']])),
+          ),
         );
       }
     } catch (e) {
@@ -490,7 +492,14 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
     return AppScaffold(
       title: p == null
           ? tr('Payment')
-          : tr('Payment · {0}', [MoneyFormatter.format(p['amount'], currency: p['currency']?.toString(), formatted: p['formatted_amount']?.toString(), symbol: p['currency_symbol']?.toString())]),
+          : tr('Payment · {0}', [
+              MoneyFormatter.format(
+                p['amount'],
+                currency: p['currency']?.toString(),
+                formatted: p['formatted_amount']?.toString(),
+                symbol: p['currency_symbol']?.toString(),
+              ),
+            ]),
       parentRoute: '/more/ext/parity/payments',
       onBackPressed: () {
         if (Navigator.of(context).canPop()) {
@@ -525,7 +534,11 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-          ? StatePanel(tr('Unable to load payment'), message: _error, action: _load)
+          ? StatePanel(
+              tr('Unable to load payment'),
+              message: _error,
+              action: _load,
+            )
           : p == null
           ? StatePanel(tr('Payment not found'))
           : ListView(
@@ -548,13 +561,28 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
                         ],
                       ),
                       Text(
-                        tr('Invoice: {0}', [DocumentNumberFormatter.format({'formatted_number': p['formatted_invoice_number'] ?? p['invoice_number'], 'id': p['invoice_id']})]),
+                        tr('Invoice: {0}', [
+                          DocumentNumberFormatter.format({
+                            'formatted_number':
+                                p['formatted_invoice_number'] ??
+                                p['invoice_number'],
+                            'id': p['invoice_id'],
+                          }),
+                        ]),
                       ),
                       if (p['customer_name'] != null)
                         Text(tr('Customer: {0}', [p['customer_name']])),
                       Text(tr('Method: {0}', [p['payment_method'] ?? ''])),
                       Text(
-                        tr('Date: {0}', [p['payment_date'] != null ? formatRecordDate(p['payment_date'].toString(), false, null) : '']),
+                        tr('Date: {0}', [
+                          p['payment_date'] != null
+                              ? formatRecordDate(
+                                  p['payment_date'].toString(),
+                                  false,
+                                  null,
+                                )
+                              : '',
+                        ]),
                       ),
                       if ((p['reference'] ?? '').toString().isNotEmpty)
                         Text(tr('Reference: {0}', [p['reference']])),

@@ -112,7 +112,10 @@ abstract final class AppLinkOpener {
       builder: (ctx) => AlertDialog(
         title: Text(tr('Open external page?')),
         content: Text(
-          tr('This link goes to {0}, outside your CRM workspace. It will open in the in-app browser.', [url.host]),
+          tr(
+            'This link goes to {0}, outside your CRM workspace. It will open in the in-app browser.',
+            [url.host],
+          ),
         ),
         actions: [
           TextButton(
@@ -161,9 +164,7 @@ abstract final class AppLinkOpener {
     final ok = await _launchOs(uri, launcher.LaunchMode.externalApplication);
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(tr('No compatible app found on this device.')),
-        ),
+        SnackBar(content: Text(tr('No compatible app found on this device.'))),
       );
     }
     return ok;

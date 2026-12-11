@@ -161,7 +161,7 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
       return AppScaffold(
         title: tr('AI history'),
         parentRoute: '/more',
-        body: ModuleUnavailableView(),
+        body: const ModuleUnavailableView(),
       );
     }
     final visibleFilters = [
@@ -205,7 +205,7 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
               controller: _searchController,
               decoration: InputDecoration(
                 hintText: tr('Search AI history…'),
-                prefixIcon: Icon(Icons.search),
+                prefixIcon: const Icon(Icons.search),
               ),
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _load(),
@@ -313,7 +313,9 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
                           itemBuilder: (_) => [
                             PopupMenuItem(
                               value: 'pin',
-                              child: Text(item.pinned ? tr('Unpin') : tr('Pin')),
+                              child: Text(
+                                item.pinned ? tr('Unpin') : tr('Pin'),
+                              ),
                             ),
                             PopupMenuItem(
                               value: 'rename',
