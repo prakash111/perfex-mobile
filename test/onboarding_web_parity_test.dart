@@ -521,6 +521,7 @@ void main() {
     tester,
   ) async {
     final session = _OnboardingParitySession()..completedAll = true;
+    final draftValues = <String, Map<String, dynamic>>{};
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 640);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -540,7 +541,7 @@ void main() {
           session: session,
           initialData: session.buildPayload(),
           initialIndex: 0,
-          draftValuesByStep: const {},
+          draftValuesByStep: draftValues,
         ),
       ),
     );
@@ -697,6 +698,7 @@ void main() {
       final session = _OnboardingParitySession()
         ..omitLocalizationDefaults = true;
       final data = session.buildPayload();
+      final draftValues = <String, Map<String, dynamic>>{};
 
       await tester.pumpWidget(
         _wrap(
@@ -704,7 +706,7 @@ void main() {
             session: session,
             initialData: data,
             initialIndex: 4, // Localization step
-            draftValuesByStep: const {},
+            draftValuesByStep: draftValues,
           ),
         ),
       );
