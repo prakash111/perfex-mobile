@@ -794,13 +794,9 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   @override
   Widget build(BuildContext context) {
     if (!widget.session.moduleVisibility.isVisible(
-          'ai_assistant',
-          ModuleSection.any,
-        ) ||
-        !widget.session.moduleVisibility.isVisible(
-          'ai_assistant',
-          ModuleSection.ai,
-        )) {
+      'ai_assistant',
+      ModuleSection.any,
+    )) {
       return AppScaffold(
         title: tr('AI Assistant'),
         parentRoute: '/more',

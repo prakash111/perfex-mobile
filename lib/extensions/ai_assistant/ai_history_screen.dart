@@ -156,8 +156,7 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
   @override
   Widget build(BuildContext context) {
     final visibility = widget.session.moduleVisibility;
-    if (!visibility.isVisible('ai_assistant', ModuleSection.any) ||
-        !visibility.isVisible('ai_assistant', ModuleSection.ai)) {
+    if (!visibility.isVisible('ai_assistant', ModuleSection.any)) {
       return AppScaffold(
         title: tr('AI history'),
         parentRoute: '/more',

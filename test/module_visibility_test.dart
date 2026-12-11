@@ -12,11 +12,14 @@ import 'package:perfex_mobile/app/navigation.dart';
 import 'package:perfex_mobile/app/push.dart';
 import 'package:perfex_mobile/app/theme.dart';
 import 'package:perfex_mobile/app/workspace.dart';
+import 'package:perfex_mobile/app/workspace_tools.dart';
 import 'package:perfex_mobile/core/bootstrap_navigation.dart';
 import 'package:perfex_mobile/core/module_visibility.dart';
 import 'package:perfex_mobile/core/session.dart';
 import 'package:perfex_mobile/data/cache.dart';
 import 'package:perfex_mobile/data/repository.dart';
+import 'package:perfex_mobile/extensions/ai_assistant/ai_assistant_screen.dart';
+import 'package:perfex_mobile/extensions/ai_assistant/ai_history_screen.dart';
 import 'package:perfex_mobile/extensions/mobile_parity/mobile_parity_client.dart';
 import 'package:perfex_mobile/extensions/mobile_parity/more_and_search_screens.dart';
 import 'package:perfex_mobile/main.dart';
@@ -650,6 +653,284 @@ void main() {
 
         // Clean up Parity singleton
         MobileParityState.instance.nav = null;
+      },
+    );
+
+    testWidgets(
+      'hiding reports only in bottomBar keeps More entry and tool screen working without Unavailable',
+      (tester) async {
+        final cache = _MemCache();
+        final manifest = {
+          'version': 'v-per-section-reports',
+          'modules': [
+            _moduleEntry('home', 'Home', locked: true),
+            _moduleEntry('more', 'More', locked: true),
+            _moduleEntry('profile', 'Profile', locked: true),
+            _moduleEntry('notifications', 'Notifications', locked: true),
+            _moduleEntry(
+              'reports',
+              'Reports',
+              enabled: true,
+              sections: {
+                'bottomBar': false,
+                'more': true,
+                'dashboard': true,
+                'quickCreate': true,
+                'search': true,
+                'relatedTabs': true,
+                'notifications': true,
+                'ai': true,
+              },
+            ),
+          ],
+          'bottom_bar': const [],
+        };
+        final bootstrapPayload = {
+          'modules': manifest['modules'],
+          'bottom_bar': const [],
+          'features': {'dashboard': true, 'reports': false},
+          'staff': {'name': 'Staff User'},
+        };
+        await cache.put('bootstrap', bootstrapPayload);
+
+        final session = _VisibilitySession(
+          cache,
+          navPayload: manifest,
+          bootstrapPayload: bootstrapPayload,
+        );
+
+        final visibility = session.moduleVisibility;
+        expect(
+          visibility.isVisible('reports', ModuleSection.bottomBar),
+          isFalse,
+        );
+        expect(visibility.isVisible('reports', ModuleSection.more), isTrue);
+        expect(visibility.isVisible('reports', ModuleSection.any), isTrue);
+
+        const state = (
+          phase: BootstrapPhase.authenticated,
+          splashAnimationDone: true,
+          inventoryAvailable: false,
+          pushPrompt: false,
+        );
+        expect(
+          bootstrapRedirect(
+            Uri.parse('/more/reports'),
+            state,
+            visibility: visibility,
+          ),
+          isNull,
+        );
+
+        await _pumpFramed(
+          tester,
+          brightness: Brightness.light,
+          child: Scaffold(
+            body: WorkspaceTools(
+              session: session,
+              section: 'reports',
+              openRecord: (_, _) {},
+              openReport: (_) {},
+            ),
+          ),
+        );
+        expect(find.byType(ModuleUnavailableView), findsNothing);
+        expect(find.text('Page unavailable'), findsNothing);
+
+        final hiddenEverywhere = ModuleVisibility.fromSessionData(
+          bootstrap: {
+            'modules': [
+              _moduleEntry('home', 'Home', locked: true),
+              _moduleEntry('more', 'More', locked: true),
+              _moduleEntry('reports', 'Reports', enabled: false),
+            ],
+          },
+        );
+        expect(
+          hiddenEverywhere.isVisible('reports', ModuleSection.any),
+          isFalse,
+        );
+        expect(
+          bootstrapRedirect(
+            Uri.parse('/more/reports'),
+            state,
+            visibility: hiddenEverywhere,
+          ),
+          '/unavailable',
+        );
+      },
+    );
+
+    test(
+      'hiding settings only in More hides More tile while preserving direct settings routes',
+      () {
+        final partial = ModuleVisibility.fromSessionData(
+          bootstrap: {
+            'show_settings_menu': true,
+            'modules': [
+              _moduleEntry('home', 'Home', locked: true),
+              _moduleEntry('more', 'More', locked: true),
+              _moduleEntry(
+                'settings',
+                'Settings',
+                enabled: true,
+                sections: {
+                  'bottomBar': true,
+                  'more': false,
+                  'dashboard': true,
+                  'quickCreate': true,
+                  'search': true,
+                  'relatedTabs': true,
+                  'notifications': true,
+                  'ai': true,
+                },
+              ),
+            ],
+          },
+        );
+        expect(partial.settingsVisible, isFalse);
+        expect(partial.isVisible('settings', ModuleSection.any), isTrue);
+        expect(partial.isSettingsPageVisible('general'), isTrue);
+
+        const state = (
+          phase: BootstrapPhase.authenticated,
+          splashAnimationDone: true,
+          inventoryAvailable: false,
+          pushPrompt: false,
+        );
+        expect(
+          bootstrapRedirect(
+            Uri.parse('/ext/parity/settings'),
+            state,
+            visibility: partial,
+          ),
+          isNull,
+        );
+        expect(
+          bootstrapRedirect(
+            Uri.parse('/ext/parity/settings/billing'),
+            state,
+            visibility: partial,
+          ),
+          isNull,
+        );
+
+        expect(
+          ModuleVisibility.moduleKeyForLocation(Uri.parse('/ext/parity/inbox')),
+          'inbox',
+        );
+        expect(
+          ModuleVisibility.moduleKeyForLocation(
+            Uri.parse('/ext/parity/documents'),
+          ),
+          'documents',
+        );
+        expect(
+          ModuleVisibility.moduleKeyForLocation(
+            Uri.parse('/ext/parity/search'),
+          ),
+          isNull,
+        );
+        expect(
+          ModuleVisibility.moduleKeyForLocation(
+            Uri.parse('/ext/parity/settings/billing'),
+          ),
+          isNull,
+        );
+
+        final everywhereHidden = ModuleVisibility.fromSessionData(
+          bootstrap: {
+            'show_settings_menu': false,
+            'modules': [
+              _moduleEntry('home', 'Home', locked: true),
+              _moduleEntry('settings', 'Settings', enabled: false),
+            ],
+          },
+        );
+        expect(
+          everywhereHidden.isVisible('settings', ModuleSection.any),
+          isFalse,
+        );
+        expect(
+          bootstrapRedirect(
+            Uri.parse('/ext/parity/settings'),
+            state,
+            visibility: everywhereHidden,
+          ),
+          '/unavailable',
+        );
+      },
+    );
+
+    testWidgets(
+      'hiding ai_assistant only in ai section does not block AI Assistant or AI History screens',
+      (tester) async {
+        final cache = _MemCache();
+        final manifest = {
+          'version': 'v-per-section-ai',
+          'modules': [
+            _moduleEntry('home', 'Home', locked: true),
+            _moduleEntry('more', 'More', locked: true),
+            _moduleEntry(
+              'ai_assistant',
+              'AI Assistant',
+              enabled: true,
+              sections: {
+                'bottomBar': false,
+                'more': true,
+                'dashboard': false,
+                'quickCreate': false,
+                'search': false,
+                'relatedTabs': false,
+                'notifications': false,
+                'ai': false,
+              },
+            ),
+          ],
+        };
+        final session = _VisibilitySession(
+          cache,
+          navPayload: manifest,
+          bootstrapPayload: {'modules': manifest['modules']},
+        );
+
+        await _pumpFramed(
+          tester,
+          brightness: Brightness.light,
+          child: AiAssistantScreen(session: session),
+        );
+        expect(find.byType(ModuleUnavailableView), findsNothing);
+
+        await _pumpFramed(
+          tester,
+          brightness: Brightness.light,
+          child: AiHistoryScreen(session: session, onOpenConversation: (_) {}),
+        );
+        expect(find.byType(ModuleUnavailableView), findsNothing);
+
+        final everywhereHiddenManifest = {
+          'version': 'v-hidden-ai',
+          'modules': [
+            _moduleEntry('home', 'Home', locked: true),
+            _moduleEntry('more', 'More', locked: true),
+            _moduleEntry('ai_assistant', 'AI Assistant', enabled: false),
+          ],
+        };
+        session.updateNavManifest(everywhereHiddenManifest);
+
+        await _pumpFramed(
+          tester,
+          brightness: Brightness.light,
+          child: AiAssistantScreen(session: session),
+        );
+        expect(find.byType(ModuleUnavailableView), findsOneWidget);
+
+        await _pumpFramed(
+          tester,
+          brightness: Brightness.light,
+          child: AiHistoryScreen(session: session, onOpenConversation: (_) {}),
+        );
+        expect(find.byType(ModuleUnavailableView), findsOneWidget);
       },
     );
   });

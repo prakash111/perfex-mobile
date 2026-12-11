@@ -79,8 +79,11 @@ String resolveAiRecordLabel(Map row, {String? resource}) {
   return 'this ${singularAiRecordNoun(resource)}';
 }
 
+bool _aiRouteVisible(Session session) =>
+    session.moduleVisibility.isVisible('ai_assistant', ModuleSection.any);
+
 bool _aiModuleVisible(Session session) =>
-    session.moduleVisibility.isVisible('ai_assistant', ModuleSection.any) &&
+    _aiRouteVisible(session) &&
     session.moduleVisibility.isVisible('ai_assistant', ModuleSection.ai);
 
 bool _aiResourceVisible(Session session, String resource) =>
@@ -95,7 +98,7 @@ void registerAiAssistantExtension() {
       id: 'ai_assistant',
       isEnabled: (session) =>
           AiExtensionState.instance.isActive(session) &&
-          _aiModuleVisible(session),
+          _aiRouteVisible(session),
       onSessionChanged: (session) async {
         try {
           await AiAssistantClient(session).fetchStatus(refresh: true);
@@ -105,7 +108,7 @@ void registerAiAssistantExtension() {
       routes: [
         ExtensionRoute(
           path: '/ext/ai/history',
-          builder: (context, session, uri, params) => !_aiModuleVisible(session)
+          builder: (context, session, uri, params) => !_aiRouteVisible(session)
               ? const ModuleUnavailableScreen()
               : AiHistoryScreen(
                   session: session,
@@ -124,7 +127,7 @@ void registerAiAssistantExtension() {
         ExtensionRoute(
           path: '/ext/ai',
           builder: (context, session, uri, params) {
-            if (!_aiModuleVisible(session)) {
+            if (!_aiRouteVisible(session)) {
               return const ModuleUnavailableScreen();
             }
             final convId = int.tryParse(
@@ -133,7 +136,10 @@ void registerAiAssistantExtension() {
             final relType = uri.queryParameters['rel_type'];
             if (relType != null &&
                 relType.isNotEmpty &&
-                !_aiResourceVisible(session, relType)) {
+                !session.moduleVisibility.isVisible(
+                  relType,
+                  ModuleSection.any,
+                )) {
               return const ModuleUnavailableScreen();
             }
             final relId = int.tryParse(uri.queryParameters['rel_id'] ?? '');
@@ -155,7 +161,7 @@ void registerAiAssistantExtension() {
       sectionOverrides: [
         ExtensionSectionOverride(
           section: 'ai',
-          builder: (context, session) => !_aiModuleVisible(session)
+          builder: (context, session) => !_aiRouteVisible(session)
               ? const ModuleUnavailableView()
               : AiAssistantScreen(
                   key: ValueKey(('ai_ext', session.server, session.epoch)),
@@ -164,7 +170,7 @@ void registerAiAssistantExtension() {
         ),
         ExtensionSectionOverride(
           section: 'ai-history',
-          builder: (context, session) => !_aiModuleVisible(session)
+          builder: (context, session) => !_aiRouteVisible(session)
               ? const ModuleUnavailableView()
               : AiHistoryScreen(
                   session: session,
@@ -189,7 +195,7 @@ void registerAiAssistantExtension() {
           group: 'Insights',
           visible: (session) =>
               AiExtensionState.instance.isActive(session) &&
-              _aiModuleVisible(session) &&
+              _aiRouteVisible(session) &&
               session.moduleVisibility.isVisible(
                 'ai_assistant',
                 ModuleSection.more,
