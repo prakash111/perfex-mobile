@@ -875,7 +875,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     final picked = await showAppSheet<String>(
       context: context,
       builder: (ctx) => AppSheetFrame(
-        title: tr('{0} actions', [_doc?['formatted_number'] ?? 'Document']),
+        title: tr('{0} actions', [_doc?['formatted_number'] ?? tr('Document')]),
         icon: Icons.bolt_outlined,
         footer: OutlinedButton(
           onPressed: () => Navigator.of(ctx).pop(),

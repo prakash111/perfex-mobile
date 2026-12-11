@@ -590,7 +590,7 @@ class _WorkspaceState extends State<Workspace> {
               onPressed: () =>
                   edit(current, null, () => setState(() => refresh++)),
               icon: const Icon(Icons.add_rounded),
-              label: Text(addRecordLabel),
+              label: Text(addRecordLabel()),
             )
           : null,
       body: Column(
@@ -617,9 +617,11 @@ class _WorkspaceState extends State<Workspace> {
     _ => trLabel(pretty(current)),
   };
 
-  String get addRecordLabel => current == 'projects'
-      ? tr('Add project')
-      : tr('Add {0}', [createLabel(current).toLowerCase()]);
+  String addRecordLabel({bool lowercase = false}) {
+    if (current == 'projects') return tr('Add project');
+    final name = createLabel(current);
+    return tr('Add {0}', [lowercase ? name.toLowerCase() : name]);
+  }
 
   String get listSearchLabel => switch (current) {
     'knowledge_articles' || 'knowledge-base' || 'knowledge_base' =>
@@ -739,7 +741,7 @@ class _WorkspaceState extends State<Workspace> {
                           ])
                         : tr('Try a different search or filter.'),
                     icon: sectionIcon(current),
-                    label: addRecordLabel,
+                    label: addRecordLabel(lowercase: true),
                     action:
                         search.isEmpty &&
                             canCreate(current) &&
@@ -769,7 +771,7 @@ class _WorkspaceState extends State<Workspace> {
                             : null,
                         icon: const Icon(Icons.chevron_left),
                       ),
-                      Text(tr('Page {0}', [page])),
+                      Text(tr('Page {0}', [MaterialLocalizations.of(context).formatDecimal(page)])),
                       IconButton(
                         tooltip: tr('Next page'),
                         onPressed: page < (data['last_page'] as int? ?? 1)

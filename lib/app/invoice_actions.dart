@@ -618,7 +618,7 @@ class _InvoiceActionsState extends State<InvoiceActions> {
                     ),
                   ]),
                 ),
-                subtitle: Text(row['status']?.toString() ?? ''),
+                subtitle: Text(trLabel(row['status'])),
               ),
               for (final (label, field) in [
                 ('Reference', 'reference'),
@@ -628,7 +628,7 @@ class _InvoiceActionsState extends State<InvoiceActions> {
               ])
                 if (row[field] case final Object value)
                   ListTile(
-                    title: Text(label),
+                    title: Text(trLabel(label)),
                     subtitle: Text(
                       field == 'fee'
                           ? MoneyFormatter.format(value, currency: currency)
@@ -646,7 +646,7 @@ class _InvoiceActionsState extends State<InvoiceActions> {
                       ),
                     ]),
                   ),
-                  subtitle: Text(refund['status']?.toString() ?? ''),
+                  subtitle: Text(trLabel(refund['status'])),
                 ),
               for (final (key, label) in [
                 ('edit', 'Edit payment'),
@@ -659,7 +659,7 @@ class _InvoiceActionsState extends State<InvoiceActions> {
               ])
                 if (_allowed(row, key == 'preview' ? 'pdf' : key))
                   ListTile(
-                    title: Text(label),
+                    title: Text(trLabel(label)),
                     onTap: () => Navigator.pop(context, key),
                   ),
             ],
