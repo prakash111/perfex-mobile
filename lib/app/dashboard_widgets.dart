@@ -684,7 +684,7 @@ class QuickActionTile extends StatelessWidget {
               child: Icon(icon, size: 20, color: zoomInk),
             ),
           ),
-          FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(tr(label))),
         ],
       ),
     ),
@@ -707,7 +707,7 @@ class AgendaRow extends StatelessWidget {
     };
     final clock = row['time']?.toString().split(':');
     final time = clock == null || clock.length != 2
-        ? 'Due'
+        ? tr('Due')
         : MaterialLocalizations.of(context).formatTimeOfDay(
             TimeOfDay(hour: int.parse(clock[0]), minute: int.parse(clock[1])),
           );

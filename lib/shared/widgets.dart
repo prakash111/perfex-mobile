@@ -378,13 +378,13 @@ class OfflineNotice extends StatelessWidget {
                 const Icon(
                   Icons.cloud_off_outlined,
                   size: 19,
-                  color: const Color(0xff2b1700),
+                  color: Color(0xff2b1700),
                 ),
                 Expanded(
                   child: Text(
                     tr('You’re offline · showing cached data'),
                     style: const TextStyle(
-                      color: const Color(0xff2b1700),
+                      color: Color(0xff2b1700),
                       fontWeight: FontWeight.w700,
                       fontSize: 12,
                     ),

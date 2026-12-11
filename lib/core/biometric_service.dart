@@ -18,16 +18,8 @@ enum AppLockTimeout {
     label: 'Immediately',
     duration: Duration.zero,
   ),
-  oneMinute(
-    key: '1m',
-    label: 'After 1 min',
-    duration: Duration(minutes: 1),
-  ),
-  fiveMinutes(
-    key: '5m',
-    label: 'After 5 min',
-    duration: Duration(minutes: 5),
-  ),
+  oneMinute(key: '1m', label: 'After 1 min', duration: Duration(minutes: 1)),
+  fiveMinutes(key: '5m', label: 'After 5 min', duration: Duration(minutes: 5)),
   fifteenMinutes(
     key: '15m',
     label: 'After 15 min',

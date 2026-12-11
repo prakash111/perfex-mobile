@@ -497,9 +497,9 @@ class _SchemaRecordDetailSheet extends StatelessWidget {
                                   flex: 3,
                                   child: Text(
                                     {
-                                          tr('total'),
-                                          tr('amount'),
-                                          tr('subtotal'),
+                                          'total',
+                                          'amount',
+                                          'subtotal',
                                           'tax_total',
                                           'discount_total',
                                           'amount_due',

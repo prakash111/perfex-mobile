@@ -1502,19 +1502,19 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
   String _savedViewLabel() {
     for (final v in _asRows(_meta['saved_views'])) {
       if (v['id']?.toString() == _savedView) {
-        return v['name']?.toString() ?? 'View';
+        return v['name']?.toString() ?? tr('View');
       }
     }
-    return 'View: All';
+    return tr('View: All');
   }
 
   String _sortLabel() {
     for (final s in _asRows(_meta['sorts'])) {
       if (s['key']?.toString() == _sort) {
-        return 'Sort: ${s['label']}';
+        return tr('Sort: {0}', [s['label']]);
       }
     }
-    return 'Sort';
+    return tr('Sort');
   }
 
   ({String label, IconData icon, Color color}) _statusBadge(
@@ -1524,7 +1524,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     final isOverdue = row['is_overdue'] == true;
     if (isOverdue) {
       return (
-        label: 'Overdue',
+        label: tr('Overdue'),
         icon: Icons.warning_amber_rounded,
         color: zoomCoral,
       );

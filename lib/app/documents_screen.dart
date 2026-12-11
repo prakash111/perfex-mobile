@@ -453,7 +453,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
-                      label: Text(tc.label),
+                      label: Text(tr(tc.label)),
                       selected: _typeFilter == tc.key,
                       onSelected: (_) {
                         setState(() => _typeFilter = tc.key);
@@ -474,7 +474,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
                     child: FilterChip(
-                      label: Text(label),
+                      label: Text(tr(label)),
                       selected: _statusFilter == code,
                       onSelected: (_) {
                         setState(() => _statusFilter = code);
@@ -1040,15 +1040,15 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                         ],
                       ),
                     ),
-                    const TabBar(
+                    TabBar(
                       isScrollable: true,
                       tabs: [
-                        Tab(text: 'Overview'),
-                        Tab(text: 'Items'),
-                        Tab(text: 'Signatures'),
-                        Tab(text: 'Notes'),
-                        Tab(text: 'Files'),
-                        Tab(text: 'Activity'),
+                        Tab(text: tr('Overview')),
+                        Tab(text: tr('Items')),
+                        Tab(text: tr('Signatures')),
+                        Tab(text: tr('Notes')),
+                        Tab(text: tr('Files')),
+                        Tab(text: tr('Activity')),
                       ],
                     ),
                     Expanded(

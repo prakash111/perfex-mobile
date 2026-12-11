@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 
+import '../i18n/app_strings.dart';
 import 'country_options.dart';
 import 'formatters.dart';
 import 'record_inputs.dart';
@@ -242,7 +243,7 @@ class LabelResolver {
 
     return LinkedRecordSummary(
       type: resolvedType,
-      typeLabel: typeLabel,
+      typeLabel: tr(typeLabel),
       id: id is Map ? null : id,
       label: label,
       subtitle: subParts.isEmpty ? null : subParts.join(' · '),
@@ -279,7 +280,7 @@ class LabelResolver {
     if (key.isEmpty) return '—';
     final lower = key.toLowerCase();
     if (_paymentTermFallbacks.containsKey(lower)) {
-      return _paymentTermFallbacks[lower]!;
+      return tr(_paymentTermFallbacks[lower]!);
     }
     if (lower.contains('_') || lower == key) {
       return humanizeKey(key);
@@ -291,7 +292,7 @@ class LabelResolver {
     final key = (raw is Map ? optionValue(raw) : raw)?.toString().trim() ?? '';
     if (key.isEmpty) return '—';
     final lower = key.toLowerCase();
-    if (_taxModes.containsKey(lower)) return _taxModes[lower]!;
+    if (_taxModes.containsKey(lower)) return tr(_taxModes[lower]!);
     final fromServer = _lookupOptionLabel(raw, serverOptions);
     if (fromServer != null) return fromServer;
     return humanizeKey(key);
@@ -301,7 +302,7 @@ class LabelResolver {
     final key = (raw is Map ? optionValue(raw) : raw)?.toString().trim() ?? '';
     if (key.isEmpty) return '—';
     final lower = key.toLowerCase();
-    if (_discountModes.containsKey(lower)) return _discountModes[lower]!;
+    if (_discountModes.containsKey(lower)) return tr(_discountModes[lower]!);
     final fromServer = _lookupOptionLabel(raw, serverOptions);
     if (fromServer != null) return fromServer;
     return humanizeKey(key);
@@ -341,7 +342,7 @@ class LabelResolver {
     final key = (raw is Map ? optionValue(raw) : raw)?.toString().trim() ?? '';
     if (key.isEmpty) return '—';
     final lower = key.toLowerCase();
-    return _statusFallbacks[lower] ?? humanizeKey(key);
+    return tr(_statusFallbacks[lower] ?? humanizeKey(key));
   }
 
   static String priority(Object? raw, {Iterable<Map>? serverOptions}) {
@@ -358,7 +359,7 @@ class LabelResolver {
     final key = (raw is Map ? optionValue(raw) : raw)?.toString().trim() ?? '';
     if (key.isEmpty) return '—';
     final lower = key.toLowerCase();
-    return _priorityFallbacks[lower] ?? humanizeKey(key);
+    return tr(_priorityFallbacks[lower] ?? humanizeKey(key));
   }
 
   static String country(Object? raw, {Iterable<Map>? serverOptions}) =>

@@ -309,7 +309,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
               validator: (text) {
                 final value = parsedAmount(text);
                 if (value == null || !value.isFinite || value <= 0) {
-                  return 'Enter an amount greater than zero.';
+                  return tr('Enter an amount greater than zero.');
                 }
                 return value > limit ? 'Maximum is $formattedLimit.' : null;
               },

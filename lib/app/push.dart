@@ -385,7 +385,7 @@ class _PushPermissionState extends State<PushPermissionScreen> {
                   children: [
                     for (final entry in categories.entries)
                       SwitchListTile(
-                        title: Text(entry.key),
+                        title: Text(tr(entry.key)),
                         value: entry.value,
                         onChanged: busy
                             ? null

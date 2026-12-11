@@ -472,13 +472,13 @@ class DashboardContent extends StatelessWidget {
         topSlots.isNotEmpty;
     final summaryMetrics = <({String label, String value})>[
       if (!showRevenue && showAgenda)
-        (label: 'Due today', value: '${rows.length}'),
+        (label: tr('Due today'), value: '${rows.length}'),
       if (!showRevenue &&
           showDealsInsight &&
           insights?['deals'] is Map &&
           rowsOf((insights?['deals'] as Map)['groups']).isNotEmpty)
         (
-          label: 'Open deals',
+          label: tr('Open deals'),
           value: rowsOf((insights!['deals'] as Map)['groups'])
               .fold<int>(
                 0,
@@ -491,7 +491,7 @@ class DashboardContent extends StatelessWidget {
           insights?['tasks'] is Map &&
           rowsOf((insights?['tasks'] as Map)['groups']).isNotEmpty)
         (
-          label: 'Open tasks',
+          label: tr('Open tasks'),
           value: rowsOf((insights!['tasks'] as Map)['groups'])
               .fold<int>(
                 0,
@@ -1900,7 +1900,7 @@ class _ReportScreenState extends State<ReportScreen> {
   }
 
   String _measureLabel(String key, List<Json> series, String primaryField) {
-    if (key == 'count') return 'Count';
+    if (key == 'count') return tr('Count');
     for (final s in series) {
       if (s['key'] == key ||
           (key.startsWith('sum:') && s['field'] == primaryField)) {

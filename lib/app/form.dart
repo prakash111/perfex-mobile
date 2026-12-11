@@ -2462,7 +2462,7 @@ class _FormState extends State<RecordForm> {
                           },
                     icon: const Icon(Icons.add, size: 18),
                     label: Text(
-                      ['line_items', tr('items')].contains(f['attribute'])
+                      ['line_items', 'items'].contains(f['attribute'])
                           ? tr('Add item')
                           : tr('Add'),
                     ),
@@ -2610,26 +2610,26 @@ class _FormState extends State<RecordForm> {
                 v.trim().isNotEmpty &&
                 (format == 'email' || f['attribute'] == 'email') &&
                 !RegExp(r'^[^@\s]+@[^@\s]+$').hasMatch(v.trim())) {
-              return 'Enter a valid email address';
+              return tr('Enter a valid email address');
             }
             if (req != null || v == null || v.isEmpty) return req;
             if (numeric) {
               final n = type == 'integer' ? int.tryParse(v) : num.tryParse(v);
-              if (n == null || !n.isFinite) return 'Enter a valid $type';
+              if (n == null || !n.isFinite) return tr('Enter a valid {0}', [tr(type)]);
               if (f['min'] != null && n < f['min'] ||
                   f['max'] != null && n > f['max']) {
-                return 'Outside allowed range';
+                return tr('Outside allowed range');
               }
             }
             if (['date', 'datetime'].contains(type) &&
                 DateTime.tryParse(v) == null) {
-              return 'Enter an ISO date';
+              return tr('Enter an ISO date');
             }
             if (type == 'object') {
               try {
                 if (jsonDecode(v) is Map) return null;
               } catch (_) {}
-              return 'Enter a JSON object';
+              return tr('Enter a JSON object');
             }
             return null;
           },
@@ -2711,7 +2711,7 @@ class _FormState extends State<RecordForm> {
 
   String resolvedLabel(Object? value, List<Json> options, {String? resource}) {
     if (value == null || (value is String && value.trim().isEmpty)) {
-      return 'Select a record';
+      return tr('Select a record');
     }
     final match = options
         .where((item) => recordIdsEqual(item, value))

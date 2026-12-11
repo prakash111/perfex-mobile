@@ -210,6 +210,7 @@ class Session extends ChangeNotifier {
     bootstrap['locale'] = language;
     _workspaceLanguage = language;
     _navManifest = null;
+    _inventoryRefresh = null;
     _invalidateVisibility();
     CoreSettingsRepository.instance.clear();
     if (server.isNotEmpty) {
@@ -219,7 +220,8 @@ class Session extends ChangeNotifier {
             .catchError((Object _) {}),
       );
     }
-    resourceRevision.value++;
+    invalidateResources();
+    invalidateReports();
     notifyListeners();
   }
 
@@ -315,6 +317,8 @@ class Session extends ChangeNotifier {
   }) async {
     epoch++;
     server = serverUri(nextServer).toString();
+    bootstrap = {};
+    _workspaceLanguage = await vault.read(key: 'mobile_locale:$server');
     await vault.write(key: 'server', value: server);
     if (nextBrand != null) {
       brand = _validBrand(nextBrand);
@@ -362,14 +366,19 @@ class Session extends ChangeNotifier {
   }
 
   Future<void> refreshInventoryAvailability() {
-    return _inventoryRefresh ??= _loadInventoryAvailability().whenComplete(() {
-      _inventoryRefresh = null;
+    final active = _inventoryRefresh;
+    if (active != null) return active;
+    late final Future<void> refresh;
+    refresh = _loadInventoryAvailability().whenComplete(() {
+      if (identical(_inventoryRefresh, refresh)) _inventoryRefresh = null;
     });
+    return _inventoryRefresh = refresh;
   }
 
   Future<void> _loadInventoryAvailability() async {
     if (stage != Stage.ready) return;
     final previous = epoch;
+    final language = languageCode;
     final visible = inventoryAvailable;
     final prevVersion =
         (bootstrap['manifest_version'] ?? bootstrap['version'])?.toString() ??
@@ -378,7 +387,9 @@ class Session extends ChangeNotifier {
     final prevBottomBar = jsonEncode(bootstrap['bottom_bar']);
     try {
       final fresh = await callBackground('flutter/v1/bootstrap') as Json;
-      if (epoch != previous || stage != Stage.ready) return;
+      if (epoch != previous || languageCode != language || stage != Stage.ready) {
+        return;
+      }
       bootstrap = fresh;
       _invalidateVisibility();
       offline = false;
@@ -393,7 +404,7 @@ class Session extends ChangeNotifier {
           prevBottomBar != jsonEncode(fresh['bottom_bar']);
       if (changed) notifyListeners();
     } catch (_) {
-      if (epoch == previous) hideInventory();
+      if (epoch == previous && languageCode == language) hideInventory();
     }
   }
 
@@ -1066,6 +1077,7 @@ class Session extends ChangeNotifier {
     }
     if (base != server || _tokens.isNotEmpty) await clear();
     server = base;
+    _workspaceLanguage = await vault.read(key: 'mobile_locale:$base');
     await _saveBrand(base, branding);
     await vault.write(key: 'server', value: server);
     await providers();

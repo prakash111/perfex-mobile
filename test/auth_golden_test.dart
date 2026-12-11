@@ -942,16 +942,16 @@ void prototypeScreens() {
         resourceLabel: 'Invoice',
         initialStep: 3,
         prefill: const {
-          'billing_party': const {
+          'billing_party': {
             'type': 'contact',
-            'id': const {
+            'id': {
               'id': 1,
               'full_name': 'Prakash Singh',
               'email': 'prakash@zoomnearby.com',
-              'tags': const [
+              'tags': [
                 {'id': 2, 'name': 'delhi', 'color': '#000000'},
               ],
-              'country': const {'code': 'IN', 'localized': 'India'},
+              'country': {'code': 'IN', 'localized': 'India'},
               'created_at': '2026-12-04T09:29:53.000000Z',
               'open_deals_count': 0,
               'label': 'Prakash Singh',
@@ -960,21 +960,21 @@ void prototypeScreens() {
           'billing_name': 'Prakash Singh',
           'billing_address_line_1': 'MG Road',
           'billing_city': 'Dehradun',
-          'billing_country': const {'code': 'IN', 'localized': 'India'},
+          'billing_country': {'code': 'IN', 'localized': 'India'},
           'currency': 'INR',
           'payment_terms': 'net_30',
           'invoice_date': '2026-12-07',
           'due_date': '2027-01-06',
           'tax_type': 'tax_exclusive',
           'discount_type': 'after_tax',
-          'line_items': const [
+          'line_items': [
             {
               'description': 'CRM Setup',
               'quantity': 1,
               'unit_price': 1000,
               'discount_type': 'percentage',
               'discount_value': 10,
-              'taxes': const [
+              'taxes': [
                 {'name': 'gst', 'rate': 18, 'type': 'percentage'},
               ],
             },

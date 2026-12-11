@@ -286,8 +286,8 @@ void main() {
           home: OnboardingStepWizardScreen(
             session: session,
             initialIndex: 0,
-            draftValuesByStep: {},
-            initialData: {
+            draftValuesByStep: const {},
+            initialData: const {
               'percent': 0,
               'steps': [
                 {
@@ -309,7 +309,7 @@ void main() {
                   'title': 'Review',
                   'status': 'pending',
                   'skippable': true,
-                  'fields': const <Json>[],
+                  'fields': <Json>[],
                 },
               ],
             },
