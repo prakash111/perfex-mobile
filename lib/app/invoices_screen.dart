@@ -504,7 +504,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     final count = _selectedIds.length;
     final ok = await showAppConfirmDialog(
       context,
-      title: tr('Delete {0} invoice{1}?', [count, count == 1 ? '' : 's']),
+      title: trCount(count, 'Delete {0} invoice?', 'Delete {0} invoices?'),
       message: tr(
         'Invoices with payments or protected numbers will be skipped.',
       ),
@@ -523,7 +523,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
         context,
         skipped > 0
             ? tr('Deleted {0}, skipped {1} protected.', [deleted, skipped])
-            : tr('Deleted {0} invoice{1}.', [deleted, deleted == 1 ? '' : 's']),
+            : trCount(deleted, 'Deleted {0} invoice.', 'Deleted {0} invoices.'),
       );
       await _loadInvoices();
     } catch (e) {

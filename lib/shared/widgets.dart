@@ -411,10 +411,11 @@ class OfflineNotice extends StatelessWidget {
                 child: Text(
                   pending == 0
                       ? tr('Check for a connection')
-                      : tr('{0} {1} waiting to sync', [
+                      : trCount(
                           pending,
-                          pending == 1 ? 'change' : 'changes',
-                        ]),
+                          '{0} change waiting to sync',
+                          '{0} changes waiting to sync',
+                        ),
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),

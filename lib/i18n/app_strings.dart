@@ -70,6 +70,12 @@ String tr(String message, [List<Object?> arguments = const []]) {
   });
 }
 
+/// Use complete phrases for each plural form so translations can inflect them.
+String trCount(num count, String one, String other) => tr(
+  Intl.pluralLogic(count, one: one, other: other),
+  [NumberFormat.decimalPattern().format(count)],
+);
+
 /// Existing routes and forms retain their state when the language changes.
 class AppLanguageBoundary extends StatefulWidget {
   const AppLanguageBoundary({required this.child, super.key});
