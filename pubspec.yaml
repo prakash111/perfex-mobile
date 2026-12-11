@@ -24,14 +24,14 @@ dependencies:
   local_auth: 2.3.0
   firebase_core: 5.2.0
   firebase_messaging: 17.1.0
-  flutter_local_notifications: 20.1.0
+  flutter_local_notifications: 23.0.4
   flutter_appauth: 13.1.0
   flutter_animate: 4.5.2
   lottie: 3.8.2
   fl_chart: 0.69.2
   cached_network_image: 4.1.1
   table_calendar: 3.3.0
-  timezone: 0.10.1
+  timezone: 0.11.2
   image_picker: 1.2.4
   url_launcher: 6.3.3
   google_fonts: 9.0.0
