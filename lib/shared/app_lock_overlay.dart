@@ -32,8 +32,9 @@ class _AppLockOverlayState extends State<AppLockOverlay> {
       final ok = await widget.session.unlockAppLock();
       if (!ok && mounted) {
         setState(
-          () =>
-              _error = tr('Authentication did not succeed. Try again or sign out.'),
+          () => _error = tr(
+            'Authentication did not succeed. Try again or sign out.',
+          ),
         );
       }
     } catch (e) {

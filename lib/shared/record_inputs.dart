@@ -659,8 +659,9 @@ class _TagInputState extends State<TagInput> {
             for (final item in widget.values)
               InputChip(
                 label: Text(optionLabel(options[item.toString()] ?? item)),
-                deleteButtonTooltipMessage:
-                    tr('Remove {0}', [optionLabel(options[item.toString()] ?? item)]),
+                deleteButtonTooltipMessage: tr('Remove {0}', [
+                  optionLabel(options[item.toString()] ?? item),
+                ]),
                 onDeleted: () => widget.onChanged(
                   widget.values.where((value) => value != item).toList(),
                 ),

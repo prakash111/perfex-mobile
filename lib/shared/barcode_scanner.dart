@@ -24,7 +24,9 @@ Future<String?> scanOrEnterBarcode(
   } on PlatformException catch (e) {
     if (!context.mounted) return null;
     final msg = e.code.toLowerCase().contains('permission')
-        ? tr('Camera permission is disabled. Enable Camera in system settings or enter the barcode manually below.')
+        ? tr(
+            'Camera permission is disabled. Enable Camera in system settings or enter the barcode manually below.',
+          )
         : (e.message ??
               tr('Camera scanner unavailable. Enter barcode manually below.'));
     return _manualBarcodeSheet(
