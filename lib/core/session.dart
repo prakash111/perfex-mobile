@@ -70,7 +70,9 @@ String errorText(Object error) {
     if (body is Map && body['message'] is String) {
       return body['message'] as String;
     }
-    return tr('Request failed ({0}).', [error.response?.statusCode ?? tr('network')]);
+    return tr('Request failed ({0}).', [
+      error.response?.statusCode ?? tr('network'),
+    ]);
   }
   if (error is FormatException) return error.message;
   return tr('The request could not be completed.');
@@ -200,9 +202,7 @@ class Session extends ChangeNotifier {
 
   String localizedCacheKey(String key) {
     final locale = AppStrings.localeFor(languageCode);
-    return locale == null || locale.languageCode == 'en'
-        ? key
-        : '$locale|$key';
+    return locale == null || locale.languageCode == 'en' ? key : '$locale|$key';
   }
 
   void applyLanguage(String language) {
@@ -214,7 +214,8 @@ class Session extends ChangeNotifier {
     CoreSettingsRepository.instance.clear();
     if (server.isNotEmpty) {
       unawaited(
-        vault.write(key: 'mobile_locale:$server', value: language)
+        vault
+            .write(key: 'mobile_locale:$server', value: language)
             .catchError((Object _) {}),
       );
     }
@@ -527,11 +528,13 @@ class Session extends ChangeNotifier {
     try {
       final result = await dio.get<Json>(
         _apiUrl(base, 'flutter/v1/mobile/config'),
-        options: Options(headers: {
-          'Cache-Control': 'no-cache',
-          if (languageCode case final String language)
-            'Accept-Language': language.replaceAll('_', '-'),
-        }),
+        options: Options(
+          headers: {
+            'Cache-Control': 'no-cache',
+            if (languageCode case final String language)
+              'Accept-Language': language.replaceAll('_', '-'),
+          },
+        ),
         cancelToken: cancelToken,
       );
       final data = result.data;
@@ -1039,7 +1042,9 @@ class Session extends ChangeNotifier {
     } on DioException catch (e) {
       if (e.response?.statusCode == 404) {
         throw FormatException(
-          tr('Mobile connector unavailable. Check the CRM address and ask your administrator to enable FlutterAppConnector.'),
+          tr(
+            'Mobile connector unavailable. Check the CRM address and ask your administrator to enable FlutterAppConnector.',
+          ),
         );
       }
       rethrow;
@@ -1334,7 +1339,9 @@ class Session extends ChangeNotifier {
       if (current != epoch) return;
       if (previous is! Json) rethrow;
       bootstrap = previous;
-      final cachedNav = await activeCache.read(localizedCacheKey('mobile_parity_nav'));
+      final cachedNav = await activeCache.read(
+        localizedCacheKey('mobile_parity_nav'),
+      );
       if (current != epoch) return;
       if (cachedNav is Map) {
         _navManifest = Map<String, dynamic>.from(cachedNav);
@@ -1353,7 +1360,11 @@ class Session extends ChangeNotifier {
     final locale = bootstrap['locale']?.toString();
     if (locale != null && locale != _workspaceLanguage) {
       _workspaceLanguage = locale;
-      unawaited(vault.write(key: 'mobile_locale:$server', value: locale).catchError((Object _) {}));
+      unawaited(
+        vault
+            .write(key: 'mobile_locale:$server', value: locale)
+            .catchError((Object _) {}),
+      );
     }
     brand = {..._validBrand(bootstrap), ...brand};
     AppDateTimeFormatter.configure(

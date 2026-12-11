@@ -466,8 +466,9 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
       title: tr('Payment method'),
       selected: _paymentMethodId,
       allowClear: false,
-      emptyMessage:
-          tr('No payment methods available · Add on web in Billing Settings.'),
+      emptyMessage: tr(
+        'No payment methods available · Add on web in Billing Settings.',
+      ),
       load: (q) async {
         final needle = q.trim().toLowerCase();
         if (needle.isEmpty) return _methods;
@@ -747,7 +748,8 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
                               if ((_selectedInvoice!.customerName ?? '')
                                   .isNotEmpty)
                                 _selectedInvoice!.customerName!,
-                              if (formattedDue != null) tr('Due {0}', [formattedDue]),
+                              if (formattedDue != null)
+                                tr('Due {0}', [formattedDue]),
                             ].join(' · '),
                           ),
                   ),
@@ -761,7 +763,9 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
             decoration: InputDecoration(
               labelText: tr('Amount *'),
               prefixText: '$_currencySymbol ',
-              helperText: formattedDue != null ? tr('Max {0}', [formattedDue]) : null,
+              helperText: formattedDue != null
+                  ? tr('Max {0}', [formattedDue])
+                  : null,
               errorText: _fieldErrors['amount'] ?? _localAmountValidation(),
               suffixIcon: (due != null && due > 0 && !_isEditing)
                   ? TextButton(
@@ -787,8 +791,9 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
                     : _pickPaymentMethod,
                 child: InputDecorator(
                   decoration: InputDecoration(
-                    labelText:
-                        tr('Payment method{0}', [_methods.isNotEmpty ? ' *' : '']),
+                    labelText: tr('Payment method{0}', [
+                      _methods.isNotEmpty ? ' *' : '',
+                    ]),
                     errorText: _fieldErrors['payment_method_id'],
                     suffixIcon: _loadingMethods
                         ? const Padding(
@@ -815,7 +820,9 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
               ),
               if (_methodsLoaded && _methods.isEmpty)
                 Text(
-                  tr('No active payment methods configured. Add one on web in Billing Settings > Payment Methods.'),
+                  tr(
+                    'No active payment methods configured. Add one on web in Billing Settings > Payment Methods.',
+                  ),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),

@@ -287,10 +287,7 @@ class _ResumeDraftBanner extends StatelessWidget {
             ),
             TextButton(onPressed: onDiscard, child: Text(tr('Discard'))),
             const SizedBox(width: 4),
-            FilledButton.tonal(
-              onPressed: onResume,
-              child: Text(tr('Resume')),
-            ),
+            FilledButton.tonal(onPressed: onResume, child: Text(tr('Resume'))),
           ],
         ),
       ),
@@ -712,11 +709,15 @@ class DashboardContent extends StatelessWidget {
                                   style: theme.textTheme.titleMedium,
                                 ),
                                 Text(
-                                  tr('No tasks, follow-ups or invoices due today.'),
+                                  tr(
+                                    'No tasks, follow-ups or invoices due today.',
+                                  ),
                                 ),
                               ] else if (rows.isEmpty)
                                 Text(
-                                  tr('No entries from the available agenda sources.'),
+                                  tr(
+                                    'No entries from the available agenda sources.',
+                                  ),
                                 ),
                               for (final (index, row) in rows.indexed) ...[
                                 if (index > 0) const Divider(height: 1),
@@ -818,7 +819,9 @@ class DashboardContent extends StatelessWidget {
                             ],
                           ),
                           Text(
-                            tr('Your administrator has simplified your mobile home screen. Open More whenever you need your available workspace tools.'),
+                            tr(
+                              'Your administrator has simplified your mobile home screen. Open More whenever you need your available workspace tools.',
+                            ),
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -1569,7 +1572,10 @@ class _ReportScreenState extends State<ReportScreen> {
                 ),
                 if (change != null)
                   Text(
-                    tr('{0} {1}% vs previous period', [change >= 0 ? '▲' : '▼', NumberFormat.decimalPattern(locale).format(change.abs())]),
+                    tr('{0} {1}% vs previous period', [
+                      change >= 0 ? '▲' : '▼',
+                      NumberFormat.decimalPattern(locale).format(change.abs()),
+                    ]),
                     style: TextStyle(
                       color: change >= 0 ? palette.teal : palette.coral,
                       fontSize: 13,
@@ -1578,9 +1584,13 @@ class _ReportScreenState extends State<ReportScreen> {
                   ),
                 Text(
                   [
-                    tr('Paid {0}', [dashboardAmount(summaryPaid, currency, locale)]),
+                    tr('Paid {0}', [
+                      dashboardAmount(summaryPaid, currency, locale),
+                    ]),
                     if (summaryOutstanding != null)
-                      tr('Outstanding {0}', [dashboardAmount(summaryOutstanding, currency, locale)]),
+                      tr('Outstanding {0}', [
+                        dashboardAmount(summaryOutstanding, currency, locale),
+                      ]),
                   ].join(' · '),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
@@ -1860,7 +1870,9 @@ class _ReportScreenState extends State<ReportScreen> {
                             if (p['values'] is Map &&
                                 (p['values'] as Map)['count'] != null)
                               Text(
-                                tr('{0} records', [(p['values'] as Map)['count']]),
+                                tr('{0} records', [
+                                  (p['values'] as Map)['count'],
+                                ]),
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: colors.onSurfaceVariant,
                                 ),
@@ -2009,7 +2021,14 @@ class _MonthlyReportChartState extends State<_MonthlyReportChart> {
                     [
                       '${display(activePoint['label'])} · ${formatReportValue(activeValue, widget.yFormat, fallbackCurrency: widget.fallbackCurrency, locale: widget.locale)}',
                       if (activePaid != null && activePaid > 0)
-                        tr('Paid {0}', [formatReportValue(activePaid, widget.yFormat, fallbackCurrency: widget.fallbackCurrency, locale: widget.locale)]),
+                        tr('Paid {0}', [
+                          formatReportValue(
+                            activePaid,
+                            widget.yFormat,
+                            fallbackCurrency: widget.fallbackCurrency,
+                            locale: widget.locale,
+                          ),
+                        ]),
                     ].join(' · '),
                     style: TextStyle(
                       color: colors.primary,

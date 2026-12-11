@@ -537,19 +537,13 @@ class _ContactDetailState extends State<ContactDetail> {
               },
               itemBuilder: (_) => [
                 if (permissions)
-                  PopupMenuItem(
-                    value: 'edit',
-                    child: Text(tr('Edit contact')),
-                  ),
+                  PopupMenuItem(value: 'edit', child: Text(tr('Edit contact'))),
                 if (canCreate('deals') &&
                     session.moduleVisibility.isVisible(
                       'deals',
                       ModuleSection.relatedTabs,
                     ))
-                  PopupMenuItem(
-                    value: 'deal',
-                    child: Text(tr('Create deal')),
-                  ),
+                  PopupMenuItem(value: 'deal', child: Text(tr('Create deal'))),
                 if (canCreate('documents') &&
                     session.moduleVisibility.isVisible(
                       'documents',
@@ -1130,7 +1124,9 @@ class _ContactDetailState extends State<ContactDetail> {
           RecordTile(
             title: recordTitle(file),
             subtitle: [
-              labelOf(file['size']) == null ? null : tr('{0} bytes', [file['size']]),
+              labelOf(file['size']) == null
+                  ? null
+                  : tr('{0} bytes', [file['size']]),
               labelOf(file['subtitle']),
             ].nonNulls.join(' · '),
             icon: Icons.insert_drive_file_outlined,
@@ -1537,7 +1533,10 @@ class _PortalState extends State<_PortalAccess> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
         children: [
-          Text(tr('Portal access'), style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            tr('Portal access'),
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           if (busy) const LinearProgressIndicator(),
           if (error != null)
             Text(
@@ -1678,7 +1677,10 @@ class _ContactLayoutState extends State<_ContactLayout> {
         busy = false;
       });
       if (save || reset) {
-        toast(context, reset ? tr('Page layout restored') : tr('Page layout saved'));
+        toast(
+          context,
+          reset ? tr('Page layout restored') : tr('Page layout saved'),
+        );
       }
     } catch (exception) {
       if (!mounted) return;
@@ -1754,7 +1756,10 @@ class _ContactLayoutState extends State<_ContactLayout> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(tr('Customize page'), style: Theme.of(context).textTheme.titleLarge),
+          Text(
+            tr('Customize page'),
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
           if (busy) const LinearProgressIndicator(),
           if (error != null)
             Text(

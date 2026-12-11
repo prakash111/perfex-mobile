@@ -281,7 +281,9 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
       if (!caps.hardwareSupported) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(tr('Biometric hardware is unavailable on this device.')),
+            content: Text(
+              tr('Biometric hardware is unavailable on this device.'),
+            ),
           ),
         );
         return;
@@ -292,7 +294,9 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
           builder: (ctx) => AlertDialog(
             title: Text(tr('Biometrics not set up')),
             content: Text(
-              tr('Add a fingerprint or face unlock in your device security settings first.'),
+              tr(
+                'Add a fingerprint or face unlock in your device security settings first.',
+              ),
             ),
             actions: [
               TextButton(
@@ -324,15 +328,15 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
             spacing: 10,
             children: [
               Text(
-                tr('Confirm your current password to enable biometric sign-in on this device.'),
+                tr(
+                  'Confirm your current password to enable biometric sign-in on this device.',
+                ),
               ),
               TextField(
                 controller: pwdCtrl,
                 obscureText: true,
                 autofocus: true,
-                decoration: InputDecoration(
-                  labelText: tr('Current Password'),
-                ),
+                decoration: InputDecoration(labelText: tr('Current Password')),
                 onSubmitted: (v) => Navigator.of(ctx).pop(v),
               ),
             ],
@@ -362,7 +366,9 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
         );
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(tr('{0} enabled.', [caps.kind.featureLabel]))),
+            SnackBar(
+              content: Text(tr('{0} enabled.', [caps.kind.featureLabel])),
+            ),
           );
         }
       } on BiometricNotEnrolledException {
@@ -386,7 +392,9 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
       builder: (ctx) => AlertDialog(
         title: Text(tr('Disable {0}?', [caps.kind.featureLabel])),
         content: Text(
-          tr('Biometric unlock will be removed from this device and you will use your password to sign in.'),
+          tr(
+            'Biometric unlock will be removed from this device and you will use your password to sign in.',
+          ),
         ),
         actions: [
           TextButton(
@@ -407,7 +415,9 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
       await widget.session.disableBiometricDevice();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(tr('{0} disabled.', [caps.kind.featureLabel]))),
+          SnackBar(
+            content: Text(tr('{0} disabled.', [caps.kind.featureLabel])),
+          ),
         );
       }
     } catch (e) {
@@ -427,7 +437,9 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
       builder: (ctx) => AlertDialog(
         title: Text(tr('Turn off on all devices?')),
         content: Text(
-          tr('All enrolled biometric devices for your account will stop working immediately.'),
+          tr(
+            'All enrolled biometric devices for your account will stop working immediately.',
+          ),
         ),
         actions: [
           TextButton(
@@ -542,7 +554,9 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
       builder: (ctx) => AlertDialog(
         title: Text(tr('Sign out?')),
         content: Text(
-          tr('You can sign back in with your credentials or biometric unlock if enabled.'),
+          tr(
+            'You can sign back in with your credentials or biometric unlock if enabled.',
+          ),
         ),
         actions: [
           TextButton(
@@ -591,7 +605,11 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
       body: _loading
           ? const SkeletonList()
           : _error != null
-          ? StatePanel(tr('Unable to load profile'), message: _error, action: _load)
+          ? StatePanel(
+              tr('Unable to load profile'),
+              message: _error,
+              action: _load,
+            )
           : ListenableBuilder(
               listenable: widget.session,
               builder: (context, _) {
@@ -610,7 +628,7 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                             ScrollViewKeyboardDismissBehavior.onDrag,
                         padding: const EdgeInsets.all(16),
                         children: [
-                          _SectionHeader('Profile'),
+                          const _SectionHeader('Profile'),
                           Surface(
                             child: Row(
                               spacing: 12,
@@ -699,7 +717,7 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                             },
                           ),
                           const SizedBox(height: 20),
-                          _SectionHeader('Preferences'),
+                          const _SectionHeader('Preferences'),
                           if (locales.isNotEmpty) ...[
                             DropdownButtonFormField<String>(
                               initialValue:
@@ -840,7 +858,7 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                               },
                             ),
                           const SizedBox(height: 20),
-                          _SectionHeader('Appearance'),
+                          const _SectionHeader('Appearance'),
                           SegmentedButton<String>(
                             segments: [
                               ButtonSegment(
@@ -851,7 +869,10 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                                 value: 'light',
                                 label: Text(tr('Light')),
                               ),
-                              ButtonSegment(value: 'dark', label: Text(tr('Dark'))),
+                              ButtonSegment(
+                                value: 'dark',
+                                label: Text(tr('Dark')),
+                              ),
                             ],
                             selected: {_themeMode},
                             onSelectionChanged: (v) => setState(() {
@@ -887,7 +908,7 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                             ],
                           ),
                           const SizedBox(height: 20),
-                          _SectionHeader('Security'),
+                          const _SectionHeader('Security'),
                           Surface(
                             padding: EdgeInsets.zero,
                             child: Column(
@@ -899,10 +920,16 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                                     !caps.hardwareSupported
                                         ? tr('Not supported on this device')
                                         : !caps.enrolledOnDevice
-                                        ? tr('Not enrolled on this device — tap to open settings')
+                                        ? tr(
+                                            'Not enrolled on this device — tap to open settings',
+                                          )
                                         : biometricEnabled
-                                        ? tr('Enabled for quick sign-in on this server')
-                                        : tr('Sign in with biometrics instead of typing your password'),
+                                        ? tr(
+                                            'Enabled for quick sign-in on this server',
+                                          )
+                                        : tr(
+                                            'Sign in with biometrics instead of typing your password',
+                                          ),
                                   ),
                                   value: biometricEnabled,
                                   onChanged: _securityBusy
@@ -960,7 +987,7 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                                     ),
                                     title: Text(
                                       tr('Turn off on all devices'),
-                                      style: TextStyle(color: zoomCoral),
+                                      style: const TextStyle(color: zoomCoral),
                                     ),
                                     onTap: _securityBusy
                                         ? null
@@ -971,7 +998,7 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                             ),
                           ),
                           const SizedBox(height: 20),
-                          _SectionHeader('Account'),
+                          const _SectionHeader('Account'),
                           Surface(
                             padding: EdgeInsets.zero,
                             child: Column(
@@ -993,7 +1020,7 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                                   ),
                                   title: Text(
                                     tr('Sign Out'),
-                                    style: TextStyle(color: zoomCoral),
+                                    style: const TextStyle(color: zoomCoral),
                                   ),
                                   onTap: _confirmSignOut,
                                 ),

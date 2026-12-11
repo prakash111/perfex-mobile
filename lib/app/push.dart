@@ -376,8 +376,9 @@ class _PushPermissionState extends State<PushPermissionScreen> {
               StatePanel(
                 tr('Stay in the loop'),
                 icon: Icons.notifications_active_outlined,
-                message:
-                    tr('Get alerts for payments, assigned tasks, tickets and mentions.'),
+                message: tr(
+                  'Get alerts for payments, assigned tasks, tickets and mentions.',
+                ),
               ),
               Surface(
                 child: Column(

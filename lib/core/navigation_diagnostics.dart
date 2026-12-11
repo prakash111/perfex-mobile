@@ -220,7 +220,9 @@ class BrandedErrorFallback extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    tr('This view ran into an unexpected error. Your unsaved draft is preserved when possible.'),
+                    tr(
+                      'This view ran into an unexpected error. Your unsaved draft is preserved when possible.',
+                    ),
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: colors.onSurfaceVariant,
@@ -252,7 +254,9 @@ class BrandedErrorFallback extends StatelessWidget {
                         );
                         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
                           SnackBar(
-                            content: Text(tr('Diagnostics copied to clipboard.')),
+                            content: Text(
+                              tr('Diagnostics copied to clipboard.'),
+                            ),
                           ),
                         );
                       },
@@ -261,10 +265,7 @@ class BrandedErrorFallback extends StatelessWidget {
                     ),
                   ],
                   if (canPopLocal || canPopRoot)
-                    FilledButton(
-                      onPressed: goBack,
-                      child: Text(tr('Go back')),
-                    ),
+                    FilledButton(onPressed: goBack, child: Text(tr('Go back'))),
                   OutlinedButton(
                     onPressed: goHome,
                     child: Text(tr('Back to Home')),

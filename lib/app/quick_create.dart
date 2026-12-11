@@ -229,7 +229,9 @@ class _LoadingQuickCreateBodyState extends State<_LoadingQuickCreateBody> {
             child: StatePanel(
               tr('Couldn’t load form'),
               message: _error is TimeoutException
-                  ? tr('Loading timed out after {0} seconds.', [widget.timeout.inSeconds])
+                  ? tr('Loading timed out after {0} seconds.', [
+                      widget.timeout.inSeconds,
+                    ])
                   : errorText(_error!),
               icon: Icons.warning_amber_outlined,
               action: _load,

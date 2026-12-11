@@ -344,8 +344,9 @@ class _AssistantLayoutState extends State<AssistantLayout> {
                   StatePanel(
                     tr('AI Assistant is off'),
                     icon: Icons.auto_awesome_outlined,
-                    message:
-                        tr('Ask your CRM administrator to enable the AI Assistant.'),
+                    message: tr(
+                      'Ask your CRM administrator to enable the AI Assistant.',
+                    ),
                   )
             else ...[
               if (widget.entries.isEmpty && widget.intro != null)

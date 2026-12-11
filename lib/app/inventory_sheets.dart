@@ -15,7 +15,10 @@ Future<void> _showStockItemSheet(
     context: context,
     builder: (ctx) => AppSheetFrame(
       title: row['item']?.toString() ?? tr('Stock item'),
-      subtitle: tr('SKU: {0} · {1}', [row['sku'] ?? '', row['warehouse'] ?? '']),
+      subtitle: tr('SKU: {0} · {1}', [
+        row['sku'] ?? '',
+        row['warehouse'] ?? '',
+      ]),
       icon: Icons.inventory_2_outlined,
       footer: canDraft
           ? Row(
@@ -90,7 +93,10 @@ Future<void> _showStockItemSheet(
               Text(tr('Barcode: {0}', [row['barcode']])),
             if (row['reorder_quantity'] != null)
               Text(
-                tr('Reorder level: {0} {1}', [row['reorder_quantity'], row['unit'] ?? '']),
+                tr('Reorder level: {0} {1}', [
+                  row['reorder_quantity'],
+                  row['unit'] ?? '',
+                ]),
               ),
           ],
         ),
@@ -349,9 +355,13 @@ class _OperationDetailSheetState extends State<_OperationDetailSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: 4,
                       children: [
-                        Text(tr('Warehouse: {0}', [op['warehouse_name'] ?? ''])),
+                        Text(
+                          tr('Warehouse: {0}', [op['warehouse_name'] ?? '']),
+                        ),
                         if (op['destination_name'] != null)
-                          Text(tr('Destination: {0}', [op['destination_name']])),
+                          Text(
+                            tr('Destination: {0}', [op['destination_name']]),
+                          ),
                         if ((op['reference'] ?? '').toString().isNotEmpty)
                           Text(tr('Reference: {0}', [op['reference']])),
                         if ((op['reason'] ?? '').toString().isNotEmpty)
@@ -360,7 +370,10 @@ class _OperationDetailSheetState extends State<_OperationDetailSheet> {
                       ],
                     ),
                   ),
-                Text(tr('Lines'), style: Theme.of(context).textTheme.labelLarge),
+                Text(
+                  tr('Lines'),
+                  style: Theme.of(context).textTheme.labelLarge,
+                ),
                 for (final l in _lines)
                   Surface(
                     child: Column(
@@ -390,8 +403,10 @@ class _OperationDetailSheetState extends State<_OperationDetailSheet> {
                               decimal: true,
                             ),
                             decoration: InputDecoration(
-                              labelText:
-                                  tr('Receive qty (remaining {0} {1})', [l['remaining_quantity'], l['unit'] ?? '']),
+                              labelText: tr('Receive qty (remaining {0} {1})', [
+                                l['remaining_quantity'],
+                                l['unit'] ?? '',
+                              ]),
                             ),
                           ),
                       ],
@@ -583,11 +598,12 @@ class _OperationWizardScreenState extends State<_OperationWizardScreen> {
                   ),
                 DropdownButtonFormField<String>(
                   initialValue: _type,
-                  decoration: InputDecoration(
-                    labelText: tr('Operation type'),
-                  ),
+                  decoration: InputDecoration(labelText: tr('Operation type')),
                   items: [
-                    DropdownMenuItem(value: 'receipt', child: Text(tr('Receipt'))),
+                    DropdownMenuItem(
+                      value: 'receipt',
+                      child: Text(tr('Receipt')),
+                    ),
                     DropdownMenuItem(value: 'issue', child: Text(tr('Issue'))),
                     DropdownMenuItem(
                       value: 'transfer',
@@ -697,7 +713,9 @@ class _OperationWizardScreenState extends State<_OperationWizardScreen> {
                       children: [
                         ListTile(
                           contentPadding: EdgeInsets.zero,
-                          title: Text(line.itemLabel ?? tr('Select stock item *')),
+                          title: Text(
+                            line.itemLabel ?? tr('Select stock item *'),
+                          ),
                           trailing: const Icon(Icons.search),
                           onTap: () async {
                             final picked = await pickRecord(
@@ -794,7 +812,9 @@ class _OperationWizardScreenState extends State<_OperationWizardScreen> {
                   child: Text(
                     _saving
                         ? tr('Submitting…')
-                        : (_postNow ? tr('Submit operation') : tr('Save as draft')),
+                        : (_postNow
+                              ? tr('Submit operation')
+                              : tr('Save as draft')),
                   ),
                 ),
               ),

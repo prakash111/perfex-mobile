@@ -539,7 +539,7 @@ class _MobileAppState extends ConsumerState<MobileApp> {
         builder: (context, child) => AppLanguageBoundary(
           child: Stack(
             children: [
-            ?child,
+              ?child,
               if (session.appLocked)
                 Positioned.fill(child: AppLockOverlay(session: session)),
             ],
@@ -607,7 +607,9 @@ class _NavigationErrorState extends State<_NavigationError> {
                 ),
                 TextButton(
                   onPressed: () => context.go(signedIn ? '/' : '/auth'),
-                  child: Text(signedIn ? tr('Go to home') : tr('Go to sign in')),
+                  child: Text(
+                    signedIn ? tr('Go to home') : tr('Go to sign in'),
+                  ),
                 ),
               ],
             ),

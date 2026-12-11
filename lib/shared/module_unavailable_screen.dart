@@ -42,7 +42,9 @@ class ModuleUnavailableView extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                tr('Your workspace administrator has hidden this section from mobile access.'),
+                tr(
+                  'Your workspace administrator has hidden this section from mobile access.',
+                ),
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: colors.onSurfaceVariant,
@@ -93,7 +95,9 @@ Widget buildMobileErrorOrUnavailablePanel(
   final denied = error is DioException && error.response?.statusCode == 403;
   return StatePanel(
     denied ? tr('Access restricted') : tr('Couldn’t load data'),
-    message: denied ? tr('Ask your administrator for access.') : errorText(error),
+    message: denied
+        ? tr('Ask your administrator for access.')
+        : errorText(error),
     icon: denied ? Icons.lock_outline : Icons.warning_amber_outlined,
     action: denied ? null : onRetry,
   );

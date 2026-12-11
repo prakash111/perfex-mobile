@@ -327,9 +327,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
           title: Text(tr('Delete User & Transfer Records')),
           content: DropdownButtonFormField<int>(
             initialValue: transferTo,
-            decoration: InputDecoration(
-              labelText: tr('Transfer ownership to'),
-            ),
+            decoration: InputDecoration(labelText: tr('Transfer ownership to')),
             items: [
               for (final u in candidates)
                 DropdownMenuItem(
@@ -406,7 +404,11 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-          ? StatePanel(tr('Unable to load user'), message: _error, action: _load)
+          ? StatePanel(
+              tr('Unable to load user'),
+              message: _error,
+              action: _load,
+            )
           : u == null
           ? StatePanel(tr('User not found'))
           : ListView(
@@ -435,10 +437,15 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                       ),
                       Text(u['email']?.toString() ?? ''),
                       Text(
-                        tr('Locale: {0} · Timezone: {1}', [u['locale'] ?? 'en', u['timezone'] ?? 'Default']),
+                        tr('Locale: {0} · Timezone: {1}', [
+                          u['locale'] ?? 'en',
+                          u['timezone'] ?? 'Default',
+                        ]),
                       ),
                       Text(
-                        tr('API Access: {0}', [u['access_api'] == true ? 'Enabled' : 'Disabled']),
+                        tr('API Access: {0}', [
+                          u['access_api'] == true ? 'Enabled' : 'Disabled',
+                        ]),
                       ),
                       if ((u['roles'] as List? ?? const []).isNotEmpty)
                         Wrap(
@@ -630,7 +637,9 @@ class _UserFormWizardState extends State<UserFormWizard> {
             controller: _emailCtrl,
             keyboardType: TextInputType.emailAddress,
             decoration: InputDecoration(
-              labelText: _inviteMode ? tr('Emails (comma-separated) *') : tr('Email *'),
+              labelText: _inviteMode
+                  ? tr('Emails (comma-separated) *')
+                  : tr('Email *'),
             ),
           ),
           if (!_inviteMode) ...[

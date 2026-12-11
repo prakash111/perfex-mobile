@@ -160,9 +160,9 @@ class _SchemaModuleScreenState extends State<SchemaModuleScreen> {
       ).bulkAction(widget.moduleKey, action, _selectedIds.toList());
       if (!mounted) return;
       setState(() => _selectedIds.clear());
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(tr('Bulk action  completed.'))),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(tr('Bulk action  completed.'))));
       unawaited(_load());
     } catch (e) {
       if (mounted) {
@@ -189,7 +189,9 @@ class _SchemaModuleScreenState extends State<SchemaModuleScreen> {
     ];
 
     return AppScaffold(
-      title: _selectedIds.isEmpty ? title : tr('{0} selected', [_selectedIds.length]),
+      title: _selectedIds.isEmpty
+          ? title
+          : tr('{0} selected', [_selectedIds.length]),
       parentRoute: '/more',
       hasInlineSearch: _schema?['list']?['searchable'] == true,
       actions: [
@@ -371,7 +373,8 @@ class _SchemaModuleScreenState extends State<SchemaModuleScreen> {
                 dense: true,
                 title: Text(filter['label']?.toString() ?? ''),
                 subtitle: Text(
-                  _activeFilters[filter['code']]?['value']?.toString() ?? tr('Any'),
+                  _activeFilters[filter['code']]?['value']?.toString() ??
+                      tr('Any'),
                 ),
                 onTap: () {
                   final opts = filter['options'] as List?;
@@ -677,7 +680,9 @@ class _SchemaRecordFormWizardState extends State<SchemaRecordFormWizard> {
                     flex: 2,
                     child: GradientButton(
                       isLast
-                          ? (widget.existing == null ? tr('Create') : tr('Save'))
+                          ? (widget.existing == null
+                                ? tr('Create')
+                                : tr('Save'))
                           : tr('Continue ({0}/{1})', [_step + 1, pages.length]),
                       _saving
                           ? null
@@ -786,7 +791,7 @@ class _SchemaRecordFormWizardState extends State<SchemaRecordFormWizard> {
         ),
         title: Text(displayLabel),
         subtitle: Text(
-          _values[tr('{0}_label', [attr])]?.toString() ??
+          _values['${attr}_label']?.toString() ??
               _values[attr]?.toString() ??
               tr('Tap to select'),
         ),

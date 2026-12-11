@@ -1402,7 +1402,7 @@ void main() {
                 session: session,
                 initialData: initialData,
                 initialIndex: 0,
-                draftValuesByStep: {},
+                draftValuesByStep: const {},
               ),
             ),
           );

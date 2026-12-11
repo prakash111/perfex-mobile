@@ -625,7 +625,9 @@ class _RecordWizardScreenState extends State<RecordWizardScreen> {
             : StatePanel(
                 tr('Couldn’t load form'),
                 message: _error is TimeoutException
-                    ? tr('Loading timed out after {0} seconds.', [widget.timeout.inSeconds])
+                    ? tr('Loading timed out after {0} seconds.', [
+                        widget.timeout.inSeconds,
+                      ])
                     : errorText(_error!),
                 icon: Icons.warning_amber_outlined,
                 action: _load,
@@ -1032,7 +1034,8 @@ class _FormState extends State<RecordForm> {
         }
         nextPipelines.add({
           'value': pid,
-          'label': (p['name'] ?? p['label'] ?? tr('Pipeline {0}', [pid])).toString(),
+          'label': (p['name'] ?? p['label'] ?? tr('Pipeline {0}', [pid]))
+              .toString(),
           'is_default': isDef,
           'allow_probability_override': p['allow_probability_override'] == true,
         });
@@ -1044,8 +1047,11 @@ class _FormState extends State<RecordForm> {
           if (sid == null) continue;
           nextStages.add({
             'value': sid,
-            'label': (rawStage['name'] ?? rawStage['label'] ?? tr('Stage {0}', [sid]))
-                .toString(),
+            'label':
+                (rawStage['name'] ??
+                        rawStage['label'] ??
+                        tr('Stage {0}', [sid]))
+                    .toString(),
             'pipeline_id': pid,
             'probability':
                 rawStage['probability'] ?? rawStage['win_probability'],
@@ -1363,7 +1369,9 @@ class _FormState extends State<RecordForm> {
     final choice = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(drafts ? tr('Leave this draft?') : tr('Discard these changes?')),
+        title: Text(
+          drafts ? tr('Leave this draft?') : tr('Discard these changes?'),
+        ),
         content: Text(
           drafts
               ? tr('Keep the draft to return to it later, or discard it.')
@@ -1391,7 +1399,9 @@ class _FormState extends State<RecordForm> {
     if (drafts &&
         cache != null &&
         !await writeDraft(clear: choice == 'discard')) {
-      if (mounted) toast(context, tr('Couldn’t update the draft on this device.'));
+      if (mounted) {
+        toast(context, tr('Couldn’t update the draft on this device.'));
+      }
       return;
     }
     if (!mounted) return;
@@ -1463,10 +1473,14 @@ class _FormState extends State<RecordForm> {
             context: context,
             builder: (context) => AlertDialog(
               title: Text(
-                tr('Confirm {0} save', [widget.resourceLabel?.toLowerCase() ?? 'record']),
+                tr('Confirm {0} save', [
+                  widget.resourceLabel?.toLowerCase() ?? 'record',
+                ]),
               ),
               content: Text(
-                tr('An earlier save timed out before a response was received. Please verify it was not already created before submitting again.'),
+                tr(
+                  'An earlier save timed out before a response was received. Please verify it was not already created before submitting again.',
+                ),
               ),
               actions: [
                 TextButton(
@@ -2009,7 +2023,9 @@ class _FormState extends State<RecordForm> {
       builder: (ctx) => AlertDialog(
         title: Text(tr('Switch customer type?')),
         content: Text(
-          tr('Switching types clears the linked record and resets billing fields you edited.'),
+          tr(
+            'Switching types clears the linked record and resets billing fields you edited.',
+          ),
         ),
         actions: [
           TextButton(
@@ -3282,8 +3298,12 @@ class _FormState extends State<RecordForm> {
                   ),
                   Text(
                     missingPipeline
-                        ? tr('Create a pipeline with stages in Deals Settings to organize your deals.')
-                        : tr('Add at least one stage to this pipeline in Deals Settings.'),
+                        ? tr(
+                            'Create a pipeline with stages in Deals Settings to organize your deals.',
+                          )
+                        : tr(
+                            'Add at least one stage to this pipeline in Deals Settings.',
+                          ),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
@@ -3451,7 +3471,10 @@ class _FormState extends State<RecordForm> {
           ...options,
           for (final id in chosen)
             if (!knownKeys.containsKey(id.toString()))
-              {'value': id, 'label': tr('Method #{0}', [id])},
+              {
+                'value': id,
+                'label': tr('Method #{0}', [id]),
+              },
         ];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -3619,7 +3642,8 @@ class _FormState extends State<RecordForm> {
       for (final group in groups)
         {
           'value': group['id'],
-          'label': (group['name'] ?? tr('Tax group #{0}', [group['id']])).toString(),
+          'label': (group['name'] ?? tr('Tax group #{0}', [group['id']]))
+              .toString(),
           'group': group,
         },
     ];
@@ -3979,7 +4003,10 @@ class _FormState extends State<RecordForm> {
                 ),
               ),
               if (numberPreview != null)
-                Pill(tr('Next: {0}', [numberPreview]), icon: Icons.tag_outlined),
+                Pill(
+                  tr('Next: {0}', [numberPreview]),
+                  icon: Icons.tag_outlined,
+                ),
             ],
           ),
           _reviewSectionHeader('Customer & billing', 0),
@@ -4291,10 +4318,12 @@ class _FormState extends State<RecordForm> {
                   children: [
                     Text(
                       tr('This draft couldn’t be restored'),
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     Text(
-                      tr('Saved draft data was outdated or incomplete. You can start fresh or discard it.'),
+                      tr(
+                        'Saved draft data was outdated or incomplete. You can start fresh or discard it.',
+                      ),
                     ),
                     Row(
                       spacing: 8,
@@ -4408,7 +4437,7 @@ class _FormState extends State<RecordForm> {
                             value: 'draft',
                             child: ListTile(
                               dense: true,
-                              leading: Icon(Icons.save_outlined),
+                              leading: const Icon(Icons.save_outlined),
                               title: Text(tr('Save as draft (device)')),
                             ),
                           ),
@@ -4417,7 +4446,7 @@ class _FormState extends State<RecordForm> {
                             value: 'send',
                             child: ListTile(
                               dense: true,
-                              leading: Icon(Icons.send_outlined),
+                              leading: const Icon(Icons.send_outlined),
                               title: Text(tr('Save and send')),
                             ),
                           ),

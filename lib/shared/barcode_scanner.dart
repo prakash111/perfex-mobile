@@ -124,7 +124,7 @@ class _ManualBarcodeSheetState extends State<_ManualBarcodeSheet> {
           decoration: InputDecoration(
             labelText: tr('Barcode or SKU'),
             hintText: 'e.g. 8901234567890',
-            prefixIcon: Icon(Icons.qr_code_2_outlined),
+            prefixIcon: const Icon(Icons.qr_code_2_outlined),
           ),
           onSubmitted: (val) => Navigator.of(context).pop(val.trim()),
         ),

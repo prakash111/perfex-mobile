@@ -536,19 +536,19 @@ void main() {
           home: RecordForm(
             repo,
             _invoiceFields(),
-            {
+            const {
               'id': 7,
-              'billing_party': {'type': 'company', 'id': 1},
+              'billing_party': const {'type': 'company', 'id': 1},
               'invoice_date': '2026-12-05',
-              'allowed_payment_modes': [2],
-              'line_items': [
+              'allowed_payment_modes': const [2],
+              'line_items': const [
                 {
                   'id': 1,
                   'name': 'Support',
                   'quantity': 1,
                   'unit_price': 100,
-                  'taxes': [],
-                  'metadata': [],
+                  'taxes': const [],
+                  'metadata': const [],
                 },
               ],
             },
@@ -588,12 +588,17 @@ void main() {
             GenericResourceRepository(CrmRepository(createSession), 'invoices'),
             _invoiceFields(),
             null,
-            prefill: {
-              'billing_party': {'type': 'company', 'id': 1},
+            prefill: const {
+              'billing_party': const {'type': 'company', 'id': 1},
               'invoice_date': '2026-12-05',
-              'allowed_payment_modes': [1],
-              'line_items': [
-                {'name': 'Item', 'quantity': 1, 'unit_price': 100, 'taxes': []},
+              'allowed_payment_modes': const [1],
+              'line_items': const [
+                {
+                  'name': 'Item',
+                  'quantity': 1,
+                  'unit_price': 100,
+                  'taxes': const [],
+                },
               ],
             },
             resourceLabel: 'Invoice',
@@ -628,21 +633,21 @@ void main() {
           home: RecordForm(
             repo,
             _invoiceFields(),
-            {
+            const {
               'id': 12,
-              'billing_party': {'type': 'company', 'id': 1},
+              'billing_party': const {'type': 'company', 'id': 1},
               'currency': 'INR',
               'tax_type': 'tax_exclusive',
               'discount_type': 'before_tax',
               'invoice_date': '2026-12-05',
-              'allowed_payment_modes': [1],
-              'line_items': [
+              'allowed_payment_modes': const [1],
+              'line_items': const [
                 {
                   'id': 3,
                   'name': 'Audit',
                   'quantity': 1,
                   'unit_price': 1000,
-                  'taxes': [
+                  'taxes': const [
                     {
                       'name': 'CGST',
                       'rate': 9,
@@ -650,10 +655,10 @@ void main() {
                       'is_compound': false,
                       'order': 0,
                       'role': 'charged',
-                      'classification': [],
+                      'classification': const [],
                     },
                   ],
-                  'metadata': [],
+                  'metadata': const [],
                 },
               ],
             },
@@ -1027,18 +1032,18 @@ void main() {
                       repo,
                       _invoiceFields(),
                       null,
-                      prefill: {
-                        'billing_party': {'type': 'company', 'id': 1},
+                      prefill: const {
+                        'billing_party': const {'type': 'company', 'id': 1},
                         'currency': null,
                         'tax_type': null,
                         'discount_type': null,
                         'invoice_date': '2026-12-06',
-                        'line_items': [
+                        'line_items': const [
                           {
                             'name': 'Audit',
                             'quantity': 1,
                             'unit_price': 100,
-                            'taxes': [],
+                            'taxes': const [],
                           },
                         ],
                       },
@@ -1125,15 +1130,15 @@ void main() {
                       _invoiceFields(),
                       null,
                       key: const ValueKey('timeout-form'),
-                      prefill: {
-                        'billing_party': {'type': 'company', 'id': 1},
+                      prefill: const {
+                        'billing_party': const {'type': 'company', 'id': 1},
                         'invoice_date': '2026-12-06',
-                        'line_items': [
+                        'line_items': const [
                           {
                             'name': 'Audit',
                             'quantity': 1,
                             'unit_price': 100,
-                            'taxes': [],
+                            'taxes': const [],
                           },
                         ],
                       },

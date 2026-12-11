@@ -234,7 +234,9 @@ Future<dynamic> guardedWrite(
       rethrow;
     }
     throw FormatException(
-      tr('The server outcome is unknown. Check the record before trying again.'),
+      tr(
+        'The server outcome is unknown. Check the record before trying again.',
+      ),
     );
   }
   await cache.put(key, null);

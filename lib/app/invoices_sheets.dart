@@ -221,7 +221,10 @@ extension _InvoicesSheets on _InvoicesScreenState {
                   ),
                 ],
               ),
-              Text(tr('Due date range'), style: Theme.of(ctx).textTheme.labelLarge),
+              Text(
+                tr('Due date range'),
+                style: Theme.of(ctx).textTheme.labelLarge,
+              ),
               Row(
                 spacing: 8,
                 children: [
@@ -374,7 +377,10 @@ extension _InvoicesSheets on _InvoicesScreenState {
                   ],
                   onChanged: (val) => setSheet(() => localCurr = val),
                 ),
-              Text(tr('Total range'), style: Theme.of(ctx).textTheme.labelLarge),
+              Text(
+                tr('Total range'),
+                style: Theme.of(ctx).textTheme.labelLarge,
+              ),
               Row(
                 spacing: 8,
                 children: [
@@ -382,18 +388,14 @@ extension _InvoicesSheets on _InvoicesScreenState {
                     child: TextField(
                       controller: minCtrl,
                       keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        labelText: tr('Min amount'),
-                      ),
+                      decoration: InputDecoration(labelText: tr('Min amount')),
                     ),
                   ),
                   Expanded(
                     child: TextField(
                       controller: maxCtrl,
                       keyboardType: TextInputType.number,
-                      decoration: InputDecoration(
-                        labelText: tr('Max amount'),
-                      ),
+                      decoration: InputDecoration(labelText: tr('Max amount')),
                     ),
                   ),
                 ],
@@ -652,13 +654,22 @@ extension _InvoicesSheets on _InvoicesScreenState {
                       initialValue: unit,
                       decoration: InputDecoration(labelText: tr('Unit')),
                       items: [
-                        DropdownMenuItem(value: 'day', child: Text(tr('Day(s)'))),
-                        DropdownMenuItem(value: 'week', child: Text(tr('Week(s)'))),
+                        DropdownMenuItem(
+                          value: 'day',
+                          child: Text(tr('Day(s)')),
+                        ),
+                        DropdownMenuItem(
+                          value: 'week',
+                          child: Text(tr('Week(s)')),
+                        ),
                         DropdownMenuItem(
                           value: 'month',
                           child: Text(tr('Month(s)')),
                         ),
-                        DropdownMenuItem(value: 'year', child: Text(tr('Year(s)'))),
+                        DropdownMenuItem(
+                          value: 'year',
+                          child: Text(tr('Year(s)')),
+                        ),
                       ],
                       onChanged: (v) => setSheet(() => unit = v ?? 'month'),
                     ),

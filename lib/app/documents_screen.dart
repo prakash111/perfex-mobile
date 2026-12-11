@@ -249,7 +249,10 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     try {
       await _client.documentActionWithResult(docId, action);
       if (mounted) {
-        toast(context, tr('Updated {0}', [DocumentNumberFormatter.format(row)]));
+        toast(
+          context,
+          tr('Updated {0}', [DocumentNumberFormatter.format(row)]),
+        );
         await _load();
       }
     } catch (e) {
@@ -309,7 +312,10 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                     value: 'expiry_date',
                     child: Text(tr('Valid until')),
                   ),
-                  DropdownMenuItem(value: 'total', child: Text(tr('Total amount'))),
+                  DropdownMenuItem(
+                    value: 'total',
+                    child: Text(tr('Total amount')),
+                  ),
                   DropdownMenuItem(
                     value: 'number',
                     child: Text(tr('Document number')),
@@ -325,7 +331,10 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                 initialValue: nextDir,
                 decoration: InputDecoration(labelText: tr('Order')),
                 items: [
-                  DropdownMenuItem(value: 'desc', child: Text(tr('Descending'))),
+                  DropdownMenuItem(
+                    value: 'desc',
+                    child: Text(tr('Descending')),
+                  ),
                   DropdownMenuItem(value: 'asc', child: Text(tr('Ascending'))),
                 ],
                 onChanged: (v) => setSheetState(() => nextDir = v ?? nextDir),
@@ -410,7 +419,10 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
               color: zoomAmber.withValues(alpha: .15),
               child: Text(
                 tr('Showing cached documents while offline.'),
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           Padding(
@@ -649,7 +661,11 @@ class _AggregateBar extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  tr('Sent {0} · Accepted {1} · Expired {2}', [sent, accepted, expired]),
+                  tr('Sent {0} · Accepted {1} · Expired {2}', [
+                    sent,
+                    accepted,
+                    expired,
+                  ]),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
@@ -774,7 +790,9 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         final confirm = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: Text(tr('Delete {0}?', [_doc!['formatted_number'] ?? 'document'])),
+            title: Text(
+              tr('Delete {0}?', [_doc!['formatted_number'] ?? 'document']),
+            ),
             content: Text(tr('This action cannot be undone.')),
             actions: [
               TextButton(
@@ -943,7 +961,11 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         body: _loading
             ? const SkeletonList()
             : _error != null || doc == null
-            ? StatePanel(tr('Unable to load quote'), message: _error, action: _load)
+            ? StatePanel(
+                tr('Unable to load quote'),
+                message: _error,
+                action: _load,
+              )
             : DefaultTabController(
                 length: 6,
                 child: Column(
@@ -1001,7 +1023,10 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                                     ),
                                     Expanded(
                                       child: Text(
-                                        tr('Converted to {0}', [doc['converted_invoice_number'] ?? 'Invoice #${doc['converted_invoice_id']}']),
+                                        tr('Converted to {0}', [
+                                          doc['converted_invoice_number'] ??
+                                              'Invoice #${doc['converted_invoice_id']}',
+                                        ]),
                                         style: const TextStyle(
                                           fontWeight: FontWeight.w700,
                                         ),
@@ -1115,7 +1140,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
               children: [
                 Text(
                   tr('Content'),
-                  style: TextStyle(fontWeight: FontWeight.w800),
+                  style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
                 Text(contentText),
               ],
@@ -1134,14 +1159,14 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                 if ((doc['customer_notes']?.toString() ?? '').isNotEmpty) ...[
                   Text(
                     tr('Customer notes'),
-                    style: TextStyle(fontWeight: FontWeight.w800),
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   Text(doc['customer_notes'].toString()),
                 ],
                 if ((doc['terms']?.toString() ?? '').isNotEmpty) ...[
                   Text(
                     tr('Terms'),
-                    style: TextStyle(fontWeight: FontWeight.w800),
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   Text(doc['terms'].toString()),
                 ],
@@ -1202,7 +1227,13 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   Text(
-                    tr('Qty {0} × {1}', [item['quantity'], MoneyFormatter.format(item['unit_price'], currency: currency)]),
+                    tr('Qty {0} × {1}', [
+                      item['quantity'],
+                      MoneyFormatter.format(
+                        item['unit_price'],
+                        currency: currency,
+                      ),
+                    ]),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
@@ -1274,13 +1305,19 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                   children: [
                     Text(
                       tr('Customer signed'),
-                      style: TextStyle(fontWeight: FontWeight.w800),
+                      style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                     Text(tr('Name: {0}', [cust['typed_name'] ?? '—'])),
                     Text(tr('Email: {0}', [cust['email'] ?? '—'])),
                     if (cust['signed_at'] != null)
                       Text(
-                        tr('Signed at: {0}', [formatRecordDate(cust['signed_at'].toString(), true, null)]),
+                        tr('Signed at: {0}', [
+                          formatRecordDate(
+                            cust['signed_at'].toString(),
+                            true,
+                            null,
+                          ),
+                        ]),
                       ),
                   ],
                 ),

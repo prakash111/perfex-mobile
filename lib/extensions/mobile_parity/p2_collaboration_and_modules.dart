@@ -227,13 +227,16 @@ class _RecordCollabSlotState extends State<RecordCollabSlot> {
         ] else if (_tab == 2) ...[
           if (_files.isEmpty)
             Padding(
-              padding: EdgeInsets.all(12),
+              padding: const EdgeInsets.all(12),
               child: Text(tr('No attachments yet.')),
             ),
           for (final f in _files)
             RecordTile(
               title: f['file_name']?.toString() ?? '',
-              subtitle: tr('{0} · {1} bytes', [f['mime_type'] ?? '', f['size'] ?? 0]),
+              subtitle: tr('{0} · {1} bytes', [
+                f['mime_type'] ?? '',
+                f['size'] ?? 0,
+              ]),
               trailing: id == null
                   ? null
                   : IconButton(
@@ -249,7 +252,7 @@ class _RecordCollabSlotState extends State<RecordCollabSlot> {
         ] else if (_tab == 3) ...[
           if (_activity.isEmpty)
             Padding(
-              padding: EdgeInsets.all(12),
+              padding: const EdgeInsets.all(12),
               child: Text(tr('No activity logged yet.')),
             ),
           for (final a in _activity)
@@ -594,7 +597,10 @@ class _P2PartyStatementSheetState extends State<P2PartyStatementSheet> {
               Expanded(
                 child: Text(
                   tr('Account Statement'),
-                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 16,
+                  ),
                 ),
               ),
               IconButton(
@@ -622,9 +628,18 @@ class _P2PartyStatementSheetState extends State<P2PartyStatementSheet> {
             initialValue: _period,
             decoration: InputDecoration(labelText: tr('Period')),
             items: [
-              DropdownMenuItem(value: 'this_month', child: Text(tr('This Month'))),
-              DropdownMenuItem(value: 'last_month', child: Text(tr('Last Month'))),
-              DropdownMenuItem(value: 'this_year', child: Text(tr('This Year'))),
+              DropdownMenuItem(
+                value: 'this_month',
+                child: Text(tr('This Month')),
+              ),
+              DropdownMenuItem(
+                value: 'last_month',
+                child: Text(tr('Last Month')),
+              ),
+              DropdownMenuItem(
+                value: 'this_year',
+                child: Text(tr('This Year')),
+              ),
               DropdownMenuItem(value: 'all', child: Text(tr('All Time'))),
             ],
             onChanged: (v) {
@@ -646,14 +661,26 @@ class _P2PartyStatementSheetState extends State<P2PartyStatementSheet> {
                 spacing: 6,
                 children: [
                   Text(
-                    tr('Range: {0} to {1}', [_data!['start_date'], _data!['end_date']]),
+                    tr('Range: {0} to {1}', [
+                      _data!['start_date'],
+                      _data!['end_date'],
+                    ]),
                   ),
                   Text(
-                    tr('Balance Due: {0}', [_data!['summary']?['formatted_balance_due'] ?? MoneyFormatter.format(_data!['summary']?['balance_due'] ?? 0, currency: _data!['currency']?.toString(), symbol: _data!['currency_symbol']?.toString())]),
+                    tr('Balance Due: {0}', [
+                      _data!['summary']?['formatted_balance_due'] ??
+                          MoneyFormatter.format(
+                            _data!['summary']?['balance_due'] ?? 0,
+                            currency: _data!['currency']?.toString(),
+                            symbol: _data!['currency_symbol']?.toString(),
+                          ),
+                    ]),
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   Text(
-                    tr('Entries: {0}', [(_data!['entries'] as List? ?? const []).length]),
+                    tr('Entries: {0}', [
+                      (_data!['entries'] as List? ?? const []).length,
+                    ]),
                   ),
                 ],
               ),
@@ -724,7 +751,7 @@ Future<void> runWorkflowActionSheet(
         children: [
           if (actions.isEmpty)
             Padding(
-              padding: EdgeInsets.all(16),
+              padding: const EdgeInsets.all(16),
               child: Text(tr('No actions available for the current status.')),
             )
           else

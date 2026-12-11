@@ -157,8 +157,9 @@ class _CoreSettingsMenuScreenState extends State<CoreSettingsMenuScreen> {
                   if (filteredSections.isEmpty)
                     StatePanel(
                       tr('No settings available'),
-                      message:
-                          tr('No CRM settings match your filter or role permissions.'),
+                      message: tr(
+                        'No CRM settings match your filter or role permissions.',
+                      ),
                       icon: Icons.tune_outlined,
                     )
                   else

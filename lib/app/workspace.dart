@@ -420,7 +420,9 @@ class _WorkspaceState extends State<Workspace> {
                   visibility.isVisible(current, ModuleSection.any)
                       ? StatePanel(
                           tr('Access restricted'),
-                          message: tr('Ask your administrator to give you access.'),
+                          message: tr(
+                            'Ask your administrator to give you access.',
+                          ),
                           icon: Icons.lock_outline,
                         )
                       : const ModuleUnavailableView(),
@@ -548,7 +550,11 @@ class _WorkspaceState extends State<Workspace> {
             () => open('tasks', session.taskTimer!['task_id']),
           ),
         if (!hasInlineSearch && current != 'search')
-          SquareIcon(Icons.search, tr('Search CRM'), () => context.push('/search')),
+          SquareIcon(
+            Icons.search,
+            tr('Search CRM'),
+            () => context.push('/search'),
+          ),
         if (visibility.isVisible('notifications') &&
             current != 'notifications' &&
             current != 'billing_items' &&
@@ -708,7 +714,9 @@ class _WorkspaceState extends State<Workspace> {
                         ? tr('No {0} yet', [pretty(current).toLowerCase()])
                         : tr('No results found'),
                     message: search.isEmpty && filter == null
-                        ? tr('New {0} will appear here.', [pretty(current).toLowerCase()])
+                        ? tr('New {0} will appear here.', [
+                            pretty(current).toLowerCase(),
+                          ])
                         : tr('Try a different search or filter.'),
                     icon: sectionIcon(current),
                     label: tr('Add {0}', [createLabel(current).toLowerCase()]),
@@ -1935,7 +1943,12 @@ class _RecordDetailState extends State<RecordDetail> {
                   infoRow(
                     'Hourly rate',
                     Text(
-                      tr('{0}/hr', [MoneyFormatter.format(hourlyRate, currency: billingCurrency)]),
+                      tr('{0}/hr', [
+                        MoneyFormatter.format(
+                          hourlyRate,
+                          currency: billingCurrency,
+                        ),
+                      ]),
                       textAlign: TextAlign.end,
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),

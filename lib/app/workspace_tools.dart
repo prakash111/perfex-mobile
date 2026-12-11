@@ -249,10 +249,7 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
             ],
           ),
           if (items.isEmpty)
-            StatePanel(
-              tr('No notifications'),
-              icon: Icons.notifications_none,
-            ),
+            StatePanel(tr('No notifications'), icon: Icons.notifications_none),
           for (final (label, group) in [
             ('Today', items.where(today)),
             ('Earlier', items.where((row) => !today(row))),
@@ -264,9 +261,7 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
                   title: labelOf(row['message']) ?? display(row['type']),
                   subtitle: labelOf(row['created_at']),
                   icon: Icons.notifications_none,
-                  trailing: row['read_at'] == null
-                      ? Pill(tr('Unread'))
-                      : null,
+                  trailing: row['read_at'] == null ? Pill(tr('Unread')) : null,
                   onTap: () async {
                     if (row['read_at'] == null) {
                       await write(
@@ -549,7 +544,7 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
           children: [
             Text(
               tr('Accent color'),
-              style: TextStyle(fontWeight: FontWeight.w800),
+              style: const TextStyle(fontWeight: FontWeight.w800),
             ),
             Wrap(
               spacing: 7,
@@ -693,8 +688,10 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
                     for (final channel in ['push', 'email'])
                       if (event.value[channel] is bool)
                         Semantics(
-                          label:
-                              tr('{0} for {1}', [pretty(channel), display(event.value['name'])]),
+                          label: tr('{0} for {1}', [
+                            pretty(channel),
+                            display(event.value['name']),
+                          ]),
                           child: FittedBox(
                             child: Switch(
                               value: event.value[channel] == true,

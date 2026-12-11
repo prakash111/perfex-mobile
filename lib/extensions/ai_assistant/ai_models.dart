@@ -1,4 +1,5 @@
 import '../../i18n/app_strings.dart';
+
 typedef AiJson = Map<String, dynamic>;
 
 class AiTemplateOption {

@@ -376,7 +376,10 @@ class _InventoryViewState extends State<InventoryView> {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 12,
             children: [
-              Text(tr('Stock bucket'), style: Theme.of(ctx).textTheme.labelLarge),
+              Text(
+                tr('Stock bucket'),
+                style: Theme.of(ctx).textTheme.labelLarge,
+              ),
               Wrap(
                 spacing: 8,
                 children: [
@@ -605,7 +608,9 @@ class _InventoryViewState extends State<InventoryView> {
         context: context,
         builder: (ctx) => StatefulBuilder(
           builder: (ctx, setSheet) => AppSheetFrame(
-            title: existing == null ? tr('New warehouse') : tr('Edit warehouse'),
+            title: existing == null
+                ? tr('New warehouse')
+                : tr('Edit warehouse'),
             icon: Icons.warehouse_outlined,
             footer: FilledButton(
               onPressed: busy
@@ -1014,10 +1019,13 @@ class _InventoryViewState extends State<InventoryView> {
               if (!_loading && _error == null && _rows.isEmpty)
                 StatePanel(
                   tr('No inventory records'),
-                  message:
-                      tr('Try a different filter or record a stock operation.'),
+                  message: tr(
+                    'Try a different filter or record a stock operation.',
+                  ),
                   icon: Icons.inventory_2_outlined,
-                  label: !_legacyMode && _canDraft ? tr('New operation') : tr('Retry'),
+                  label: !_legacyMode && _canDraft
+                      ? tr('New operation')
+                      : tr('Retry'),
                   action: !_legacyMode && _canDraft
                       ? () => unawaited(_openOperationWizard('receipt'))
                       : null,
@@ -1030,7 +1038,9 @@ class _InventoryViewState extends State<InventoryView> {
                     onPressed: _loadingMore
                         ? null
                         : () => unawaited(_loadTab(page: page)),
-                    child: Text(_loadingMore ? tr('Loading…') : tr('Load more')),
+                    child: Text(
+                      _loadingMore ? tr('Loading…') : tr('Load more'),
+                    ),
                   ),
                 ),
             ],
@@ -1187,7 +1197,9 @@ class _InventoryViewState extends State<InventoryView> {
                 style: Theme.of(context).textTheme.titleSmall,
               ),
               Text(
-                tr('Choose a warehouse chip above and select tracked items to capture expected stock.'),
+                tr(
+                  'Choose a warehouse chip above and select tracked items to capture expected stock.',
+                ),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               FilledButton(
@@ -1207,7 +1219,11 @@ class _InventoryViewState extends State<InventoryView> {
             value: _selectedCountItems.contains(row['id']),
             title: Text(row['name']?.toString() ?? ''),
             subtitle: Text(
-              tr('{0} · Expected total: {1} {2}', [row['sku'], row['total_available'], row['unit']]),
+              tr('{0} · Expected total: {1} {2}', [
+                row['sku'],
+                row['total_available'],
+                row['unit'],
+              ]),
             ),
             onChanged: (checked) {
               setState(() {
@@ -1243,8 +1259,10 @@ class _InventoryViewState extends State<InventoryView> {
                 decoration: InputDecoration(
                   labelText:
                       '${item['name']} (${item['sku']}) · ${item['unit']}',
-                  helperText:
-                      tr('System balance: {0} {1}', [item['expected'], item['unit']]),
+                  helperText: tr('System balance: {0} {1}', [
+                    item['expected'],
+                    item['unit'],
+                  ]),
                 ),
               ),
             TextField(
@@ -1270,7 +1288,9 @@ class _InventoryViewState extends State<InventoryView> {
                     child: Text(
                       _countBusy
                           ? tr('Submitting…')
-                          : (_canApprove ? tr('Save & post count') : tr('Save count')),
+                          : (_canApprove
+                                ? tr('Save & post count')
+                                : tr('Save count')),
                     ),
                   ),
                 ),

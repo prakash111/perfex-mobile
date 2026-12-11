@@ -388,7 +388,9 @@ class _InAppWebScreenState extends State<InAppWebScreen> {
     }
     return StatePanel(
       tr('Web view unavailable'),
-      message: tr('Embedded web views are supported on Android and iOS devices.'),
+      message: tr(
+        'Embedded web views are supported on Android and iOS devices.',
+      ),
     );
   }
 

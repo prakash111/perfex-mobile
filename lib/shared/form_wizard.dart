@@ -65,7 +65,11 @@ class FormWizard extends StatelessWidget {
               spacing: 7,
               children: [
                 Text(
-                  tr('Step {0} of {1} · {2}', [index + 1, steps.length, steps[index]]),
+                  tr('Step {0} of {1} · {2}', [
+                    index + 1,
+                    steps.length,
+                    steps[index],
+                  ]),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(

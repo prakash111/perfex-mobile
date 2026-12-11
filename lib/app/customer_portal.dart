@@ -96,15 +96,15 @@ class _CustomerPortalScreenState extends State<CustomerPortalScreen> {
         }),
         destinations: [
           NavigationDestination(
-            icon: Icon(Icons.home_outlined),
+            icon: const Icon(Icons.home_outlined),
             label: tr('Overview'),
           ),
           NavigationDestination(
-            icon: Icon(Icons.folder_outlined),
+            icon: const Icon(Icons.folder_outlined),
             label: tr('Records'),
           ),
           NavigationDestination(
-            icon: Icon(Icons.person_outline),
+            icon: const Icon(Icons.person_outline),
             label: tr('Profile'),
           ),
         ],

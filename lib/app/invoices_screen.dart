@@ -505,7 +505,9 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     final ok = await showAppConfirmDialog(
       context,
       title: tr('Delete {0} invoice{1}?', [count, count == 1 ? '' : 's']),
-      message: tr('Invoices with payments or protected numbers will be skipped.'),
+      message: tr(
+        'Invoices with payments or protected numbers will be skipped.',
+      ),
       confirmLabel: tr('Delete'),
       destructive: true,
     );
@@ -549,7 +551,9 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
       actions: [
         if (canCreate)
           IconButton(
-            tooltip: _tab == 1 ? tr('Create recurring invoice') : tr('Create invoice'),
+            tooltip: _tab == 1
+                ? tr('Create recurring invoice')
+                : tr('Create invoice'),
             icon: const Icon(Icons.add_rounded),
             onPressed: _handleCreatePressed,
           ),
@@ -558,8 +562,9 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
       body: _forbidden
           ? StatePanel(
               tr('Access restricted'),
-              message:
-                  tr('Ask your administrator for permission to view invoices.'),
+              message: tr(
+                'Ask your administrator for permission to view invoices.',
+              ),
               icon: Icons.lock_outline,
             )
           : _loadingMeta
@@ -760,7 +765,9 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                                   _status != 'all' ||
                                   _searchCtrl.text.trim().isNotEmpty
                               ? tr('Try adjusting or clearing your filters.')
-                              : tr('Create your first invoice to bill a customer.'),
+                              : tr(
+                                  'Create your first invoice to bill a customer.',
+                                ),
                           icon: Icons.receipt_long_outlined,
                           label: _hasActiveFilters || _status != 'all'
                               ? tr('Clear filters')
@@ -814,7 +821,10 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
         if (_invoiceDateFrom != null || _invoiceDateTo != null)
           InputChip(
             label: Text(
-              tr('Invoice: {0} → {1}', [_invoiceDateFrom ?? '…', _invoiceDateTo ?? '…']),
+              tr('Invoice: {0} → {1}', [
+                _invoiceDateFrom ?? '…',
+                _invoiceDateTo ?? '…',
+              ]),
             ),
             onDeleted: () {
               setState(() {
@@ -826,7 +836,9 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
           ),
         if (_dueDateFrom != null || _dueDateTo != null)
           InputChip(
-            label: Text(tr('Due: {0} → {1}', [_dueDateFrom ?? '…', _dueDateTo ?? '…'])),
+            label: Text(
+              tr('Due: {0} → {1}', [_dueDateFrom ?? '…', _dueDateTo ?? '…']),
+            ),
             onDeleted: () {
               setState(() {
                 _dueDateFrom = null;
@@ -890,7 +902,10 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
         if ((_amountMin ?? '').isNotEmpty || (_amountMax ?? '').isNotEmpty)
           InputChip(
             label: Text(
-              tr('Total: {0} – {1}', [_amountMin?.isNotEmpty == true ? _amountMin : '0', _amountMax?.isNotEmpty == true ? _amountMax : '∞']),
+              tr('Total: {0} – {1}', [
+                _amountMin?.isNotEmpty == true ? _amountMin : '0',
+                _amountMax?.isNotEmpty == true ? _amountMax : '∞',
+              ]),
             ),
             onDeleted: () {
               setState(() {
@@ -1175,7 +1190,10 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                             value: 'view',
                             child: Text(tr('View invoice')),
                           ),
-                          PopupMenuItem(value: 'delete', child: Text(tr('Delete'))),
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: Text(tr('Delete')),
+                          ),
                         ],
                       ),
                   ],
@@ -1208,7 +1226,12 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                       ),
                     if (dueDateStr.isNotEmpty)
                       Text(
-                        tr('Due {0}{1}', [dueDateStr, dueInDays != null ? ' (in ${dueInDays == 0 ? 'today' : '${dueInDays}d'})' : '']),
+                        tr('Due {0}{1}', [
+                          dueDateStr,
+                          dueInDays != null
+                              ? ' (in ${dueInDays == 0 ? 'today' : '${dueInDays}d'})'
+                              : '',
+                        ]),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: isOverdue
                               ? zoomCoral
@@ -1316,8 +1339,9 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                       if (_recurringRows.isEmpty)
                         StatePanel(
                           tr('No recurring invoices'),
-                          message:
-                              tr('Create a recurring template to auto-generate invoices on a schedule.'),
+                          message: tr(
+                            'Create a recurring template to auto-generate invoices on a schedule.',
+                          ),
                           icon: Icons.autorenew_rounded,
                           label: _canCreateRecurring
                               ? tr('Create recurring invoice')
@@ -1394,7 +1418,13 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                                               r['next_recurring_date']) !=
                                           null)
                                         Text(
-                                          tr('Next {0}', [_formatDateLabel((r['formatted_next_recurring_date'] ?? r['next_recurring_date']).toString())]),
+                                          tr('Next {0}', [
+                                            _formatDateLabel(
+                                              (r['formatted_next_recurring_date'] ??
+                                                      r['next_recurring_date'])
+                                                  .toString(),
+                                            ),
+                                          ]),
                                           style: theme.textTheme.bodySmall
                                               ?.copyWith(
                                                 color: colors.onSurfaceVariant,
@@ -1402,7 +1432,9 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                                         ),
                                       if (r['cycles_remaining'] != null)
                                         Text(
-                                          tr('{0} left', [r['cycles_remaining']]),
+                                          tr('{0} left', [
+                                            r['cycles_remaining'],
+                                          ]),
                                           style: theme.textTheme.bodySmall
                                               ?.copyWith(
                                                 color: colors.onSurfaceVariant,

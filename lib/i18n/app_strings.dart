@@ -6,7 +6,9 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 class AppStrings {
-  AppStrings._();
+  AppStrings._(this._messages);
+
+  final Map<String, String> _messages;
 
   static const supportedLocales = [
     Locale('en'),
@@ -51,13 +53,8 @@ class _AppStringsDelegate extends LocalizationsDelegate<AppStrings> {
       AppStrings.supportedLocales.contains(locale);
 
   @override
-  Future<AppStrings> load(Locale locale) {
-    return AppStrings._catalog(locale).then((messages) {
-      AppStrings._current = messages;
-      Intl.defaultLocale = locale.toString();
-      return AppStrings._();
-    });
-  }
+  Future<AppStrings> load(Locale locale) =>
+      AppStrings._catalog(locale).then(AppStrings._);
 
   @override
   bool shouldReload(_AppStringsDelegate old) => false;
@@ -90,6 +87,10 @@ class _AppLanguageBoundaryState extends State<AppLanguageBoundary> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final locale = Localizations.localeOf(context);
+    AppStrings._current =
+        Localizations.of<AppStrings>(context, AppStrings)?._messages ??
+        const {};
+    Intl.defaultLocale = locale.toString();
     if (_locale != null && locale != _locale) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;

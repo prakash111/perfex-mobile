@@ -540,7 +540,7 @@ void main() {
           session: session,
           initialData: session.buildPayload(),
           initialIndex: 0,
-          draftValuesByStep: {},
+          draftValuesByStep: const {},
         ),
       ),
     );
@@ -704,7 +704,7 @@ void main() {
             session: session,
             initialData: data,
             initialIndex: 4, // Localization step
-            draftValuesByStep: {},
+            draftValuesByStep: const {},
           ),
         ),
       );

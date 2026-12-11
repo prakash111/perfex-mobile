@@ -109,7 +109,9 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
           if (!privacyRequired) {
             errors.remove('accept_privacy_policy');
           } else if (!accepted) {
-            errors['accept_privacy_policy'] = tr('Accept the privacy policy to continue.');
+            errors['accept_privacy_policy'] = tr(
+              'Accept the privacy policy to continue.',
+            );
           }
       }
     });
@@ -213,7 +215,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       contentPadding: EdgeInsets.zero,
       title: Text(label),
       subtitle: Text(
-        errors[key] ?? (item == null ? tr('Select {0}', [label]) : optionLabel(item)),
+        errors[key] ??
+            (item == null ? tr('Select {0}', [label]) : optionLabel(item)),
       ),
       trailing: const Icon(Icons.expand_more),
       onTap: busy
