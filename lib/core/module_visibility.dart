@@ -309,9 +309,9 @@ class ModuleVisibility {
     final key = canonicalKey(moduleKey);
     if (key.isEmpty || _lockedKeys.contains(key)) return true;
 
-    if (key == 'settings' && !_settingsAllowed) return false;
     final entry = _modules[key];
     if (!hasManifest) {
+      if (key == 'settings') return _settingsAllowed;
       if (key == 'inventory') {
         return entry?.enabled == true;
       }
@@ -319,6 +319,7 @@ class ModuleVisibility {
     }
 
     if (entry == null) {
+      if (key == 'settings') return _settingsAllowed;
       // Older manifests did not always list the workspace shell entries.
       return const {'more', 'profile', 'notifications'}.contains(key);
     }
@@ -354,7 +355,7 @@ class ModuleVisibility {
 
   /// Whether a settings page configures a visible module (or global settings).
   bool isSettingsPageVisible(String pageKey) {
-    if (!settingsVisible) return false;
+    if (!isVisible('settings', ModuleSection.any)) return false;
     final key = pageKey.trim().toLowerCase().replaceAll('-', '_');
     if (key.isEmpty) return isVisible('settings', ModuleSection.any);
     if (key.contains('deal') || key == 'pipelines') {
@@ -419,6 +420,9 @@ class ModuleVisibility {
       'automations' => '/ext/parity/automations',
       'onboarding' => '/ext/parity/onboarding',
       'ai_assistant' => '/ext/ai',
+      'inbox' => '/ext/parity/inbox',
+      'recurring_invoices' => '/ext/parity/schema?module=recurring_invoices',
+      'recurring_expenses' => '/ext/parity/schema?module=recurring_expenses',
       'notifications' => '/notifications',
       'profile' => '/ext/parity/profile',
       'settings' => '/ext/parity/settings',
@@ -471,6 +475,10 @@ class ModuleVisibility {
     if (path.startsWith('/ext/parity/settings/deals')) {
       return 'deals';
     }
+    if (path.startsWith('/ext/parity/settings')) return null;
+    if (path.startsWith('/ext/parity/search')) return null;
+    if (path.startsWith('/ext/parity/inbox')) return 'inbox';
+    if (path.startsWith('/ext/parity/documents')) return 'documents';
     if (path.startsWith('/ext/parity/payments')) return 'payments';
     if (path.startsWith('/ext/parity/users')) return 'users';
     if (path.startsWith('/ext/parity/automations')) return 'automations';

@@ -117,7 +117,7 @@ String? bootstrapRedirect(
       final targetPath = target?.path;
       if (path == '/unavailable') return null;
       if (target != null &&
-          visibility?.settingsVisible == false &&
+          visibility?.isVisible('settings', ModuleSection.any) == false &&
           ModuleVisibility.isSettingsLocation(target)) {
         return '/unavailable';
       }

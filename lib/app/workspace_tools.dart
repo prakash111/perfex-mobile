@@ -94,14 +94,18 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
       session,
     );
     if (override != null) return override;
+    bool toolEnabled(String key) =>
+        visibility.isVisible(key, ModuleSection.any) &&
+        (session.feature(key) || visibility.hasManifest);
+
     return switch (widget.section) {
       'search' => search(),
       'notifications' => notifications(),
-      'calendar' when session.feature('calendar') => calendar(),
-      'reports' when session.feature('reports') => reports(),
+      'calendar' when toolEnabled('calendar') => calendar(),
+      'reports' when toolEnabled('reports') => reports(),
       'settings' => settings(),
       'notification-preferences' => preferences(),
-      'inbox' => InboxLayout(enabled: session.feature('inbox')),
+      'inbox' => InboxLayout(enabled: toolEnabled('inbox')),
       'ai' => WorkspaceAssistant(
         key: ValueKey((session.server, session.epoch)),
         session: session,
