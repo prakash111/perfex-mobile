@@ -209,6 +209,37 @@ Future<void> _pumpFramed(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('profile, notifications and More honor the configurable manifest', () {
+    final visibility = ModuleVisibility.fromSessionData(
+      bootstrap: {
+        'modules': [
+          _moduleEntry('home', 'Home', locked: true),
+          _moduleEntry('profile', 'Profile & Preferences', enabled: false),
+          _moduleEntry('notifications', 'Notifications', enabled: false),
+          _moduleEntry('more', 'More', enabled: false),
+          _moduleEntry('deals', 'Deals'),
+        ],
+      },
+    );
+    for (final (path, key) in [
+      ('/ext/parity/profile', 'profile'),
+      ('/more/ext/parity/profile', 'profile'),
+      ('/settings/profile', 'profile'),
+      ('/notifications', 'notifications'),
+      ('/notification-preferences', 'notifications'),
+      ('/more', 'more'),
+    ]) {
+      expect(ModuleVisibility.moduleKeyForLocation(Uri.parse(path)), key);
+      expect(visibility.isVisible(key), isFalse);
+    }
+    expect(visibility.isVisible('home'), isTrue);
+    expect(
+      ModuleVisibility.moduleKeyForLocation(Uri.parse('/more/deals')),
+      'deals',
+    );
+    expect(visibility.isVisible('deals'), isTrue);
+  });
+
   setUpAll(() async {
     final font = FontLoader('Inter')
       ..addFont(rootBundle.load('assets/fonts/Inter.ttf'));

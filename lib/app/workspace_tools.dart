@@ -531,11 +531,12 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
                   }
                 },
               ),
-            ListTile(
-              title: const Text('Push notifications'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.push('/notification-preferences'),
-            ),
+            if (session.moduleVisibility.isVisible('notifications'))
+              ListTile(
+                title: const Text('Push notifications'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => context.push('/notification-preferences'),
+              ),
           ],
         ),
       ),

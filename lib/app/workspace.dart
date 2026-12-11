@@ -309,9 +309,7 @@ class _WorkspaceState extends State<Workspace> {
     final visibility = session.moduleVisibility;
     final currentVisible =
         current == 'dashboard' ||
-        current == 'more' ||
         current == 'search' ||
-        current == 'notifications' ||
         visibility.isVisible(
           current == 'report' ? 'reports' : current,
           ModuleSection.any,
@@ -512,11 +510,12 @@ class _WorkspaceState extends State<Workspace> {
                 'Open running task timer',
                 () => open('tasks', session.taskTimer!['task_id']),
               ),
-            SquareIcon(
-              Icons.notifications_outlined,
-              'Notifications',
-              () => context.push('/notifications'),
-            ),
+            if (visibility.isVisible('notifications'))
+              SquareIcon(
+                Icons.notifications_outlined,
+                'Notifications',
+                () => context.push('/notifications'),
+              ),
           ],
         ),
       );
@@ -549,7 +548,8 @@ class _WorkspaceState extends State<Workspace> {
           ),
         if (!hasInlineSearch && current != 'search')
           SquareIcon(Icons.search, 'Search CRM', () => context.push('/search')),
-        if (current != 'notifications' &&
+        if (visibility.isVisible('notifications') &&
+            current != 'notifications' &&
             current != 'billing_items' &&
             current != 'billing-items')
           SquareIcon(

@@ -49,7 +49,8 @@ class DashboardHero extends StatelessWidget {
   final int hour, unread;
   final String? locale, avatar;
   final ValueChanged<String> onPeriod;
-  final VoidCallback onSearch, onNotifications, onRetry;
+  final VoidCallback onSearch, onRetry;
+  final VoidCallback? onNotifications;
   final VoidCallback? onReport, onCreate, onTimer;
   final Json? payload;
   final bool pending, failed, updated, showRevenue;
@@ -193,15 +194,16 @@ class DashboardHero extends StatelessWidget {
                               tint,
                             ),
                           _HeroButton(Icons.search, 'Search', onSearch, tint),
-                          _HeroButton(
-                            Icons.notifications_outlined,
-                            unread > 0
-                                ? 'Notifications, $unread unread'
-                                : 'Notifications',
-                            onNotifications,
-                            tint,
-                            alert: unread > 0 ? palette.coral : null,
-                          ),
+                          if (onNotifications != null)
+                            _HeroButton(
+                              Icons.notifications_outlined,
+                              unread > 0
+                                  ? 'Notifications, $unread unread'
+                                  : 'Notifications',
+                              onNotifications!,
+                              tint,
+                              alert: unread > 0 ? palette.coral : null,
+                            ),
                         ],
                       ),
                       if (!showRevenue ||

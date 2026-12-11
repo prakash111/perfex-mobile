@@ -154,7 +154,9 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
       }.contains(currentPath);
       if (!onRoot) {
         if (currentPath.startsWith('/more/')) {
-          router.go('/more');
+          router.go(
+            widget.session.moduleVisibility.isVisible('more') ? '/more' : '/',
+          );
           return true;
         }
         return false;
@@ -240,12 +242,16 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
                                       item.key,
                                     ),
                                   ),
-                                (
-                                  key: 'more',
-                                  route: '/more',
-                                  label: 'More',
-                                  icon: Icons.grid_view_rounded,
-                                ),
+                                if (visibility.isVisible(
+                                  'more',
+                                  ModuleSection.bottomBar,
+                                ))
+                                  (
+                                    key: 'more',
+                                    route: '/more',
+                                    label: 'More',
+                                    icon: Icons.grid_view_rounded,
+                                  ),
                               ];
                               final currentUri = GoRouterState.of(context).uri;
                               final activeModuleKey =
@@ -264,9 +270,10 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
                                 (t) => t.key == activeModuleKey,
                               );
                               if (selectedIdx < 0) {
-                                selectedIdx = widget.shell.currentIndex == 0
-                                    ? 0
-                                    : dynamicTabs.length - 1;
+                                final more = dynamicTabs.indexWhere(
+                                  (tab) => tab.key == 'more',
+                                );
+                                selectedIdx = more < 0 ? 0 : more;
                               }
                               return DockedWorkspaceNav(
                                 selected: selectedIdx,

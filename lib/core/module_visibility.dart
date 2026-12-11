@@ -267,12 +267,7 @@ class ModuleVisibility {
   final Map<String, ModuleManifestItem> _modules;
   final List<ModuleManifestItem> _bottomBar;
 
-  static const Set<String> _lockedKeys = {
-    'home',
-    'more',
-    'profile',
-    'notifications',
-  };
+  static const Set<String> _lockedKeys = {'home'};
 
   static const Map<String, String> _aliases = {
     'dashboard': 'home',
@@ -323,9 +318,8 @@ class ModuleVisibility {
     }
 
     if (entry == null) {
-      // Locked settings fallback for admins only when explicitly present;
-      // otherwise hidden/unentitled modules stay hidden.
-      return false;
+      // Older manifests did not always list the workspace shell entries.
+      return const {'more', 'profile', 'notifications'}.contains(key);
     }
     if (entry.locked) return true;
     if (!entry.enabled) return false;
@@ -340,6 +334,7 @@ class ModuleVisibility {
 
   static bool isSettingsLocation(Uri uri) {
     final path = uri.path.toLowerCase();
+    if (path == '/settings/profile') return false;
     bool within(String value, String prefix) =>
         value == prefix || value.startsWith('$prefix/');
     if (path == '/web') {
@@ -450,8 +445,6 @@ class ModuleVisibility {
     final path = uri.path;
     if (path == '/' ||
         path == '/home' ||
-        path == '/more' ||
-        path == '/notifications' ||
         path == '/search' ||
         path == '/unavailable' ||
         path == '/splash' ||
@@ -467,9 +460,11 @@ class ModuleVisibility {
     if (segs.isEmpty) return null;
 
     final first = segs.first.toLowerCase();
-    if (first == 'settings' ||
-        path.startsWith('/ext/parity/profile') ||
-        path == '/ext/parity/settings') {
+    if (path == '/settings/profile' || path == '/ext/parity/profile') {
+      return 'profile';
+    }
+    if (path == '/notification-preferences') return 'notifications';
+    if (first == 'settings' || path == '/ext/parity/settings') {
       return null;
     }
     if (path.startsWith('/ext/parity/settings/deals')) {
@@ -502,7 +497,7 @@ class ModuleVisibility {
         if (segs[1] == 'report') return 'reports';
         return canonicalKey(segs[1]);
       }
-      return null;
+      return 'more';
     }
 
     return canonicalKey(first);
