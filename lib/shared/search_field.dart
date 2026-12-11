@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../i18n/app_strings.dart';
 
 /// Shared debounced search input used across workspace tabs, parity screens,
 /// and searchable picker sheets. Owns its [TextEditingController] and
@@ -130,7 +131,7 @@ class _SearchFieldState extends State<SearchField> {
                   if (widget.trailingAction != null) widget.trailingAction!,
                   if (hasText)
                     IconButton(
-                      tooltip: 'Clear search',
+                      tooltip: tr('Clear search'),
                       icon: const Icon(Icons.close),
                       onPressed: _handleClear,
                     ),

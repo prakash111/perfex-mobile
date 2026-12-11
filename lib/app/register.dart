@@ -9,6 +9,7 @@ import '../shared/form_wizard.dart';
 import '../shared/record_inputs.dart';
 import '../shared/surfaces.dart';
 import '../shared/workspace_brand_mark.dart';
+import '../i18n/app_strings.dart';
 
 class RegistrationScreen extends StatefulWidget {
   const RegistrationScreen({
@@ -81,13 +82,13 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       switch (index) {
         case 0:
           if (valueOf('first_name').isEmpty) {
-            errors['first_name'] = 'Enter your first name.';
+            errors['first_name'] = tr('Enter your first name.');
           }
           final email = valueOf('email');
           if (email.isEmpty ||
               email.length > 255 ||
               !_emailPattern.hasMatch(email)) {
-            errors['email'] = 'Enter a valid email address.';
+            errors['email'] = tr('Enter a valid email address.');
           }
         case 1:
           if (!companyAllowed) errors.remove('register_as_company');
@@ -95,21 +96,22 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             errors.remove('name');
             errors.remove('vat_number');
           } else if (valueOf('name').isEmpty) {
-            errors['name'] = 'Enter your company name.';
+            errors['name'] = tr('Enter your company name.');
           }
         case 2:
           if (valueOf('password').length < 8) {
-            errors['password'] = 'Use at least 8 characters.';
+            errors['password'] = tr('Use at least 8 characters.');
           }
           if (valueOf('password_confirmation').isEmpty ||
               valueOf('password_confirmation') != valueOf('password')) {
-            errors['password_confirmation'] = 'Enter the same password.';
+            errors['password_confirmation'] = tr('Enter the same password.');
           }
           if (!privacyRequired) {
             errors.remove('accept_privacy_policy');
           } else if (!accepted) {
-            errors['accept_privacy_policy'] =
-                'Accept the privacy policy to continue.';
+            errors['accept_privacy_policy'] = tr(
+              'Accept the privacy policy to continue.',
+            );
           }
       }
     });
@@ -213,7 +215,8 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       contentPadding: EdgeInsets.zero,
       title: Text(label),
       subtitle: Text(
-        errors[key] ?? (item == null ? 'Select $label' : optionLabel(item)),
+        errors[key] ??
+            (item == null ? tr('Select {0}', [label]) : optionLabel(item)),
       ),
       trailing: const Icon(Icons.expand_more),
       onTap: busy
@@ -253,13 +256,13 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               context,
               session,
               uri,
-              title: 'Privacy policy',
+              title: tr('Privacy policy'),
             )
           : AppLinkOpener.openExternalUrl(
               context,
               uri,
               session: session,
-              title: 'Privacy policy',
+              title: tr('Privacy policy'),
             ),
     );
   }
@@ -271,7 +274,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
         context,
         session,
         uri,
-        title: 'Customer portal',
+        title: tr('Customer portal'),
       );
     }
   }
@@ -280,16 +283,16 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     switch (step) {
       case 0:
         return [
-          field('first_name', 'First name'),
-          field('last_name', 'Last name'),
-          field('email', 'Email', input: TextInputType.emailAddress),
-          field('phone', 'Phone', input: TextInputType.phone),
-          field('job_title', 'Job title'),
+          field('first_name', tr('First name')),
+          field('last_name', tr('Last name')),
+          field('email', tr('Email'), input: TextInputType.emailAddress),
+          field('phone', tr('Phone'), input: TextInputType.phone),
+          field('job_title', tr('Job title')),
         ];
       case 1:
         return [
           ExpansionTile(
-            title: const Text('Address'),
+            title: Text(tr('Address')),
             initiallyExpanded: addressExpanded,
             onExpansionChanged: (expanded) => addressExpanded = expanded,
             maintainState: true,
@@ -299,19 +302,19 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 16,
                 children: [
-                  field('street', 'Street'),
-                  field('city', 'City'),
-                  field('state', 'State'),
-                  field('postal_code', 'Postal code'),
+                  field('street', tr('Street')),
+                  field('city', tr('City')),
+                  field('state', tr('State')),
+                  field('postal_code', tr('Postal code')),
                 ],
               ),
             ],
           ),
-          picker('country', 'Country', 'countries'),
-          picker('locale', 'Locale', 'locales'),
+          picker('country', tr('Country'), 'countries'),
+          picker('locale', tr('Locale'), 'locales'),
           if (companyAllowed)
             SwitchListTile(
-              title: const Text('Register as a company'),
+              title: Text(tr('Register as a company')),
               subtitle: errors['register_as_company'] == null
                   ? null
                   : Text(errors['register_as_company']!),
@@ -328,17 +331,17 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
                     }),
             ),
           if (companyAllowed && company) ...[
-            field('name', 'Company name'),
-            field('vat_number', 'Company VAT number'),
+            field('name', tr('Company name')),
+            field('vat_number', tr('Company VAT number')),
           ],
         ];
       default:
         return [
-          field('password', 'Password', secret: true),
-          field('password_confirmation', 'Confirm password', secret: true),
+          field('password', tr('Password'), secret: true),
+          field('password_confirmation', tr('Confirm password'), secret: true),
           if (privacyRequired) ...[
             CheckboxListTile(
-              title: const Text('I accept the privacy policy.'),
+              title: Text(tr('I accept the privacy policy.')),
               subtitle: errors['accept_privacy_policy'] == null
                   ? null
                   : Text(errors['accept_privacy_policy']!),
@@ -353,7 +356,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
             if (session.registration['privacy_policy_url'] != null)
               TextButton(
                 onPressed: openPolicy,
-                child: const Text('Read privacy policy'),
+                child: Text(tr('Read privacy policy')),
               ),
           ],
         ];
@@ -378,11 +381,11 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
               children: [
                 OutlinedButton(
                   onPressed: busy ? null : back ?? widget.signIn,
-                  child: Text(step == 0 ? 'Cancel' : 'Back'),
+                  child: Text(step == 0 ? tr('Cancel') : tr('Back')),
                 ),
                 Expanded(
                   child: GradientButton(
-                    last ? 'Create account' : 'Next',
+                    last ? tr('Create account') : tr('Next'),
                     last ? submit : nextStep,
                     busy: busy,
                   ),
@@ -425,7 +428,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
 
   Widget signInLink() => TextButton(
     onPressed: busy ? null : widget.signIn,
-    child: const Text('Already have an account? Sign in'),
+    child: Text(tr('Already have an account? Sign in')),
   );
 
   Widget buildStatus(BuildContext context, Json? result) => ListView(
@@ -435,22 +438,22 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
       const SizedBox(height: 16),
       if (result != null) ...[
         Text(switch (result['status']) {
-          'check_email' => 'Check your email',
-          'pending_approval' => 'Registration received',
-          _ => 'Continue to the customer portal',
+          'check_email' => tr('Check your email'),
+          'pending_approval' => tr('Registration received'),
+          _ => tr('Continue to the customer portal'),
         }, style: Theme.of(context).textTheme.headlineSmall),
         const SizedBox(height: 12),
         Text(result['message']?.toString() ?? ''),
         const SizedBox(height: 16),
         FilledButton(
           onPressed: () => openPortal(result),
-          child: const Text('Open customer portal'),
+          child: Text(tr('Open customer portal')),
         ),
       ] else ...[
-        const Text('Account registration is unavailable for this workspace.'),
+        Text(tr('Account registration is unavailable for this workspace.')),
         TextButton(
           onPressed: session.refreshMobileConfig,
-          child: const Text('Check again'),
+          child: Text(tr('Check again')),
         ),
       ],
       signInLink(),
@@ -463,7 +466,7 @@ class _RegistrationScreenState extends State<RegistrationScreen> {
     builder: (context, _) {
       final result = confirmation;
       return Scaffold(
-        appBar: AppBar(title: const Text('Create an account')),
+        appBar: AppBar(title: Text(tr('Create an account'))),
         body: SafeArea(
           bottom: false,
           child: Center(

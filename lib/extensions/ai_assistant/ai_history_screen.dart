@@ -8,6 +8,7 @@ import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'ai_client.dart';
 import 'ai_models.dart';
+import '../../i18n/app_strings.dart';
 
 class AiHistoryScreen extends StatefulWidget {
   const AiHistoryScreen({
@@ -92,21 +93,21 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
     final updated = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Rename conversation'),
+        title: Text(tr('Rename conversation')),
         content: TextField(
           controller: controller,
           autofocus: true,
           maxLength: 180,
-          decoration: const InputDecoration(labelText: 'Title'),
+          decoration: InputDecoration(labelText: tr('Title')),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-            child: const Text('Save'),
+            child: Text(tr('Save')),
           ),
         ],
       ),
@@ -131,18 +132,18 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Clear AI history?'),
-        content: const Text(
-          'Unpinned conversations will be removed from your AI history.',
+        title: Text(tr('Clear AI history?')),
+        content: Text(
+          tr('Unpinned conversations will be removed from your AI history.'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Clear'),
+            child: Text(tr('Clear')),
           ),
         ],
       ),
@@ -157,10 +158,10 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
     final visibility = widget.session.moduleVisibility;
     if (!visibility.isVisible('ai_assistant', ModuleSection.any) ||
         !visibility.isVisible('ai_assistant', ModuleSection.ai)) {
-      return const AppScaffold(
-        title: 'AI history',
+      return AppScaffold(
+        title: tr('AI history'),
         parentRoute: '/more',
-        body: ModuleUnavailableView(),
+        body: const ModuleUnavailableView(),
       );
     }
     final visibleFilters = [
@@ -184,12 +185,12 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
     }
 
     return AppScaffold(
-      title: 'AI history',
+      title: tr('AI history'),
       parentRoute: '/more',
       hasInlineSearch: true,
       actions: [
         IconButton(
-          tooltip: 'Clear history',
+          tooltip: tr('Clear history'),
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           onPressed: _items.isEmpty ? null : _clearAll,
           icon: const Icon(Icons.delete_sweep_outlined),
@@ -202,9 +203,9 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
           children: [
             TextField(
               controller: _searchController,
-              decoration: const InputDecoration(
-                hintText: 'Search AI history…',
-                prefixIcon: Icon(Icons.search),
+              decoration: InputDecoration(
+                hintText: tr('Search AI history…'),
+                prefixIcon: const Icon(Icons.search),
               ),
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _load(),
@@ -231,7 +232,7 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
             if (_fromCache)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Pill('Showing offline cache'),
+                child: Pill(tr('Showing offline cache')),
               ),
             const SizedBox(height: 12),
             if (_loading && _items.isEmpty)
@@ -241,15 +242,15 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
               )
             else if (_error != null && _items.isEmpty)
               StatePanel(
-                'Couldn’t load history',
+                tr('Couldn’t load history'),
                 message: _error,
                 action: _load,
               )
             else if (_items.isEmpty)
-              const StatePanel(
-                'No AI history yet',
+              StatePanel(
+                tr('No AI history yet'),
                 icon: Icons.history,
-                message: 'Your prompts and drafts will appear here.',
+                message: tr('Your prompts and drafts will appear here.'),
               )
             else ...[
               for (final entry in grouped.entries) ...[
@@ -298,7 +299,7 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
                           ],
                         ),
                         trailing: PopupMenuButton<String>(
-                          tooltip: 'Conversation actions',
+                          tooltip: tr('Conversation actions'),
                           onSelected: (action) {
                             switch (action) {
                               case 'pin':
@@ -312,15 +313,17 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
                           itemBuilder: (_) => [
                             PopupMenuItem(
                               value: 'pin',
-                              child: Text(item.pinned ? 'Unpin' : 'Pin'),
+                              child: Text(
+                                item.pinned ? tr('Unpin') : tr('Pin'),
+                              ),
                             ),
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'rename',
-                              child: Text('Rename'),
+                              child: Text(tr('Rename')),
                             ),
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'delete',
-                              child: Text('Delete'),
+                              child: Text(tr('Delete')),
                             ),
                           ],
                         ),
@@ -342,7 +345,7 @@ class _AiHistoryScreenState extends State<AiHistoryScreen> {
                     onPressed: _loading
                         ? null
                         : () => _load(page: _page + 1, append: true),
-                    child: const Text('Load more'),
+                    child: Text(tr('Load more')),
                   ),
                 ),
             ],

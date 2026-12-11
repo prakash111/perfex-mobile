@@ -22,6 +22,7 @@ import 'profile_workspace_screen.dart';
 import 'schema_module_screen.dart';
 import 'settings_screen.dart';
 import 'users_screens.dart';
+import '../../i18n/app_strings.dart';
 
 const _collabResources = {
   'leads',
@@ -169,7 +170,7 @@ void registerMobileParityExtension() {
               ? InAppWebScreen(
                   session: session,
                   targetPathOrUrl: '/admin/settings/billing',
-                  title: 'Billing',
+                  title: tr('Billing'),
                 )
               : const ModuleUnavailableScreen(),
         ),
@@ -340,7 +341,7 @@ void registerMobileParityExtension() {
       recordSlots: [
         ExtensionRecordSlot(
           id: 'parity-collab',
-          title: 'Notes & Activity',
+          title: tr('Notes & Activity'),
           supports: (session, resource) =>
               session.moduleVisibility.isVisible(resource, ModuleSection.any) &&
               _collabResources.contains(resource),
@@ -354,7 +355,7 @@ void registerMobileParityExtension() {
       recordActions: [
         ExtensionRecordAction(
           id: 'parity-workflow-actions',
-          label: 'Actions',
+          label: tr('Actions'),
           icon: Icons.bolt_outlined,
           supports: (session, resource) =>
               session.moduleVisibility.isVisible(resource, ModuleSection.any) &&

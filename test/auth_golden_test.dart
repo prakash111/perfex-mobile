@@ -409,7 +409,7 @@ void main() {
         tester,
         RecordForm(
           GenericResourceRepository(CrmRepository(session), 'invoices'),
-          [
+          const [
             ..._invoiceFields,
             {
               'attribute': 'invoice_date',
@@ -417,7 +417,11 @@ void main() {
               'type': 'date',
             },
           ],
-          {'id': 4, 'billing_city': 'Mumbai', 'invoice_date': '2026-12-11'},
+          const {
+            'id': 4,
+            'billing_city': 'Mumbai',
+            'invoice_date': '2026-12-11',
+          },
           resourceLabel: 'Invoice',
         ),
       );
@@ -937,7 +941,7 @@ void prototypeScreens() {
         null,
         resourceLabel: 'Invoice',
         initialStep: 3,
-        prefill: {
+        prefill: const {
           'billing_party': {
             'type': 'contact',
             'id': {

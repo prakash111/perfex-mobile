@@ -9,6 +9,7 @@ import '../../shared/app_scaffold.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'mobile_parity_client.dart';
+import '../../i18n/app_strings.dart';
 
 /// Mirrors Core Perfex Next's `Admin::resolveSettingsMenu()` hierarchy verbatim
 /// and opens every settings page/dialog inside [InAppWebScreen].
@@ -74,7 +75,7 @@ class _CoreSettingsMenuScreenState extends State<CoreSettingsMenuScreen> {
 
   Future<void> _openEntry(Json entry) async {
     final path = entry['path']?.toString().trim() ?? '/admin/settings';
-    final label = entry['label']?.toString().trim() ?? 'Settings';
+    final label = entry['label']?.toString().trim() ?? tr('Settings');
     await AppLinkOpener.openCrmPath(
       context,
       widget.session,
@@ -122,11 +123,11 @@ class _CoreSettingsMenuScreenState extends State<CoreSettingsMenuScreen> {
     }
 
     return AppScaffold(
-      title: 'Settings',
+      title: tr('Settings'),
       parentRoute: '/more',
       actions: [
         IconButton(
-          tooltip: 'Refresh',
+          tooltip: tr('Refresh'),
           onPressed: _loading ? null : _load,
           icon: const Icon(Icons.refresh_rounded),
         ),
@@ -135,7 +136,7 @@ class _CoreSettingsMenuScreenState extends State<CoreSettingsMenuScreen> {
           ? const SkeletonList()
           : _error != null
           ? StatePanel(
-              'Unable to load settings',
+              tr('Unable to load settings'),
               message: _error,
               action: _load,
             )
@@ -145,7 +146,7 @@ class _CoreSettingsMenuScreenState extends State<CoreSettingsMenuScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                 children: [
                   SearchField(
-                    hintText: 'Search CRM settings...',
+                    hintText: tr('Search CRM settings...'),
                     dense: true,
                     debounce: Duration.zero,
                     onChanged: (v) {
@@ -154,10 +155,11 @@ class _CoreSettingsMenuScreenState extends State<CoreSettingsMenuScreen> {
                   ),
                   const SizedBox(height: 14),
                   if (filteredSections.isEmpty)
-                    const StatePanel(
-                      'No settings available',
-                      message:
-                          'No CRM settings match your filter or role permissions.',
+                    StatePanel(
+                      tr('No settings available'),
+                      message: tr(
+                        'No CRM settings match your filter or role permissions.',
+                      ),
                       icon: Icons.tune_outlined,
                     )
                   else
@@ -180,7 +182,7 @@ class _CoreSettingsMenuScreenState extends State<CoreSettingsMenuScreen> {
                                 coreSettingsIcon(entry['icon']?.toString()),
                               ),
                               title: Text(
-                                entry['label']?.toString() ?? 'Settings',
+                                entry['label']?.toString() ?? tr('Settings'),
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w700,
                                 ),

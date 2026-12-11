@@ -9,6 +9,7 @@ import '../app/navigation.dart';
 import '../core/session.dart';
 import 'surfaces.dart';
 import 'widgets.dart';
+import '../i18n/app_strings.dart';
 
 const MethodChannel _documentsChannel = MethodChannel('zoomcrm/documents');
 
@@ -139,7 +140,7 @@ class _InAppFileViewerScreenState extends State<InAppFileViewerScreen> {
       if (count <= 0) {
         setState(() {
           _loadingInfo = false;
-          _error = 'The PDF document has no pages.';
+          _error = tr('The PDF document has no pages.');
         });
         return;
       }
@@ -152,7 +153,7 @@ class _InAppFileViewerScreenState extends State<InAppFileViewerScreen> {
       if (mounted) {
         setState(() {
           _loadingInfo = false;
-          _error = 'Could not render PDF inside the viewer.';
+          _error = tr('Could not render PDF inside the viewer.');
         });
       }
     }
@@ -187,7 +188,7 @@ class _InAppFileViewerScreenState extends State<InAppFileViewerScreen> {
       if (saved == true && mounted) {
         ScaffoldMessenger.of(
           context,
-        ).showSnackBar(const SnackBar(content: Text('File saved.')));
+        ).showSnackBar(SnackBar(content: Text(tr('File saved.'))));
       }
     } catch (e) {
       if (mounted) {
@@ -249,7 +250,7 @@ class _InAppFileViewerScreenState extends State<InAppFileViewerScreen> {
         }
         if (_error != null) {
           return StatePanel(
-            'Unable to display PDF',
+            tr('Unable to display PDF'),
             message: _error,
             action: _loadPdf,
           );
@@ -272,7 +273,7 @@ class _InAppFileViewerScreenState extends State<InAppFileViewerScreen> {
                   spacing: 4,
                   children: [
                     Text(
-                      'Page ${index + 1} of $_pageCount',
+                      tr('Page {0} of {1}', [index + 1, _pageCount]),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     ClipRRect(
@@ -300,17 +301,17 @@ class _InAppFileViewerScreenState extends State<InAppFileViewerScreen> {
       actions: [
         if (_kind == InAppFileKind.pdf)
           IconButton(
-            tooltip: 'Print',
+            tooltip: tr('Print'),
             icon: const Icon(Icons.print_outlined),
             onPressed: _printPdf,
           ),
         IconButton(
-          tooltip: 'Save',
+          tooltip: tr('Save'),
           icon: const Icon(Icons.download_outlined),
           onPressed: _saveFile,
         ),
         IconButton(
-          tooltip: 'Share',
+          tooltip: tr('Share'),
           icon: const Icon(Icons.share_outlined),
           onPressed: _shareFile,
         ),

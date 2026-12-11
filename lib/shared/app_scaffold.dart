@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../app/navigation.dart';
 import 'formatters.dart';
+import '../i18n/app_strings.dart';
 
 /// Shared application scaffold used across tab roots, secondary screens,
 /// extensions, and wizards so back navigation, AppBar title priority,
@@ -136,13 +137,13 @@ class AppScaffold extends StatelessWidget {
               leadingWidth: showBack ? 48 : null,
               leading: showBack
                   ? Semantics(
-                      label: 'Back',
+                      label: tr('Back'),
                       button: true,
                       child: SizedBox(
                         width: 48,
                         height: 48,
                         child: IconButton(
-                          tooltip: 'Back',
+                          tooltip: tr('Back'),
                           icon: const Icon(Icons.arrow_back_rounded),
                           onPressed: () => unawaited(
                             handleBack(
@@ -386,7 +387,7 @@ class AppSheetFrame extends StatelessWidget {
                           width: 44,
                           height: 44,
                           child: IconButton(
-                            tooltip: 'Close',
+                            tooltip: tr('Close'),
                             icon: const Icon(Icons.close_rounded),
                             onPressed: () => Navigator.of(context).pop(),
                           ),
@@ -469,19 +470,19 @@ Future<bool?> showAppConfirmDialog(
 Future<bool?> confirmDiscardChanges(BuildContext context) =>
     showAppConfirmDialog(
       context,
-      title: 'Discard changes?',
-      message: 'You have unsaved changes on this form.',
-      confirmLabel: 'Discard',
-      cancelLabel: 'Keep editing',
+      title: tr('Discard changes?'),
+      message: tr('You have unsaved changes on this form.'),
+      confirmLabel: tr('Discard'),
+      cancelLabel: tr('Keep editing'),
       destructive: true,
     );
 
 Future<bool?> confirmExitApp(BuildContext context) => showAppConfirmDialog(
   context,
-  title: 'Exit app?',
-  message: 'Do you want to close ZoomCRM?',
-  confirmLabel: 'Exit',
-  cancelLabel: 'Stay',
+  title: tr('Exit app?'),
+  message: tr('Do you want to close ZoomCRM?'),
+  confirmLabel: tr('Exit'),
+  cancelLabel: tr('Stay'),
 );
 
 /// Formats numeric currency values with currency symbol and 2 decimal places

@@ -15,6 +15,7 @@ import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'mobile_parity_client.dart';
 import 'onboarding_step_views.dart';
+import '../../i18n/app_strings.dart';
 
 class OnboardingDashboardCard extends StatefulWidget {
   const OnboardingDashboardCard({required this.session, super.key});
@@ -74,7 +75,7 @@ class _OnboardingDashboardCardState extends State<OnboardingDashboardCard> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Workspace Setup ($percent%)',
+                          tr('Workspace Setup ({0}%)', [percent]),
                           style: Theme.of(context).textTheme.titleSmall
                               ?.copyWith(fontWeight: FontWeight.w800),
                         ),
@@ -84,7 +85,9 @@ class _OnboardingDashboardCardState extends State<OnboardingDashboardCard> {
                   ),
                   LinearProgressIndicator(value: percent / 100),
                   Text(
-                    'Finish configuring company info, billing, mail, and team.',
+                    tr(
+                      'Finish configuring company info, billing, mail, and team.',
+                    ),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
@@ -197,7 +200,7 @@ class _OnboardingChecklistScreenState extends State<OnboardingChecklistScreen> {
     final startIdx = nextPendingIdx >= 0 ? nextPendingIdx : 0;
 
     return AppScaffold(
-      title: 'Workspace Onboarding',
+      title: tr('Workspace Onboarding'),
       parentRoute: '/more',
       actions: [
         if (normalized?['completed'] == true)
@@ -210,7 +213,7 @@ class _OnboardingChecklistScreenState extends State<OnboardingChecklistScreen> {
                 setState(() => _data = normalizeOnboardingState(updated));
               }
             },
-            child: const Text('Reset'),
+            child: Text(tr('Reset')),
           )
         else if (normalized != null)
           TextButton(
@@ -222,14 +225,14 @@ class _OnboardingChecklistScreenState extends State<OnboardingChecklistScreen> {
                 setState(() => _data = normalizeOnboardingState(updated));
               }
             },
-            child: const Text('Finish'),
+            child: Text(tr('Finish')),
           ),
       ],
       body: _loading
           ? const SkeletonList()
           : _error != null
           ? StatePanel(
-              'Unable to load onboarding',
+              tr('Unable to load onboarding'),
               message: _error,
               action: _load,
             )
@@ -250,8 +253,8 @@ class _OnboardingChecklistScreenState extends State<OnboardingChecklistScreen> {
                                 Expanded(
                                   child: Text(
                                     normalized?['completed'] == true
-                                        ? 'Onboarding Completed'
-                                        : 'Setup Progress',
+                                        ? tr('Onboarding Completed')
+                                        : tr('Setup Progress'),
                                     style: Theme.of(
                                       context,
                                     ).textTheme.titleMedium,
@@ -262,7 +265,10 @@ class _OnboardingChecklistScreenState extends State<OnboardingChecklistScreen> {
                             ),
                             LinearProgressIndicator(value: percent / 100),
                             Text(
-                              '$completedCount of $totalCount steps complete',
+                              tr('{0} of {1} steps complete', [
+                                completedCount,
+                                totalCount,
+                              ]),
                               style: Theme.of(context).textTheme.bodySmall,
                             ),
                           ],
@@ -275,7 +281,7 @@ class _OnboardingChecklistScreenState extends State<OnboardingChecklistScreen> {
                           title: s['title']?.toString() ?? '',
                           subtitle: s['description']?.toString() ?? '',
                           trailing: Pill(
-                            s['status']?.toString() ?? 'pending',
+                            s['status']?.toString() ?? tr('pending'),
                             color: s['status'] == 'completed'
                                 ? zoomTeal
                                 : s['status'] == 'skipped'
@@ -291,8 +297,8 @@ class _OnboardingChecklistScreenState extends State<OnboardingChecklistScreen> {
                   _OnboardingFooter(
                     child: GradientButton(
                       normalized?['completed'] == true
-                          ? 'Review steps'
-                          : 'Continue setup',
+                          ? tr('Review steps')
+                          : tr('Continue setup'),
                       () => unawaited(_openStepFlow(startIdx)),
                     ),
                   ),
@@ -351,19 +357,19 @@ class OnboardingStepWizardScreen extends StatefulWidget {
 
 class _OnboardingStepWizardScreenState
     extends State<OnboardingStepWizardScreen> {
-  static const List<Map<String, String>> _fallbackLocales = [
-    {'value': 'en', 'label': 'English (en)'},
-    {'value': 'es', 'label': 'Spanish (es)'},
-    {'value': 'fr', 'label': 'French (fr)'},
-    {'value': 'de', 'label': 'German (de)'},
-    {'value': 'it', 'label': 'Italian (it)'},
-    {'value': 'pt_BR', 'label': 'Portuguese (Brazil)'},
-    {'value': 'tr', 'label': 'Turkish (tr)'},
-    {'value': 'id', 'label': 'Indonesian (id)'},
+  static List<Map<String, String>> get _fallbackLocales => [
+    {'value': 'en', 'label': tr('English (en)')},
+    {'value': 'es', 'label': tr('Spanish (es)')},
+    {'value': 'fr', 'label': tr('French (fr)')},
+    {'value': 'de', 'label': tr('German (de)')},
+    {'value': 'it', 'label': tr('Italian (it)')},
+    {'value': 'pt_BR', 'label': tr('Portuguese (Brazil)')},
+    {'value': 'tr', 'label': tr('Turkish (tr)')},
+    {'value': 'id', 'label': tr('Indonesian (id)')},
   ];
 
-  static const List<Map<String, String>> _fallbackTimezones = [
-    {'value': 'UTC', 'label': 'UTC'},
+  static List<Map<String, String>> get _fallbackTimezones => [
+    {'value': 'UTC', 'label': tr('UTC')},
     {'value': 'Asia/Kolkata', 'label': 'Asia/Kolkata'},
     {'value': 'America/New_York', 'label': 'America/New_York'},
     {'value': 'America/Chicago', 'label': 'America/Chicago'},
@@ -390,29 +396,29 @@ class _OnboardingStepWizardScreenState
     {'value': 'h:i a', 'label': 'h:i a'},
   ];
 
-  static const List<Map<String, String>> _fallbackCurrencies = [
-    {'value': 'USD', 'label': 'USD — US Dollar'},
-    {'value': 'INR', 'label': 'INR — Indian Rupee'},
-    {'value': 'EUR', 'label': 'EUR — Euro'},
-    {'value': 'GBP', 'label': 'GBP — British Pound'},
-    {'value': 'AUD', 'label': 'AUD — Australian Dollar'},
-    {'value': 'CAD', 'label': 'CAD — Canadian Dollar'},
-    {'value': 'AED', 'label': 'AED — UAE Dirham'},
-    {'value': 'SGD', 'label': 'SGD — Singapore Dollar'},
+  static List<Map<String, String>> get _fallbackCurrencies => [
+    {'value': 'USD', 'label': tr('USD — US Dollar')},
+    {'value': 'INR', 'label': tr('INR — Indian Rupee')},
+    {'value': 'EUR', 'label': tr('EUR — Euro')},
+    {'value': 'GBP', 'label': tr('GBP — British Pound')},
+    {'value': 'AUD', 'label': tr('AUD — Australian Dollar')},
+    {'value': 'CAD', 'label': tr('CAD — Canadian Dollar')},
+    {'value': 'AED', 'label': tr('AED — UAE Dirham')},
+    {'value': 'SGD', 'label': tr('SGD — Singapore Dollar')},
   ];
 
-  static const List<Map<String, String>> _fallbackTaxTypes = [
-    {'value': 'tax_exclusive', 'label': 'Tax exclusive'},
-    {'value': 'tax_inclusive', 'label': 'Tax inclusive'},
-    {'value': 'no_tax', 'label': 'No tax'},
+  static List<Map<String, String>> get _fallbackTaxTypes => [
+    {'value': 'tax_exclusive', 'label': tr('Tax exclusive')},
+    {'value': 'tax_inclusive', 'label': tr('Tax inclusive')},
+    {'value': 'no_tax', 'label': tr('No tax')},
   ];
 
-  static const List<Map<String, String>> _fallbackPaymentTerms = [
-    {'value': 'net_15', 'label': 'Net 15'},
-    {'value': 'net_30', 'label': 'Net 30'},
-    {'value': 'net_45', 'label': 'Net 45'},
-    {'value': 'net_60', 'label': 'Net 60'},
-    {'value': 'due_on_receipt', 'label': 'Due on receipt'},
+  static List<Map<String, String>> get _fallbackPaymentTerms => [
+    {'value': 'net_15', 'label': tr('Net 15')},
+    {'value': 'net_30', 'label': tr('Net 30')},
+    {'value': 'net_45', 'label': tr('Net 45')},
+    {'value': 'net_60', 'label': tr('Net 60')},
+    {'value': 'due_on_receipt', 'label': tr('Due on receipt')},
   ];
 
   late Json _data = normalizeOnboardingState(Json.from(widget.initialData));
@@ -597,20 +603,20 @@ class _OnboardingStepWizardScreenState
       }
     }
     if (missing.isEmpty) return null;
-    return 'Required: ${missing.join(', ')}';
+    return tr('Required: {0}', [missing.map((field) => tr(field)).join(', ')]);
   }
 
   String _primaryLabel() {
     final stepKey = _currentStep['key']?.toString() ?? '';
     final isLast = _index >= _steps.length - 1;
-    if (isLast) return 'Save and complete';
-    if (_index == 0 && stepKey == 'welcome') return 'Get started';
-    if (stepKey == 'scheduler') return 'Check and continue';
+    if (isLast) return tr('Save and complete');
+    if (_index == 0 && stepKey == 'welcome') return tr('Get started');
+    if (stepKey == 'scheduler') return tr('Check and continue');
     if (stepKey == 'mail' || stepKey == 'teams' || stepKey == 'invite') {
-      return 'Save and continue';
+      return tr('Save and continue');
     }
-    if (_editableFields.isEmpty) return 'Continue';
-    return 'Save and continue';
+    if (_editableFields.isEmpty) return tr('Continue');
+    return tr('Save and continue');
   }
 
   void _applyUpdatedData(Json updated, {bool advanceStep = false}) {
@@ -727,7 +733,7 @@ class _OnboardingStepWizardScreenState
       onTap: () async {
         final picked = await pickRecord(
           context,
-          title: 'Select ${field['label'] ?? name}',
+          title: tr('Select {0}', [field['label'] ?? name]),
           selected: currentVal.isEmpty ? null : currentVal,
           load: (q) async {
             final lower = q.trim().toLowerCase();
@@ -934,7 +940,7 @@ class _OnboardingStepWizardScreenState
               child: Text(
                 step['incomplete_message']?.toString().isNotEmpty == true
                     ? step['incomplete_message'].toString()
-                    : 'Review this step and continue when ready.',
+                    : tr('Review this step and continue when ready.'),
               ),
             ),
           ],
@@ -1000,7 +1006,7 @@ class _OnboardingStepWizardScreenState
                     }
                   },
           ),
-          title: Text(step['title']?.toString() ?? 'Workspace Onboarding'),
+          title: Text(step['title']?.toString() ?? tr('Workspace Onboarding')),
         ),
         body: SafeArea(
           top: false,
@@ -1018,7 +1024,7 @@ class _OnboardingStepWizardScreenState
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'Step ${_index + 1} of ${steps.length}',
+                          tr('Step {0} of {1}', [_index + 1, steps.length]),
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w800,
                           ),
@@ -1084,7 +1090,7 @@ class _OnboardingStepWizardScreenState
                               onPressed: _saving
                                   ? null
                                   : () => unawaited(_submitCurrent(skip: true)),
-                              child: const Text('Skip for now'),
+                              child: Text(tr('Skip for now')),
                             ),
                           ),
                         Expanded(

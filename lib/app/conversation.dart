@@ -6,6 +6,7 @@ import '../core/session.dart';
 import '../shared/motion.dart';
 import '../shared/surfaces.dart';
 import '../shared/widgets.dart';
+import '../i18n/app_strings.dart';
 
 typedef InboxItem = ({
   String name,
@@ -60,8 +61,8 @@ class _InboxLayoutState extends State<InboxLayout> {
                     ChoiceChip(
                       label: Text(
                         label == 'Unread' && unread > 0
-                            ? 'Unread · $unread'
-                            : label,
+                            ? tr('Unread · {0}', [unread])
+                            : tr(label),
                       ),
                       selected: filter == label,
                       onSelected: widget.enabled
@@ -73,13 +74,13 @@ class _InboxLayoutState extends State<InboxLayout> {
             ),
             const SizedBox(height: 10),
             if (!widget.enabled)
-              const StatePanel(
-                'Inbox unavailable',
+              StatePanel(
+                tr('Inbox unavailable'),
                 icon: Icons.mail_outline,
-                message: 'Messaging is disabled on this CRM server.',
+                message: tr('Messaging is disabled on this CRM server.'),
               )
             else if (results.isEmpty)
-              const StatePanel('No conversations', icon: Icons.mail_outline)
+              StatePanel(tr('No conversations'), icon: Icons.mail_outline)
             else
               for (final (index, row) in results.indexed)
                 RecordTile(
@@ -97,7 +98,7 @@ class _InboxLayoutState extends State<InboxLayout> {
                         row.time,
                         style: Theme.of(context).textTheme.labelSmall,
                       ),
-                      if (row.unread) const Pill('Unread'),
+                      if (row.unread) Pill(tr('Unread')),
                     ],
                   ),
                 ),
@@ -108,7 +109,7 @@ class _InboxLayoutState extends State<InboxLayout> {
             right: 16,
             bottom: 12,
             child: FloatingActionButton(
-              tooltip: 'Compose',
+              tooltip: tr('Compose'),
               onPressed: widget.onCompose,
               child: const Icon(Icons.edit_outlined),
             ),
@@ -208,7 +209,7 @@ class _WorkspaceAssistantState extends State<WorkspaceAssistant> {
       );
       final reply = response is Map ? response['reply'] : null;
       if (reply is! String || reply.trim().isEmpty) {
-        throw const FormatException('The assistant returned an empty reply.');
+        throw FormatException(tr('The assistant returned an empty reply.'));
       }
       if (!mounted) return;
       setState(
@@ -283,7 +284,7 @@ class _WorkspaceAssistantState extends State<WorkspaceAssistant> {
       onSend: send,
       error: ready && failure != null
           ? StatePanel(
-              'Couldn’t send message',
+              tr('Couldn’t send message'),
               message: failure,
               action: retryMessage == null ? null : () => send(retryMessage!),
             )
@@ -340,16 +341,17 @@ class _AssistantLayoutState extends State<AssistantLayout> {
           children: [
             if (!widget.enabled)
               widget.unavailable ??
-                  const StatePanel(
-                    'AI Assistant is off',
+                  StatePanel(
+                    tr('AI Assistant is off'),
                     icon: Icons.auto_awesome_outlined,
-                    message:
-                        'Ask your CRM administrator to enable the AI Assistant.',
+                    message: tr(
+                      'Ask your CRM administrator to enable the AI Assistant.',
+                    ),
                   )
             else ...[
               if (widget.entries.isEmpty && widget.intro != null)
                 StatePanel(
-                  'AI Assistant',
+                  tr('AI Assistant'),
                   icon: Icons.auto_awesome_outlined,
                   message: widget.intro,
                 ),
@@ -449,7 +451,7 @@ class _AssistantLayoutState extends State<AssistantLayout> {
                 controller: controller,
                 enabled:
                     widget.enabled && widget.onSend != null && !widget.waiting,
-                decoration: const InputDecoration(hintText: 'Ask anything…'),
+                decoration: InputDecoration(hintText: tr('Ask anything…')),
                 textInputAction: TextInputAction.send,
                 onSubmitted: (_) => send(),
               ),
@@ -463,7 +465,7 @@ class _AssistantLayoutState extends State<AssistantLayout> {
                   widget.enabled && widget.onSend != null && !widget.waiting
                   ? send
                   : null,
-              child: const Icon(Icons.send_rounded, semanticLabel: 'Send'),
+              child: Icon(Icons.send_rounded, semanticLabel: tr('Send')),
             ),
           ],
         ),

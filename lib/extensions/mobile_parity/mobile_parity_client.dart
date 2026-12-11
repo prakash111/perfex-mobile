@@ -223,6 +223,10 @@ class MobileParityState extends ChangeNotifier {
       return _inFlightSync!;
     }
     final targetEpoch = session.epoch;
+    final language = session.languageCode;
+    final cacheKey = session.localizedCacheKey('mobile_parity_nav');
+    bool isCurrent() =>
+        targetEpoch == session.epoch && language == session.languageCode;
     final completer = Completer<void>();
     _inFlightSync = completer.future;
     loadingNav = true;
@@ -233,25 +237,21 @@ class MobileParityState extends ChangeNotifier {
       await _rememberCurrentWorkspace(session);
       final cached = session.cache == null
           ? null
-          : await session.cache!.read('mobile_parity_nav');
-      if (targetEpoch != session.epoch) return;
+          : await session.cache!.read(cacheKey);
+      if (!isCurrent()) return;
       if (cached is Map && nav == null && !refresh) {
         nav = Map<String, dynamic>.from(cached);
         session.updateNavManifest(nav);
         notifyListeners();
       }
       final fresh = await MobileParityClient(session).fetchNav();
-      if (targetEpoch != session.epoch) return;
+      if (!isCurrent()) return;
       nav = fresh;
       killSwitched = false;
       session.updateNavManifest(fresh);
-      unawaited(
-        session.cache
-            ?.put('mobile_parity_nav', fresh)
-            .catchError((Object _) {}),
-      );
+      unawaited(session.cache?.put(cacheKey, fresh).catchError((Object _) {}));
     } catch (e) {
-      if (targetEpoch != session.epoch) return;
+      if (!isCurrent()) return;
       final isDisabled =
           (e is DioException && e.response?.statusCode == 503) ||
           errorText(e).contains('extension_disabled');
@@ -261,7 +261,7 @@ class MobileParityState extends ChangeNotifier {
         navError = errorText(e);
       }
     } finally {
-      if (targetEpoch == session.epoch) {
+      if (isCurrent()) {
         loadingNav = false;
         notifyListeners();
       }
@@ -277,11 +277,11 @@ class MobileParityState extends ChangeNotifier {
     String key, {
     bool refresh = false,
   }) async {
-    final cacheKey = '${session.server}|$key';
+    final cacheKey = session.localizedCacheKey('${session.server}|$key');
     if (!refresh && _schemaCache.containsKey(cacheKey)) {
       return _schemaCache[cacheKey]!;
     }
-    final diskKey = 'mobile_parity_schema_$key';
+    final diskKey = session.localizedCacheKey('mobile_parity_schema_$key');
     if (!refresh && session.cache != null) {
       final cached = await session.cache!.read(diskKey);
       if (cached is Map) {
@@ -308,7 +308,9 @@ class MobileParityState extends ChangeNotifier {
       nav = {...nav!, 'pins': saved};
       notifyListeners();
       unawaited(
-        session.cache?.put('mobile_parity_nav', nav!).catchError((Object _) {}),
+        session.cache
+            ?.put(session.localizedCacheKey('mobile_parity_nav'), nav!)
+            .catchError((Object _) {}),
       );
     }
   }

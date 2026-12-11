@@ -13,6 +13,7 @@ import 'ai_client.dart';
 import 'ai_history_screen.dart';
 import 'ai_models.dart';
 import 'ai_record_slot.dart';
+import '../../i18n/app_strings.dart';
 
 const _aiSupportedRecordTypes = {
   'invoices',
@@ -183,7 +184,7 @@ void registerAiAssistantExtension() {
       menuEntries: [
         ExtensionMenuEntry(
           key: 'ai-history',
-          label: 'AI history',
+          label: tr('AI history'),
           icon: Icons.history,
           group: 'Insights',
           visible: (session) =>
@@ -198,7 +199,7 @@ void registerAiAssistantExtension() {
       quickActions: [
         ExtensionQuickAction(
           key: 'ai-ask',
-          label: 'Ask AI',
+          label: tr('Ask AI'),
           icon: Icons.auto_awesome_outlined,
           visible: (session) =>
               AiExtensionState.instance.isActive(session) &&
@@ -213,7 +214,7 @@ void registerAiAssistantExtension() {
       recordActions: [
         ExtensionRecordAction(
           id: 'ai-assist',
-          label: 'AI Assistant',
+          label: tr('AI Assistant'),
           icon: Icons.auto_awesome_outlined,
           supports: (session, resource) =>
               AiExtensionState.instance.isActive(session) &&
@@ -247,7 +248,7 @@ void registerAiAssistantExtension() {
       recordSlots: [
         ExtensionRecordSlot(
           id: 'ai-history',
-          title: 'AI history',
+          title: tr('AI history'),
           supports: (session, resource) =>
               AiExtensionState.instance.isActive(session) &&
               _aiSupportedRecordTypes.contains(resource) &&
@@ -265,7 +266,7 @@ void registerAiAssistantExtension() {
       fieldHelpers: [
         ExtensionFieldHelper(
           id: 'ai-insert',
-          tooltip: 'Draft with AI',
+          tooltip: tr('Draft with AI'),
           icon: Icons.auto_awesome_outlined,
           supports: (session, resource, attribute, fieldType) =>
               AiExtensionState.instance.isActive(session) &&

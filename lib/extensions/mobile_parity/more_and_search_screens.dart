@@ -19,6 +19,7 @@ import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'core_settings_menu_screen.dart';
 import 'mobile_parity_client.dart';
+import '../../i18n/app_strings.dart';
 
 IconData parityIcon(String? icon) => switch (icon) {
   'sparkles' => Icons.auto_awesome_outlined,
@@ -67,7 +68,7 @@ void openParityModule(BuildContext context, Session session, String key) {
         context,
         session,
         '/admin/settings/billing',
-        title: 'Billing',
+        title: tr('Billing'),
       ),
     );
     return;
@@ -155,7 +156,7 @@ class WorkspaceSwitcherButton extends StatelessWidget {
     final workspaceName = state.workspace?['name']?.toString() ?? session.name;
     return Semantics(
       button: true,
-      label: 'Switch workspace ($workspaceName)',
+      label: tr('Switch workspace ({0})', [workspaceName]),
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
         onTap: () => WorkspaceSwitcherSheet.show(context, session),
@@ -249,17 +250,17 @@ class _WorkspaceSwitcherSheetState extends State<WorkspaceSwitcherSheet> {
         'USD';
 
     return AppSheetFrame(
-      title: 'Workspaces & Server',
+      title: tr('Workspaces & Server'),
       icon: Icons.workspaces_outline,
       footer: TextField(
         controller: _urlController,
         keyboardType: TextInputType.url,
         decoration: InputDecoration(
-          labelText: 'Connect another CRM URL',
+          labelText: tr('Connect another CRM URL'),
           hintText: 'https://crm.example.com',
           errorText: _error,
           suffixIcon: IconButton(
-            tooltip: 'Connect',
+            tooltip: tr('Connect'),
             onPressed: _switching
                 ? null
                 : () => _switchToServer(_urlController.text),
@@ -293,7 +294,7 @@ class _WorkspaceSwitcherSheetState extends State<WorkspaceSwitcherSheet> {
                         ),
                       ),
                     ),
-                    Pill('Active · $currency', color: zoomTeal),
+                    Pill(tr('Active · {0}', [currency]), color: zoomTeal),
                   ],
                 ),
                 Text(
@@ -313,7 +314,7 @@ class _WorkspaceSwitcherSheetState extends State<WorkspaceSwitcherSheet> {
                         Icons.manage_accounts_outlined,
                         size: 18,
                       ),
-                      label: const Text('Profile & Preferences'),
+                      label: Text(tr('Profile & Preferences')),
                     ),
                   ),
                 ],
@@ -322,7 +323,7 @@ class _WorkspaceSwitcherSheetState extends State<WorkspaceSwitcherSheet> {
           ),
           if (saved.length > 1) ...[
             Text(
-              'Saved CRM Workspaces',
+              tr('Saved CRM Workspaces'),
               style: Theme.of(context).textTheme.labelLarge,
             ),
             for (final item in saved)
@@ -330,7 +331,7 @@ class _WorkspaceSwitcherSheetState extends State<WorkspaceSwitcherSheet> {
                 ListTile(
                   dense: true,
                   leading: const Icon(Icons.dns_outlined),
-                  title: Text(item['name']?.toString() ?? 'CRM'),
+                  title: Text(item['name']?.toString() ?? tr('CRM')),
                   subtitle: Text(item['server']?.toString() ?? ''),
                   trailing: const Icon(Icons.swap_horiz),
                   onTap: _switching
@@ -367,7 +368,7 @@ class GlobalQuickCreateButton extends StatelessWidget {
         final colors = Theme.of(context).colorScheme;
         if (heroStyle) {
           return IconButton(
-            tooltip: 'Quick create',
+            tooltip: tr('Quick create'),
             style: IconButton.styleFrom(
               backgroundColor: colors.onPrimary.withValues(alpha: .14),
               foregroundColor: colors.onPrimary,
@@ -377,7 +378,7 @@ class GlobalQuickCreateButton extends StatelessWidget {
           );
         }
         return IconButton(
-          tooltip: 'Quick create',
+          tooltip: tr('Quick create'),
           icon: const Icon(Icons.bolt_outlined),
           onPressed: () => GlobalQuickCreateSheet.show(context, session),
         );
@@ -457,8 +458,8 @@ class GlobalQuickCreateSheet extends StatefulWidget {
               rootNavigatorKey.currentState ??
               Navigator.of(targetContext, rootNavigator: true);
           final label = switch (chosen) {
-            'companies' => 'Company',
-            'credit_notes' => 'Credit note',
+            'companies' => tr('Company'),
+            'credit_notes' => tr('Credit note'),
             _ => pretty(
               chosen.endsWith('s')
                   ? chosen.substring(0, chosen.length - 1)
@@ -516,12 +517,12 @@ class _GlobalQuickCreateSheetState extends State<GlobalQuickCreateSheet> {
             : widget.session.staffRoles;
         final roleSuffix = roles.isNotEmpty ? ' (${roles.join(', ')})' : '';
         return AppSheetFrame(
-          title: 'Quick Create',
-          subtitle: 'Global create menu',
+          title: tr('Quick Create'),
+          subtitle: tr('Global create menu'),
           icon: Icons.bolt_rounded,
           footer: OutlinedButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Close'),
+            child: Text(tr('Close')),
           ),
           child: loading
               ? const SkeletonList(shrinkWrap: true, count: 4)
@@ -534,15 +535,18 @@ class _GlobalQuickCreateSheetState extends State<GlobalQuickCreateSheet> {
                     children: [
                       Text(
                         state.navError != null
-                            ? 'Could not load quick-create permissions.'
-                            : 'No quick-create permissions enabled for your role$roleSuffix.',
+                            ? tr('Could not load quick-create permissions.')
+                            : tr(
+                                'No quick-create permissions enabled for your role{0}.',
+                                [roleSuffix],
+                              ),
                       ),
                       if (state.navError != null)
                         OutlinedButton(
                           onPressed: () => unawaited(
                             state.sync(widget.session, refresh: true),
                           ),
-                          child: const Text('Retry'),
+                          child: Text(tr('Retry')),
                         ),
                     ],
                   ),
@@ -635,8 +639,8 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
         }
         if (nav == null) {
           return StatePanel(
-            'Could not load workspace menu',
-            message: state.navError ?? 'Check connection and retry.',
+            tr('Could not load workspace menu'),
+            message: state.navError ?? tr('Check connection and retry.'),
             action: () => unawaited(state.sync(widget.session, refresh: true)),
           );
         }
@@ -733,7 +737,7 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
                   Expanded(
                     child: SearchField(
                       key: const ValueKey('more-modules-search'),
-                      hintText: 'Search modules...',
+                      hintText: tr('Search modules...'),
                       dense: true,
                       debounce: Duration.zero,
                       onChanged: (v) {
@@ -744,7 +748,7 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
                     ),
                   ),
                   IconButton.filledTonal(
-                    tooltip: 'Global CRM Search',
+                    tooltip: tr('Global CRM Search'),
                     icon: const Icon(Icons.manage_search_rounded),
                     onPressed: () => context.push('/ext/parity/search'),
                   ),
@@ -753,15 +757,19 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
               const SizedBox(height: 14),
               if (filtered.isEmpty && settingsSections.isEmpty)
                 StatePanel(
-                  q.isEmpty ? 'No modules enabled here' : 'No matching modules',
+                  q.isEmpty
+                      ? tr('No modules enabled here')
+                      : tr('No matching modules'),
                   message: q.isEmpty
-                      ? 'Ask your workspace administrator to enable modules in Mobile Menu settings.'
-                      : 'Try another search term.',
+                      ? tr(
+                          'Ask your workspace administrator to enable modules in Mobile Menu settings.',
+                        )
+                      : tr('Try another search term.'),
                   icon: Icons.grid_view_outlined,
                 ),
               if (pinnedItems.isNotEmpty) ...[
                 Text(
-                  'Pinned Favorites',
+                  tr('Pinned Favorites'),
                   style: Theme.of(
                     context,
                   ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
@@ -804,7 +812,7 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Settings',
+                        tr('Settings'),
                         style: Theme.of(context).textTheme.titleSmall?.copyWith(
                           fontWeight: FontWeight.w800,
                         ),
@@ -812,7 +820,7 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
                     ),
                     TextButton(
                       onPressed: () => context.push('/ext/parity/settings'),
-                      child: const Text('All Settings'),
+                      child: Text(tr('All Settings')),
                     ),
                   ],
                 ),
@@ -840,7 +848,7 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
                             coreSettingsIcon(page['icon']?.toString()),
                           ),
                           title: Text(
-                            (page['label'] ?? page['title'] ?? 'Settings')
+                            (page['label'] ?? page['title'] ?? tr('Settings'))
                                 .toString(),
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
@@ -870,7 +878,9 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
                                 ? page['path'].toString().trim()
                                 : '/admin/settings/${page['key']}';
                             final label =
-                                (page['label'] ?? page['title'] ?? 'Settings')
+                                (page['label'] ??
+                                        page['title'] ??
+                                        tr('Settings'))
                                     .toString();
                             await AppLinkOpener.openCrmPath(
                               context,
@@ -1101,7 +1111,7 @@ class _ParityGlobalSearchScreenState extends State<ParityGlobalSearchScreen> {
     final filterSet = filterModules.toSet();
     final activeFilters = _moduleFilter.where(filterSet.contains).toSet();
     return AppScaffold(
-      title: 'Global search',
+      title: tr('Global search'),
       parentRoute: '/more',
       hasInlineSearch: true,
       body: Column(
@@ -1112,7 +1122,7 @@ class _ParityGlobalSearchScreenState extends State<ParityGlobalSearchScreen> {
               key: const ValueKey('global-search-field'),
               controller: _controller,
               autofocus: true,
-              hintText: 'Search CRM modules...',
+              hintText: tr('Search CRM modules...'),
               debounce: const Duration(milliseconds: 280),
               onChanged: _scheduleSearch,
               onCleared: () => _scheduleSearch(''),
@@ -1127,7 +1137,7 @@ class _ParityGlobalSearchScreenState extends State<ParityGlobalSearchScreen> {
               spacing: 6,
               children: [
                 FilterChip(
-                  label: const Text('All modules'),
+                  label: Text(tr('All modules')),
                   selected: activeFilters.isEmpty,
                   onSelected: (_) {
                     setState(() => _moduleFilter.clear());
@@ -1155,20 +1165,24 @@ class _ParityGlobalSearchScreenState extends State<ParityGlobalSearchScreen> {
           Expanded(
             child: _error != null
                 ? StatePanel(
-                    'Search failed',
+                    tr('Search failed'),
                     message: _error,
                     action: _runSearch,
                   )
                 : visibleGroups.isEmpty
                 ? StatePanel(
                     _controller.text.trim().isEmpty
-                        ? 'Search across CRM'
-                        : 'No matching records',
+                        ? tr('Search across CRM')
+                        : tr('No matching records'),
                     message: _controller.text.trim().isEmpty
                         ? (filterModules.isEmpty
-                              ? 'Search results appear when modules are enabled for mobile search.'
-                              : 'Find records across ${filterModules.take(5).join(', ')}.')
-                        : 'Try another keyword or clear module filters.',
+                              ? tr(
+                                  'Search results appear when modules are enabled for mobile search.',
+                                )
+                              : tr('Find records across {0}.', [
+                                  filterModules.take(5).join(', '),
+                                ]))
+                        : tr('Try another keyword or clear module filters.'),
                     icon: Icons.manage_search_rounded,
                   )
                 : ListView(

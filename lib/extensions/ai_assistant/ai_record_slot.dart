@@ -10,6 +10,7 @@ import 'ai_assistant_screen.dart';
 import 'ai_client.dart';
 import 'ai_models.dart';
 import 'rich_text_converter.dart';
+import '../../i18n/app_strings.dart';
 
 class AiRecordHistorySlot extends StatefulWidget {
   const AiRecordHistorySlot({
@@ -136,7 +137,7 @@ class _AiRecordHistorySlotState extends State<AiRecordHistorySlot> {
       ClipboardData(text: RichTextConverter.toPlainText(item.response)),
     );
     await HapticFeedback.selectionClick();
-    if (mounted) toast(context, 'Copied');
+    if (mounted) toast(context, tr('Copied'));
   }
 
   Future<void> _copyDiagnostics(AiExtensionException error) async {
@@ -152,7 +153,7 @@ class _AiRecordHistorySlotState extends State<AiRecordHistorySlot> {
     ].join('\n');
     await Clipboard.setData(ClipboardData(text: details));
     await HapticFeedback.selectionClick();
-    if (mounted) toast(context, 'Diagnostic details copied');
+    if (mounted) toast(context, tr('Diagnostic details copied'));
   }
 
   @override
@@ -189,16 +190,16 @@ class _AiRecordHistorySlotState extends State<AiRecordHistorySlot> {
                     size: 18,
                     color: zoomAmber,
                   ),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Offline — showing previously cached AI history.',
-                      style: TextStyle(
+                      tr('Offline — showing previously cached AI history.'),
+                      style: const TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
-                  TextButton(onPressed: _load, child: const Text('Retry')),
+                  TextButton(onPressed: _load, child: Text(tr('Retry'))),
                 ],
               ),
             ),
@@ -214,13 +215,15 @@ class _AiRecordHistorySlotState extends State<AiRecordHistorySlot> {
               spacing: 10,
               children: [
                 Text(
-                  'No AI history for this $noun yet',
+                  tr('No AI history for this {0} yet', [noun]),
                   style: Theme.of(
                     context,
                   ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
-                const Text(
-                  'Start a conversation to generate notes, drafts, or summaries linked to this record.',
+                Text(
+                  tr(
+                    'Start a conversation to generate notes, drafts, or summaries linked to this record.',
+                  ),
                 ),
               ],
             ),
@@ -249,14 +252,14 @@ class _AiRecordHistorySlotState extends State<AiRecordHistorySlot> {
                       spacing: 8,
                       children: [
                         Semantics(
-                          label: 'Copy response',
+                          label: tr('Copy response'),
                           button: true,
                           child: SizedBox(
                             height: 44,
                             child: OutlinedButton.icon(
                               onPressed: () => _copy(item),
                               icon: const Icon(Icons.copy_outlined, size: 17),
-                              label: const Text('Copy'),
+                              label: Text(tr('Copy')),
                             ),
                           ),
                         ),
@@ -270,7 +273,7 @@ class _AiRecordHistorySlotState extends State<AiRecordHistorySlot> {
                               Icons.open_in_new_outlined,
                               size: 17,
                             ),
-                            label: const Text('Open in assistant'),
+                            label: Text(tr('Open in assistant')),
                           ),
                         ),
                       ],
@@ -286,7 +289,7 @@ class _AiRecordHistorySlotState extends State<AiRecordHistorySlot> {
   Widget _buildErrorState(BuildContext context, AiExtensionException error) {
     if (error.isOffline) {
       return StatePanel(
-        'No internet connection',
+        tr('No internet connection'),
         message: error.message,
         icon: Icons.wifi_off_outlined,
         action: _load,
@@ -313,8 +316,8 @@ class _AiRecordHistorySlotState extends State<AiRecordHistorySlot> {
                 children: [
                   Text(
                     isDisabled
-                        ? 'AI Assistant unavailable'
-                        : 'Permission required',
+                        ? tr('AI Assistant unavailable')
+                        : tr('Permission required'),
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   Text(
@@ -347,10 +350,10 @@ class _AiRecordHistorySlotState extends State<AiRecordHistorySlot> {
                 Icons.error_outline,
                 color: Theme.of(context).colorScheme.error,
               ),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Couldn’t load AI history',
-                  style: TextStyle(fontWeight: FontWeight.w800),
+                  tr('Couldn’t load AI history'),
+                  style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               ),
             ],
@@ -366,15 +369,12 @@ class _AiRecordHistorySlotState extends State<AiRecordHistorySlot> {
             spacing: 8,
             children: [
               Expanded(
-                child: FilledButton(
-                  onPressed: _load,
-                  child: const Text('Retry'),
-                ),
+                child: FilledButton(onPressed: _load, child: Text(tr('Retry'))),
               ),
               OutlinedButton.icon(
                 onPressed: () => _copyDiagnostics(error),
                 icon: const Icon(Icons.bug_report_outlined, size: 17),
-                label: const Text('Report problem'),
+                label: Text(tr('Report problem')),
               ),
             ],
           ),

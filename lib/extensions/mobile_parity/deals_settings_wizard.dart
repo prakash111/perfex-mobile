@@ -10,6 +10,7 @@ import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'deals_settings_sheets.dart';
 import 'mobile_parity_client.dart';
+import '../../i18n/app_strings.dart';
 
 /// 3-step wizard content for Deals Settings matching Core Perfex Next's
 /// `admin/settings/deals` (`General`, `Pipelines & Stages`, `Loss Reasons`).
@@ -202,7 +203,9 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
         Surface(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Text(
-            'Configure the default pipeline, lost-reason enforcement, lead conversion automation, and rotting deal alerts.',
+            tr(
+              'Configure the default pipeline, lost-reason enforcement, lead conversion automation, and rotting deal alerts.',
+            ),
             style: Theme.of(
               context,
             ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
@@ -213,9 +216,9 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 14,
             children: [
-              const Text(
-                'General Settings',
-                style: TextStyle(fontWeight: FontWeight.w800),
+              Text(
+                tr('General Settings'),
+                style: const TextStyle(fontWeight: FontWeight.w800),
               ),
               ...widget.fieldWidgets,
             ],
@@ -229,10 +232,10 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
               children: [
                 Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'Deal Currency & Tax Defaults',
-                        style: TextStyle(fontWeight: FontWeight.w800),
+                        tr('Deal Currency & Tax Defaults'),
+                        style: const TextStyle(fontWeight: FontWeight.w800),
                       ),
                     ),
                     TextButton(
@@ -241,7 +244,7 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                           context,
                           widget.session,
                           '/admin/settings/billing',
-                          title: 'Billing',
+                          title: tr('Billing'),
                         );
                         if (context.mounted) {
                           await CoreSettingsRepository.instance.refresh(
@@ -254,12 +257,14 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                           await widget.onRefresh();
                         }
                       },
-                      child: const Text('Billing Settings'),
+                      child: Text(tr('Billing Settings')),
                     ),
                   ],
                 ),
                 Text(
-                  'New deals inherit base currency, tax calculation mode, and discount mode from Billing Settings.',
+                  tr(
+                    'New deals inherit base currency, tax calculation mode, and discount mode from Billing Settings.',
+                  ),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),
@@ -269,11 +274,14 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                   runSpacing: 6,
                   children: [
                     if (currency.isNotEmpty)
-                      Pill('Currency: $currency', color: zoomViolet),
+                      Pill(tr('Currency: {0}', [currency]), color: zoomViolet),
                     if (taxLabel.isNotEmpty)
-                      Pill('Tax: $taxLabel', color: zoomTeal),
+                      Pill(tr('Tax: {0}', [taxLabel]), color: zoomTeal),
                     if (discountLabel.isNotEmpty)
-                      Pill('Discount: $discountLabel', color: zoomAmber),
+                      Pill(
+                        tr('Discount: {0}', [discountLabel]),
+                        color: zoomAmber,
+                      ),
                   ],
                 ),
               ],
@@ -301,12 +309,14 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 2,
                   children: [
-                    const Text(
-                      'Pipelines & Stages',
-                      style: TextStyle(fontWeight: FontWeight.w800),
+                    Text(
+                      tr('Pipelines & Stages'),
+                      style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                     Text(
-                      'Each pipeline is a sales process with ordered stages, win probabilities, and rotting thresholds.',
+                      tr(
+                        'Each pipeline is a sales process with ordered stages, win probabilities, and rotting thresholds.',
+                      ),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: colors.onSurfaceVariant,
                       ),
@@ -327,7 +337,7 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                           ),
                         ),
                   icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Add pipeline'),
+                  label: Text(tr('Add pipeline')),
                 ),
             ],
           ),
@@ -335,11 +345,12 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
         if (pipelines.isEmpty)
           Surface(
             child: StatePanel(
-              'No pipelines yet',
-              message:
-                  'Add your first sales pipeline so deals can move through stages.',
+              tr('No pipelines yet'),
+              message: tr(
+                'Add your first sales pipeline so deals can move through stages.',
+              ),
               icon: Icons.view_kanban_outlined,
-              label: 'Add pipeline',
+              label: tr('Add pipeline'),
               action: widget.canEdit
                   ? () => unawaited(
                       _runMutation(
@@ -391,23 +402,22 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            pipeline['name']?.toString() ?? 'Pipeline',
+                            pipeline['name']?.toString() ?? tr('Pipeline'),
                             style: const TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 15,
                             ),
                           ),
-                          if (isDefault)
-                            const Pill('Default', color: zoomAmber),
+                          if (isDefault) Pill(tr('Default'), color: zoomAmber),
                           Pill(
-                            '$dealsCount ${dealsCount == 1 ? 'deal' : 'deals'}',
+                            trCount(dealsCount, '{0} deal', '{0} deals'),
                             color: colors.primary,
                           ),
                         ],
                       ),
                       if (allowOverride)
                         Text(
-                          'Deals may set their own probability.',
+                          tr('Deals may set their own probability.'),
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: colors.onSurfaceVariant),
                         ),
@@ -416,14 +426,14 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                 ),
                 if (widget.canEdit) ...[
                   IconButton(
-                    tooltip: 'Move pipeline up',
+                    tooltip: tr('Move pipeline up'),
                     icon: const Icon(Icons.arrow_upward, size: 18),
                     onPressed: _mutating || index == 0
                         ? null
                         : () => unawaited(_reorderPipelines(index, -1)),
                   ),
                   IconButton(
-                    tooltip: 'Move pipeline down',
+                    tooltip: tr('Move pipeline down'),
                     icon: const Icon(Icons.arrow_downward, size: 18),
                     onPressed: _mutating || index >= _pipelines.length - 1
                         ? null
@@ -455,14 +465,14 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                       }
                     },
                     itemBuilder: (_) => [
-                      const PopupMenuItem(
+                      PopupMenuItem(
                         value: 'edit',
-                        child: Text('Edit / Delete pipeline'),
+                        child: Text(tr('Edit / Delete pipeline')),
                       ),
                       if (!isDefault)
-                        const PopupMenuItem(
+                        PopupMenuItem(
                           value: 'default',
-                          child: Text('Mark as default'),
+                          child: Text(tr('Mark as default')),
                         ),
                     ],
                   ),
@@ -475,7 +485,7 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
             Padding(
               padding: const EdgeInsets.all(14),
               child: Text(
-                'No stages in this pipeline yet.',
+                tr('No stages in this pipeline yet.'),
                 style: Theme.of(
                   context,
                 ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
@@ -512,7 +522,7 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                           ),
                         ),
                   icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Add stage'),
+                  label: Text(tr('Add stage')),
                 ),
               ),
             ),
@@ -545,7 +555,7 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
         decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
       ),
       title: Text(
-        stage['name']?.toString() ?? 'Stage',
+        stage['name']?.toString() ?? tr('Stage'),
         style: const TextStyle(fontWeight: FontWeight.w700),
       ),
       subtitle: Wrap(
@@ -553,16 +563,20 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
         runSpacing: 4,
         children: [
           Text(
-            '$prob% win probability',
+            tr('{0}% win probability', [prob]),
             style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
           ),
           if (rotDays != null)
             Text(
-              '• Rots after $rotDays ${rotDays == 1 ? 'day' : 'days'}',
+              trCount(
+                rotDays,
+                '• Stale after {0} day',
+                '• Stale after {0} days',
+              ),
               style: const TextStyle(color: zoomCoral, fontSize: 12),
             ),
           Text(
-            '• $stageDeals ${stageDeals == 1 ? 'deal' : 'deals'}',
+            trCount(stageDeals, '• {0} deal', '• {0} deals'),
             style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
           ),
         ],
@@ -572,7 +586,7 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
-                  tooltip: 'Move stage up',
+                  tooltip: tr('Move stage up'),
                   visualDensity: VisualDensity.compact,
                   icon: const Icon(Icons.keyboard_arrow_up, size: 20),
                   onPressed: _mutating || index == 0
@@ -595,7 +609,7 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                         ),
                 ),
                 IconButton(
-                  tooltip: 'Move stage down',
+                  tooltip: tr('Move stage down'),
                   visualDensity: VisualDensity.compact,
                   icon: const Icon(Icons.keyboard_arrow_down, size: 20),
                   onPressed: _mutating || index >= total - 1
@@ -618,7 +632,7 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                         ),
                 ),
                 IconButton(
-                  tooltip: 'Edit stage',
+                  tooltip: tr('Edit stage'),
                   visualDensity: VisualDensity.compact,
                   icon: const Icon(Icons.edit_outlined, size: 18),
                   onPressed: _mutating
@@ -660,12 +674,12 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 2,
                   children: [
-                    const Text(
-                      'Lost Reasons',
-                      style: TextStyle(fontWeight: FontWeight.w800),
+                    Text(
+                      tr('Lost Reasons'),
+                      style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                     Text(
-                      'The reasons offered when a deal is marked as lost.',
+                      tr('The reasons offered when a deal is marked as lost.'),
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: colors.onSurfaceVariant,
                       ),
@@ -686,7 +700,7 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                           ),
                         ),
                   icon: const Icon(Icons.add, size: 18),
-                  label: const Text('Add reason'),
+                  label: Text(tr('Add reason')),
                 ),
             ],
           ),
@@ -694,11 +708,12 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
         if (reasons.isEmpty)
           Surface(
             child: StatePanel(
-              'No lost reasons yet',
-              message:
-                  'Add lost reasons so team members can record why deals did not close.',
+              tr('No lost reasons yet'),
+              message: tr(
+                'Add lost reasons so team members can record why deals did not close.',
+              ),
               icon: Icons.flag_outlined,
-              label: 'Add reason',
+              label: tr('Add reason'),
               action: widget.canEdit
                   ? () => unawaited(
                       _runMutation(
@@ -724,7 +739,9 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     subtitle: Text(
-                      '${reasons[idx]['deals_count'] ?? 0} deals lost for this reason',
+                      tr('{0} deals lost for this reason', [
+                        reasons[idx]['deals_count'] ?? 0,
+                      ]),
                       style: TextStyle(
                         color: colors.onSurfaceVariant,
                         fontSize: 12,
@@ -735,7 +752,7 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               IconButton(
-                                tooltip: 'Move up',
+                                tooltip: tr('Move up'),
                                 visualDensity: VisualDensity.compact,
                                 icon: const Icon(
                                   Icons.keyboard_arrow_up,
@@ -748,7 +765,7 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                                       ),
                               ),
                               IconButton(
-                                tooltip: 'Move down',
+                                tooltip: tr('Move down'),
                                 visualDensity: VisualDensity.compact,
                                 icon: const Icon(
                                   Icons.keyboard_arrow_down,
@@ -762,7 +779,7 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                                       ),
                               ),
                               IconButton(
-                                tooltip: 'Edit lost reason',
+                                tooltip: tr('Edit lost reason'),
                                 visualDensity: VisualDensity.compact,
                                 icon: const Icon(Icons.edit_outlined, size: 18),
                                 onPressed: _mutating
@@ -812,14 +829,16 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
             width: double.infinity,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             color: zoomAmber.withValues(alpha: .14),
-            child: const Row(
+            child: Row(
               spacing: 8,
               children: [
-                Icon(Icons.visibility_outlined, size: 18),
+                const Icon(Icons.visibility_outlined, size: 18),
                 Expanded(
                   child: Text(
-                    'Read-only view: you can inspect Deals settings, but lack permission to edit them.',
-                    style: TextStyle(fontSize: 12),
+                    tr(
+                      'Read-only view: you can inspect Deals settings, but lack permission to edit them.',
+                    ),
+                    style: const TextStyle(fontSize: 12),
                   ),
                 ),
               ],
@@ -832,7 +851,11 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
             spacing: 7,
             children: [
               Text(
-                'Step ${_step + 1} of ${_stepTitles.length} · ${_stepTitles[_step]}',
+                tr('Step {0} of {1} · {2}', [
+                  _step + 1,
+                  _stepTitles.length,
+                  _stepTitles[_step],
+                ]),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(
@@ -843,7 +866,7 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                 value: (_step + 1) / _stepTitles.length,
                 minHeight: 5,
                 borderRadius: BorderRadius.circular(4),
-                semanticsLabel: 'Deals setup progress',
+                semanticsLabel: tr('Deals setup progress'),
               ),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -926,7 +949,7 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                         onPressed: widget.saving
                             ? null
                             : () => _goToStep(_step - 1),
-                        child: const Text('Back'),
+                        child: Text(tr('Back')),
                       ),
                     if (_step < _stepTitles.length - 1 &&
                         widget.canEdit &&
@@ -935,16 +958,16 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                         onPressed: widget.saving
                             ? null
                             : () => unawaited(widget.onSave()),
-                        child: const Text('Save changes'),
+                        child: Text(tr('Save changes')),
                       ),
                     Expanded(
                       child: _step < _stepTitles.length - 1
                           ? GradientButton(
-                              'Continue',
+                              tr('Continue'),
                               widget.saving ? null : () => _goToStep(_step + 1),
                             )
                           : GradientButton(
-                              'Save & Finish',
+                              tr('Save & Finish'),
                               widget.canEdit &&
                                       widget.hasChanges &&
                                       !widget.saving

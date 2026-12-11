@@ -8,6 +8,7 @@ import 'motion.dart';
 import 'orbit.dart';
 import 'rich_text_field.dart';
 import 'surfaces.dart';
+import '../i18n/app_strings.dart';
 
 export 'search_field.dart';
 
@@ -58,7 +59,7 @@ class StatePanel extends StatelessWidget {
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
-            if (action != null) GradientButton(label, action),
+            if (action != null) GradientButton(tr(label), action),
           ],
         ),
       ),
@@ -112,7 +113,7 @@ class SkeletonList extends StatelessWidget {
         ),
     ];
     return Semantics(
-      label: 'Loading records',
+      label: tr('Loading records'),
       child: ExcludeSemantics(
         child: MotionLoop(
           duration: const Duration(milliseconds: 1400),
@@ -182,6 +183,16 @@ class ReadPanel extends StatefulWidget {
 
 class _ReadPanelState extends State<ReadPanel> {
   late Stream<dynamic> stream = widget.load();
+  Locale? _locale;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final locale = Localizations.maybeLocaleOf(context);
+    if (_locale != null && _locale != locale) stream = widget.load();
+    _locale = locale;
+  }
+
   @override
   void didUpdateWidget(ReadPanel old) {
     super.didUpdateWidget(old);
@@ -369,20 +380,20 @@ class OfflineNotice extends StatelessWidget {
             color: const Color(0xfff59e0b),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: const Padding(
-            padding: EdgeInsets.all(10),
+          child: Padding(
+            padding: const EdgeInsets.all(10),
             child: Row(
               spacing: 7,
               children: [
-                Icon(
+                const Icon(
                   Icons.cloud_off_outlined,
                   size: 19,
                   color: Color(0xff2b1700),
                 ),
                 Expanded(
                   child: Text(
-                    'You’re offline · showing cached data',
-                    style: TextStyle(
+                    tr('You’re offline · showing cached data'),
+                    style: const TextStyle(
                       color: Color(0xff2b1700),
                       fontWeight: FontWeight.w700,
                       fontSize: 12,
@@ -400,12 +411,16 @@ class OfflineNotice extends StatelessWidget {
               Expanded(
                 child: Text(
                   pending == 0
-                      ? 'Check for a connection'
-                      : '$pending ${pending == 1 ? 'change' : 'changes'} waiting to sync',
+                      ? tr('Check for a connection')
+                      : trCount(
+                          pending,
+                          '{0} change waiting to sync',
+                          '{0} changes waiting to sync',
+                        ),
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
-              TextButton(onPressed: onSync, child: const Text('Sync now')),
+              TextButton(onPressed: onSync, child: Text(tr('Sync now'))),
             ],
           ),
         ),

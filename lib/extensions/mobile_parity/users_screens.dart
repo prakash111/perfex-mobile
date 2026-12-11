@@ -9,6 +9,7 @@ import '../../shared/app_scaffold.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'mobile_parity_client.dart';
+import '../../i18n/app_strings.dart';
 
 class UsersListScreen extends StatefulWidget {
   const UsersListScreen({
@@ -116,12 +117,12 @@ class _UsersListScreenState extends State<UsersListScreen> {
   @override
   Widget build(BuildContext context) {
     return AppScaffold(
-      title: 'Users & Staff',
+      title: tr('Users & Staff'),
       parentRoute: '/more',
       hasInlineSearch: true,
       actions: [
         IconButton(
-          tooltip: 'Add / Invite User',
+          tooltip: tr('Add / Invite User'),
           icon: const Icon(Icons.person_add_outlined),
           onPressed: () => _openWizard(null),
         ),
@@ -132,7 +133,7 @@ class _UsersListScreenState extends State<UsersListScreen> {
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
             child: SearchField(
               key: const ValueKey('users-search'),
-              hintText: 'Search staff by name or email...',
+              hintText: tr('Search staff by name or email...'),
               dense: true,
               onChanged: (v) {
                 if (_search == v) return;
@@ -172,15 +173,15 @@ class _UsersListScreenState extends State<UsersListScreen> {
                 ? const SkeletonList()
                 : _error != null
                 ? StatePanel(
-                    'Access restricted or failed',
+                    tr('Access restricted or failed'),
                     message: _error,
                     action: _load,
                   )
                 : _users.isEmpty
                 ? StatePanel(
-                    'No users matched',
+                    tr('No users matched'),
                     action: () => _openWizard(null),
-                    label: 'Invite User',
+                    label: tr('Invite User'),
                   )
                 : RefreshIndicator(
                     onRefresh: _load,
@@ -200,7 +201,7 @@ class _UsersListScreenState extends State<UsersListScreen> {
                           title: u['name']?.toString() ?? '',
                           subtitle: '${u['email'] ?? ''} · $roleLabel',
                           trailing: Pill(
-                            active ? 'Active' : 'Inactive',
+                            active ? tr('Active') : tr('Inactive'),
                             color: active ? zoomTeal : zoomCoral,
                           ),
                           onTap: () => _openDetail(u['id'] as int),
@@ -294,7 +295,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
       ).resetUserPassword(widget.userId);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Reset link sent to ${res['email']}')),
+          SnackBar(content: Text(tr('Reset link sent to {0}', [res['email']]))),
         );
       }
     } catch (e) {
@@ -312,8 +313,8 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
         .toList();
     if (candidates.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Another user is required to transfer records.'),
+        SnackBar(
+          content: Text(tr('Another user is required to transfer records.')),
         ),
       );
       return;
@@ -323,12 +324,10 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
-          title: const Text('Delete User & Transfer Records'),
+          title: Text(tr('Delete User & Transfer Records')),
           content: DropdownButtonFormField<int>(
             initialValue: transferTo,
-            decoration: const InputDecoration(
-              labelText: 'Transfer ownership to',
-            ),
+            decoration: InputDecoration(labelText: tr('Transfer ownership to')),
             items: [
               for (final u in candidates)
                 DropdownMenuItem(
@@ -341,13 +340,13 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel'),
+              child: Text(tr('Cancel')),
             ),
             FilledButton(
               onPressed: transferTo == null
                   ? null
                   : () => Navigator.of(ctx).pop(true),
-              child: const Text('Delete User'),
+              child: Text(tr('Delete User')),
             ),
           ],
         ),
@@ -373,7 +372,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     final u = _user;
     final active = u?['is_active'] != false;
     return AppScaffold(
-      title: u?['name']?.toString() ?? 'User',
+      title: u?['name']?.toString() ?? tr('User'),
       parentRoute: '/more/ext/parity/users',
       onBackPressed: () {
         if (Navigator.of(context).canPop()) {
@@ -383,7 +382,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
       actions: [
         if (u != null)
           IconButton(
-            tooltip: 'Edit',
+            tooltip: tr('Edit'),
             icon: const Icon(Icons.edit_outlined),
             onPressed: () async {
               final saved = await Navigator.of(context).push<bool>(
@@ -405,9 +404,13 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-          ? StatePanel('Unable to load user', message: _error, action: _load)
+          ? StatePanel(
+              tr('Unable to load user'),
+              message: _error,
+              action: _load,
+            )
           : u == null
-          ? const StatePanel('User not found')
+          ? StatePanel(tr('User not found'))
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
@@ -427,17 +430,24 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                             ),
                           ),
                           Pill(
-                            active ? 'Active' : 'Inactive',
+                            active ? tr('Active') : tr('Inactive'),
                             color: active ? zoomTeal : zoomCoral,
                           ),
                         ],
                       ),
                       Text(u['email']?.toString() ?? ''),
                       Text(
-                        'Locale: ${u['locale'] ?? 'en'} · Timezone: ${u['timezone'] ?? 'Default'}',
+                        tr('Locale: {0} · Timezone: {1}', [
+                          u['locale'] ?? 'en',
+                          u['timezone'] ?? 'Default',
+                        ]),
                       ),
                       Text(
-                        'API Access: ${u['access_api'] == true ? 'Enabled' : 'Disabled'}',
+                        tr('API Access: {0}', [
+                          u['access_api'] == true
+                              ? tr('Enabled')
+                              : tr('Disabled'),
+                        ]),
                       ),
                       if ((u['roles'] as List? ?? const []).isNotEmpty)
                         Wrap(
@@ -462,17 +472,17 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                             ? Icons.block_outlined
                             : Icons.check_circle_outline,
                       ),
-                      label: Text(active ? 'Deactivate' : 'Activate'),
+                      label: Text(active ? tr('Deactivate') : tr('Activate')),
                     ),
                     OutlinedButton.icon(
                       onPressed: _sendPasswordReset,
                       icon: const Icon(Icons.lock_reset_outlined),
-                      label: const Text('Reset Password'),
+                      label: Text(tr('Reset Password')),
                     ),
                     OutlinedButton.icon(
                       onPressed: _deleteUser,
                       icon: const Icon(Icons.delete_outline, color: zoomCoral),
-                      label: const Text('Delete'),
+                      label: Text(tr('Delete')),
                     ),
                   ],
                 ),
@@ -594,7 +604,7 @@ class _UserFormWizardState extends State<UserFormWizard> {
     ];
 
     return AppScaffold(
-      title: widget.existing == null ? 'Add Staff Member' : 'Edit User',
+      title: widget.existing == null ? tr('Add Staff Member') : tr('Edit User'),
       dirty:
           _nameCtrl.text.trim().isNotEmpty || _emailCtrl.text.trim().isNotEmpty,
       body: ListView(
@@ -610,9 +620,9 @@ class _UserFormWizardState extends State<UserFormWizard> {
             ),
           if (widget.existing == null)
             SegmentedButton<bool>(
-              segments: const [
-                ButtonSegment(value: false, label: Text('Create User')),
-                ButtonSegment(value: true, label: Text('Email Invite')),
+              segments: [
+                ButtonSegment(value: false, label: Text(tr('Create User'))),
+                ButtonSegment(value: true, label: Text(tr('Email Invite'))),
               ],
               selected: {_inviteMode},
               onSelectionChanged: (v) => setState(() => _inviteMode = v.first),
@@ -621,7 +631,7 @@ class _UserFormWizardState extends State<UserFormWizard> {
           if (!_inviteMode) ...[
             TextField(
               controller: _nameCtrl,
-              decoration: const InputDecoration(labelText: 'Full Name *'),
+              decoration: InputDecoration(labelText: tr('Full Name *')),
             ),
             const SizedBox(height: 10),
           ],
@@ -629,7 +639,9 @@ class _UserFormWizardState extends State<UserFormWizard> {
             controller: _emailCtrl,
             keyboardType: TextInputType.emailAddress,
             decoration: InputDecoration(
-              labelText: _inviteMode ? 'Emails (comma-separated) *' : 'Email *',
+              labelText: _inviteMode
+                  ? tr('Emails (comma-separated) *')
+                  : tr('Email *'),
             ),
           ),
           if (!_inviteMode) ...[
@@ -639,14 +651,14 @@ class _UserFormWizardState extends State<UserFormWizard> {
               obscureText: true,
               decoration: InputDecoration(
                 labelText: widget.existing == null
-                    ? 'Password *'
-                    : 'New Password (optional)',
+                    ? tr('Password *')
+                    : tr('New Password (optional)'),
               ),
             ),
           ],
           const SizedBox(height: 14),
           if (roles.isNotEmpty) ...[
-            Text('Roles', style: Theme.of(context).textTheme.labelLarge),
+            Text(tr('Roles'), style: Theme.of(context).textTheme.labelLarge),
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
@@ -668,7 +680,7 @@ class _UserFormWizardState extends State<UserFormWizard> {
             const SizedBox(height: 12),
           ],
           if (teams.isNotEmpty) ...[
-            Text('Teams', style: Theme.of(context).textTheme.labelLarge),
+            Text(tr('Teams'), style: Theme.of(context).textTheme.labelLarge),
             const SizedBox(height: 6),
             Wrap(
               spacing: 6,
@@ -692,19 +704,19 @@ class _UserFormWizardState extends State<UserFormWizard> {
           if (widget.options['can_grant_super_admin'] == true)
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Super Administrator'),
+              title: Text(tr('Super Administrator')),
               value: _superAdmin,
               onChanged: (v) => setState(() => _superAdmin = v),
             ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Allow Mobile & API Access'),
+            title: Text(tr('Allow Mobile & API Access')),
             value: _accessApi,
             onChanged: (v) => setState(() => _accessApi = v),
           ),
           const SizedBox(height: 16),
           GradientButton(
-            _inviteMode ? 'Send Invitation' : 'Save User',
+            _inviteMode ? tr('Send Invitation') : tr('Save User'),
             _saving ? null : _save,
             busy: _saving,
           ),

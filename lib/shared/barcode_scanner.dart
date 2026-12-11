@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app_scaffold.dart';
+import '../i18n/app_strings.dart';
 
 const _barcodeChannel = MethodChannel('zoomcrm/barcode');
 
@@ -10,9 +11,10 @@ const _barcodeChannel = MethodChannel('zoomcrm/barcode');
 /// sheet fallback so desktop/CI/devices without scanner plugins never fail.
 Future<String?> scanOrEnterBarcode(
   BuildContext context, {
-  String title = 'Scan or enter barcode',
+  String? title,
   String? initialValue,
 }) async {
+  final heading = title ?? tr('Scan or enter barcode');
   try {
     final code = await _barcodeChannel.invokeMethod<String>('scan');
     if (code != null && code.trim().isNotEmpty) {
@@ -22,12 +24,14 @@ Future<String?> scanOrEnterBarcode(
   } on PlatformException catch (e) {
     if (!context.mounted) return null;
     final msg = e.code.toLowerCase().contains('permission')
-        ? 'Camera permission is disabled. Enable Camera in system settings or enter the barcode manually below.'
+        ? tr(
+            'Camera permission is disabled. Enable Camera in system settings or enter the barcode manually below.',
+          )
         : (e.message ??
-              'Camera scanner unavailable. Enter barcode manually below.');
+              tr('Camera scanner unavailable. Enter barcode manually below.'));
     return _manualBarcodeSheet(
       context,
-      title: title,
+      title: heading,
       initialValue: initialValue,
       notice: msg,
     );
@@ -35,9 +39,9 @@ Future<String?> scanOrEnterBarcode(
     if (!context.mounted) return null;
     return _manualBarcodeSheet(
       context,
-      title: title,
+      title: heading,
       initialValue: initialValue,
-      notice: 'Enter or scan a SKU / barcode using a keyboard scanner.',
+      notice: tr('Enter or scan a SKU / barcode using a keyboard scanner.'),
     );
   }
 }
@@ -92,14 +96,14 @@ class _ManualBarcodeSheetState extends State<_ManualBarcodeSheet> {
         Expanded(
           child: OutlinedButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
         ),
         Expanded(
           child: FilledButton.icon(
             onPressed: () => Navigator.of(context).pop(_ctrl.text.trim()),
             icon: const Icon(Icons.search),
-            label: const Text('Lookup'),
+            label: Text(tr('Lookup')),
           ),
         ),
       ],
@@ -120,10 +124,10 @@ class _ManualBarcodeSheetState extends State<_ManualBarcodeSheet> {
           controller: _ctrl,
           autofocus: true,
           textInputAction: TextInputAction.search,
-          decoration: const InputDecoration(
-            labelText: 'Barcode or SKU',
-            hintText: 'e.g. 8901234567890',
-            prefixIcon: Icon(Icons.qr_code_2_outlined),
+          decoration: InputDecoration(
+            labelText: tr('Barcode or SKU'),
+            hintText: tr('e.g. 8901234567890'),
+            prefixIcon: const Icon(Icons.qr_code_2_outlined),
           ),
           onSubmitted: (val) => Navigator.of(context).pop(val.trim()),
         ),

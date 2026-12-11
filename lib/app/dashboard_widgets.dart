@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import '../core/session.dart';
 import 'navigation.dart';
 import 'theme.dart';
+import '../i18n/app_strings.dart';
 
 String dashboardAmount(num amount, String? currency, String? locale) =>
     currency == null || currency.isEmpty
@@ -14,9 +15,9 @@ String dashboardAmount(num amount, String? currency, String? locale) =>
       ).format(amount);
 
 String heroPaidLabel(String period) => switch (period) {
-  'quarter' => 'Collected this quarter',
-  'year' => 'Collected this year',
-  _ => 'Collected this month',
+  'quarter' => tr('Collected this quarter'),
+  'year' => tr('Collected this year'),
+  _ => tr('Collected this month'),
 };
 
 class DashboardHero extends StatelessWidget {
@@ -149,10 +150,10 @@ class DashboardHero extends StatelessWidget {
                                     children: [
                                       Text(
                                         hour < 12
-                                            ? 'Good morning'
+                                            ? tr('Good morning')
                                             : hour < 18
-                                            ? 'Good afternoon'
-                                            : 'Good evening',
+                                            ? tr('Good afternoon')
+                                            : tr('Good evening'),
                                         style: theme.textTheme.bodySmall
                                             ?.copyWith(
                                               color: colors.onPrimary
@@ -161,7 +162,7 @@ class DashboardHero extends StatelessWidget {
                                       ),
                                       if (updated)
                                         Text(
-                                          '· Updated just now',
+                                          tr('· Updated just now'),
                                           maxLines: 1,
                                           style: theme.textTheme.labelSmall
                                               ?.copyWith(
@@ -189,17 +190,22 @@ class DashboardHero extends StatelessWidget {
                           if (onTimer != null)
                             _HeroButton(
                               Icons.timer_outlined,
-                              'Running task timer',
+                              tr('Running task timer'),
                               onTimer!,
                               tint,
                             ),
-                          _HeroButton(Icons.search, 'Search', onSearch, tint),
+                          _HeroButton(
+                            Icons.search,
+                            tr('Search'),
+                            onSearch,
+                            tint,
+                          ),
                           if (onNotifications != null)
                             _HeroButton(
                               Icons.notifications_outlined,
                               unread > 0
-                                  ? 'Notifications, $unread unread'
-                                  : 'Notifications',
+                                  ? tr('Notifications, {0} unread', [unread])
+                                  : tr('Notifications'),
                               onNotifications!,
                               tint,
                               alert: unread > 0 ? palette.coral : null,
@@ -216,7 +222,7 @@ class DashboardHero extends StatelessWidget {
                             spacing: 8,
                             children: [
                               Text(
-                                'Workspace overview',
+                                tr('Workspace overview'),
                                 style: theme.textTheme.titleSmall?.copyWith(
                                   fontSize: 13.5,
                                   color: colors.onPrimary,
@@ -252,7 +258,9 @@ class DashboardHero extends StatelessWidget {
                                 )
                               else
                                 Text(
-                                  'Everything enabled for your role is ready below.',
+                                  tr(
+                                    'Everything enabled for your role is ready below.',
+                                  ),
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     color: colors.onPrimary.withValues(
                                       alpha: .88,
@@ -267,7 +275,7 @@ class DashboardHero extends StatelessWidget {
                           spacing: 4,
                           children: [
                             Text(
-                              'Invoice revenue',
+                              tr('Invoice revenue'),
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontSize: 13.5,
                                 color: colors.onPrimary,
@@ -327,20 +335,22 @@ class DashboardHero extends StatelessWidget {
                         if (payload == null && pending)
                           const DashboardSkeleton()
                         else if (payload == null) ...[
-                          const Text('Could not load invoice revenue.'),
+                          Text(tr('Could not load invoice revenue.')),
                           TextButton(
                             onPressed: onRetry,
                             style: TextButton.styleFrom(
                               foregroundColor: colors.onPrimary,
                             ),
-                            child: const Text('Retry'),
+                            child: Text(tr('Retry')),
                           ),
                         ] else if (payload?['available'] == false)
-                          const Text(
-                            'Invoice revenue is unavailable for this account.',
+                          Text(
+                            tr(
+                              'Invoice revenue is unavailable for this account.',
+                            ),
                           )
                         else if (empty) ...[
-                          const Text('No invoices yet'),
+                          Text(tr('No invoices yet')),
                           SparklineChart(const [], color: colors.onPrimary),
                           if (onCreate != null)
                             _HeroLink('Create invoice', onCreate!),
@@ -362,7 +372,14 @@ class DashboardHero extends StatelessWidget {
                                         (payload?['kpis']?['billed'] as num? ??
                                                 0) >
                                             0
-                                    ? '${heroPaidLabel(period)} · Total billed ${dashboardAmount(payload!['kpis']['billed'] as num, currency, locale)}'
+                                    ? tr('{0} · Total billed {1}', [
+                                        heroPaidLabel(period),
+                                        dashboardAmount(
+                                          payload!['kpis']['billed'] as num,
+                                          currency,
+                                          locale,
+                                        ),
+                                      ])
                                     : heroPaidLabel(period),
                                 style: theme.textTheme.labelMedium?.copyWith(
                                   color: colors.onPrimary.withValues(
@@ -384,7 +401,12 @@ class DashboardHero extends StatelessWidget {
                                       vertical: 3,
                                     ),
                                     child: Text(
-                                      '${change > 0 ? '+' : ''}${NumberFormat.decimalPattern(locale).format(change)}% vs previous period',
+                                      tr('{0}{1}% vs previous period', [
+                                        change > 0 ? '+' : '',
+                                        NumberFormat.decimalPattern(
+                                          locale,
+                                        ).format(change),
+                                      ]),
                                       style: const TextStyle(fontSize: 11.5),
                                     ),
                                   ),
@@ -396,7 +418,7 @@ class DashboardHero extends StatelessWidget {
                             color: colors.onPrimary,
                           ),
                         ] else ...[
-                          const Text('No revenue for this period.'),
+                          Text(tr('No revenue for this period.')),
                           SparklineChart(const [], color: colors.onPrimary),
                         ],
                         if (pending && payload != null)
@@ -410,7 +432,7 @@ class DashboardHero extends StatelessWidget {
                             style: TextButton.styleFrom(
                               foregroundColor: colors.onPrimary,
                             ),
-                            child: const Text('Retry revenue refresh'),
+                            child: Text(tr('Retry revenue refresh')),
                           ),
                         if (onReport != null)
                           _HeroLink('Open report', onReport!),
@@ -662,7 +684,7 @@ class QuickActionTile extends StatelessWidget {
               child: Icon(icon, size: 20, color: zoomInk),
             ),
           ),
-          FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
+          FittedBox(fit: BoxFit.scaleDown, child: Text(tr(label))),
         ],
       ),
     ),
@@ -685,7 +707,7 @@ class AgendaRow extends StatelessWidget {
     };
     final clock = row['time']?.toString().split(':');
     final time = clock == null || clock.length != 2
-        ? 'Due'
+        ? tr('Due')
         : MaterialLocalizations.of(context).formatTimeOfDay(
             TimeOfDay(hour: int.parse(clock[0]), minute: int.parse(clock[1])),
           );
@@ -750,7 +772,9 @@ class SparklineChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final noData = points.isEmpty || points.every((v) => v == 0);
     return Semantics(
-      label: noData ? 'No payments yet' : 'Net invoice revenue over time',
+      label: noData
+          ? tr('No payments yet')
+          : tr('Net invoice revenue over time'),
       child: noData
           ? SizedBox(
               height: 26,
@@ -766,7 +790,7 @@ class SparklineChart extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    'No payments yet',
+                    tr('No payments yet'),
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
                       color: color.withValues(alpha: .78),
                     ),
@@ -1042,7 +1066,7 @@ class _DashboardSkeletonState extends State<DashboardSkeleton>
       ],
     );
     return Semantics(
-      label: 'Loading dashboard',
+      label: tr('Loading dashboard'),
       child: RepaintBoundary(
         child: MediaQuery.disableAnimationsOf(context)
             ? bars

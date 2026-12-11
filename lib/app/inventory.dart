@@ -15,6 +15,7 @@ import '../shared/surfaces.dart';
 import '../shared/widgets.dart';
 import 'navigation.dart';
 import 'theme.dart';
+import '../i18n/app_strings.dart';
 
 part 'inventory_sheets.dart';
 
@@ -292,7 +293,7 @@ class _InventoryViewState extends State<InventoryView> {
   Future<void> _chooseWarehouse() async {
     final choice = await pickRecord(
       context,
-      title: 'Warehouse',
+      title: tr('Warehouse'),
       selected: _warehouseId,
       load: (term) async => _warehouses
           .where((w) => matchesOption(w, term))
@@ -334,7 +335,7 @@ class _InventoryViewState extends State<InventoryView> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) => AppSheetFrame(
-          title: 'Stock filters & sort',
+          title: tr('Stock filters & sort'),
           icon: Icons.tune_rounded,
           footer: Row(
             spacing: 8,
@@ -351,7 +352,7 @@ class _InventoryViewState extends State<InventoryView> {
                     });
                     unawaited(_loadTab());
                   },
-                  child: const Text('Reset'),
+                  child: Text(tr('Reset')),
                 ),
               ),
               Expanded(
@@ -366,7 +367,7 @@ class _InventoryViewState extends State<InventoryView> {
                     });
                     unawaited(_loadTab());
                   },
-                  child: const Text('Apply'),
+                  child: Text(tr('Apply')),
                 ),
               ),
             ],
@@ -375,7 +376,10 @@ class _InventoryViewState extends State<InventoryView> {
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: 12,
             children: [
-              Text('Stock bucket', style: Theme.of(ctx).textTheme.labelLarge),
+              Text(
+                tr('Stock bucket'),
+                style: Theme.of(ctx).textTheme.labelLarge,
+              ),
               Wrap(
                 spacing: 8,
                 children: [
@@ -394,26 +398,26 @@ class _InventoryViewState extends State<InventoryView> {
               ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Low stock items only'),
+                title: Text(tr('Low stock items only')),
                 value: localLow,
                 onChanged: (v) => setSheet(() => localLow = v),
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Stock on hand as of date'),
-                subtitle: Text(localAsOf ?? 'Current live balance'),
+                title: Text(tr('Stock on hand as of date')),
+                subtitle: Text(localAsOf ?? tr('Current live balance')),
                 trailing: const Icon(Icons.calendar_today_outlined),
                 onTap: () async {
                   final picked = await pickRecordDate(
                     ctx,
-                    title: 'As of date',
+                    title: tr('As of date'),
                     time: false,
                     value: localAsOf,
                   );
                   if (picked != null) setSheet(() => localAsOf = picked);
                 },
               ),
-              Text('Sort order', style: Theme.of(ctx).textTheme.labelLarge),
+              Text(tr('Sort order'), style: Theme.of(ctx).textTheme.labelLarge),
               Wrap(
                 spacing: 8,
                 children: [
@@ -475,8 +479,8 @@ class _InventoryViewState extends State<InventoryView> {
         builder: (ctx) => StatefulBuilder(
           builder: (ctx, setSheet) => AppSheetFrame(
             title: existing == null
-                ? 'Track billing item'
-                : 'Edit tracked item',
+                ? tr('Track billing item')
+                : tr('Edit tracked item'),
             icon: Icons.qr_code_2_outlined,
             footer: FilledButton(
               onPressed: busy || selectedBilling == null
@@ -504,7 +508,7 @@ class _InventoryViewState extends State<InventoryView> {
                         });
                       }
                     },
-              child: Text(busy ? 'Saving…' : 'Save tracked item'),
+              child: Text(busy ? tr('Saving…') : tr('Save tracked item')),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -518,8 +522,8 @@ class _InventoryViewState extends State<InventoryView> {
                 if (existing == null)
                   DropdownButtonFormField<int?>(
                     initialValue: selectedBilling,
-                    decoration: const InputDecoration(
-                      labelText: 'Billing item (with SKU) *',
+                    decoration: InputDecoration(
+                      labelText: tr('Billing item (with SKU) *'),
                     ),
                     items: [
                       for (final b in _untrackedBilling)
@@ -532,7 +536,7 @@ class _InventoryViewState extends State<InventoryView> {
                   ),
                 DropdownButtonFormField<String>(
                   initialValue: unit,
-                  decoration: const InputDecoration(labelText: 'Stock unit'),
+                  decoration: InputDecoration(labelText: tr('Stock unit')),
                   items: [
                     for (final u in const [
                       'pcs',
@@ -551,9 +555,9 @@ class _InventoryViewState extends State<InventoryView> {
                 TextField(
                   controller: barcodeCtrl,
                   decoration: InputDecoration(
-                    labelText: 'Barcode (optional)',
+                    labelText: tr('Barcode (optional)'),
                     suffixIcon: IconButton(
-                      tooltip: 'Scan barcode',
+                      tooltip: tr('Scan barcode'),
                       icon: const Icon(Icons.qr_code_scanner_rounded),
                       onPressed: () async {
                         final scanned = await scanOrEnterBarcode(ctx);
@@ -565,7 +569,7 @@ class _InventoryViewState extends State<InventoryView> {
                 if (existing != null)
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Active item'),
+                    title: Text(tr('Active item')),
                     value: active,
                     onChanged: (v) => setSheet(() => active = v),
                   ),
@@ -604,7 +608,9 @@ class _InventoryViewState extends State<InventoryView> {
         context: context,
         builder: (ctx) => StatefulBuilder(
           builder: (ctx, setSheet) => AppSheetFrame(
-            title: existing == null ? 'New warehouse' : 'Edit warehouse',
+            title: existing == null
+                ? tr('New warehouse')
+                : tr('Edit warehouse'),
             icon: Icons.warehouse_outlined,
             footer: FilledButton(
               onPressed: busy
@@ -639,7 +645,7 @@ class _InventoryViewState extends State<InventoryView> {
                         });
                       }
                     },
-              child: Text(busy ? 'Saving…' : 'Save warehouse'),
+              child: Text(busy ? tr('Saving…') : tr('Save warehouse')),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -652,26 +658,26 @@ class _InventoryViewState extends State<InventoryView> {
                   ),
                 TextField(
                   controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Name *'),
+                  decoration: InputDecoration(labelText: tr('Name *')),
                 ),
                 TextField(
                   controller: codeCtrl,
-                  decoration: const InputDecoration(labelText: 'Code *'),
+                  decoration: InputDecoration(labelText: tr('Code *')),
                 ),
                 TextField(
                   controller: addrCtrl,
                   maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Address'),
+                  decoration: InputDecoration(labelText: tr('Address')),
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Active warehouse'),
+                  title: Text(tr('Active warehouse')),
                   value: active,
                   onChanged: (v) => setSheet(() => active = v),
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Default warehouse'),
+                  title: Text(tr('Default warehouse')),
                   value: isDefault,
                   onChanged: (v) => setSheet(() => isDefault = v),
                 ),
@@ -693,7 +699,7 @@ class _InventoryViewState extends State<InventoryView> {
 
   Future<void> _startCycleCount() async {
     if (_selectedCountItems.isEmpty) {
-      toast(context, 'Select at least one item to count.');
+      toast(context, tr('Select at least one item to count.'));
       return;
     }
     final wid =
@@ -731,14 +737,14 @@ class _InventoryViewState extends State<InventoryView> {
     if (active == null) return;
     final reason = _countReasonCtrl.text.trim();
     if (reason.isEmpty) {
-      toast(context, 'Enter a reason for the cycle count.');
+      toast(context, tr('Enter a reason for the cycle count.'));
       return;
     }
     final lines = <Json>[];
     for (final entry in _countQtyCtrls.entries) {
       final qty = entry.value.text.trim();
       if (qty.isEmpty) {
-        toast(context, 'Enter counted quantity for all items.');
+        toast(context, tr('Enter counted quantity for all items.'));
         return;
       }
       lines.add({'item_id': entry.key, 'quantity': qty});
@@ -755,8 +761,8 @@ class _InventoryViewState extends State<InventoryView> {
       toast(
         context,
         _canApprove
-            ? 'Cycle count approved and posted.'
-            : 'Cycle count saved for approval.',
+            ? tr('Cycle count approved and posted.')
+            : tr('Cycle count saved for approval.'),
       );
       setState(() {
         _activeCount = null;
@@ -778,9 +784,9 @@ class _InventoryViewState extends State<InventoryView> {
   Widget build(BuildContext context) {
     if (_loadingMeta) return const SkeletonList();
     if (_forbidden) {
-      return const StatePanel(
-        'Access restricted',
-        message: 'Ask your administrator for warehouse access.',
+      return StatePanel(
+        tr('Access restricted'),
+        message: tr('Ask your administrator for warehouse access.'),
         icon: Icons.lock_outline,
       );
     }
@@ -812,7 +818,7 @@ class _InventoryViewState extends State<InventoryView> {
               heroTag: 'fab-inventory-op',
               onPressed: () => _openOperationWizard('receipt'),
               icon: const Icon(Icons.add_rounded),
-              label: const Text('New operation'),
+              label: Text(tr('New operation')),
             )
           : null,
       body: RefreshIndicator(
@@ -908,12 +914,12 @@ class _InventoryViewState extends State<InventoryView> {
                     child: SearchField(
                       key: const ValueKey('inventory-search'),
                       controller: _queryCtrl,
-                      labelText: 'Find item, SKU or barcode',
-                      hintText: 'Find item, SKU or barcode',
+                      labelText: tr('Find item, SKU or barcode'),
+                      hintText: tr('Find item, SKU or barcode'),
                       debounce: Duration.zero,
                       trailingAction: !_legacyMode
                           ? IconButton(
-                              tooltip: 'Scan barcode',
+                              tooltip: tr('Scan barcode'),
                               icon: const Icon(Icons.qr_code_scanner_rounded),
                               onPressed: _scanBarcode,
                             )
@@ -925,7 +931,7 @@ class _InventoryViewState extends State<InventoryView> {
                   ),
                   FilledButton.tonal(
                     onPressed: _loading ? null : () => unawaited(_loadTab()),
-                    child: const Text('Search'),
+                    child: Text(tr('Search')),
                   ),
                 ],
               ),
@@ -949,16 +955,16 @@ class _InventoryViewState extends State<InventoryView> {
                       avatar: const Icon(Icons.tune_rounded, size: 18),
                       label: Text(
                         _lowStockOnly
-                            ? 'Low stock'
+                            ? tr('Low stock')
                             : (_bucket != null
                                   ? pretty(_bucket!)
-                                  : 'Filter & Sort'),
+                                  : tr('Filter & Sort')),
                       ),
                       onPressed: _openStockFilterSheet,
                     ),
                   if (!_legacyMode && _tab == _InvTab.operations) ...[
                     FilterChip(
-                      label: const Text('Transfers in transit'),
+                      label: Text(tr('Transfers in transit')),
                       selected:
                           _opTypeFilter == 'transfer' &&
                           _opStateFilter == 'in_transit',
@@ -971,7 +977,7 @@ class _InventoryViewState extends State<InventoryView> {
                       },
                     ),
                     FilterChip(
-                      label: const Text('Drafts'),
+                      label: Text(tr('Drafts')),
                       selected: _opStateFilter == 'draft',
                       onSelected: (sel) {
                         setState(() {
@@ -985,7 +991,7 @@ class _InventoryViewState extends State<InventoryView> {
                   if (!_legacyMode && _tab == _InvTab.items && _canManage)
                     ActionChip(
                       avatar: const Icon(Icons.add_link, size: 18),
-                      label: const Text('Track billing item'),
+                      label: Text(tr('Track billing item')),
                       onPressed: () => unawaited(_openTrackItemSheet()),
                     ),
                   if (!_legacyMode &&
@@ -993,7 +999,7 @@ class _InventoryViewState extends State<InventoryView> {
                       _isSuperAdmin)
                     ActionChip(
                       avatar: const Icon(Icons.add_business_outlined, size: 18),
-                      label: const Text('New warehouse'),
+                      label: Text(tr('New warehouse')),
                       onPressed: () => unawaited(_openWarehouseSheet()),
                     ),
                 ],
@@ -1005,18 +1011,21 @@ class _InventoryViewState extends State<InventoryView> {
               if (_loading && _rows.isEmpty) const SkeletonList(),
               if (_error != null)
                 StatePanel(
-                  'Could not load inventory',
+                  tr('Could not load inventory'),
                   message: errorText(_error!),
                   icon: Icons.error_outline,
                   action: () => _loadTab(),
                 ),
               if (!_loading && _error == null && _rows.isEmpty)
                 StatePanel(
-                  'No inventory records',
-                  message:
-                      'Try a different filter or record a stock operation.',
+                  tr('No inventory records'),
+                  message: tr(
+                    'Try a different filter or record a stock operation.',
+                  ),
                   icon: Icons.inventory_2_outlined,
-                  label: !_legacyMode && _canDraft ? 'New operation' : 'Retry',
+                  label: !_legacyMode && _canDraft
+                      ? tr('New operation')
+                      : tr('Retry'),
                   action: !_legacyMode && _canDraft
                       ? () => unawaited(_openOperationWizard('receipt'))
                       : null,
@@ -1029,7 +1038,9 @@ class _InventoryViewState extends State<InventoryView> {
                     onPressed: _loadingMore
                         ? null
                         : () => unawaited(_loadTab(page: page)),
-                    child: Text(_loadingMore ? 'Loading…' : 'Load more'),
+                    child: Text(
+                      _loadingMore ? tr('Loading…') : tr('Load more'),
+                    ),
                   ),
                 ),
             ],
@@ -1067,7 +1078,7 @@ class _InventoryViewState extends State<InventoryView> {
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
                 if (row['is_low_stock'] == true)
-                  const Pill('Low', color: zoomCoral),
+                  Pill(tr('Low'), color: zoomCoral),
               ],
             ),
             onTap: _legacyMode || _tab != _InvTab.stock
@@ -1094,7 +1105,7 @@ class _InventoryViewState extends State<InventoryView> {
               '${row['sku']} · ${row['total_available']} ${row['unit']}${row['barcode'] != null ? ' · ${row['barcode']}' : ''}',
             ),
             trailing: Pill(
-              row['active'] == true ? 'Active' : 'Archived',
+              row['active'] == true ? tr('Active') : tr('Archived'),
               color: row['active'] == true ? zoomTeal : zoomCoral,
             ),
             onTap: _canManage
@@ -1145,14 +1156,14 @@ class _InventoryViewState extends State<InventoryView> {
             title: Text('${row['name']} (${row['code']})'),
             subtitle: Text(
               [
-                row['active'] == true ? 'Active' : 'Archived',
-                if (row['is_default'] == true) 'Default',
-                if (row['role'] != null) 'Role: ${row['role']}',
+                row['active'] == true ? tr('Active') : tr('Archived'),
+                if (row['is_default'] == true) tr('Default'),
+                if (row['role'] != null) tr('Role: {0}', [row['role']]),
               ].join(' · '),
             ),
             trailing: _isSuperAdmin
                 ? IconButton(
-                    tooltip: 'Edit warehouse',
+                    tooltip: tr('Edit warehouse'),
                     icon: const Icon(Icons.edit_outlined),
                     onPressed: () =>
                         unawaited(_openWarehouseSheet(existing: row)),
@@ -1182,19 +1193,21 @@ class _InventoryViewState extends State<InventoryView> {
             spacing: 10,
             children: [
               Text(
-                'Select items to count',
+                tr('Select items to count'),
                 style: Theme.of(context).textTheme.titleSmall,
               ),
               Text(
-                'Choose a warehouse chip above and select tracked items to capture expected stock.',
+                tr(
+                  'Choose a warehouse chip above and select tracked items to capture expected stock.',
+                ),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               FilledButton(
                 onPressed: _countBusy ? null : _startCycleCount,
                 child: Text(
                   _countBusy
-                      ? 'Capturing snapshot…'
-                      : 'Start count (${_selectedCountItems.length})',
+                      ? tr('Capturing snapshot…')
+                      : tr('Start count ({0})', [_selectedCountItems.length]),
                 ),
               ),
             ],
@@ -1206,7 +1219,11 @@ class _InventoryViewState extends State<InventoryView> {
             value: _selectedCountItems.contains(row['id']),
             title: Text(row['name']?.toString() ?? ''),
             subtitle: Text(
-              '${row['sku']} · Expected total: ${row['total_available']} ${row['unit']}',
+              tr('{0} · Expected total: {1} {2}', [
+                row['sku'],
+                row['total_available'],
+                row['unit'],
+              ]),
             ),
             onChanged: (checked) {
               setState(() {
@@ -1230,7 +1247,7 @@ class _InventoryViewState extends State<InventoryView> {
           spacing: 12,
           children: [
             Text(
-              'Enter physical counts',
+              tr('Enter physical counts'),
               style: Theme.of(context).textTheme.titleSmall,
             ),
             for (final item in items)
@@ -1242,14 +1259,16 @@ class _InventoryViewState extends State<InventoryView> {
                 decoration: InputDecoration(
                   labelText:
                       '${item['name']} (${item['sku']}) · ${item['unit']}',
-                  helperText:
-                      'System balance: ${item['expected']} ${item['unit']}',
+                  helperText: tr('System balance: {0} {1}', [
+                    item['expected'],
+                    item['unit'],
+                  ]),
                 ),
               ),
             TextField(
               controller: _countReasonCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Count reason / notes *',
+              decoration: InputDecoration(
+                labelText: tr('Count reason / notes *'),
               ),
             ),
             Row(
@@ -1260,7 +1279,7 @@ class _InventoryViewState extends State<InventoryView> {
                     onPressed: _countBusy
                         ? null
                         : () => setState(() => _activeCount = null),
-                    child: const Text('Cancel'),
+                    child: Text(tr('Cancel')),
                   ),
                 ),
                 Expanded(
@@ -1268,8 +1287,10 @@ class _InventoryViewState extends State<InventoryView> {
                     onPressed: _countBusy ? null : _submitCycleCount,
                     child: Text(
                       _countBusy
-                          ? 'Submitting…'
-                          : (_canApprove ? 'Save & post count' : 'Save count'),
+                          ? tr('Submitting…')
+                          : (_canApprove
+                                ? tr('Save & post count')
+                                : tr('Save count')),
                     ),
                   ),
                 ),

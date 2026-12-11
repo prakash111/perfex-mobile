@@ -536,7 +536,7 @@ void main() {
           home: RecordForm(
             repo,
             _invoiceFields(),
-            {
+            const {
               'id': 7,
               'billing_party': {'type': 'company', 'id': 1},
               'invoice_date': '2026-12-05',
@@ -588,7 +588,7 @@ void main() {
             GenericResourceRepository(CrmRepository(createSession), 'invoices'),
             _invoiceFields(),
             null,
-            prefill: {
+            prefill: const {
               'billing_party': {'type': 'company', 'id': 1},
               'invoice_date': '2026-12-05',
               'allowed_payment_modes': [1],
@@ -628,7 +628,7 @@ void main() {
           home: RecordForm(
             repo,
             _invoiceFields(),
-            {
+            const {
               'id': 12,
               'billing_party': {'type': 'company', 'id': 1},
               'currency': 'INR',
@@ -1027,7 +1027,7 @@ void main() {
                       repo,
                       _invoiceFields(),
                       null,
-                      prefill: {
+                      prefill: const {
                         'billing_party': {'type': 'company', 'id': 1},
                         'currency': null,
                         'tax_type': null,
@@ -1125,7 +1125,7 @@ void main() {
                       _invoiceFields(),
                       null,
                       key: const ValueKey('timeout-form'),
-                      prefill: {
+                      prefill: const {
                         'billing_party': {'type': 'company', 'id': 1},
                         'invoice_date': '2026-12-06',
                         'line_items': [

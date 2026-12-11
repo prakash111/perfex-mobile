@@ -15,6 +15,7 @@ import '../../shared/record_payment_sheet.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'mobile_parity_client.dart';
+import '../../i18n/app_strings.dart';
 
 export '../../shared/record_payment_sheet.dart';
 
@@ -124,13 +125,13 @@ class _PaymentsListScreenState extends State<PaymentsListScreen> {
     if (result != null && mounted) {
       toast(
         context,
-        'Payment ${result.formattedAmount} recorded',
+        tr('Payment {0} recorded', [result.formattedAmount]),
         action:
             result.canViewReceipt &&
                 result.invoiceId > 0 &&
                 result.paymentId > 0
             ? SnackBarAction(
-                label: 'View receipt',
+                label: tr('View receipt'),
                 onPressed: () {
                   unawaited(
                     InAppFileViewerScreen.openFromEndpoint(
@@ -138,7 +139,7 @@ class _PaymentsListScreenState extends State<PaymentsListScreen> {
                       widget.session,
                       endpointPath:
                           'mobile/payments/${result.paymentId}/receipt',
-                      title: 'Receipt #${result.paymentId}',
+                      title: tr('Receipt #{0}', [result.paymentId]),
                       fileName: 'payment-receipt-${result.paymentId}.pdf',
                     ),
                   );
@@ -155,7 +156,7 @@ class _PaymentsListScreenState extends State<PaymentsListScreen> {
     final visibility = widget.session.moduleVisibility;
     if (!visibility.isVisible('payments', ModuleSection.any)) {
       return AppScaffold(
-        title: 'Payments',
+        title: tr('Payments'),
         parentRoute: '/more',
         body: const ModuleUnavailableView(),
       );
@@ -166,13 +167,13 @@ class _PaymentsListScreenState extends State<PaymentsListScreen> {
         widget.session.bootstrap['permissions']?['invoices']?['view_any'] ==
             true;
     return AppScaffold(
-      title: 'Payments',
+      title: tr('Payments'),
       parentRoute: '/more',
       hasInlineSearch: true,
       actions: [
         if (canCreate)
           IconButton(
-            tooltip: 'Record payment',
+            tooltip: tr('Record payment'),
             icon: const Icon(Icons.add),
             onPressed: () => _openRecordSheet(null),
           ),
@@ -190,7 +191,7 @@ class _PaymentsListScreenState extends State<PaymentsListScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Total Collected',
+                          tr('Total Collected'),
                           style: Theme.of(context).textTheme.labelMedium,
                         ),
                         Text(
@@ -205,7 +206,7 @@ class _PaymentsListScreenState extends State<PaymentsListScreen> {
                       ],
                     ),
                     Pill(
-                      '${_summary!['count'] ?? 0} payments',
+                      tr('{0} payments', [_summary!['count'] ?? 0]),
                       color: zoomTeal,
                     ),
                   ],
@@ -220,7 +221,7 @@ class _PaymentsListScreenState extends State<PaymentsListScreen> {
                 Expanded(
                   child: SearchField(
                     key: const ValueKey('payments-search'),
-                    hintText: 'Reference, invoice #, method...',
+                    hintText: tr('Reference, invoice #, method...'),
                     dense: true,
                     onChanged: (v) {
                       if (_search == v) return;
@@ -265,17 +266,17 @@ class _PaymentsListScreenState extends State<PaymentsListScreen> {
                 ? const SkeletonList()
                 : _error != null
                 ? StatePanel(
-                    'Could not load payments',
+                    tr('Could not load payments'),
                     message: _error,
                     action: _load,
                   )
                 : _payments.isEmpty
                 ? StatePanel(
-                    'No payments found',
-                    message: 'Record a payment against any sent invoice.',
+                    tr('No payments found'),
+                    message: tr('Record a payment against any sent invoice.'),
                     icon: Icons.payments_outlined,
                     action: canCreate ? () => _openRecordSheet(null) : null,
-                    label: 'Record payment',
+                    label: tr('Record payment'),
                   )
                 : RefreshIndicator(
                     onRefresh: _load,
@@ -384,7 +385,9 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
       ).emailPaymentReceipt(widget.paymentId);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Receipt emailed to ${res['recipient']}')),
+          SnackBar(
+            content: Text(tr('Receipt emailed to {0}', [res['recipient']])),
+          ),
         );
       }
     } catch (e) {
@@ -401,7 +404,7 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
       context,
       widget.session,
       endpointPath: 'mobile/payments/${widget.paymentId}/receipt',
-      title: 'Receipt #${widget.paymentId}',
+      title: tr('Receipt #{0}', [widget.paymentId]),
       fileName: 'payment-receipt-${widget.paymentId}.pdf',
     );
   }
@@ -413,21 +416,21 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
     final amount = await showDialog<double>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Refund Payment'),
+        title: Text(tr('Refund Payment')),
         content: TextField(
           controller: controller,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(labelText: 'Refund amount'),
+          decoration: InputDecoration(labelText: tr('Refund amount')),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           FilledButton(
             onPressed: () =>
                 Navigator.of(ctx).pop(double.tryParse(controller.text)),
-            child: const Text('Confirm Refund'),
+            child: Text(tr('Confirm Refund')),
           ),
         ],
       ),
@@ -453,18 +456,18 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Delete Payment?'),
-        content: const Text(
-          'This removes the payment and recalculates the invoice balance.',
+        title: Text(tr('Delete Payment?')),
+        content: Text(
+          tr('This removes the payment and recalculates the invoice balance.'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Delete'),
+            child: Text(tr('Delete')),
           ),
         ],
       ),
@@ -488,8 +491,15 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
     final perms = p?['permissions'] as Map?;
     return AppScaffold(
       title: p == null
-          ? 'Payment'
-          : 'Payment · ${MoneyFormatter.format(p['amount'], currency: p['currency']?.toString(), formatted: p['formatted_amount']?.toString(), symbol: p['currency_symbol']?.toString())}',
+          ? tr('Payment')
+          : tr('Payment · {0}', [
+              MoneyFormatter.format(
+                p['amount'],
+                currency: p['currency']?.toString(),
+                formatted: p['formatted_amount']?.toString(),
+                symbol: p['currency_symbol']?.toString(),
+              ),
+            ]),
       parentRoute: '/more/ext/parity/payments',
       onBackPressed: () {
         if (Navigator.of(context).canPop()) {
@@ -499,7 +509,7 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
       actions: [
         if (perms?['update'] == true && p != null)
           IconButton(
-            tooltip: 'Edit',
+            tooltip: tr('Edit'),
             icon: const Icon(Icons.edit_outlined),
             onPressed: () async {
               final saved = await RecordPaymentSheet.show(
@@ -516,7 +526,7 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
           ),
         if (perms?['delete'] == true)
           IconButton(
-            tooltip: 'Delete',
+            tooltip: tr('Delete'),
             icon: const Icon(Icons.delete_outline),
             onPressed: _delete,
           ),
@@ -524,9 +534,13 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-          ? StatePanel('Unable to load payment', message: _error, action: _load)
+          ? StatePanel(
+              tr('Unable to load payment'),
+              message: _error,
+              action: _load,
+            )
           : p == null
-          ? const StatePanel('Payment not found')
+          ? StatePanel(tr('Payment not found'))
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
@@ -547,18 +561,33 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
                         ],
                       ),
                       Text(
-                        'Invoice: ${DocumentNumberFormatter.format({'formatted_number': p['formatted_invoice_number'] ?? p['invoice_number'], 'id': p['invoice_id']})}',
+                        tr('Invoice: {0}', [
+                          DocumentNumberFormatter.format({
+                            'formatted_number':
+                                p['formatted_invoice_number'] ??
+                                p['invoice_number'],
+                            'id': p['invoice_id'],
+                          }),
+                        ]),
                       ),
                       if (p['customer_name'] != null)
-                        Text('Customer: ${p['customer_name']}'),
-                      Text('Method: ${p['payment_method'] ?? ''}'),
+                        Text(tr('Customer: {0}', [p['customer_name']])),
+                      Text(tr('Method: {0}', [p['payment_method'] ?? ''])),
                       Text(
-                        'Date: ${p['payment_date'] != null ? formatRecordDate(p['payment_date'].toString(), false, null) : ''}',
+                        tr('Date: {0}', [
+                          p['payment_date'] != null
+                              ? formatRecordDate(
+                                  p['payment_date'].toString(),
+                                  false,
+                                  null,
+                                )
+                              : '',
+                        ]),
                       ),
                       if ((p['reference'] ?? '').toString().isNotEmpty)
-                        Text('Reference: ${p['reference']}'),
+                        Text(tr('Reference: {0}', [p['reference']])),
                       if ((p['notes'] ?? '').toString().isNotEmpty)
-                        Text('Notes: ${p['notes']}'),
+                        Text(tr('Notes: {0}', [p['notes']])),
                     ],
                   ),
                 ),
@@ -571,19 +600,19 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen> {
                       OutlinedButton.icon(
                         onPressed: _openReceiptPdf,
                         icon: const Icon(Icons.picture_as_pdf_outlined),
-                        label: const Text('Receipt PDF'),
+                        label: Text(tr('Receipt PDF')),
                       ),
                       OutlinedButton.icon(
                         onPressed: _emailReceipt,
                         icon: const Icon(Icons.email_outlined),
-                        label: const Text('Email Receipt'),
+                        label: Text(tr('Email Receipt')),
                       ),
                     ],
                     if (perms?['refund'] == true)
                       OutlinedButton.icon(
                         onPressed: _refund,
                         icon: const Icon(Icons.undo_rounded),
-                        label: const Text('Refund'),
+                        label: Text(tr('Refund')),
                       ),
                   ],
                 ),

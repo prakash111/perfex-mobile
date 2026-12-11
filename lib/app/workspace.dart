@@ -31,6 +31,7 @@ import 'navigation.dart';
 import 'quote_wizard_screen.dart';
 import 'workspace_tools.dart';
 import 'theme.dart';
+import '../i18n/app_strings.dart';
 
 IconData sectionIcon(String key) =>
     AppExtensionRegistry.instance.menuIcon(key) ??
@@ -136,10 +137,10 @@ class _WorkspaceState extends State<Workspace> {
   }
 
   String createLabel(String resource) => switch (resource) {
-    'companies' => 'Company',
-    'billing-items' || 'billing_items' => 'Billing item',
-    'credit-notes' || 'credit_notes' => 'Credit note',
-    'knowledge-base' || 'knowledge_base' => 'Article',
+    'companies' => tr('Company'),
+    'billing-items' || 'billing_items' => tr('Billing item'),
+    'credit-notes' || 'credit_notes' => tr('Credit note'),
+    'knowledge-base' || 'knowledge_base' => tr('Article'),
     _ => pretty(
       resource.endsWith('s')
           ? resource.substring(0, resource.length - 1)
@@ -257,7 +258,7 @@ class _WorkspaceState extends State<Workspace> {
       if ((saved == true || saved is Json) && mounted) {
         reload();
         if (resource == 'contacts' || prefill.isNotEmpty) {
-          toast(context, '$label saved');
+          toast(context, tr('{0} saved', [label]));
         }
       }
     } catch (error) {
@@ -273,8 +274,8 @@ class _WorkspaceState extends State<Workspace> {
       toast(
         context,
         failures.isEmpty
-            ? 'Edits synced'
-            : 'Rejected edits: ${failures.join(', ')}',
+            ? tr('Edits synced')
+            : tr('Rejected edits: {0}', [failures.join(', ')]),
       );
     } catch (error) {
       if (mounted) toast(context, errorText(error));
@@ -323,9 +324,9 @@ class _WorkspaceState extends State<Workspace> {
     String label(String key) =>
         AppExtensionRegistry.instance.menuLabel(key) ??
         switch (key) {
-          'dashboard' => 'Home',
-          'notification-preferences' => 'Notification settings',
-          'ai' => 'AI Assistant',
+          'dashboard' => tr('Home'),
+          'notification-preferences' => tr('Notification settings'),
+          'ai' => tr('AI Assistant'),
           _ =>
             menu.where((row) => row.name == key).firstOrNull?.label ??
                 pretty(key),
@@ -417,9 +418,11 @@ class _WorkspaceState extends State<Workspace> {
                 'inventory' => InventoryView(session: session),
                 'leads' || 'tasks' || 'invoices' =>
                   visibility.isVisible(current, ModuleSection.any)
-                      ? const StatePanel(
-                          'Access restricted',
-                          message: 'Ask your administrator to give you access.',
+                      ? StatePanel(
+                          tr('Access restricted'),
+                          message: tr(
+                            'Ask your administrator to give you access.',
+                          ),
                           icon: Icons.lock_outline,
                         )
                       : const ModuleUnavailableView(),
@@ -507,13 +510,13 @@ class _WorkspaceState extends State<Workspace> {
                 menu.any((row) => row.name == 'tasks'))
               SquareIcon(
                 Icons.timer_outlined,
-                'Open running task timer',
+                tr('Open running task timer'),
                 () => open('tasks', session.taskTimer!['task_id']),
               ),
             if (visibility.isVisible('notifications'))
               SquareIcon(
                 Icons.notifications_outlined,
-                'Notifications',
+                tr('Notifications'),
                 () => context.push('/notifications'),
               ),
           ],
@@ -543,18 +546,22 @@ class _WorkspaceState extends State<Workspace> {
             menu.any((row) => row.name == 'tasks'))
           SquareIcon(
             Icons.timer_outlined,
-            'Open running task timer',
+            tr('Open running task timer'),
             () => open('tasks', session.taskTimer!['task_id']),
           ),
         if (!hasInlineSearch && current != 'search')
-          SquareIcon(Icons.search, 'Search CRM', () => context.push('/search')),
+          SquareIcon(
+            Icons.search,
+            tr('Search CRM'),
+            () => context.push('/search'),
+          ),
         if (visibility.isVisible('notifications') &&
             current != 'notifications' &&
             current != 'billing_items' &&
             current != 'billing-items')
           SquareIcon(
             Icons.notifications_outlined,
-            'Notifications',
+            tr('Notifications'),
             () => context.push('/notifications'),
           ),
         ...AppExtensionRegistry.instance.widgetSlots(
@@ -565,7 +572,7 @@ class _WorkspaceState extends State<Workspace> {
         if (current == 'deals' && record == null)
           SquareIcon(
             board ? Icons.view_list_outlined : Icons.view_kanban_outlined,
-            board ? 'List view' : 'Pipeline board',
+            board ? tr('List view') : tr('Pipeline board'),
             () => setState(() => board = !board),
           ),
       ],
@@ -579,7 +586,7 @@ class _WorkspaceState extends State<Workspace> {
               onPressed: () =>
                   edit(current, null, () => setState(() => refresh++)),
               icon: const Icon(Icons.add_rounded),
-              label: Text('Add ${createLabel(current)}'),
+              label: Text(tr('Add {0}', [createLabel(current)])),
             )
           : null,
       body: Column(
@@ -607,7 +614,7 @@ class _WorkspaceState extends State<Workspace> {
         child: SearchField(
           key: ValueKey('workspace-search-$current-$searchReset'),
           initialValue: search,
-          hintText: 'Search ${pretty(current).toLowerCase()}…',
+          hintText: tr('Search {0}…', [tr(pretty(current)).toLowerCase()]),
           debounce: const Duration(milliseconds: 260),
           onChanged: (value) {
             final next = value.trim();
@@ -646,7 +653,7 @@ class _WorkspaceState extends State<Workspace> {
             for (final row in records) {
               final label = current == 'tasks'
                   ? taskGroup(row)
-                  : statusOf(row) ?? 'No status';
+                  : statusOf(row) ?? tr('No status');
               groups.putIfAbsent(label, () => []).add(row);
             }
 
@@ -684,7 +691,7 @@ class _WorkspaceState extends State<Workspace> {
                       spacing: 8,
                       children: [
                         ChoiceChip(
-                          label: const Text('All'),
+                          label: Text(tr('All')),
                           selected: filter == null,
                           onSelected: (_) => setState(() => filter = null),
                         ),
@@ -693,7 +700,7 @@ class _WorkspaceState extends State<Workspace> {
                                 ? ['Today', 'Upcoming', 'Overdue', 'Done']
                                 : groups.keys)
                           ChoiceChip(
-                            label: Text(status),
+                            label: Text(tr(status)),
                             selected: filter == status,
                             onSelected: (_) => setState(() => filter = status),
                           ),
@@ -704,13 +711,15 @@ class _WorkspaceState extends State<Workspace> {
                     (filter != null && (groups[filter]?.isEmpty ?? true)))
                   StatePanel(
                     search.isEmpty && filter == null
-                        ? 'No ${pretty(current).toLowerCase()} yet'
-                        : 'No results found',
+                        ? tr('No {0} yet', [tr(pretty(current)).toLowerCase()])
+                        : tr('No results found'),
                     message: search.isEmpty && filter == null
-                        ? 'New ${pretty(current).toLowerCase()} will appear here.'
-                        : 'Try a different search or filter.',
+                        ? tr('New {0} will appear here.', [
+                            tr(pretty(current)).toLowerCase(),
+                          ])
+                        : tr('Try a different search or filter.'),
                     icon: sectionIcon(current),
-                    label: 'Add ${createLabel(current).toLowerCase()}',
+                    label: tr('Add {0}', [createLabel(current).toLowerCase()]),
                     action:
                         search.isEmpty &&
                             canCreate(current) &&
@@ -731,7 +740,7 @@ class _WorkspaceState extends State<Workspace> {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       IconButton(
-                        tooltip: 'Previous page',
+                        tooltip: tr('Previous page'),
                         onPressed: page > 1
                             ? () => setState(() {
                                 page--;
@@ -740,9 +749,9 @@ class _WorkspaceState extends State<Workspace> {
                             : null,
                         icon: const Icon(Icons.chevron_left),
                       ),
-                      Text('Page $page'),
+                      Text(tr('Page {0}', [page])),
                       IconButton(
-                        tooltip: 'Next page',
+                        tooltip: tr('Next page'),
                         onPressed: page < (data['last_page'] as int? ?? 1)
                             ? () => setState(() {
                                 page++;
@@ -752,7 +761,7 @@ class _WorkspaceState extends State<Workspace> {
                         icon: const Icon(Icons.chevron_right),
                       ),
                       IconButton(
-                        tooltip: 'Reload',
+                        tooltip: tr('Reload'),
                         onPressed: reload,
                         icon: const Icon(Icons.refresh),
                       ),
@@ -836,7 +845,7 @@ class _WorkspaceState extends State<Workspace> {
                         ),
                       ),
                       Text(
-                        title,
+                        tr(title),
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.labelSmall,
                       ),
@@ -1374,7 +1383,7 @@ class _RecordDetailState extends State<RecordDetail> {
         context,
         session,
         endpointPath: 'flutter/v1/invoices/$id/pdf',
-        title: 'Invoice #$id',
+        title: tr('Invoice #{0}', [id]),
         fileName: 'invoice-$id.pdf',
       );
       return;
@@ -1383,7 +1392,7 @@ class _RecordDetailState extends State<RecordDetail> {
       context,
       session,
       '/admin/invoices/$id',
-      title: 'Invoice #$id',
+      title: tr('Invoice #{0}', [id]),
     );
   }
 
@@ -1463,7 +1472,7 @@ class _RecordDetailState extends State<RecordDetail> {
     }
     if (!context.mounted) return;
     if (statuses.isEmpty) {
-      toast(context, 'No task statuses available.');
+      toast(context, tr('No task statuses available.'));
       return;
     }
     final currentStatusId =
@@ -1472,12 +1481,12 @@ class _RecordDetailState extends State<RecordDetail> {
     final chosen = await showAppSheet<Json>(
       context: context,
       builder: (sheetCtx) => AppSheetFrame(
-        title: 'Change status',
+        title: tr('Change status'),
         subtitle: recordTitle(_row),
         icon: Icons.swap_horiz_rounded,
         footer: OutlinedButton(
           onPressed: () => Navigator.of(sheetCtx).pop(),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -1492,7 +1501,7 @@ class _RecordDetailState extends State<RecordDetail> {
                   ),
                 ),
                 title: Text(
-                  s['name']?.toString() ?? 'Status',
+                  s['name']?.toString() ?? tr('Status'),
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 subtitle: s['group'] != null
@@ -1594,10 +1603,10 @@ class _RecordDetailState extends State<RecordDetail> {
           messenger.hideCurrentSnackBar();
           messenger.showSnackBar(
             SnackBar(
-              content: Text('Status changed to $statusName'),
+              content: Text(tr('Status changed to {0}', [statusName])),
               action: allowUndo && prevStatusId != null
                   ? SnackBarAction(
-                      label: 'Undo',
+                      label: tr('Undo'),
                       onPressed: () {
                         unawaited(
                           _runTaskStatusTransition(
@@ -1842,7 +1851,7 @@ class _RecordDetailState extends State<RecordDetail> {
                       _row['description'].toString().trim().isNotEmpty)) ...[
                 const Divider(height: 1),
                 Text(
-                  'Description',
+                  tr('Description'),
                   style: TextStyle(color: colors.onSurfaceVariant),
                 ),
                 RichTextDocument.isDocumentValue(_row['description'])
@@ -1852,7 +1861,7 @@ class _RecordDetailState extends State<RecordDetail> {
               if (assignees.isNotEmpty) ...[
                 const Divider(height: 1),
                 Text(
-                  'Assignees',
+                  tr('Assignees'),
                   style: TextStyle(color: colors.onSurfaceVariant),
                 ),
                 for (final u in assignees) _buildUserRow(context, u),
@@ -1860,7 +1869,7 @@ class _RecordDetailState extends State<RecordDetail> {
               if (followers.isNotEmpty) ...[
                 const Divider(height: 1),
                 Text(
-                  'Followers',
+                  tr('Followers'),
                   style: TextStyle(color: colors.onSurfaceVariant),
                 ),
                 for (final u in followers) _buildUserRow(context, u),
@@ -1868,12 +1877,12 @@ class _RecordDetailState extends State<RecordDetail> {
               if (_taskChecklists.isNotEmpty) ...[
                 const Divider(height: 1),
                 Text(
-                  'Checklist',
+                  tr('Checklist'),
                   style: TextStyle(color: colors.onSurfaceVariant),
                 ),
                 for (final list in _taskChecklists) ...[
                   Text(
-                    list['name']?.toString() ?? 'Checklist',
+                    list['name']?.toString() ?? tr('Checklist'),
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   for (final item
@@ -1915,7 +1924,7 @@ class _RecordDetailState extends State<RecordDetail> {
                 infoRow(
                   'Estimated time',
                   Text(
-                    '${_row['estimated_minutes']} min',
+                    tr('{0} min', [_row['estimated_minutes']]),
                     textAlign: TextAlign.end,
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
@@ -1925,7 +1934,7 @@ class _RecordDetailState extends State<RecordDetail> {
                 infoRow(
                   'Billable',
                   Text(
-                    isBillable ? pretty(billingType) : 'Non-billable',
+                    isBillable ? pretty(billingType) : tr('Non-billable'),
                     textAlign: TextAlign.end,
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
@@ -1934,7 +1943,12 @@ class _RecordDetailState extends State<RecordDetail> {
                   infoRow(
                     'Hourly rate',
                     Text(
-                      '${MoneyFormatter.format(hourlyRate, currency: billingCurrency)}/hr',
+                      tr('{0}/hr', [
+                        MoneyFormatter.format(
+                          hourlyRate,
+                          currency: billingCurrency,
+                        ),
+                      ]),
                       textAlign: TextAlign.end,
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
@@ -1955,7 +1969,7 @@ class _RecordDetailState extends State<RecordDetail> {
                   infoRow(
                     'Visible to customer',
                     Text(
-                      _row['portal_visible'] == true ? 'Yes' : 'No',
+                      _row['portal_visible'] == true ? tr('Yes') : tr('No'),
                       textAlign: TextAlign.end,
                       style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
@@ -2308,12 +2322,12 @@ class _RecordDetailState extends State<RecordDetail> {
                                 toast(
                                   context,
                                   res['following'] == true
-                                      ? 'Following task'
-                                      : 'Unfollowed task',
+                                      ? tr('Following task')
+                                      : tr('Unfollowed task'),
                                 );
                               }
                             } else if (act == 'copy' && context.mounted) {
-                              toast(context, 'Task duplicated');
+                              toast(context, tr('Task duplicated'));
                             }
                           case 'leads':
                             await client.leadAction(id, act);
@@ -2342,8 +2356,8 @@ class _RecordDetailState extends State<RecordDetail> {
                                 endpointPath:
                                     'mobile/$seg/$recordId/actions/pdf',
                                 title: resource == 'documents'
-                                    ? 'Document #$recordId'
-                                    : 'Credit Note #$recordId',
+                                    ? tr('Document #{0}', [recordId])
+                                    : tr('Credit Note #{0}', [recordId]),
                                 fileName: '$seg-$recordId.pdf',
                               ),
                             );
@@ -2533,7 +2547,7 @@ class _RecordDetailState extends State<RecordDetail> {
                                   spacing: 12,
                                   children: [
                                     if (section.value.isEmpty)
-                                      const Text('No additional details.'),
+                                      Text(tr('No additional details.')),
                                     for (final entry in section.value)
                                       if (entry.key == 'user' &&
                                           entry.value is Map)
@@ -2608,13 +2622,13 @@ class _RecordDetailState extends State<RecordDetail> {
                   if (resource == 'invoices')
                     SquareIcon(
                       Icons.picture_as_pdf_outlined,
-                      'Open invoice PDF in browser',
+                      tr('Open invoice PDF in browser'),
                       () => openInvoice(context, pdf: true),
                     )
                   else
-                    SquareIcon(Icons.refresh, 'Reload', onReload),
+                    SquareIcon(Icons.refresh, tr('Reload'), onReload),
                   const SizedBox(width: 6),
-                  Expanded(child: GradientButton('Edit record', onEdit)),
+                  Expanded(child: GradientButton(tr('Edit record'), onEdit)),
                   if (const {
                         'companies',
                         'leads',
@@ -2635,7 +2649,7 @@ class _RecordDetailState extends State<RecordDetail> {
                     const SizedBox(width: 6),
                     SquareIcon(
                       Icons.request_quote_outlined,
-                      'Create quote',
+                      tr('Create quote'),
                       () async {
                         final saved = await openQuoteWizard(
                           context,
@@ -2695,7 +2709,7 @@ class _RecordDetailState extends State<RecordDetail> {
                   if (resource == 'invoices')
                     SquareIcon(
                       Icons.open_in_new,
-                      'Open invoice actions in browser',
+                      tr('Open invoice actions in browser'),
                       () => openInvoice(context),
                     ),
                 ],

@@ -11,6 +11,7 @@ import '../shared/orbit.dart';
 import '../shared/widgets.dart';
 import '../shared/workspace_brand_mark.dart';
 import 'splash.dart';
+import '../i18n/app_strings.dart';
 
 class AuthScreen extends StatefulWidget {
   const AuthScreen(
@@ -187,17 +188,17 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
         : (session.brand['forgot_password_url'] ??
               '${session.server}/admin/forgot-password');
     if (target is! String) {
-      throw const FormatException('Customer password reset is unavailable.');
+      throw FormatException(tr('Customer password reset is unavailable.'));
     }
     final url = Uri.parse(target);
     if (url.origin != Uri.parse(session.server).origin) {
-      throw const FormatException('Cannot open password reset.');
+      throw FormatException(tr('Cannot open password reset.'));
     }
     await AppLinkOpener.openUnauthenticatedCrmUrl(
       context,
       session,
       url,
-      title: 'Reset password',
+      title: tr('Reset password'),
     );
   });
 
@@ -234,7 +235,7 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
       return Scaffold(
         appBar: stage == Stage.challenge
             ? AppBar(
-                title: const Text('2-step code'),
+                title: Text(tr('2-step code')),
                 leading: BackButton(
                   onPressed: () {
                     session.challenge = '';
@@ -264,12 +265,12 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
                               children: [
                                 WorkspaceBrandMark(session, size: 62),
                                 Text(
-                                  'Connect your CRM',
+                                  tr('Connect your CRM'),
                                   style: Theme.of(
                                     context,
                                   ).textTheme.headlineSmall,
                                 ),
-                                const Text('Enter your CRM address'),
+                                Text(tr('Enter your CRM address')),
                               ],
                             ),
                           ),
@@ -300,10 +301,10 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
                                       controller: address,
                                       keyboardType: TextInputType.url,
                                       textInputAction: TextInputAction.go,
-                                      decoration: const InputDecoration(
-                                        labelText: 'CRM server URL',
-                                        hintText: 'crm.yourcompany.com',
-                                        prefixIcon: Icon(Icons.language),
+                                      decoration: InputDecoration(
+                                        labelText: tr('CRM server URL'),
+                                        hintText: tr('crm.yourcompany.com'),
+                                        prefixIcon: const Icon(Icons.language),
                                       ),
                                       onChanged: (_) {
                                         if (discovery != null) {
@@ -341,7 +342,7 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
                                         ),
                                       ),
                                     GradientButton(
-                                      verified ? 'Continue' : 'Connect',
+                                      verified ? tr('Continue') : tr('Connect'),
                                       verified
                                           ? () => run(
                                               () => session.connect(
@@ -359,7 +360,7 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
                                   if (!connect)
                                     TextButton(
                                       onPressed: busy ? null : changeServer,
-                                      child: const Text('Change server'),
+                                      child: Text(tr('Change server')),
                                     ),
                                 ],
                               ),
@@ -414,11 +415,14 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
                           Text(tagline, textAlign: TextAlign.center),
                         if (showCustomerLogin)
                           SegmentedButton<bool>(
-                            segments: const [
-                              ButtonSegment(value: false, label: Text('Staff')),
+                            segments: [
+                              ButtonSegment(
+                                value: false,
+                                label: Text(tr('Staff')),
+                              ),
                               ButtonSegment(
                                 value: true,
-                                label: Text('Customer'),
+                                label: Text(tr('Customer')),
                               ),
                             ],
                             selected: {asCustomer},
@@ -450,7 +454,7 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
                             widget.openRegistration != null)
                           TextButton(
                             onPressed: busy ? null : widget.openRegistration,
-                            child: const Text('Create an account'),
+                            child: Text(tr('Create an account')),
                           ),
                         if (!compact) serverButton(),
                       ],
@@ -461,7 +465,7 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(18, 4, 18, 4),
                     child: GradientButton(
-                      'Sign in',
+                      tr('Sign in'),
                       signIn,
                       busy: busy,
                       complete: accepted,
@@ -490,7 +494,7 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 8,
       children: [
-        GradientButton('Sign in', signIn, busy: busy, complete: accepted),
+        GradientButton(tr('Sign in'), signIn, busy: busy, complete: accepted),
         if (!asCustomer && session.canUseBiometricSignIn)
           OutlinedButton.icon(
             onPressed: busy
@@ -518,7 +522,9 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
           )
         else if (!asCustomer && lockedOut)
           Text(
-            'Too many biometric attempts. Sign in with your password to continue.',
+            tr(
+              'Too many biometric attempts. Sign in with your password to continue.',
+            ),
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(context).colorScheme.error,
@@ -531,7 +537,9 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
   Widget serverButton() => TextButton(
     onPressed: busy ? null : changeServer,
     child: Text(
-      '${Uri.tryParse(session.server)?.host ?? session.server} · Change server',
+      tr('{0} · Change server', [
+        Uri.tryParse(session.server)?.host ?? session.server,
+      ]),
     ),
   );
 
@@ -546,9 +554,9 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
             RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(value?.trim() ?? '')
             ? null
             : 'Enter your work email',
-        decoration: const InputDecoration(
-          labelText: 'Email',
-          prefixIcon: Icon(Icons.mail_outline),
+        decoration: InputDecoration(
+          labelText: tr('Email'),
+          prefixIcon: const Icon(Icons.mail_outline),
         ),
       ),
     ),
@@ -562,7 +570,7 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
         validator: (value) =>
             value?.isNotEmpty == true ? null : 'Enter your password',
         decoration: InputDecoration(
-          labelText: 'Password',
+          labelText: tr('Password'),
           prefixIcon: const Icon(Icons.lock_outline),
           suffixIcon: IconButton(
             icon: Icon(
@@ -570,7 +578,7 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
                   ? Icons.visibility_off_outlined
                   : Icons.visibility_outlined,
             ),
-            tooltip: showPassword ? 'Hide password' : 'Show password',
+            tooltip: showPassword ? tr('Hide password') : tr('Show password'),
             onPressed: () => setState(() => showPassword = !showPassword),
           ),
         ),
@@ -586,7 +594,7 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Semantics(
-          label: 'Remember me',
+          label: tr('Remember me'),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             spacing: 6,
@@ -595,7 +603,7 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
                 value: session.remember,
                 onChanged: (value) => setState(() => session.remember = value),
               ),
-              const Text('Remember me'),
+              Text(tr('Remember me')),
             ],
           ),
         ),
@@ -607,7 +615,7 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
                 ? resetPassword
                 : widget.openForgotPassword ??
                       () => setState(() => resetPage = true),
-            child: const Text('Forgot password?'),
+            child: Text(tr('Forgot password?')),
           ),
       ],
     ),
@@ -617,15 +625,15 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
     _intro(
       context,
       Icons.phonelink_lock_outlined,
-      'Enter your 2-step code',
+      tr('Enter your 2-step code'),
       recovery
-          ? 'Use a recovery code from your CRM account.'
-          : 'Enter the six-digit code from your authenticator app.',
+          ? tr('Use a recovery code from your CRM account.')
+          : tr('Enter the six-digit code from your authenticator app.'),
     ),
     if (recovery)
       TextField(
         controller: code,
-        decoration: const InputDecoration(labelText: 'Recovery code'),
+        decoration: InputDecoration(labelText: tr('Recovery code')),
         onSubmitted: (_) => run(() => session.verify(code.text, true)),
       )
     else
@@ -634,7 +642,7 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
         onSubmit: () => run(() => session.verify(code.text, false)),
       ),
     GradientButton(
-      'Verify & continue',
+      tr('Verify & continue'),
       () => run(() => session.verify(code.text, recovery)),
       busy: busy,
     ),
@@ -643,7 +651,7 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
         recovery = !recovery;
         code.clear();
       }),
-      child: Text(recovery ? 'Use authenticator' : 'Use recovery code'),
+      child: Text(recovery ? tr('Use authenticator') : tr('Use recovery code')),
     ),
   ];
 
@@ -651,32 +659,32 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
     final (icon, title, message) = switch (stage) {
       Stage.inactive => (
         Icons.vpn_key_outlined,
-        'Mobile access is inactive',
-        'Ask your CRM administrator to activate the mobile connector.',
+        tr('Mobile access is inactive'),
+        tr('Ask your CRM administrator to activate the mobile connector.'),
       ),
       Stage.denied => (
         Icons.lock_outline,
-        'API access denied',
-        'Ask your administrator for staff API access.',
+        tr('API access denied'),
+        tr('Ask your administrator for staff API access.'),
       ),
       Stage.locked => (
         Icons.fingerprint,
-        'Unlock workspace',
-        'Use biometrics to continue to your CRM.',
+        tr('Unlock workspace'),
+        tr('Use biometrics to continue to your CRM.'),
       ),
-      _ => (Icons.cloud_off_outlined, 'Connection failed', session.issue),
+      _ => (Icons.cloud_off_outlined, tr('Connection failed'), session.issue),
     };
     return [
       _intro(context, icon, title, message),
       GradientButton(
-        stage == Stage.locked ? 'Unlock' : 'Retry',
+        stage == Stage.locked ? tr('Unlock') : tr('Retry'),
         () => run(stage == Stage.locked ? session.unlock : session.retry),
         busy: busy,
       ),
       if (stage == Stage.locked)
         TextButton(
           onPressed: busy ? null : () => run(session.logout),
-          child: const Text('Sign in with password'),
+          child: Text(tr('Sign in with password')),
         ),
     ];
   }
@@ -783,7 +791,7 @@ class ResetPasswordScreen extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       leading: BackButton(onPressed: onBack),
-      title: const Text('Reset password'),
+      title: Text(tr('Reset password')),
     ),
     body: Align(
       alignment: Alignment.topCenter,
@@ -792,14 +800,15 @@ class ResetPasswordScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.all(18),
           children: [
-            const StatePanel(
-              'Reset on your server',
+            StatePanel(
+              tr('Reset on your server'),
               icon: Icons.lock_reset,
-              message:
-                  'Open your CRM’s secure password reset page inside the app.',
+              message: tr(
+                'Open your CRM’s secure password reset page inside the app.',
+              ),
             ),
-            GradientButton('Open reset page', onOpen, busy: busy),
-            TextButton(onPressed: onBack, child: const Text('Back to sign in')),
+            GradientButton(tr('Open reset page'), onOpen, busy: busy),
+            TextButton(onPressed: onBack, child: Text(tr('Back to sign in'))),
           ],
         ),
       ),
@@ -859,7 +868,7 @@ class VerificationCode extends StatelessWidget {
           ),
         ),
         Semantics(
-          label: 'Authenticator code',
+          label: tr('Authenticator code'),
           child: Opacity(
             opacity: 0,
             alwaysIncludeSemantics: true,

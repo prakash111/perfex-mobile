@@ -21,6 +21,7 @@ import '../shared/rich_text_field.dart';
 import '../shared/surfaces.dart';
 import 'draft_recovery.dart';
 import 'navigation.dart';
+import '../i18n/app_strings.dart';
 
 bool visible(Json field, Map values) {
   final rules = field['visible_when'];
@@ -622,9 +623,11 @@ class _RecordWizardScreenState extends State<RecordWizardScreen> {
         child: _loading
             ? const Padding(padding: EdgeInsets.all(16), child: SkeletonList())
             : StatePanel(
-                'Couldn’t load form',
+                tr('Couldn’t load form'),
                 message: _error is TimeoutException
-                    ? 'Loading timed out after ${widget.timeout.inSeconds} seconds.'
+                    ? tr('Loading timed out after {0} seconds.', [
+                        widget.timeout.inSeconds,
+                      ])
                     : errorText(_error!),
                 icon: Icons.warning_amber_outlined,
                 action: _load,
@@ -1031,7 +1034,8 @@ class _FormState extends State<RecordForm> {
         }
         nextPipelines.add({
           'value': pid,
-          'label': (p['name'] ?? p['label'] ?? 'Pipeline $pid').toString(),
+          'label': (p['name'] ?? p['label'] ?? tr('Pipeline {0}', [pid]))
+              .toString(),
           'is_default': isDef,
           'allow_probability_override': p['allow_probability_override'] == true,
         });
@@ -1043,8 +1047,11 @@ class _FormState extends State<RecordForm> {
           if (sid == null) continue;
           nextStages.add({
             'value': sid,
-            'label': (rawStage['name'] ?? rawStage['label'] ?? 'Stage $sid')
-                .toString(),
+            'label':
+                (rawStage['name'] ??
+                        rawStage['label'] ??
+                        tr('Stage {0}', [sid]))
+                    .toString(),
             'pipeline_id': pid,
             'probability':
                 rawStage['probability'] ?? rawStage['win_probability'],
@@ -1362,25 +1369,27 @@ class _FormState extends State<RecordForm> {
     final choice = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(drafts ? 'Leave this draft?' : 'Discard these changes?'),
+        title: Text(
+          drafts ? tr('Leave this draft?') : tr('Discard these changes?'),
+        ),
         content: Text(
           drafts
-              ? 'Keep the draft to return to it later, or discard it.'
-              : 'Your unsaved changes will be lost.',
+              ? tr('Keep the draft to return to it later, or discard it.')
+              : tr('Your unsaved changes will be lost.'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Keep editing'),
+            child: Text(tr('Keep editing')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, 'discard'),
-            child: const Text('Discard'),
+            child: Text(tr('Discard')),
           ),
           if (drafts)
             FilledButton(
               onPressed: () => Navigator.pop(context, 'keep'),
-              child: const Text('Keep draft'),
+              child: Text(tr('Keep draft')),
             ),
         ],
       ),
@@ -1390,12 +1399,14 @@ class _FormState extends State<RecordForm> {
     if (drafts &&
         cache != null &&
         !await writeDraft(clear: choice == 'discard')) {
-      if (mounted) toast(context, 'Couldn’t update the draft on this device.');
+      if (mounted) {
+        toast(context, tr('Couldn’t update the draft on this device.'));
+      }
       return;
     }
     if (!mounted) return;
     if (drafts && cache == null && choice == 'keep') {
-      toast(context, 'Draft storage is unavailable.');
+      toast(context, tr('Draft storage is unavailable.'));
       return;
     }
     dirty = false;
@@ -1410,7 +1421,7 @@ class _FormState extends State<RecordForm> {
         if (jumped) {
           toast(
             context,
-            'Please check required fields in ${sections[index].$1}.',
+            tr('Please check required fields in {0}.', [sections[index].$1]),
           );
         }
         return;
@@ -1438,7 +1449,7 @@ class _FormState extends State<RecordForm> {
       if (send) {
         final id = persistedId ?? widget.row?['id']?.toString();
         if (id == null || session.offline) {
-          throw const FormatException('Invoice saved. Connect to send it.');
+          throw FormatException(tr('Invoice saved. Connect to send it.'));
         }
         if (!mounted) return;
         final recipients = await invoiceRecipients(id);
@@ -1462,19 +1473,23 @@ class _FormState extends State<RecordForm> {
             context: context,
             builder: (context) => AlertDialog(
               title: Text(
-                'Confirm ${widget.resourceLabel?.toLowerCase() ?? 'record'} save',
+                tr('Confirm {0} save', [
+                  widget.resourceLabel?.toLowerCase() ?? 'record',
+                ]),
               ),
-              content: const Text(
-                'An earlier save timed out before a response was received. Please verify it was not already created before submitting again.',
+              content: Text(
+                tr(
+                  'An earlier save timed out before a response was received. Please verify it was not already created before submitting again.',
+                ),
               ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context, false),
-                  child: const Text('Cancel'),
+                  child: Text(tr('Cancel')),
                 ),
                 FilledButton(
                   onPressed: () => Navigator.pop(context, true),
-                  child: const Text('Save anyway'),
+                  child: Text(tr('Save anyway')),
                 ),
               ],
             ),
@@ -1517,7 +1532,7 @@ class _FormState extends State<RecordForm> {
         .whereType<Json>()
         .toList();
     if (rows.isEmpty) {
-      toast(context, 'Invoice saved. The customer has no billing email.');
+      toast(context, tr('Invoice saved. The customer has no billing email.'));
       return null;
     }
     final selected = <String>{};
@@ -1526,7 +1541,7 @@ class _FormState extends State<RecordForm> {
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, update) => AlertDialog(
-          title: const Text('Send invoice'),
+          title: Text(tr('Send invoice')),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1551,13 +1566,13 @@ class _FormState extends State<RecordForm> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Keep invoice'),
+              child: Text(tr('Keep invoice')),
             ),
             FilledButton(
               onPressed: selected.isEmpty
                   ? null
                   : () => Navigator.pop(context, selected.toList()),
-              child: const Text('Send invoice'),
+              child: Text(tr('Send invoice')),
             ),
           ],
         ),
@@ -2006,18 +2021,20 @@ class _FormState extends State<RecordForm> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Switch customer type?'),
-        content: const Text(
-          'Switching types clears the linked record and resets billing fields you edited.',
+        title: Text(tr('Switch customer type?')),
+        content: Text(
+          tr(
+            'Switching types clears the linked record and resets billing fields you edited.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Keep current'),
+            child: Text(tr('Keep current')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Clear & switch'),
+            child: Text(tr('Clear & switch')),
           ),
         ],
       ),
@@ -2201,7 +2218,7 @@ class _FormState extends State<RecordForm> {
             ),
             child: Text(
               value == null || value == ''
-                  ? 'Set date'
+                  ? tr('Set date')
                   : formatRecordDate(
                       value.toString(),
                       withTime,
@@ -2268,7 +2285,7 @@ class _FormState extends State<RecordForm> {
           ),
           if (_paymentMethodsLoaded && availableOptions.isEmpty)
             Text(
-              'Add on web in Billing Settings > Payment Methods.',
+              tr('Add on web in Billing Settings > Payment Methods.'),
               style: Theme.of(context).textTheme.bodySmall?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
@@ -2344,7 +2361,7 @@ class _FormState extends State<RecordForm> {
                     ? null
                     : () => unawaited(resetBillingFromRecord()),
                 icon: const Icon(Icons.restart_alt, size: 16),
-                label: const Text('Reset from record'),
+                label: Text(tr('Reset from record')),
               ),
             ),
         ],
@@ -2446,8 +2463,8 @@ class _FormState extends State<RecordForm> {
                     icon: const Icon(Icons.add, size: 18),
                     label: Text(
                       ['line_items', 'items'].contains(f['attribute'])
-                          ? 'Add item'
-                          : 'Add',
+                          ? tr('Add item')
+                          : tr('Add'),
                     ),
                   ),
                 ],
@@ -2460,7 +2477,7 @@ class _FormState extends State<RecordForm> {
                   children: [
                     const Expanded(child: SizedBox.shrink()),
                     IconButton(
-                      tooltip: 'Remove item ${i + 1}',
+                      tooltip: tr('Remove item {0}', [i + 1]),
                       icon: const Icon(Icons.remove_circle_outline),
                       onPressed: items.length <= min
                           ? null
@@ -2593,26 +2610,28 @@ class _FormState extends State<RecordForm> {
                 v.trim().isNotEmpty &&
                 (format == 'email' || f['attribute'] == 'email') &&
                 !RegExp(r'^[^@\s]+@[^@\s]+$').hasMatch(v.trim())) {
-              return 'Enter a valid email address';
+              return tr('Enter a valid email address');
             }
             if (req != null || v == null || v.isEmpty) return req;
             if (numeric) {
               final n = type == 'integer' ? int.tryParse(v) : num.tryParse(v);
-              if (n == null || !n.isFinite) return 'Enter a valid $type';
+              if (n == null || !n.isFinite) {
+                return tr('Enter a valid {0}', [tr(type)]);
+              }
               if (f['min'] != null && n < f['min'] ||
                   f['max'] != null && n > f['max']) {
-                return 'Outside allowed range';
+                return tr('Outside allowed range');
               }
             }
             if (['date', 'datetime'].contains(type) &&
                 DateTime.tryParse(v) == null) {
-              return 'Enter an ISO date';
+              return tr('Enter an ISO date');
             }
             if (type == 'object') {
               try {
                 if (jsonDecode(v) is Map) return null;
               } catch (_) {}
-              return 'Enter a JSON object';
+              return tr('Enter a JSON object');
             }
             return null;
           },
@@ -2733,7 +2752,7 @@ class _FormState extends State<RecordForm> {
         onTap: () async {
           final selected = await pickRecord(
             context,
-            title: 'Select ${title.toLowerCase()}',
+            title: tr('Select {0}', [title.toLowerCase()]),
             selected: value,
             load: load,
             accountCurrency: accountCurrency,
@@ -2764,7 +2783,11 @@ class _FormState extends State<RecordForm> {
                 : const Icon(Icons.chevron_right),
           ),
           child: Text(
-            loading ? 'Loading details…' : label,
+            loading
+                ? tr('Loading details…')
+                : placeholder
+                ? tr('Select a record')
+                : label,
             style: placeholder
                 ? TextStyle(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -2789,7 +2812,9 @@ class _FormState extends State<RecordForm> {
         .toList();
     final resource =
         schema['related_resource']?.toString() ??
-        (title == 'Companies' ? 'companies' : null);
+        (schema['attribute'] == 'companies' || title == 'Companies'
+            ? 'companies'
+            : null);
     if (resource != null &&
         resource != 'users' &&
         !session.moduleVisibility.isVisible(
@@ -2810,7 +2835,7 @@ class _FormState extends State<RecordForm> {
               onPressed: () async {
                 final row = await pickRecord(
                   context,
-                  title: 'Select ${title.toLowerCase()}',
+                  title: tr('Select {0}', [title.toLowerCase()]),
                   allowClear: false,
                   load: (term) => resource == null
                       ? Future.value(
@@ -2830,7 +2855,7 @@ class _FormState extends State<RecordForm> {
                 }
               },
               icon: const Icon(Icons.add),
-              label: const Text('Add'),
+              label: Text(tr('Add')),
             ),
           ],
         ),
@@ -3209,11 +3234,11 @@ class _FormState extends State<RecordForm> {
           )
           .toList();
       return [
-        Text('Basics', style: Theme.of(context).textTheme.titleMedium),
+        Text(tr('Basics'), style: Theme.of(context).textTheme.titleMedium),
         ...contactPairs(basics),
         if (addresses.isNotEmpty) ...[
           const SizedBox(height: 10),
-          Text('Address', style: Theme.of(context).textTheme.titleMedium),
+          Text(tr('Address'), style: Theme.of(context).textTheme.titleMedium),
           ...contactPairs(addresses),
         ],
         ...group(tail, values, changed, '', scope: widget.fields),
@@ -3272,8 +3297,8 @@ class _FormState extends State<RecordForm> {
                       Expanded(
                         child: Text(
                           missingPipeline
-                              ? 'No deal pipelines configured'
-                              : 'No stages in this pipeline',
+                              ? tr('No deal pipelines configured')
+                              : tr('No stages in this pipeline'),
                           style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
                       ),
@@ -3281,8 +3306,12 @@ class _FormState extends State<RecordForm> {
                   ),
                   Text(
                     missingPipeline
-                        ? 'Create a pipeline with stages in Deals Settings to organize your deals.'
-                        : 'Add at least one stage to this pipeline in Deals Settings.',
+                        ? tr(
+                            'Create a pipeline with stages in Deals Settings to organize your deals.',
+                          )
+                        : tr(
+                            'Add at least one stage to this pipeline in Deals Settings.',
+                          ),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
@@ -3297,7 +3326,7 @@ class _FormState extends State<RecordForm> {
                         }
                       },
                       icon: const Icon(Icons.settings_outlined, size: 18),
-                      label: const Text('Configure Pipelines & Stages'),
+                      label: Text(tr('Configure Pipelines & Stages')),
                     ),
                   ),
                 ],
@@ -3343,8 +3372,8 @@ class _FormState extends State<RecordForm> {
             initiallyExpanded: invalid,
             maintainState: true,
             shape: const Border(),
-            title: const Text('Address'),
-            subtitle: const Text('Optional'),
+            title: Text(tr('Address')),
+            subtitle: Text(tr('Optional')),
             childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
             children: group(
               optional,
@@ -3365,7 +3394,7 @@ class _FormState extends State<RecordForm> {
             child: TextButton.icon(
               onPressed: insertTerms,
               icon: const Icon(Icons.description_outlined, size: 18),
-              label: const Text('Insert saved terms'),
+              label: Text(tr('Insert saved terms')),
             ),
           ),
         );
@@ -3373,7 +3402,7 @@ class _FormState extends State<RecordForm> {
       result.add(buildInvoiceReviewCard(context));
     }
     if (result.isEmpty) {
-      result.add(const Text('No additional fields for these selections.'));
+      result.add(Text(tr('No additional fields for these selections.')));
     }
     return result;
   }
@@ -3450,7 +3479,10 @@ class _FormState extends State<RecordForm> {
           ...options,
           for (final id in chosen)
             if (!knownKeys.containsKey(id.toString()))
-              {'value': id, 'label': 'Method #$id'},
+              {
+                'value': id,
+                'label': tr('Method #{0}', [id]),
+              },
         ];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -3575,7 +3607,7 @@ class _FormState extends State<RecordForm> {
     }
     final selected = await pickRecord(
       context,
-      title: 'Select tax',
+      title: tr('Select tax'),
       selected: current == null ? null : taxDefinitionKey(current),
       allowClear: false,
       load: (query) async =>
@@ -3618,13 +3650,14 @@ class _FormState extends State<RecordForm> {
       for (final group in groups)
         {
           'value': group['id'],
-          'label': (group['name'] ?? 'Tax group #${group['id']}').toString(),
+          'label': (group['name'] ?? tr('Tax group #{0}', [group['id']]))
+              .toString(),
           'group': group,
         },
     ];
     final selected = await pickRecord(
       context,
-      title: 'Select tax group',
+      title: tr('Select tax group'),
       selected: optionValue(lineItem['tax_group_id']),
       allowClear: true,
       load: (query) async =>
@@ -3707,13 +3740,13 @@ class _FormState extends State<RecordForm> {
                   onPressed: () =>
                       unawaited(pickTaxGroupForLine(lineItem, change)),
                   icon: const Icon(Icons.layers_outlined, size: 18),
-                  label: Text(selectedGroupName ?? 'Tax group'),
+                  label: Text(selectedGroupName ?? tr('Tax group')),
                 ),
               TextButton.icon(
                 onPressed: () =>
                     unawaited(pickTaxForRow(lineItem, taxes, change)),
                 icon: const Icon(Icons.add, size: 18),
-                label: const Text('Add tax'),
+                label: Text(tr('Add tax')),
               ),
             ],
           ),
@@ -3764,7 +3797,7 @@ class _FormState extends State<RecordForm> {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Remove tax ${i + 1}',
+                  tooltip: tr('Remove tax {0}', [i + 1]),
                   icon: const Icon(Icons.remove_circle_outline),
                   onPressed: () {
                     final next = [...taxes]..removeAt(i);
@@ -3832,7 +3865,7 @@ class _FormState extends State<RecordForm> {
       if (targetStep < sections.length)
         TextButton(
           onPressed: busy ? null : () => showStep(targetStep),
-          child: const Text('Edit'),
+          child: Text(tr('Edit')),
         ),
     ],
   );
@@ -3971,14 +4004,17 @@ class _FormState extends State<RecordForm> {
             children: [
               Expanded(
                 child: Text(
-                  'Review invoice',
+                  tr('Review invoice'),
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
               if (numberPreview != null)
-                Pill('Next: $numberPreview', icon: Icons.tag_outlined),
+                Pill(
+                  tr('Next: {0}', [numberPreview]),
+                  icon: Icons.tag_outlined,
+                ),
             ],
           ),
           _reviewSectionHeader('Customer & billing', 0),
@@ -4128,9 +4164,9 @@ class _FormState extends State<RecordForm> {
             const Divider(height: 8),
             _reviewSectionHeader('Notes & terms', 3),
             if (notesPreview.isNotEmpty)
-              _ExpandableReviewText(label: 'Notes', text: notesPreview),
+              _ExpandableReviewText(label: tr('Notes'), text: notesPreview),
             if (termsPreview.isNotEmpty)
-              _ExpandableReviewText(label: 'Terms', text: termsPreview),
+              _ExpandableReviewText(label: tr('Terms'), text: termsPreview),
           ],
         ],
       ),
@@ -4177,7 +4213,7 @@ class _FormState extends State<RecordForm> {
       children: [
         Row(
           children: [
-            const Expanded(child: Text('Subtotal')),
+            Expanded(child: Text(tr('Subtotal'))),
             Text(
               formatter.format(
                 preview?['subtotal'] as num? ?? localTotals.subtotal,
@@ -4187,7 +4223,7 @@ class _FormState extends State<RecordForm> {
         ),
         Row(
           children: [
-            const Expanded(child: Text('Discount')),
+            Expanded(child: Text(tr('Discount'))),
             Text(
               formatter.format(
                 preview?['discount_total'] as num? ?? localTotals.discountTotal,
@@ -4233,7 +4269,7 @@ class _FormState extends State<RecordForm> {
         else
           Row(
             children: [
-              const Expanded(child: Text('Tax')),
+              Expanded(child: Text(tr('Tax'))),
               Text(
                 formatter.format(
                   preview?['tax_total'] as num? ?? localTotals.taxTotal,
@@ -4244,7 +4280,7 @@ class _FormState extends State<RecordForm> {
         if (shownWithheld > 0)
           Row(
             children: [
-              const Expanded(child: Text('Withheld tax')),
+              Expanded(child: Text(tr('Withheld tax'))),
               Text('-${formatter.format(shownWithheld)}'),
             ],
           ),
@@ -4254,10 +4290,10 @@ class _FormState extends State<RecordForm> {
             Expanded(
               child: Text(
                 preview != null
-                    ? 'Total'
+                    ? tr('Total')
                     : groupTax
-                    ? 'Total before tax group'
-                    : 'Total',
+                    ? tr('Total before tax group')
+                    : tr('Total'),
                 style: const TextStyle(fontWeight: FontWeight.w800),
               ),
             ),
@@ -4288,12 +4324,14 @@ class _FormState extends State<RecordForm> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 8,
                   children: [
-                    const Text(
-                      'This draft couldn’t be restored',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                    Text(
+                      tr('This draft couldn’t be restored'),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
-                    const Text(
-                      'Saved draft data was outdated or incomplete. You can start fresh or discard it.',
+                    Text(
+                      tr(
+                        'Saved draft data was outdated or incomplete. You can start fresh or discard it.',
+                      ),
                     ),
                     Row(
                       spacing: 8,
@@ -4301,12 +4339,12 @@ class _FormState extends State<RecordForm> {
                         OutlinedButton(
                           onPressed: () =>
                               unawaited(_discardCorruptDraftAndReset()),
-                          child: const Text('Start fresh'),
+                          child: Text(tr('Start fresh')),
                         ),
                         TextButton(
                           onPressed: () =>
                               unawaited(_discardCorruptDraftAndReset()),
-                          child: const Text('Discard'),
+                          child: Text(tr('Discard')),
                         ),
                       ],
                     ),
@@ -4352,7 +4390,7 @@ class _FormState extends State<RecordForm> {
               if (invoice && step == 2) invoiceTotal(context),
               if (draftFailed)
                 Text(
-                  'Couldn’t save the draft on this device.',
+                  tr('Couldn’t save the draft on this device.'),
                   style: TextStyle(color: Theme.of(context).colorScheme.error),
                 ),
               Row(
@@ -4364,11 +4402,11 @@ class _FormState extends State<RecordForm> {
                         : step > 0
                         ? () => showStep(step - 1)
                         : () => unawaited(leave()),
-                    child: Text(step > 0 ? 'Back' : 'Cancel'),
+                    child: Text(step > 0 ? tr('Back') : tr('Cancel')),
                   ),
                   Expanded(
                     child: GradientButton(
-                      step + 1 < sections.length ? 'Next' : 'Save',
+                      step + 1 < sections.length ? tr('Next') : tr('Save'),
                       () {
                         if (step + 1 == sections.length) {
                           unawaited(save());
@@ -4381,7 +4419,7 @@ class _FormState extends State<RecordForm> {
                   ),
                   if (step + 1 == sections.length)
                     PopupMenuButton<String>(
-                      tooltip: 'More save options',
+                      tooltip: tr('More save options'),
                       enabled: !busy,
                       icon: const Icon(Icons.more_vert),
                       onSelected: (choice) {
@@ -4403,21 +4441,21 @@ class _FormState extends State<RecordForm> {
                       },
                       itemBuilder: (_) => [
                         if (sections.length > 1)
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'draft',
                             child: ListTile(
                               dense: true,
-                              leading: Icon(Icons.save_outlined),
-                              title: Text('Save as draft (device)'),
+                              leading: const Icon(Icons.save_outlined),
+                              title: Text(tr('Save as draft (device)')),
                             ),
                           ),
                         if (invoice && session.feature('invoice_actions'))
-                          const PopupMenuItem(
+                          PopupMenuItem(
                             value: 'send',
                             child: ListTile(
                               dense: true,
-                              leading: Icon(Icons.send_outlined),
-                              title: Text('Save and send'),
+                              leading: const Icon(Icons.send_outlined),
+                              title: Text(tr('Save and send')),
                             ),
                           ),
                       ],
@@ -4471,7 +4509,7 @@ class _FormState extends State<RecordForm> {
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Close',
+                          tooltip: tr('Close'),
                           icon: const Icon(Icons.close),
                           onPressed: busy ? null : () => unawaited(leave()),
                         ),
@@ -4540,7 +4578,7 @@ class _ExpandableReviewTextState extends State<_ExpandableReviewText> {
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             onPressed: () => setState(() => _expanded = !_expanded),
-            child: Text(_expanded ? 'Show less' : 'Show more'),
+            child: Text(_expanded ? tr('Show less') : tr('Show more')),
           ),
       ],
     );

@@ -7,6 +7,7 @@ import '../core/module_visibility.dart';
 import '../core/session.dart';
 import '../shared/surfaces.dart';
 import '../shared/widgets.dart';
+import '../i18n/app_strings.dart';
 
 class MobilePush {
   MobilePush(
@@ -352,11 +353,11 @@ class _PushPermissionState extends State<PushPermissionScreen> {
       if (allowed) {
         widget.skip();
       } else {
-        toast(context, 'Notifications are off for this device.');
+        toast(context, tr('Notifications are off for this device.'));
       }
     } catch (_) {
       if (mounted) {
-        toast(context, 'Couldn’t save notification settings. Try again.');
+        toast(context, tr('Couldn’t save notification settings. Try again.'));
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -372,18 +373,19 @@ class _PushPermissionState extends State<PushPermissionScreen> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(18, 28, 18, 18),
             children: [
-              const StatePanel(
-                'Stay in the loop',
+              StatePanel(
+                tr('Stay in the loop'),
                 icon: Icons.notifications_active_outlined,
-                message:
-                    'Get alerts for payments, assigned tasks, tickets and mentions.',
+                message: tr(
+                  'Get alerts for payments, assigned tasks, tickets and mentions.',
+                ),
               ),
               Surface(
                 child: Column(
                   children: [
                     for (final entry in categories.entries)
                       SwitchListTile(
-                        title: Text(entry.key),
+                        title: Text(tr(entry.key)),
                         value: entry.value,
                         onChanged: busy
                             ? null
@@ -397,13 +399,13 @@ class _PushPermissionState extends State<PushPermissionScreen> {
               ),
               const SizedBox(height: 14),
               GradientButton(
-                'Allow notifications',
+                tr('Allow notifications'),
                 () => finish(enable: true),
                 busy: busy,
               ),
               TextButton(
                 onPressed: busy ? null : () => finish(enable: false),
-                child: const Text('Not now'),
+                child: Text(tr('Not now')),
               ),
             ],
           ),

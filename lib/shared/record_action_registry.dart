@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/session.dart' show Json;
+import '../i18n/app_strings.dart';
 
 /// Where a record action appears so each action ID renders in exactly one place.
 enum RecordActionPlacement {
@@ -98,17 +99,17 @@ class RecordActionRegistry {
   };
 
   static String sheetTitleForResource(String resource) => switch (resource) {
-    'invoices' => 'Invoice actions',
-    'documents' => 'Document actions',
-    'credit_notes' => 'Credit note actions',
-    'expenses' => 'Expense actions',
-    'deals' => 'Deal actions',
-    'tickets' => 'Ticket actions',
-    'tasks' => 'Task actions',
-    'leads' => 'Lead actions',
-    'contacts' => 'Contact actions',
-    'companies' => 'Company actions',
-    _ => 'Actions',
+    'invoices' => tr('Invoice actions'),
+    'documents' => tr('Document actions'),
+    'credit_notes' => tr('Credit note actions'),
+    'expenses' => tr('Expense actions'),
+    'deals' => tr('Deal actions'),
+    'tickets' => tr('Ticket actions'),
+    'tasks' => tr('Task actions'),
+    'leads' => tr('Lead actions'),
+    'contacts' => tr('Contact actions'),
+    'companies' => tr('Company actions'),
+    _ => tr('Actions'),
   };
 
   static num _parseAmount(Object? raw) {
@@ -190,7 +191,7 @@ class RecordActionRegistry {
       if (canRecordPayment || showDisabledPayment)
         RecordActionDef(
           id: 'record-payment',
-          label: 'Record payment',
+          label: tr('Record payment'),
           icon: Icons.payments_outlined,
           placement: RecordActionPlacement.primaryFooter,
           enabled: canRecordPayment,
@@ -200,7 +201,7 @@ class RecordActionRegistry {
       if (showSend)
         RecordActionDef(
           id: 'send',
-          label: 'Send invoice',
+          label: tr('Send invoice'),
           icon: Icons.send_outlined,
           placement: RecordActionPlacement.secondaryFooter,
           onTap: onSend,
@@ -208,7 +209,7 @@ class RecordActionRegistry {
       else if (canEdit)
         RecordActionDef(
           id: 'edit',
-          label: 'Edit invoice',
+          label: tr('Edit invoice'),
           icon: Icons.edit_outlined,
           placement: RecordActionPlacement.secondaryFooter,
           onTap: onEdit,
@@ -216,7 +217,7 @@ class RecordActionRegistry {
       if (canEdit && showSend)
         RecordActionDef(
           id: 'edit',
-          label: 'Edit invoice',
+          label: tr('Edit invoice'),
           icon: Icons.edit_outlined,
           placement: RecordActionPlacement.overflowMenu,
           onTap: onEdit,
@@ -224,7 +225,7 @@ class RecordActionRegistry {
       if (allowed('mark-as-sent'))
         RecordActionDef(
           id: 'mark-as-sent',
-          label: 'Mark as sent',
+          label: tr('Mark as sent'),
           icon: Icons.mark_email_read_outlined,
           placement: RecordActionPlacement.overflowMenu,
           onTap: onMarkAsSent,
@@ -232,7 +233,7 @@ class RecordActionRegistry {
       if (allowed('send-overdue-notice'))
         RecordActionDef(
           id: 'send-overdue-notice',
-          label: 'Send overdue notice',
+          label: tr('Send overdue notice'),
           icon: Icons.notification_important_outlined,
           placement: RecordActionPlacement.overflowMenu,
           onTap: onSendOverdueNotice,
@@ -240,14 +241,14 @@ class RecordActionRegistry {
       if (allowed('pdf')) ...[
         RecordActionDef(
           id: 'pdf-view',
-          label: 'View PDF',
+          label: tr('View PDF'),
           icon: Icons.picture_as_pdf_outlined,
           placement: RecordActionPlacement.overflowMenu,
           onTap: onViewPdf,
         ),
         RecordActionDef(
           id: 'pdf-download',
-          label: 'Download PDF',
+          label: tr('Download PDF'),
           icon: Icons.download_outlined,
           placement: RecordActionPlacement.overflowMenu,
           onTap: onDownloadPdf,
@@ -256,7 +257,7 @@ class RecordActionRegistry {
       if (allowed('pdf-in'))
         RecordActionDef(
           id: 'pdf-in',
-          label: 'Download PDF in…',
+          label: tr('Download PDF in…'),
           icon: Icons.translate_outlined,
           placement: RecordActionPlacement.overflowMenu,
           onTap: onPdfIn,
@@ -264,14 +265,14 @@ class RecordActionRegistry {
       if (details?['public_url'] is String) ...[
         RecordActionDef(
           id: 'public-view',
-          label: 'Share / public link',
+          label: tr('Share / public link'),
           icon: Icons.open_in_new_outlined,
           placement: RecordActionPlacement.overflowMenu,
           onTap: onViewPublic,
         ),
         RecordActionDef(
           id: 'public-copy',
-          label: 'Copy share link',
+          label: tr('Copy share link'),
           icon: Icons.link_outlined,
           placement: RecordActionPlacement.overflowMenu,
           onTap: onCopyPublic,
@@ -280,7 +281,7 @@ class RecordActionRegistry {
       if (allowed('copy'))
         RecordActionDef(
           id: 'copy',
-          label: 'Clone invoice',
+          label: tr('Clone invoice'),
           icon: Icons.copy_outlined,
           placement: RecordActionPlacement.overflowMenu,
           onTap: onCopy,
@@ -288,7 +289,7 @@ class RecordActionRegistry {
       if (allowed('copy-to-credit'))
         RecordActionDef(
           id: 'copy-to-credit',
-          label: 'Create credit note',
+          label: tr('Create credit note'),
           icon: Icons.receipt_outlined,
           placement: RecordActionPlacement.overflowMenu,
           onTap: onCopyToCredit,
@@ -297,7 +298,7 @@ class RecordActionRegistry {
           (details!['credit_notes'] as List).isNotEmpty)
         RecordActionDef(
           id: 'apply-credit',
-          label: 'Apply credit note',
+          label: tr('Apply credit note'),
           icon: Icons.credit_score_outlined,
           placement: RecordActionPlacement.overflowMenu,
           onTap: onApplyCredit,
@@ -305,7 +306,7 @@ class RecordActionRegistry {
       if (allowed('refresh-rate'))
         RecordActionDef(
           id: 'refresh-rate',
-          label: 'Refresh exchange rate',
+          label: tr('Refresh exchange rate'),
           icon: Icons.currency_exchange_outlined,
           placement: RecordActionPlacement.overflowMenu,
           onTap: onRefreshRate,
@@ -314,8 +315,8 @@ class RecordActionRegistry {
         RecordActionDef(
           id: 'reminders',
           label: details?['reminders'] == true
-              ? 'Disable reminders'
-              : 'Enable reminders',
+              ? tr('Disable reminders')
+              : tr('Enable reminders'),
           icon: details?['reminders'] == true
               ? Icons.notifications_off_outlined
               : Icons.notifications_active_outlined,
@@ -325,7 +326,7 @@ class RecordActionRegistry {
       if (allowed('cancel'))
         RecordActionDef(
           id: 'cancel',
-          label: 'Cancel invoice',
+          label: tr('Cancel invoice'),
           icon: Icons.cancel_outlined,
           placement: RecordActionPlacement.overflowMenu,
           onTap: onCancel,
@@ -333,7 +334,7 @@ class RecordActionRegistry {
       if (allowed('delete'))
         RecordActionDef(
           id: 'delete',
-          label: 'Delete invoice',
+          label: tr('Delete invoice'),
           icon: Icons.delete_outline_rounded,
           placement: RecordActionPlacement.overflowMenu,
           destructive: true,
@@ -364,14 +365,14 @@ class RecordActionRegistry {
           items.addAll([
             RecordActionDef(
               id: 'accept',
-              label: 'Mark accepted',
+              label: tr('Mark accepted'),
               icon: Icons.check_circle_outline,
               placement: RecordActionPlacement.overflowMenu,
               onTap: () => onWorkflow('accept'),
             ),
             RecordActionDef(
               id: 'decline',
-              label: 'Mark declined',
+              label: tr('Mark declined'),
               icon: Icons.cancel_outlined,
               placement: RecordActionPlacement.overflowMenu,
               onTap: () => onWorkflow('decline'),
@@ -382,7 +383,7 @@ class RecordActionRegistry {
           items.add(
             RecordActionDef(
               id: 'convert-to-invoice',
-              label: 'Convert to invoice',
+              label: tr('Convert to invoice'),
               icon: Icons.receipt_long_outlined,
               placement: RecordActionPlacement.overflowMenu,
               onTap: () => onWorkflow('convert_to_invoice'),
@@ -392,7 +393,7 @@ class RecordActionRegistry {
         items.add(
           RecordActionDef(
             id: 'copy',
-            label: 'Duplicate document',
+            label: tr('Duplicate document'),
             icon: Icons.copy_outlined,
             placement: RecordActionPlacement.overflowMenu,
             onTap: () => onWorkflow('copy'),
@@ -402,7 +403,7 @@ class RecordActionRegistry {
           items.add(
             RecordActionDef(
               id: 'pdf-view',
-              label: 'Open PDF',
+              label: tr('Open PDF'),
               icon: Icons.picture_as_pdf_outlined,
               placement: RecordActionPlacement.overflowMenu,
               onTap: onViewPdf,
@@ -415,7 +416,7 @@ class RecordActionRegistry {
           items.add(
             RecordActionDef(
               id: 'apply-credit',
-              label: 'Apply to invoice',
+              label: tr('Apply to invoice'),
               icon: Icons.credit_score_outlined,
               placement: RecordActionPlacement.overflowMenu,
               onTap: () => onWorkflow('apply'),
@@ -425,7 +426,7 @@ class RecordActionRegistry {
         items.add(
           RecordActionDef(
             id: 'copy',
-            label: 'Clone credit note',
+            label: tr('Clone credit note'),
             icon: Icons.copy_outlined,
             placement: RecordActionPlacement.overflowMenu,
             onTap: () => onWorkflow('copy'),
@@ -435,7 +436,7 @@ class RecordActionRegistry {
           items.add(
             RecordActionDef(
               id: 'void',
-              label: 'Void credit note',
+              label: tr('Void credit note'),
               icon: Icons.block_outlined,
               placement: RecordActionPlacement.overflowMenu,
               destructive: true,
@@ -447,7 +448,7 @@ class RecordActionRegistry {
           items.add(
             RecordActionDef(
               id: 'pdf-view',
-              label: 'Open PDF',
+              label: tr('Open PDF'),
               icon: Icons.picture_as_pdf_outlined,
               placement: RecordActionPlacement.overflowMenu,
               onTap: onViewPdf,
@@ -459,7 +460,7 @@ class RecordActionRegistry {
           items.add(
             RecordActionDef(
               id: 'submit',
-              label: 'Submit expense',
+              label: tr('Submit expense'),
               icon: Icons.send_outlined,
               placement: RecordActionPlacement.overflowMenu,
               onTap: () => onWorkflow('submit'),
@@ -470,14 +471,14 @@ class RecordActionRegistry {
           items.addAll([
             RecordActionDef(
               id: 'approve',
-              label: 'Approve expense',
+              label: tr('Approve expense'),
               icon: Icons.verified_outlined,
               placement: RecordActionPlacement.overflowMenu,
               onTap: () => onWorkflow('approve'),
             ),
             RecordActionDef(
               id: 'reject',
-              label: 'Reject expense',
+              label: tr('Reject expense'),
               icon: Icons.cancel_outlined,
               placement: RecordActionPlacement.overflowMenu,
               onTap: () => onWorkflow('reject'),
@@ -488,7 +489,7 @@ class RecordActionRegistry {
           items.add(
             RecordActionDef(
               id: 'reimburse',
-              label: 'Mark reimbursed',
+              label: tr('Mark reimbursed'),
               icon: Icons.payments_outlined,
               placement: RecordActionPlacement.overflowMenu,
               onTap: () => onWorkflow('reimburse'),
@@ -500,7 +501,7 @@ class RecordActionRegistry {
           items.add(
             RecordActionDef(
               id: 'convert-to-invoice',
-              label: 'Convert to invoice',
+              label: tr('Convert to invoice'),
               icon: Icons.receipt_long_outlined,
               placement: RecordActionPlacement.overflowMenu,
               onTap: () => onWorkflow('convert_to_invoice'),
@@ -513,14 +514,14 @@ class RecordActionRegistry {
           items.addAll([
             RecordActionDef(
               id: 'won',
-              label: 'Mark won',
+              label: tr('Mark won'),
               icon: Icons.emoji_events_outlined,
               placement: RecordActionPlacement.overflowMenu,
               onTap: () => onWorkflow('won'),
             ),
             RecordActionDef(
               id: 'lost',
-              label: 'Mark lost',
+              label: tr('Mark lost'),
               icon: Icons.cancel_outlined,
               placement: RecordActionPlacement.overflowMenu,
               onTap: () => onWorkflow('lost'),
@@ -530,7 +531,7 @@ class RecordActionRegistry {
           items.add(
             RecordActionDef(
               id: 'reopen',
-              label: 'Reopen deal',
+              label: tr('Reopen deal'),
               icon: Icons.refresh,
               placement: RecordActionPlacement.overflowMenu,
               onTap: () => onWorkflow('reopen'),
@@ -542,7 +543,7 @@ class RecordActionRegistry {
         items.add(
           RecordActionDef(
             id: isSpam ? 'unspam' : 'spam',
-            label: isSpam ? 'Unmark spam' : 'Mark as spam',
+            label: isSpam ? tr('Unmark spam') : tr('Mark as spam'),
             icon: Icons.report_gmailerrorred_outlined,
             placement: RecordActionPlacement.overflowMenu,
             onTap: () => onWorkflow(isSpam ? 'unspam' : 'spam'),
@@ -558,7 +559,7 @@ class RecordActionRegistry {
           if (onChangeTaskStatus != null)
             RecordActionDef(
               id: 'change-status',
-              label: 'Change status',
+              label: tr('Change status'),
               icon: Icons.swap_horiz_rounded,
               placement: RecordActionPlacement.overflowMenu,
               onTap: onChangeTaskStatus,
@@ -566,7 +567,7 @@ class RecordActionRegistry {
           if (!done)
             RecordActionDef(
               id: 'complete',
-              label: 'Mark completed',
+              label: tr('Mark completed'),
               icon: Icons.task_alt,
               placement: RecordActionPlacement.overflowMenu,
               onTap: () => onWorkflow('complete'),
@@ -574,21 +575,21 @@ class RecordActionRegistry {
           else
             RecordActionDef(
               id: 'reopen',
-              label: 'Reopen task',
+              label: tr('Reopen task'),
               icon: Icons.refresh,
               placement: RecordActionPlacement.overflowMenu,
               onTap: () => onWorkflow('reopen'),
             ),
           RecordActionDef(
             id: 'copy',
-            label: 'Duplicate task',
+            label: tr('Duplicate task'),
             icon: Icons.copy_outlined,
             placement: RecordActionPlacement.overflowMenu,
             onTap: () => onWorkflow('copy'),
           ),
           RecordActionDef(
             id: 'toggle-follow',
-            label: following ? 'Unfollow' : 'Follow',
+            label: following ? tr('Unfollow') : tr('Follow'),
             icon: following
                 ? Icons.notifications_off_outlined
                 : Icons.notifications_active_outlined,
@@ -603,7 +604,7 @@ class RecordActionRegistry {
           items.add(
             RecordActionDef(
               id: 'convert',
-              label: 'Convert lead',
+              label: tr('Convert lead'),
               icon: Icons.check_circle_outline,
               placement: RecordActionPlacement.overflowMenu,
               onTap: () => onWorkflow('convert'),
@@ -613,7 +614,7 @@ class RecordActionRegistry {
         items.add(
           RecordActionDef(
             id: 'lost',
-            label: 'Mark lost',
+            label: tr('Mark lost'),
             icon: Icons.cancel_outlined,
             placement: RecordActionPlacement.overflowMenu,
             onTap: () => onWorkflow('lost'),
@@ -622,7 +623,7 @@ class RecordActionRegistry {
         items.add(
           RecordActionDef(
             id: archived ? 'unarchive' : 'archive',
-            label: archived ? 'Unarchive lead' : 'Archive lead',
+            label: archived ? tr('Unarchive lead') : tr('Archive lead'),
             icon: Icons.archive_outlined,
             placement: RecordActionPlacement.overflowMenu,
             onTap: () => onWorkflow(archived ? 'unarchive' : 'archive'),
@@ -634,7 +635,7 @@ class RecordActionRegistry {
           items.add(
             RecordActionDef(
               id: 'statement',
-              label: 'Customer statement',
+              label: tr('Customer statement'),
               icon: Icons.summarize_outlined,
               placement: RecordActionPlacement.overflowMenu,
               onTap: onStatement,
@@ -645,7 +646,7 @@ class RecordActionRegistry {
           items.add(
             RecordActionDef(
               id: 'bookmark',
-              label: 'Toggle bookmark',
+              label: tr('Toggle bookmark'),
               icon: Icons.bookmark_outline,
               placement: RecordActionPlacement.overflowMenu,
               onTap: () => onWorkflow('bookmark'),

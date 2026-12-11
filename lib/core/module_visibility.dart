@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/repository.dart';
+import '../i18n/app_strings.dart';
 
 enum ModuleSection {
   any,
@@ -191,7 +192,7 @@ class ModuleVisibility {
     final legacyBar = <ModuleManifestItem>[
       ModuleManifestItem(
         key: 'leads',
-        label: 'Leads',
+        label: tr('Leads'),
         icon: 'funnel',
         routeKey: 'leads',
         order: 1,
@@ -206,7 +207,7 @@ class ModuleVisibility {
       ),
       ModuleManifestItem(
         key: 'tasks',
-        label: 'Tasks',
+        label: tr('Tasks'),
         icon: 'check-circle',
         routeKey: 'tasks',
         order: 2,
@@ -221,7 +222,7 @@ class ModuleVisibility {
       ),
       ModuleManifestItem(
         key: 'invoices',
-        label: 'Invoices',
+        label: tr('Invoices'),
         icon: 'document-currency-dollar',
         routeKey: 'invoices',
         order: 3,
@@ -240,7 +241,7 @@ class ModuleVisibility {
       for (final item in legacyBar) item.key: item,
       'inventory': ModuleManifestItem(
         key: 'inventory',
-        label: 'Inventory',
+        label: tr('Inventory'),
         icon: 'archive-box',
         routeKey: 'inventory',
         order: 99,

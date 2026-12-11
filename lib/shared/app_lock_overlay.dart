@@ -5,6 +5,7 @@ import '../core/biometric_service.dart';
 import '../core/session.dart';
 import 'workspace_brand_mark.dart';
 import '../shared/surfaces.dart';
+import '../i18n/app_strings.dart';
 
 /// Full-screen security cover rendered whenever the app is locked by the
 /// "Require unlock" preference. Hides all underlying CRM data until unlocked.
@@ -31,8 +32,9 @@ class _AppLockOverlayState extends State<AppLockOverlay> {
       final ok = await widget.session.unlockAppLock();
       if (!ok && mounted) {
         setState(
-          () =>
-              _error = 'Authentication did not succeed. Try again or sign out.',
+          () => _error = tr(
+            'Authentication did not succeed. Try again or sign out.',
+          ),
         );
       }
     } catch (e) {
@@ -70,7 +72,10 @@ class _AppLockOverlayState extends State<AppLockOverlay> {
                       ),
                     ),
                     Text(
-                      'This workspace is locked. Verify with ${kind == BiometricKind.face ? 'face ID' : 'biometrics'} or your device passcode to continue.',
+                      tr(
+                        'This workspace is locked. Verify with {0} or your device passcode to continue.',
+                        [kind == BiometricKind.face ? 'face ID' : 'biometrics'],
+                      ),
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -83,13 +88,13 @@ class _AppLockOverlayState extends State<AppLockOverlay> {
                         style: const TextStyle(color: zoomCoral),
                       ),
                     GradientButton(
-                      'Unlock workspace',
+                      tr('Unlock workspace'),
                       _busy ? null : _unlock,
                       busy: _busy,
                     ),
                     TextButton(
                       onPressed: _busy ? null : () => widget.session.logout(),
-                      child: const Text('Sign out & use password'),
+                      child: Text(tr('Sign out & use password')),
                     ),
                   ],
                 ),

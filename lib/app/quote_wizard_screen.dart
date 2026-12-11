@@ -21,6 +21,7 @@ import '../shared/surfaces.dart';
 import '../shared/widgets.dart';
 import 'form.dart';
 import 'navigation.dart';
+import '../i18n/app_strings.dart';
 
 String _newUuidV4() {
   final random = Random.secure();
@@ -55,11 +56,11 @@ Future<String?> showDocumentTypePickerSheet(
             .where((t) => t['can_create'] != false)
             .toList();
       } catch (_) {
-        candidates = const [
+        candidates = [
           {
             'key': 'quote',
-            'label': 'Quote',
-            'plural_label': 'Quotes',
+            'label': tr('Quote'),
+            'plural_label': tr('Quotes'),
             'formatted_draft_preview': 'Q-DRAFT',
             'can_create': true,
           },
@@ -78,12 +79,12 @@ Future<String?> showDocumentTypePickerSheet(
   return showAppSheet<String>(
     context: context,
     builder: (ctx) => AppSheetFrame(
-      title: 'Create document',
-      subtitle: 'Choose the type you want to draft',
+      title: tr('Create document'),
+      subtitle: tr('Choose the type you want to draft'),
       icon: Icons.description_outlined,
       footer: OutlinedButton(
         onPressed: () => Navigator.of(ctx).pop(),
-        child: const Text('Cancel'),
+        child: Text(tr('Cancel')),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -109,7 +110,7 @@ Future<String?> showDocumentTypePickerSheet(
                 ),
               ),
               title: Text(
-                t['label']?.toString() ?? 'Quote',
+                t['label']?.toString() ?? tr('Quote'),
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
               subtitle: Text(
@@ -552,7 +553,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
       _deal = {
         'id': dealId,
         'value': dealId,
-        'label': data['deal_name']?.toString() ?? 'Deal #$dealId',
+        'label': data['deal_name']?.toString() ?? tr('Deal #{0}', [dealId]),
       };
     }
     final projId = intValue(data['project_id']);
@@ -560,14 +561,18 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
       _project = {
         'id': projId,
         'value': projId,
-        'label': data['project_name']?.toString() ?? 'Project #$projId',
+        'label':
+            data['project_name']?.toString() ?? tr('Project #{0}', [projId]),
       };
     }
     final agentId = intValue(data['sale_agent_id']);
     if (agentId != null) {
       _saleAgent =
           _saleAgents.where((u) => intValue(u['id']) == agentId).firstOrNull ??
-          {'id': agentId, 'label': 'User #$agentId'};
+          {
+            'id': agentId,
+            'label': tr('User #{0}', [agentId]),
+          };
     }
     if (data['line_items'] is List && (data['line_items'] as List).isNotEmpty) {
       _lineItems = _normalizeLineItems(_mapList(data['line_items']));
@@ -704,19 +709,24 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
       final restore = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: const Text('Resume saved draft?'),
-          content: Text('You have an unsaved $_docTypeLabel draft from $when.'),
+          title: Text(tr('Resume saved draft?')),
+          content: Text(
+            tr('You have an unsaved {0} draft from {1}.', [
+              _docTypeLabel,
+              when,
+            ]),
+          ),
           actions: [
             TextButton(
               onPressed: () {
                 unawaited(_clearLocalDraft());
                 Navigator.of(ctx).pop(false);
               },
-              child: const Text('Discard'),
+              child: Text(tr('Discard')),
             ),
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Resume draft'),
+              child: Text(tr('Resume draft')),
             ),
           ],
         ),
@@ -747,14 +757,16 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
     final leave = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Discard changes?'),
-        content: const Text(
-          'Your unsaved changes will be kept in local draft storage, or you can discard them.',
+        title: Text(tr('Discard changes?')),
+        content: Text(
+          tr(
+            'Your unsaved changes will be kept in local draft storage, or you can discard them.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Keep editing'),
+            child: Text(tr('Keep editing')),
           ),
           TextButton(
             onPressed: () {
@@ -762,13 +774,13 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
               Navigator.of(ctx).pop(true);
             },
             child: Text(
-              'Discard draft',
+              tr('Discard draft'),
               style: TextStyle(color: Theme.of(ctx).colorScheme.error),
             ),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Save draft & exit'),
+            child: Text(tr('Save draft & exit')),
           ),
         ],
       ),
@@ -828,7 +840,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
 
     final picked = await pickRecord(
       context,
-      title: 'Select $label',
+      title: tr('Select {0}', [label]),
       resource: resource,
       selected: _billingParty,
       load: (q) => searchRecords(_api, resource, q),
@@ -1147,8 +1159,8 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
   @override
   Widget build(BuildContext context) {
     final title = _isEdit
-        ? 'Edit $_formattedNumberPreview'
-        : 'New $_docTypeLabel';
+        ? tr('Edit {0}', [_formattedNumberPreview])
+        : tr('New {0}', [_docTypeLabel]);
     return PopScope<Json?>(
       canPop: !_dirty,
       onPopInvokedWithResult: (didPop, _) async {
@@ -1165,7 +1177,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
               Text(title),
               if (_lastSavedDraftAt != null)
                 Text(
-                  'Draft saved locally',
+                  tr('Draft saved locally'),
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
@@ -1175,7 +1187,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
           actions: [
             if (_dirty)
               IconButton(
-                tooltip: 'Save draft locally',
+                tooltip: tr('Save draft locally'),
                 icon: const Icon(Icons.save_outlined),
                 onPressed: () {
                   unawaited(_autosaveLocalDraft());
@@ -1188,7 +1200,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
             ? const SkeletonList()
             : _loadError != null
             ? StatePanel(
-                'Unable to open $_docTypeLabel wizard',
+                tr('Unable to open {0} wizard', [_docTypeLabel]),
                 message: _loadError,
                 action: _initialize,
               )
@@ -1265,12 +1277,12 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                         Navigator.of(context).pop();
                       }
                     },
-              child: const Text('Cancel'),
+              child: Text(tr('Cancel')),
             )
           else
             OutlinedButton(
               onPressed: _saving ? null : () => setState(() => _step--),
-              child: const Text('Back'),
+              child: Text(tr('Back')),
             ),
           if (_step < _steps.length - 1)
             Expanded(
@@ -1282,14 +1294,14 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                           setState(() => _step++);
                         }
                       },
-                child: const Text('Next'),
+                child: Text(tr('Next')),
               ),
             )
           else ...[
             Expanded(
               child: OutlinedButton(
                 onPressed: _saving ? null : () => _submit(andSend: false),
-                child: Text(_isEdit ? 'Save' : 'Save as draft'),
+                child: Text(_isEdit ? tr('Save') : tr('Save as draft')),
               ),
             ),
             Expanded(
@@ -1301,7 +1313,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.send_outlined, size: 18),
-                label: Text(_isEdit ? 'Save & Send' : 'Save & send'),
+                label: Text(_isEdit ? tr('Save & Send') : tr('Save & send')),
               ),
             ),
           ],
@@ -1323,7 +1335,10 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
       padding: const EdgeInsets.all(16),
       children: [
         if (!_isEdit && _typeOptions.length > 1 && !_billingPartyLocked) ...[
-          Text('Document type', style: Theme.of(context).textTheme.labelLarge),
+          Text(
+            tr('Document type'),
+            style: Theme.of(context).textTheme.labelLarge,
+          ),
           const SizedBox(height: 6),
           Wrap(
             spacing: 8,
@@ -1340,15 +1355,15 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
         ],
         Row(
           children: [
-            Text('Bill to', style: Theme.of(context).textTheme.titleSmall),
+            Text(tr('Bill to'), style: Theme.of(context).textTheme.titleSmall),
             const Spacer(),
             if (_billingPartyLocked)
-              const Pill('Linked record locked', icon: Icons.lock_outline)
+              Pill(tr('Linked record locked'), icon: Icons.lock_outline)
             else if (partyId != null)
               TextButton.icon(
                 onPressed: () => unawaited(_resetBillToFromParty()),
                 icon: const Icon(Icons.refresh, size: 16),
-                label: const Text('Reset from record'),
+                label: Text(tr('Reset from record')),
               ),
           ],
         ),
@@ -1386,10 +1401,12 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                   size: 18,
                   color: Theme.of(context).colorScheme.primary,
                 ),
-                const Expanded(
+                Expanded(
                   child: Text(
-                    'Quotes for Leads cannot convert directly to an invoice until reassigned to a Company or Contact.',
-                    style: TextStyle(fontSize: 12),
+                    tr(
+                      'Quotes for Leads cannot convert directly to an invoice until reassigned to a Company or Contact.',
+                    ),
+                    style: const TextStyle(fontSize: 12),
                   ),
                 ),
               ],
@@ -1402,8 +1419,12 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
           borderRadius: BorderRadius.circular(12),
           child: InputDecorator(
             decoration: InputDecoration(
-              labelText:
-                  'Linked ${_partyTypeOptions.where((e) => e['key'] == _billingPartyType).firstOrNull?['label'] ?? pretty(_billingPartyType)} *',
+              labelText: tr('Linked {0} *', [
+                _partyTypeOptions
+                        .where((e) => e['key'] == _billingPartyType)
+                        .firstOrNull?['label'] ??
+                    pretty(_billingPartyType),
+              ]),
               errorText: _fieldErrors['billing_party_id'],
               suffixIcon: Icon(
                 _billingPartyLocked ? Icons.lock_outline : Icons.search,
@@ -1412,7 +1433,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
             child: Text(
               partyLabel?.isNotEmpty == true
                   ? partyLabel!
-                  : 'Tap to select a record',
+                  : tr('Tap to select a record'),
               style: TextStyle(
                 color: partyLabel == null
                     ? Theme.of(context).colorScheme.onSurfaceVariant
@@ -1426,7 +1447,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
           controller: _billNameCtrl,
           onChanged: (_) => _markDirty(),
           decoration: InputDecoration(
-            labelText: 'Bill to name *',
+            labelText: tr('Bill to name *'),
             errorText: _fieldErrors['billing_name'],
           ),
         ),
@@ -1434,13 +1455,13 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
         TextFormField(
           controller: _addr1Ctrl,
           onChanged: (_) => _markDirty(),
-          decoration: const InputDecoration(labelText: 'Address line 1'),
+          decoration: InputDecoration(labelText: tr('Address line 1')),
         ),
         const SizedBox(height: 12),
         TextFormField(
           controller: _addr2Ctrl,
           onChanged: (_) => _markDirty(),
-          decoration: const InputDecoration(labelText: 'Address line 2'),
+          decoration: InputDecoration(labelText: tr('Address line 2')),
         ),
         const SizedBox(height: 12),
         Row(
@@ -1450,14 +1471,14 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
               child: TextFormField(
                 controller: _cityCtrl,
                 onChanged: (_) => _markDirty(),
-                decoration: const InputDecoration(labelText: 'City'),
+                decoration: InputDecoration(labelText: tr('City')),
               ),
             ),
             Expanded(
               child: TextFormField(
                 controller: _stateCtrl,
                 onChanged: (_) => _markDirty(),
-                decoration: const InputDecoration(labelText: 'State'),
+                decoration: InputDecoration(labelText: tr('State')),
               ),
             ),
           ],
@@ -1470,9 +1491,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
               child: TextFormField(
                 controller: _zipCtrl,
                 onChanged: (_) => _markDirty(),
-                decoration: const InputDecoration(
-                  labelText: 'ZIP / Postal code',
-                ),
+                decoration: InputDecoration(labelText: tr('ZIP / Postal code')),
               ),
             ),
             Expanded(
@@ -1480,7 +1499,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                 onTap: () async {
                   final picked = await pickRecord(
                     context,
-                    title: 'Select country',
+                    title: tr('Select country'),
                     selected: _country,
                     load: (q) => searchCountryOptions(
                       api: _api,
@@ -1502,13 +1521,13 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                 },
                 borderRadius: BorderRadius.circular(12),
                 child: InputDecorator(
-                  decoration: const InputDecoration(
-                    labelText: 'Country',
-                    suffixIcon: Icon(Icons.search),
+                  decoration: InputDecoration(
+                    labelText: tr('Country'),
+                    suffixIcon: const Icon(Icons.search),
                   ),
                   child: Text(
                     _country.isEmpty
-                        ? 'Select'
+                        ? tr('Select')
                         : LabelResolver.country(
                             _country,
                             serverOptions: _countryOptions,
@@ -1553,7 +1572,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '$_docTypeLabel number',
+                    tr('{0} number', [_docTypeLabel]),
                     style: Theme.of(context).textTheme.labelSmall,
                   ),
                   Text(
@@ -1597,7 +1616,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                 borderRadius: BorderRadius.circular(12),
                 child: InputDecorator(
                   decoration: InputDecoration(
-                    labelText: 'Issue date *',
+                    labelText: tr('Issue date *'),
                     errorText: _fieldErrors['document_date'],
                     suffixIcon: const Icon(
                       Icons.calendar_today_outlined,
@@ -1631,13 +1650,13 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                 borderRadius: BorderRadius.circular(12),
                 child: InputDecorator(
                   decoration: InputDecoration(
-                    labelText: 'Valid until',
+                    labelText: tr('Valid until'),
                     errorText: _fieldErrors['expiry_date'],
                     suffixIcon: const Icon(Icons.event_outlined, size: 18),
                   ),
                   child: Text(
                     (_expiryDate ?? '').isEmpty
-                        ? 'None'
+                        ? tr('None')
                         : formatRecordDate(_expiryDate ?? '', false, null),
                   ),
                 ),
@@ -1655,7 +1674,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                     _paymentTermsOptions.any((t) => t['key'] == _paymentTerms)
                     ? _paymentTerms
                     : null,
-                decoration: const InputDecoration(labelText: 'Payment terms'),
+                decoration: InputDecoration(labelText: tr('Payment terms')),
                 items: [
                   for (final t in _paymentTermsOptions)
                     DropdownMenuItem(
@@ -1682,7 +1701,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                 onTap: () async {
                   final picked = await pickRecord(
                     context,
-                    title: 'Select currency',
+                    title: tr('Select currency'),
                     allowClear: false,
                     accountCurrency: widget.session.bootstrap['currency']
                         ?.toString(),
@@ -1723,9 +1742,9 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                 },
                 borderRadius: BorderRadius.circular(12),
                 child: InputDecorator(
-                  decoration: const InputDecoration(
-                    labelText: 'Currency',
-                    suffixIcon: Icon(Icons.search),
+                  decoration: InputDecoration(
+                    labelText: tr('Currency'),
+                    suffixIcon: const Icon(Icons.search),
                   ),
                   child: Text(_currency),
                 ),
@@ -1741,14 +1760,14 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
               child: TextFormField(
                 controller: _custRefCtrl,
                 onChanged: (_) => _markDirty(),
-                decoration: const InputDecoration(labelText: 'Reference'),
+                decoration: InputDecoration(labelText: tr('Reference')),
               ),
             ),
             Expanded(
               child: TextFormField(
                 controller: _poNumberCtrl,
                 onChanged: (_) => _markDirty(),
-                decoration: const InputDecoration(labelText: 'PO number'),
+                decoration: InputDecoration(labelText: tr('PO number')),
               ),
             ),
           ],
@@ -1758,7 +1777,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
           onTap: () async {
             final picked = await pickRecord(
               context,
-              title: 'Select sale agent',
+              title: tr('Select sale agent'),
               resource: 'users',
               selected: _saleAgent,
               load: (q) async {
@@ -1782,11 +1801,11 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
           },
           borderRadius: BorderRadius.circular(12),
           child: InputDecorator(
-            decoration: const InputDecoration(
-              labelText: 'Sale agent',
-              suffixIcon: Icon(Icons.search),
+            decoration: InputDecoration(
+              labelText: tr('Sale agent'),
+              suffixIcon: const Icon(Icons.search),
             ),
-            child: Text(saleAgentLabel ?? 'Select sale agent'),
+            child: Text(saleAgentLabel ?? tr('Select sale agent')),
           ),
         ),
         if (_dealsEnabled) ...[
@@ -1795,7 +1814,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
             onTap: () async {
               final picked = await pickRecord(
                 context,
-                title: 'Link deal',
+                title: tr('Link deal'),
                 resource: 'deals',
                 selected: _deal,
                 load: (q) => searchRecords(_api, 'deals', q),
@@ -1810,11 +1829,11 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
             },
             borderRadius: BorderRadius.circular(12),
             child: InputDecorator(
-              decoration: const InputDecoration(
-                labelText: 'Deal (optional)',
-                suffixIcon: Icon(Icons.search),
+              decoration: InputDecoration(
+                labelText: tr('Deal (optional)'),
+                suffixIcon: const Icon(Icons.search),
               ),
-              child: Text(dealLabel ?? 'Select deal'),
+              child: Text(dealLabel ?? tr('Select deal')),
             ),
           ),
         ],
@@ -1824,7 +1843,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
             onTap: () async {
               final picked = await pickRecord(
                 context,
-                title: 'Link project',
+                title: tr('Link project'),
                 resource: 'projects',
                 selected: _project,
                 load: (q) => searchRecords(_api, 'projects', q),
@@ -1839,11 +1858,11 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
             },
             borderRadius: BorderRadius.circular(12),
             child: InputDecorator(
-              decoration: const InputDecoration(
-                labelText: 'Project (optional)',
-                suffixIcon: Icon(Icons.search),
+              decoration: InputDecoration(
+                labelText: tr('Project (optional)'),
+                suffixIcon: const Icon(Icons.search),
               ),
-              child: Text(projectLabel ?? 'Select project'),
+              child: Text(projectLabel ?? tr('Select project')),
             ),
           ),
         ],
@@ -1854,16 +1873,16 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                 _pdfTemplates.any((t) => intValue(t['id']) == _pdfTemplateId)
                 ? _pdfTemplateId
                 : null,
-            decoration: const InputDecoration(labelText: 'PDF template'),
+            decoration: InputDecoration(labelText: tr('PDF template')),
             items: [
-              const DropdownMenuItem<int?>(
+              DropdownMenuItem<int?>(
                 value: null,
-                child: Text('Default template'),
+                child: Text(tr('Default template')),
               ),
               for (final tpl in _pdfTemplates)
                 DropdownMenuItem<int?>(
                   value: intValue(tpl['id']),
-                  child: Text(tpl['name']?.toString() ?? 'Template'),
+                  child: Text(tpl['name']?.toString() ?? tr('Template')),
                 ),
             ],
             onChanged: (v) {
@@ -1875,7 +1894,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
         const SizedBox(height: 8),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Send automated reminders'),
+          title: Text(tr('Send automated reminders')),
           value: _sendReminders,
           onChanged: (v) {
             setState(() => _sendReminders = v);
@@ -1886,7 +1905,10 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
         _buildTagsField(context),
         if (_customFieldDefs.isNotEmpty) ...[
           const SizedBox(height: 8),
-          Text('Custom fields', style: Theme.of(context).textTheme.titleSmall),
+          Text(
+            tr('Custom fields'),
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
           const SizedBox(height: 8),
           for (final cf in _customFieldDefs) ...[
             TextFormField(
@@ -1936,20 +1958,20 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
           }
 
           return AppSheetFrame(
-            title: 'Tags',
-            subtitle: 'Select or add tags for this $_docTypeLabel',
+            title: tr('Tags'),
+            subtitle: tr('Select or add tags for this {0}', [_docTypeLabel]),
             icon: Icons.label_outline,
             footer: Row(
               spacing: 10,
               children: [
                 OutlinedButton(
                   onPressed: () => Navigator.of(ctx).pop(),
-                  child: const Text('Cancel'),
+                  child: Text(tr('Cancel')),
                 ),
                 Expanded(
                   child: FilledButton(
                     onPressed: () => Navigator.of(ctx).pop(selected),
-                    child: const Text('Done'),
+                    child: Text(tr('Done')),
                   ),
                 ),
               ],
@@ -1965,22 +1987,22 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                     Expanded(
                       child: TextField(
                         controller: customCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Add tag',
-                          hintText: 'e.g. Priority, Q4',
+                        decoration: InputDecoration(
+                          labelText: tr('Add tag'),
+                          hintText: tr('e.g. Priority, Q4'),
                         ),
                         onSubmitted: addTag,
                       ),
                     ),
                     FilledButton.tonal(
                       onPressed: () => addTag(customCtrl.text),
-                      child: const Text('Add'),
+                      child: Text(tr('Add')),
                     ),
                   ],
                 ),
                 if (allNames.isEmpty)
                   Text(
-                    'No existing tags yet. Add one above.',
+                    tr('No existing tags yet. Add one above.'),
                     style: Theme.of(ctx).textTheme.bodySmall,
                   )
                 else
@@ -2021,13 +2043,13 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
     onTap: _openTagsPicker,
     borderRadius: BorderRadius.circular(12),
     child: InputDecorator(
-      decoration: const InputDecoration(
-        labelText: 'Tags',
-        suffixIcon: Icon(Icons.label_outline),
+      decoration: InputDecoration(
+        labelText: tr('Tags'),
+        suffixIcon: const Icon(Icons.label_outline),
       ),
       child: _tags.isEmpty
           ? Text(
-              'Select or add tags',
+              tr('Select or add tags'),
               style: TextStyle(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
@@ -2054,7 +2076,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                 initialValue: _taxTypeOptions.any((t) => t['value'] == _taxType)
                     ? _taxType
                     : null,
-                decoration: const InputDecoration(labelText: 'Tax mode'),
+                decoration: InputDecoration(labelText: tr('Tax mode')),
                 items: [
                   for (final t in _taxTypeOptions)
                     DropdownMenuItem(
@@ -2077,7 +2099,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                     _discountTypeOptions.any((d) => d['value'] == _discountType)
                     ? _discountType
                     : null,
-                decoration: const InputDecoration(labelText: 'Discount mode'),
+                decoration: InputDecoration(labelText: tr('Discount mode')),
                 items: [
                   for (final d in _discountTypeOptions)
                     DropdownMenuItem(
@@ -2104,7 +2126,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
             FilledButton.tonalIcon(
               onPressed: () => _openItemEditor(null),
               icon: const Icon(Icons.add, size: 18),
-              label: const Text('Add item'),
+              label: Text(tr('Add item')),
             ),
             if (_api.session.moduleVisibility.isVisible(
               'billing_items',
@@ -2113,7 +2135,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
               OutlinedButton.icon(
                 onPressed: _pickCatalogItem,
                 icon: const Icon(Icons.inventory_2_outlined, size: 18),
-                label: const Text('Pick from catalog'),
+                label: Text(tr('Pick from catalog')),
               ),
           ],
         ),
@@ -2127,11 +2149,11 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
             ),
           ),
         if (_lineItems.isEmpty)
-          const Surface(
-            padding: EdgeInsets.all(20),
+          Surface(
+            padding: const EdgeInsets.all(20),
             child: Center(
               child: Text(
-                'No items added yet. Tap Add item or Pick from catalog.',
+                tr('No items added yet. Tap Add item or Pick from catalog.'),
               ),
             ),
           )
@@ -2182,7 +2204,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                             ),
                           Expanded(
                             child: Text(
-                              item['name']?.toString() ?? 'Item',
+                              item['name']?.toString() ?? tr('Item'),
                               style: const TextStyle(
                                 fontWeight: FontWeight.w700,
                               ),
@@ -2201,7 +2223,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                             style: const TextStyle(fontWeight: FontWeight.w800),
                           ),
                           IconButton(
-                            tooltip: 'Edit item',
+                            tooltip: tr('Edit item'),
                             icon: const Icon(Icons.edit_outlined, size: 18),
                             onPressed: () => _openItemEditor(idx),
                           ),
@@ -2213,8 +2235,24 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       Text(
-                        'Qty ${item['quantity']}${item['unit_type'] != null ? ' ${item['unit_type']}' : ''} × ${MoneyFormatter.format(item['unit_price'], currency: _currency)}'
-                        '${(double.tryParse(item['discount_value']?.toString() ?? '') ?? 0) > 0 ? ' · Disc ${item['discount_value']}${item['discount_type'] == 'fixed' ? ' $_currency' : '%'}' : ''}',
+                        tr('Qty {0}{1} × {2}{3}', [
+                          item['quantity'],
+                          item['unit_type'] != null
+                              ? ' ${item['unit_type']}'
+                              : '',
+                          MoneyFormatter.format(
+                            item['unit_price'],
+                            currency: _currency,
+                          ),
+                          (double.tryParse(
+                                        item['discount_value']?.toString() ??
+                                            '',
+                                      ) ??
+                                      0) >
+                                  0
+                              ? ' · Disc ${item['discount_value']}${item['discount_type'] == 'fixed' ? ' $_currency' : '%'}'
+                              : '',
+                        ]),
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: Theme.of(context).colorScheme.onSurfaceVariant,
                         ),
@@ -2266,7 +2304,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
   Future<void> _pickCatalogItem() async {
     final picked = await pickRecord(
       context,
-      title: 'Pick from catalog',
+      title: tr('Pick from catalog'),
       resource: 'billing_items',
       load: (q) async {
         final billingRows = await searchRecords(_api, 'billing_items', q);
@@ -2330,7 +2368,10 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                 ),
                 Expanded(
                   child: Text(
-                    'Preserving $_nonMobileBlocksCount web content block(s) (tables/images/signatures) when saving.',
+                    tr(
+                      'Preserving {0} web content block(s) (tables/images/signatures) when saving.',
+                      [_nonMobileBlocksCount],
+                    ),
                     style: const TextStyle(fontSize: 12.5),
                   ),
                 ),
@@ -2342,7 +2383,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
         Row(
           children: [
             Text(
-              'Proposal / Scope content',
+              tr('Proposal / Scope content'),
               style: Theme.of(context).textTheme.titleSmall,
             ),
             const Spacer(),
@@ -2350,16 +2391,16 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
               TextButton.icon(
                 onPressed: _insertContentTemplate,
                 icon: const Icon(Icons.auto_awesome_mosaic_outlined, size: 16),
-                label: const Text('Insert template'),
+                label: Text(tr('Insert template')),
               ),
           ],
         ),
         const SizedBox(height: 6),
         RichTextField(
           value: _contentDoc,
-          decoration: const InputDecoration(
-            labelText: 'Content',
-            hintText: 'Add executive summary, scope, or deliverables…',
+          decoration: InputDecoration(
+            labelText: tr('Content'),
+            hintText: tr('Add executive summary, scope, or deliverables…'),
           ),
           onChanged: (doc) {
             _contentDoc = doc;
@@ -2370,7 +2411,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
         Row(
           children: [
             Text(
-              'Notes & Terms',
+              tr('Notes & Terms'),
               style: Theme.of(context).textTheme.titleSmall,
             ),
             const Spacer(),
@@ -2378,7 +2419,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
               TextButton.icon(
                 onPressed: _insertSavedTerm,
                 icon: const Icon(Icons.playlist_add_outlined, size: 16),
-                label: const Text('Insert saved terms'),
+                label: Text(tr('Insert saved terms')),
               ),
           ],
         ),
@@ -2387,14 +2428,14 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
           controller: _notesCtrl,
           maxLines: 3,
           onChanged: (_) => _markDirty(),
-          decoration: const InputDecoration(labelText: 'Customer notes'),
+          decoration: InputDecoration(labelText: tr('Customer notes')),
         ),
         const SizedBox(height: 12),
         TextFormField(
           controller: _termsCtrl,
           maxLines: 4,
           onChanged: (_) => _markDirty(),
-          decoration: const InputDecoration(labelText: 'Terms & conditions'),
+          decoration: InputDecoration(labelText: tr('Terms & conditions')),
         ),
       ],
     );
@@ -2404,18 +2445,18 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
     final chosen = await showAppSheet<Json>(
       context: context,
       builder: (ctx) => AppSheetFrame(
-        title: 'Insert content template',
+        title: tr('Insert content template'),
         icon: Icons.auto_awesome_mosaic_outlined,
         footer: OutlinedButton(
           onPressed: () => Navigator.of(ctx).pop(),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             for (final tpl in _contentTemplates)
               ListTile(
-                title: Text(tpl['title']?.toString() ?? 'Template'),
+                title: Text(tpl['title']?.toString() ?? tr('Template')),
                 subtitle: tpl['description'] != null
                     ? Text(tpl['description'].toString())
                     : null,
@@ -2435,18 +2476,18 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
     final chosen = await showAppSheet<Json>(
       context: context,
       builder: (ctx) => AppSheetFrame(
-        title: 'Insert saved terms',
+        title: tr('Insert saved terms'),
         icon: Icons.playlist_add_outlined,
         footer: OutlinedButton(
           onPressed: () => Navigator.of(ctx).pop(),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             for (final item in _savedTerms)
               ListTile(
-                title: Text(item['title']?.toString() ?? 'Saved term'),
+                title: Text(item['title']?.toString() ?? tr('Saved term')),
                 subtitle: Text(
                   item['body']?.toString() ?? '',
                   maxLines: 2,
@@ -2494,7 +2535,10 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
                 ),
                 Expanded(
                   child: Text(
-                    'You are offline. Reconnect to save or send this $_docTypeLabel; your draft stays saved locally.',
+                    tr(
+                      'You are offline. Reconnect to save or send this {0}; your draft stays saved locally.',
+                      [_docTypeLabel],
+                    ),
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.error,
                     ),
@@ -2506,7 +2550,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
           const SizedBox(height: 12),
         ],
         _ReviewSectionCard(
-          title: 'Customer & Address',
+          title: tr('Customer & Address'),
           onEdit: () => setState(() => _step = 0),
           lines: [
             if (_billingParty != null)
@@ -2524,7 +2568,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
         ),
         const SizedBox(height: 10),
         _ReviewSectionCard(
-          title: 'Details',
+          title: tr('Details'),
           onEdit: () => setState(() => _step = 1),
           lines: [
             'Number: $_formattedNumberPreview',
@@ -2544,7 +2588,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
         ),
         const SizedBox(height: 10),
         _ReviewSectionCard(
-          title: 'Items (${_lineItems.length})',
+          title: tr('Items ({0})', [_lineItems.length]),
           onEdit: () => setState(() => _step = 2),
           lines: [
             for (final i in _lineItems)
@@ -2555,7 +2599,7 @@ class _QuoteWizardScreenState extends State<QuoteWizardScreen> {
         _TotalsSummaryCard(currency: _currency, totals: totals),
         const SizedBox(height: 10),
         _ReviewSectionCard(
-          title: 'Content & Terms',
+          title: tr('Content & Terms'),
           onEdit: () => setState(() => _step = 3),
           lines: [
             if (contentText.isNotEmpty) 'Content: $contentText',
@@ -2650,12 +2694,12 @@ class _ReviewSectionCard extends StatelessWidget {
                   style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               ),
-              TextButton(onPressed: onEdit, child: const Text('Edit')),
+              TextButton(onPressed: onEdit, child: Text(tr('Edit'))),
             ],
           ),
           if (lines.isEmpty)
             Text(
-              'None',
+              tr('None'),
               style: TextStyle(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
@@ -2759,7 +2803,7 @@ class _LineItemEditorSheetState extends State<_LineItemEditorSheet> {
   @override
   Widget build(BuildContext context) {
     return AppSheetFrame(
-      title: widget.initial == null ? 'Add item' : 'Edit item',
+      title: widget.initial == null ? tr('Add item') : tr('Edit item'),
       icon: Icons.shopping_bag_outlined,
       footer: Row(
         spacing: 10,
@@ -2767,7 +2811,7 @@ class _LineItemEditorSheetState extends State<_LineItemEditorSheet> {
           Expanded(
             child: OutlinedButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
+              child: Text(tr('Cancel')),
             ),
           ),
           Expanded(
@@ -2789,7 +2833,7 @@ class _LineItemEditorSheetState extends State<_LineItemEditorSheet> {
                   'taxes': _taxes,
                 });
               },
-              child: const Text('Done'),
+              child: Text(tr('Done')),
             ),
           ),
         ],
@@ -2801,12 +2845,12 @@ class _LineItemEditorSheetState extends State<_LineItemEditorSheet> {
         children: [
           TextFormField(
             controller: _nameCtrl,
-            decoration: const InputDecoration(labelText: 'Item name *'),
+            decoration: InputDecoration(labelText: tr('Item name *')),
           ),
           TextFormField(
             controller: _descCtrl,
             maxLines: 2,
-            decoration: const InputDecoration(labelText: 'Description'),
+            decoration: InputDecoration(labelText: tr('Description')),
           ),
           Row(
             spacing: 10,
@@ -2820,13 +2864,13 @@ class _LineItemEditorSheetState extends State<_LineItemEditorSheet> {
                   inputFormatters: [
                     FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
                   ],
-                  decoration: const InputDecoration(labelText: 'Quantity *'),
+                  decoration: InputDecoration(labelText: tr('Quantity *')),
                 ),
               ),
               Expanded(
                 child: TextFormField(
                   controller: _unitCtrl,
-                  decoration: const InputDecoration(labelText: 'Unit'),
+                  decoration: InputDecoration(labelText: tr('Unit')),
                 ),
               ),
             ],
@@ -2841,17 +2885,20 @@ class _LineItemEditorSheetState extends State<_LineItemEditorSheet> {
                     decimal: true,
                   ),
                   decoration: InputDecoration(
-                    labelText: 'Unit price (${widget.currency}) *',
+                    labelText: tr('Unit price ({0}) *', [widget.currency]),
                   ),
                 ),
               ),
               Expanded(
                 child: DropdownButtonFormField<String>(
                   initialValue: _discType,
-                  decoration: const InputDecoration(labelText: 'Discount type'),
-                  items: const [
-                    DropdownMenuItem(value: 'percentage', child: Text('%')),
-                    DropdownMenuItem(value: 'fixed', child: Text('Fixed')),
+                  decoration: InputDecoration(labelText: tr('Discount type')),
+                  items: [
+                    const DropdownMenuItem(
+                      value: 'percentage',
+                      child: Text('%'),
+                    ),
+                    DropdownMenuItem(value: 'fixed', child: Text(tr('Fixed'))),
                   ],
                   onChanged: (v) =>
                       setState(() => _discType = v ?? 'percentage'),
@@ -2863,25 +2910,29 @@ class _LineItemEditorSheetState extends State<_LineItemEditorSheet> {
             controller: _discCtrl,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
-              labelText:
-                  'Discount ${_discType == 'fixed' ? widget.currency : '%'}',
+              labelText: tr('Discount {0}', [
+                _discType == 'fixed' ? widget.currency : '%',
+              ]),
             ),
           ),
           if (widget.taxGroups.isNotEmpty) ...[
-            Text('Tax groups', style: Theme.of(context).textTheme.labelMedium),
+            Text(
+              tr('Tax groups'),
+              style: Theme.of(context).textTheme.labelMedium,
+            ),
             Wrap(
               spacing: 6,
               children: [
                 for (final g in widget.taxGroups)
                   ActionChip(
-                    label: Text(g['name']?.toString() ?? 'Group'),
+                    label: Text(g['name']?.toString() ?? tr('Group')),
                     onPressed: () => _applyTaxGroup(g),
                   ),
               ],
             ),
           ],
           if (widget.availableTaxes.isNotEmpty) ...[
-            Text('Taxes', style: Theme.of(context).textTheme.labelMedium),
+            Text(tr('Taxes'), style: Theme.of(context).textTheme.labelMedium),
             Wrap(
               spacing: 6,
               runSpacing: 6,
@@ -3029,8 +3080,8 @@ class _SendDocumentSheetState extends State<_SendDocumentSheet> {
   @override
   Widget build(BuildContext context) {
     return AppSheetFrame(
-      title: 'Send ${widget.formattedNumber ?? 'Quote'}',
-      subtitle: 'Email customer with PDF & public link',
+      title: tr('Send {0}', [widget.formattedNumber ?? 'Quote']),
+      subtitle: tr('Email customer with PDF & public link'),
       icon: Icons.send_outlined,
       footer: Row(
         spacing: 10,
@@ -3038,7 +3089,7 @@ class _SendDocumentSheetState extends State<_SendDocumentSheet> {
           Expanded(
             child: OutlinedButton(
               onPressed: _sending ? null : () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
+              child: Text(tr('Cancel')),
             ),
           ),
           Expanded(
@@ -3052,7 +3103,7 @@ class _SendDocumentSheetState extends State<_SendDocumentSheet> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.send_outlined, size: 18),
-              label: const Text('Send'),
+              label: Text(tr('Send')),
             ),
           ),
         ],
@@ -3072,12 +3123,14 @@ class _SendDocumentSheetState extends State<_SendDocumentSheet> {
                     ),
                   ),
                 Text(
-                  'Recipients',
+                  tr('Recipients'),
                   style: Theme.of(context).textTheme.labelLarge,
                 ),
                 if (_recipients.isEmpty)
-                  const Text(
-                    'No email recipients available on this customer record.',
+                  Text(
+                    tr(
+                      'No email recipients available on this customer record.',
+                    ),
                   )
                 else
                   for (final r in _recipients)
@@ -3103,18 +3156,18 @@ class _SendDocumentSheetState extends State<_SendDocumentSheet> {
                     ),
                 TextFormField(
                   controller: _subjectCtrl,
-                  decoration: const InputDecoration(labelText: 'Email subject'),
+                  decoration: InputDecoration(labelText: tr('Email subject')),
                 ),
                 TextFormField(
                   controller: _messageCtrl,
                   maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Personal note (optional)',
+                  decoration: InputDecoration(
+                    labelText: tr('Personal note (optional)'),
                   ),
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Attach PDF'),
+                  title: Text(tr('Attach PDF')),
                   value: _attachPdf,
                   onChanged: (v) => setState(() => _attachPdf = v),
                 ),
@@ -3123,8 +3176,8 @@ class _SendDocumentSheetState extends State<_SendDocumentSheet> {
                     initialValue: _locales.any((l) => l['value'] == _locale)
                         ? _locale
                         : null,
-                    decoration: const InputDecoration(
-                      labelText: 'Language / locale',
+                    decoration: InputDecoration(
+                      labelText: tr('Language / locale'),
                     ),
                     items: [
                       for (final l in _locales)

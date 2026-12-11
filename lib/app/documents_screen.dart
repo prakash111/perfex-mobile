@@ -18,6 +18,7 @@ import 'dashboard.dart';
 import 'navigation.dart';
 import 'quote_wizard_screen.dart';
 import 'theme.dart';
+import '../i18n/app_strings.dart';
 
 Color _docStatusColor(String status, {bool isExpired = false}) {
   if (isExpired) return zoomCoral;
@@ -248,7 +249,10 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     try {
       await _client.documentActionWithResult(docId, action);
       if (mounted) {
-        toast(context, 'Updated ${DocumentNumberFormatter.format(row)}');
+        toast(
+          context,
+          tr('Updated {0}', [DocumentNumberFormatter.format(row)]),
+        );
         await _load();
       }
     } catch (e) {
@@ -266,7 +270,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) => AppSheetFrame(
-          title: 'Filter & sort documents',
+          title: tr('Filter & sort documents'),
           icon: Icons.filter_list_rounded,
           footer: Row(
             spacing: 10,
@@ -280,13 +284,13 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                     nextDir = 'desc';
                     Navigator.of(ctx).pop(true);
                   },
-                  child: const Text('Reset'),
+                  child: Text(tr('Reset')),
                 ),
               ),
               Expanded(
                 child: FilledButton(
                   onPressed: () => Navigator.of(ctx).pop(true),
-                  child: const Text('Apply'),
+                  child: Text(tr('Apply')),
                 ),
               ),
             ],
@@ -298,34 +302,40 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
             children: [
               DropdownButtonFormField<String>(
                 initialValue: nextSort,
-                decoration: const InputDecoration(labelText: 'Sort by'),
-                items: const [
+                decoration: InputDecoration(labelText: tr('Sort by')),
+                items: [
                   DropdownMenuItem(
                     value: 'document_date',
-                    child: Text('Issue date'),
+                    child: Text(tr('Issue date')),
                   ),
                   DropdownMenuItem(
                     value: 'expiry_date',
-                    child: Text('Valid until'),
+                    child: Text(tr('Valid until')),
                   ),
-                  DropdownMenuItem(value: 'total', child: Text('Total amount')),
+                  DropdownMenuItem(
+                    value: 'total',
+                    child: Text(tr('Total amount')),
+                  ),
                   DropdownMenuItem(
                     value: 'number',
-                    child: Text('Document number'),
+                    child: Text(tr('Document number')),
                   ),
                   DropdownMenuItem(
                     value: 'billing_name',
-                    child: Text('Customer'),
+                    child: Text(tr('Customer')),
                   ),
                 ],
                 onChanged: (v) => setSheetState(() => nextSort = v ?? nextSort),
               ),
               DropdownButtonFormField<String>(
                 initialValue: nextDir,
-                decoration: const InputDecoration(labelText: 'Order'),
-                items: const [
-                  DropdownMenuItem(value: 'desc', child: Text('Descending')),
-                  DropdownMenuItem(value: 'asc', child: Text('Ascending')),
+                decoration: InputDecoration(labelText: tr('Order')),
+                items: [
+                  DropdownMenuItem(
+                    value: 'desc',
+                    child: Text(tr('Descending')),
+                  ),
+                  DropdownMenuItem(value: 'asc', child: Text(tr('Ascending'))),
                 ],
                 onChanged: (v) => setSheetState(() => nextDir = v ?? nextDir),
               ),
@@ -389,13 +399,13 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       hasInlineSearch: true,
       actions: [
         IconButton(
-          tooltip: 'Filter & sort',
+          tooltip: tr('Filter & sort'),
           icon: const Icon(Icons.filter_list_rounded),
           onPressed: _showFilters,
         ),
         if (_canCreate)
           IconButton(
-            tooltip: 'Create document / quote',
+            tooltip: tr('Create document / quote'),
             icon: const Icon(Icons.add),
             onPressed: _createNew,
           ),
@@ -407,9 +417,12 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               color: zoomAmber.withValues(alpha: .15),
-              child: const Text(
-                'Showing cached documents while offline.',
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+              child: Text(
+                tr('Showing cached documents while offline.'),
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           Padding(
@@ -418,7 +431,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
               key: const ValueKey('documents-search'),
               controller: _searchCtrl,
               dense: true,
-              hintText: 'Search quotes, numbers, customers…',
+              hintText: tr('Search quotes, numbers, customers…'),
               debounce: Duration.zero,
               onChanged: (_) {
                 _debounce?.cancel();
@@ -440,7 +453,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
-                      label: Text(tc.label),
+                      label: Text(tr(tc.label)),
                       selected: _typeFilter == tc.key,
                       onSelected: (_) {
                         setState(() => _typeFilter = tc.key);
@@ -461,7 +474,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
                     child: FilterChip(
-                      label: Text(label),
+                      label: Text(tr(label)),
                       selected: _statusFilter == code,
                       onSelected: (_) {
                         setState(() => _statusFilter = code);
@@ -489,20 +502,20 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                 ? const SkeletonList()
                 : _error != null
                 ? StatePanel(
-                    'Unable to load documents',
+                    tr('Unable to load documents'),
                     message: _error,
                     action: _load,
                   )
                 : _rows.isEmpty
                 ? StatePanel(
                     _typeFilter == null
-                        ? 'No documents yet'
-                        : 'No ${screenTitle.toLowerCase()} yet',
+                        ? tr('No documents yet')
+                        : tr('No {0} yet', [screenTitle.toLowerCase()]),
                     message: _canCreate
-                        ? 'Tap + to create your first $singularLabel.'
-                        : 'Nothing matches these filters.',
+                        ? tr('Tap + to create your first {0}.', [singularLabel])
+                        : tr('Nothing matches these filters.'),
                     action: _canCreate ? _createNew : null,
-                    label: 'Create $singularLabel',
+                    label: tr('Create {0}', [singularLabel]),
                   )
                 : RefreshIndicator(
                     onRefresh: _load,
@@ -641,14 +654,18 @@ class _AggregateBar extends StatelessWidget {
               spacing: 2,
               children: [
                 Text(
-                  '$count docs · $totalSum',
+                  tr('{0} docs · {1}', [count, totalSum]),
                   style: const TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 13.5,
                   ),
                 ),
                 Text(
-                  'Sent $sent · Accepted $accepted · Expired $expired',
+                  tr('Sent {0} · Accepted {1} · Expired {2}', [
+                    sent,
+                    accepted,
+                    expired,
+                  ]),
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
@@ -760,7 +777,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
           final label =
               sent['type_label']?.toString() ??
               LabelResolver.humanizeKey(sent['type']?.toString() ?? 'document');
-          toast(context, '$label sent.');
+          toast(context, tr('{0} sent.', [label]));
         }
         return;
       case 'pdf':
@@ -773,16 +790,18 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         final confirm = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: Text('Delete ${_doc!['formatted_number'] ?? 'document'}?'),
-            content: const Text('This action cannot be undone.'),
+            title: Text(
+              tr('Delete {0}?', [_doc!['formatted_number'] ?? 'document']),
+            ),
+            content: Text(tr('This action cannot be undone.')),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Cancel'),
+                child: Text(tr('Cancel')),
               ),
               FilledButton(
                 onPressed: () => Navigator.of(ctx).pop(true),
-                child: const Text('Delete'),
+                child: Text(tr('Delete')),
               ),
             ],
           ),
@@ -792,7 +811,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         try {
           await _client.deleteDocument(widget.documentId);
           if (mounted) {
-            toast(context, 'Deleted');
+            toast(context, tr('Deleted'));
             Navigator.of(context).pop(true);
           }
         } catch (e) {
@@ -818,12 +837,12 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
           if (key == 'convert_to_invoice' && res['invoice_id'] != null) {
             toast(
               context,
-              'Converted to ${res['invoice_number'] ?? 'Invoice'}',
+              tr('Converted to {0}', [res['invoice_number'] ?? 'Invoice']),
             );
           } else if (key == 'copy' && res['id'] != null) {
-            toast(context, 'Duplicated to draft');
+            toast(context, tr('Duplicated to draft'));
           } else {
-            toast(context, 'Action completed');
+            toast(context, tr('Action completed'));
           }
         } catch (e) {
           if (mounted) toast(context, errorText(e));
@@ -839,7 +858,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
       context,
       widget.session,
       endpointPath: 'mobile/documents/${widget.documentId}/actions/pdf',
-      title: _doc?['formatted_number']?.toString() ?? 'Document PDF',
+      title: _doc?['formatted_number']?.toString() ?? tr('Document PDF'),
       fileName: name,
     );
   }
@@ -848,7 +867,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     final url = _doc?['public_url']?.toString();
     if (url == null || url.isEmpty) return;
     await Clipboard.setData(ClipboardData(text: url));
-    if (mounted) toast(context, 'Share link copied');
+    if (mounted) toast(context, tr('Share link copied'));
   }
 
   Future<void> _openAllActionsSheet() async {
@@ -856,11 +875,11 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     final picked = await showAppSheet<String>(
       context: context,
       builder: (ctx) => AppSheetFrame(
-        title: '${_doc?['formatted_number'] ?? 'Document'} actions',
+        title: tr('{0} actions', [_doc?['formatted_number'] ?? 'Document']),
         icon: Icons.bolt_outlined,
         footer: OutlinedButton(
           onPressed: () => Navigator.of(ctx).pop(),
-          child: const Text('Close'),
+          child: Text(tr('Close')),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -872,7 +891,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                 subtitle: a['allowed'] == true
                     ? null
                     : Text(
-                        a['disabled_reason']?.toString() ?? 'Unavailable',
+                        a['disabled_reason']?.toString() ?? tr('Unavailable'),
                         style: TextStyle(
                           fontSize: 12,
                           color: Theme.of(ctx).colorScheme.onSurfaceVariant,
@@ -883,7 +902,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                     ? () => Navigator.of(ctx).pop(a['key'].toString())
                     : () => toast(
                         context,
-                        a['disabled_reason']?.toString() ?? 'Unavailable',
+                        a['disabled_reason']?.toString() ?? tr('Unavailable'),
                       ),
               ),
           ],
@@ -933,7 +952,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
           actions: [
             if (doc != null)
               IconButton(
-                tooltip: 'All actions',
+                tooltip: tr('All actions'),
                 icon: const Icon(Icons.more_vert),
                 onPressed: _openAllActionsSheet,
               ),
@@ -942,7 +961,11 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         body: _loading
             ? const SkeletonList()
             : _error != null || doc == null
-            ? StatePanel('Unable to load quote', message: _error, action: _load)
+            ? StatePanel(
+                tr('Unable to load quote'),
+                message: _error,
+                action: _load,
+              )
             : DefaultTabController(
                 length: 6,
                 child: Column(
@@ -1000,7 +1023,10 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                                     ),
                                     Expanded(
                                       child: Text(
-                                        'Converted to ${doc['converted_invoice_number'] ?? 'Invoice #${doc['converted_invoice_id']}'}',
+                                        tr('Converted to {0}', [
+                                          doc['converted_invoice_number'] ??
+                                              'Invoice #${doc['converted_invoice_id']}',
+                                        ]),
                                         style: const TextStyle(
                                           fontWeight: FontWeight.w700,
                                         ),
@@ -1014,15 +1040,15 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                         ],
                       ),
                     ),
-                    const TabBar(
+                    TabBar(
                       isScrollable: true,
                       tabs: [
-                        Tab(text: 'Overview'),
-                        Tab(text: 'Items'),
-                        Tab(text: 'Signatures'),
-                        Tab(text: 'Notes'),
-                        Tab(text: 'Files'),
-                        Tab(text: 'Activity'),
+                        Tab(text: tr('Overview')),
+                        Tab(text: tr('Items')),
+                        Tab(text: tr('Signatures')),
+                        Tab(text: tr('Notes')),
+                        Tab(text: tr('Files')),
+                        Tab(text: tr('Activity')),
                       ],
                     ),
                     Expanded(
@@ -1112,9 +1138,9 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 6,
               children: [
-                const Text(
-                  'Content',
-                  style: TextStyle(fontWeight: FontWeight.w800),
+                Text(
+                  tr('Content'),
+                  style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
                 Text(contentText),
               ],
@@ -1131,16 +1157,16 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
               spacing: 8,
               children: [
                 if ((doc['customer_notes']?.toString() ?? '').isNotEmpty) ...[
-                  const Text(
-                    'Customer notes',
-                    style: TextStyle(fontWeight: FontWeight.w800),
+                  Text(
+                    tr('Customer notes'),
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   Text(doc['customer_notes'].toString()),
                 ],
                 if ((doc['terms']?.toString() ?? '').isNotEmpty) ...[
-                  const Text(
-                    'Terms',
-                    style: TextStyle(fontWeight: FontWeight.w800),
+                  Text(
+                    tr('Terms'),
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   Text(doc['terms'].toString()),
                 ],
@@ -1175,7 +1201,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          item['name']?.toString() ?? 'Item',
+                          item['name']?.toString() ?? tr('Item'),
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
@@ -1201,7 +1227,13 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                   Text(
-                    'Qty ${item['quantity']} × ${MoneyFormatter.format(item['unit_price'], currency: currency)}',
+                    tr('Qty {0} × {1}', [
+                      item['quantity'],
+                      MoneyFormatter.format(
+                        item['unit_price'],
+                        currency: currency,
+                      ),
+                    ]),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                 ],
@@ -1266,20 +1298,26 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         Surface(
           padding: const EdgeInsets.all(14),
           child: cust == null
-              ? const Text('No customer acceptance signature recorded yet.')
+              ? Text(tr('No customer acceptance signature recorded yet.'))
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 4,
                   children: [
-                    const Text(
-                      'Customer signed',
-                      style: TextStyle(fontWeight: FontWeight.w800),
+                    Text(
+                      tr('Customer signed'),
+                      style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
-                    Text('Name: ${cust['typed_name'] ?? '—'}'),
-                    Text('Email: ${cust['email'] ?? '—'}'),
+                    Text(tr('Name: {0}', [cust['typed_name'] ?? '—'])),
+                    Text(tr('Email: {0}', [cust['email'] ?? '—'])),
                     if (cust['signed_at'] != null)
                       Text(
-                        'Signed at: ${formatRecordDate(cust['signed_at'].toString(), true, null)}',
+                        tr('Signed at: {0}', [
+                          formatRecordDate(
+                            cust['signed_at'].toString(),
+                            true,
+                            null,
+                          ),
+                        ]),
                       ),
                   ],
                 ),
@@ -1294,7 +1332,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         if (n is Map) Json.from(n),
     ];
     return notes.isEmpty
-        ? const Center(child: Text('No internal notes yet.'))
+        ? Center(child: Text(tr('No internal notes yet.')))
         : ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -1316,14 +1354,14 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         if (f is Map) Json.from(f),
     ];
     return files.isEmpty
-        ? const Center(child: Text('No attachments yet.'))
+        ? Center(child: Text(tr('No attachments yet.')))
         : ListView(
             padding: const EdgeInsets.all(16),
             children: [
               for (final f in files)
                 ListTile(
                   leading: const Icon(Icons.attach_file),
-                  title: Text(f['name']?.toString() ?? 'File'),
+                  title: Text(f['name']?.toString() ?? tr('File')),
                 ),
             ],
           );
@@ -1335,7 +1373,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
         if (a is Map) Json.from(a),
     ];
     return items.isEmpty
-        ? const Center(child: Text('No activity logged yet.'))
+        ? Center(child: Text(tr('No activity logged yet.')))
         : ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -1380,7 +1418,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
             OutlinedButton.icon(
               onPressed: _busy ? null : () => _executeAction('edit'),
               icon: const Icon(Icons.edit_outlined, size: 18),
-              label: const Text('Edit'),
+              label: Text(tr('Edit')),
             ),
           Expanded(
             child: convertAllowed
@@ -1389,7 +1427,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                         ? null
                         : () => _executeAction('convert_to_invoice'),
                     icon: const Icon(Icons.receipt_long_outlined, size: 18),
-                    label: const Text('Convert to invoice'),
+                    label: Text(tr('Convert to invoice')),
                   )
                 : FilledButton.icon(
                     onPressed: (_busy || !sendAllowed)
@@ -1398,11 +1436,11 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
                               : null)
                         : () => _executeAction('send'),
                     icon: const Icon(Icons.send_outlined, size: 18),
-                    label: const Text('Send'),
+                    label: Text(tr('Send')),
                   ),
           ),
           IconButton.outlined(
-            tooltip: 'More actions',
+            tooltip: tr('More actions'),
             onPressed: _busy ? null : _openAllActionsSheet,
             icon: const Icon(Icons.more_horiz),
           ),

@@ -16,6 +16,7 @@ import 'draft_recovery.dart';
 import 'navigation.dart';
 import 'theme.dart';
 import '../shared/widgets.dart';
+import '../i18n/app_strings.dart';
 
 List<Json> rowsOf(Object? value) =>
     value is List ? value.whereType<Json>().toList() : const [];
@@ -253,7 +254,7 @@ class _ResumeDraftBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final label = draft['label']?.toString().trim() ?? 'Draft';
+    final label = draft['label']?.toString().trim() ?? tr('Draft');
     final title = draft['title']?.toString().trim() ?? '';
     final subtitle = title.isEmpty ? label : '$label — $title';
     return Padding(
@@ -268,7 +269,7 @@ class _ResumeDraftBanner extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Resume draft',
+                    tr('Resume draft'),
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -284,12 +285,9 @@ class _ResumeDraftBanner extends StatelessWidget {
                 ],
               ),
             ),
-            TextButton(onPressed: onDiscard, child: const Text('Discard')),
+            TextButton(onPressed: onDiscard, child: Text(tr('Discard'))),
             const SizedBox(width: 4),
-            FilledButton.tonal(
-              onPressed: onResume,
-              child: const Text('Resume'),
-            ),
+            FilledButton.tonal(onPressed: onResume, child: Text(tr('Resume'))),
           ],
         ),
       ),
@@ -474,13 +472,13 @@ class DashboardContent extends StatelessWidget {
         topSlots.isNotEmpty;
     final summaryMetrics = <({String label, String value})>[
       if (!showRevenue && showAgenda)
-        (label: 'Due today', value: '${rows.length}'),
+        (label: tr('Due today'), value: '${rows.length}'),
       if (!showRevenue &&
           showDealsInsight &&
           insights?['deals'] is Map &&
           rowsOf((insights?['deals'] as Map)['groups']).isNotEmpty)
         (
-          label: 'Open deals',
+          label: tr('Open deals'),
           value: rowsOf((insights!['deals'] as Map)['groups'])
               .fold<int>(
                 0,
@@ -493,7 +491,7 @@ class DashboardContent extends StatelessWidget {
           insights?['tasks'] is Map &&
           rowsOf((insights?['tasks'] as Map)['groups']).isNotEmpty)
         (
-          label: 'Open tasks',
+          label: tr('Open tasks'),
           value: rowsOf((insights!['tasks'] as Map)['groups'])
               .fold<int>(
                 0,
@@ -707,15 +705,19 @@ class DashboardContent extends StatelessWidget {
                                       }) ==
                                       true) ...[
                                 Text(
-                                  'All clear',
+                                  tr('All clear'),
                                   style: theme.textTheme.titleMedium,
                                 ),
-                                const Text(
-                                  'No tasks, follow-ups or invoices due today.',
+                                Text(
+                                  tr(
+                                    'No tasks, follow-ups or invoices due today.',
+                                  ),
                                 ),
                               ] else if (rows.isEmpty)
-                                const Text(
-                                  'No entries from the available agenda sources.',
+                                Text(
+                                  tr(
+                                    'No entries from the available agenda sources.',
+                                  ),
                                 ),
                               for (final (index, row) in rows.indexed) ...[
                                 if (index > 0) const Divider(height: 1),
@@ -757,8 +759,8 @@ class DashboardContent extends StatelessWidget {
                           rowsOf((insights![type] as Json)['groups']),
                           donut: type == 'tasks',
                           emptyMessage: type == 'deals'
-                              ? 'No open deals'
-                              : 'No open tasks',
+                              ? tr('No open deals')
+                              : tr('No open tasks'),
                           emptyActionLabel: type == 'deals'
                               ? 'Add deal'
                               : 'Add task',
@@ -808,7 +810,7 @@ class DashboardContent extends StatelessWidget {
                               ),
                               Expanded(
                                 child: Text(
-                                  'Welcome to $staff',
+                                  tr('Welcome to {0}', [staff]),
                                   style: theme.textTheme.titleMedium?.copyWith(
                                     fontWeight: FontWeight.w700,
                                   ),
@@ -817,7 +819,9 @@ class DashboardContent extends StatelessWidget {
                             ],
                           ),
                           Text(
-                            'Your administrator has simplified your mobile home screen. Open More whenever you need your available workspace tools.',
+                            tr(
+                              'Your administrator has simplified your mobile home screen. Open More whenever you need your available workspace tools.',
+                            ),
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: theme.colorScheme.onSurfaceVariant,
                             ),
@@ -828,7 +832,7 @@ class DashboardContent extends StatelessWidget {
                               if (router != null) router.go('/more');
                             },
                             icon: const Icon(Icons.grid_view_rounded),
-                            label: const Text('Open More'),
+                            label: Text(tr('Open More')),
                           ),
                         ],
                       ),
@@ -867,7 +871,7 @@ class _DashboardError extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Text(text),
-      TextButton(onPressed: retry, child: const Text('Retry')),
+      TextButton(onPressed: retry, child: Text(tr('Retry'))),
     ],
   );
 }
@@ -958,7 +962,7 @@ class _InsightCard extends StatelessWidget {
                 PressScale(
                   child: TextButton(
                     onPressed: onReport,
-                    child: const Text('Report →'),
+                    child: Text(tr('Report →')),
                   ),
                 ),
             ],
@@ -1363,15 +1367,15 @@ class _ReportScreenState extends State<ReportScreen> {
     final fallbackCurrency = session.bootstrap['currency']?.toString();
     final report = data;
     final title = report == null
-        ? (error != null ? 'Unavailable' : '')
+        ? (error != null ? tr('Unavailable') : '')
         : (labelOf(report['title']) ?? '');
 
     Widget body;
     if (!session.moduleVisibility.isVisible('reports', ModuleSection.any)) {
       body = const ModuleUnavailableView();
     } else if (widget.reportKey == null) {
-      body = const StatePanel(
-        'Report unavailable',
+      body = StatePanel(
+        tr('Report unavailable'),
         icon: Icons.bar_chart_outlined,
       );
     } else if (report == null && loading) {
@@ -1392,7 +1396,7 @@ class _ReportScreenState extends State<ReportScreen> {
               padding: const EdgeInsets.all(16),
               children: [
                 StatePanel(
-                  'Couldn’t load report',
+                  tr('Couldn’t load report'),
                   message: errorText(error!),
                   icon: Icons.warning_amber_outlined,
                   action: () => unawaited(load(fresh: true)),
@@ -1458,9 +1462,9 @@ class _ReportScreenState extends State<ReportScreen> {
         : allPoints;
 
     final periodLabel = switch (period) {
-      'quarter' => 'This quarter',
-      'year' => 'This year',
-      _ => 'This month',
+      'quarter' => tr('This quarter'),
+      'year' => tr('This year'),
+      _ => tr('This month'),
     };
 
     final periodChips = Wrap(
@@ -1472,7 +1476,7 @@ class _ReportScreenState extends State<ReportScreen> {
           ('year', 'Year'),
         ])
           ChoiceChip(
-            label: Text(label),
+            label: Text(tr(label)),
             selected: key == period,
             onSelected: (_) => selectPeriod(key),
           ),
@@ -1516,11 +1520,11 @@ class _ReportScreenState extends State<ReportScreen> {
             const SizedBox(height: 12),
             if (loading) const LinearProgressIndicator(),
             StatePanel(
-              'No invoices in this period',
-              message: 'Switch period or create a new invoice.',
+              tr('No invoices in this period'),
+              message: tr('Switch period or create a new invoice.'),
               icon: Icons.receipt_long_outlined,
               action: widget.onCreateInvoice,
-              label: 'Create invoice',
+              label: tr('Create invoice'),
             ),
           ],
         );
@@ -1548,7 +1552,7 @@ class _ReportScreenState extends State<ReportScreen> {
               spacing: 6,
               children: [
                 Text(
-                  '$periodLabel · Total billed',
+                  tr('{0} · Total billed', [periodLabel]),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
                     fontWeight: FontWeight.w600,
@@ -1568,7 +1572,10 @@ class _ReportScreenState extends State<ReportScreen> {
                 ),
                 if (change != null)
                   Text(
-                    '${change >= 0 ? '▲' : '▼'} ${NumberFormat.decimalPattern(locale).format(change.abs())}% vs previous period',
+                    tr('{0} {1}% vs previous period', [
+                      change >= 0 ? '▲' : '▼',
+                      NumberFormat.decimalPattern(locale).format(change.abs()),
+                    ]),
                     style: TextStyle(
                       color: change >= 0 ? palette.teal : palette.coral,
                       fontSize: 13,
@@ -1577,9 +1584,13 @@ class _ReportScreenState extends State<ReportScreen> {
                   ),
                 Text(
                   [
-                    'Paid ${dashboardAmount(summaryPaid, currency, locale)}',
+                    tr('Paid {0}', [
+                      dashboardAmount(summaryPaid, currency, locale),
+                    ]),
                     if (summaryOutstanding != null)
-                      'Outstanding ${dashboardAmount(summaryOutstanding, currency, locale)}',
+                      tr('Outstanding {0}', [
+                        dashboardAmount(summaryOutstanding, currency, locale),
+                      ]),
                   ].join(' · '),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
@@ -1591,7 +1602,7 @@ class _ReportScreenState extends State<ReportScreen> {
                     child: OutlinedButton.icon(
                       onPressed: widget.onCreateInvoice,
                       icon: const Icon(Icons.add, size: 18),
-                      label: const Text('Create invoice'),
+                      label: Text(tr('Create invoice')),
                     ),
                   ),
               ],
@@ -1599,7 +1610,7 @@ class _ReportScreenState extends State<ReportScreen> {
           ),
           const SizedBox(height: 12),
           _MonthlyReportChart(
-            title: 'Revenue by month',
+            title: tr('Revenue by month'),
             points: visiblePoints,
             series: series,
             primaryField: primaryField,
@@ -1610,7 +1621,7 @@ class _ReportScreenState extends State<ReportScreen> {
           ),
           if (statuses.isNotEmpty) ...[
             const SizedBox(height: 14),
-            Text('Status breakdown', style: theme.textTheme.titleMedium),
+            Text(tr('Status breakdown'), style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
             DashboardCard(
               child: Column(
@@ -1662,7 +1673,7 @@ class _ReportScreenState extends State<ReportScreen> {
           ],
           if (topCustomers.isNotEmpty) ...[
             const SizedBox(height: 14),
-            Text('Top customers', style: theme.textTheme.titleMedium),
+            Text(tr('Top customers'), style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
             DashboardCard(
               child: Column(
@@ -1714,9 +1725,9 @@ class _ReportScreenState extends State<ReportScreen> {
 
     if (!hasAnyData) {
       final emptyTitle = switch (source) {
-        'deals' => 'No open deals',
-        'tasks' => 'No open tasks',
-        _ => 'No data for this report',
+        'deals' => tr('No open deals'),
+        'tasks' => tr('No open tasks'),
+        _ => tr('No data for this report'),
       };
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
@@ -1859,7 +1870,9 @@ class _ReportScreenState extends State<ReportScreen> {
                             if (p['values'] is Map &&
                                 (p['values'] as Map)['count'] != null)
                               Text(
-                                '${(p['values'] as Map)['count']} records',
+                                tr('{0} records', [
+                                  (p['values'] as Map)['count'],
+                                ]),
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   color: colors.onSurfaceVariant,
                                 ),
@@ -1887,7 +1900,7 @@ class _ReportScreenState extends State<ReportScreen> {
   }
 
   String _measureLabel(String key, List<Json> series, String primaryField) {
-    if (key == 'count') return 'Count';
+    if (key == 'count') return tr('Count');
     for (final s in series) {
       if (s['key'] == key ||
           (key.startsWith('sum:') && s['field'] == primaryField)) {
@@ -2008,7 +2021,14 @@ class _MonthlyReportChartState extends State<_MonthlyReportChart> {
                     [
                       '${display(activePoint['label'])} · ${formatReportValue(activeValue, widget.yFormat, fallbackCurrency: widget.fallbackCurrency, locale: widget.locale)}',
                       if (activePaid != null && activePaid > 0)
-                        'Paid ${formatReportValue(activePaid, widget.yFormat, fallbackCurrency: widget.fallbackCurrency, locale: widget.locale)}',
+                        tr('Paid {0}', [
+                          formatReportValue(
+                            activePaid,
+                            widget.yFormat,
+                            fallbackCurrency: widget.fallbackCurrency,
+                            locale: widget.locale,
+                          ),
+                        ]),
                     ].join(' · '),
                     style: TextStyle(
                       color: colors.primary,
@@ -2183,7 +2203,7 @@ class ReportCard extends StatelessWidget {
       for (final row in rawPoints)
         if (parseReportNum(row[key]) != null) row,
     ];
-    final title = labelOf(report['title']) ?? 'Report';
+    final title = labelOf(report['title']) ?? tr('Report');
     final color = Theme.of(context).colorScheme.primary;
     final maximum = points.fold(
       0.0,
@@ -2219,10 +2239,10 @@ class ReportCard extends StatelessWidget {
                 ),
               ),
               if (onOpen != null)
-                TextButton(onPressed: onOpen, child: const Text('Open report')),
+                TextButton(onPressed: onOpen, child: Text(tr('Open report'))),
             ],
           ),
-          if (points.isEmpty) const Text('No data for this report.'),
+          if (points.isEmpty) Text(tr('No data for this report.')),
           if (points.length >= 2 && line)
             SizedBox(
               height: 88,

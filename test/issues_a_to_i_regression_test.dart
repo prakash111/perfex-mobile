@@ -1358,6 +1358,7 @@ void main() {
         'OnboardingStepWizardScreen shows sticky footer on empty info step, disables with reason, maps 422 errors, skips & completes',
         (tester) async {
           final session = _TestSession();
+          final draftValues = <String, Map<String, dynamic>>{};
           final initialData = {
             'completed': false,
             'percent': 0,
@@ -1402,7 +1403,7 @@ void main() {
                 session: session,
                 initialData: initialData,
                 initialIndex: 0,
-                draftValuesByStep: {},
+                draftValuesByStep: draftValues,
               ),
             ),
           );

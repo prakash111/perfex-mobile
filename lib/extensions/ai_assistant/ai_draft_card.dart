@@ -9,6 +9,7 @@ import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'ai_client.dart';
 import 'ai_models.dart';
+import '../../i18n/app_strings.dart';
 
 class AiDraftReviewCard extends StatefulWidget {
   const AiDraftReviewCard({
@@ -98,7 +99,7 @@ class _AiDraftReviewCardState extends State<AiDraftReviewCard> {
       showDragHandle: true,
       builder: (ctx) => _LookupPickerSheet(
         client: widget.client,
-        title: 'Select customer or contact',
+        title: tr('Select customer or contact'),
         resourceTypes: types,
       ),
     );
@@ -139,7 +140,10 @@ class _AiDraftReviewCardState extends State<AiDraftReviewCard> {
       widget.onUpdated?.call(next);
       toast(
         context,
-        'Created ${_draft.title.replaceFirst("Draft ", "")} $createdNumber',
+        tr('Created {0} {1}', [
+          _draft.title.replaceFirst("Draft ", ""),
+          createdNumber,
+        ]),
       );
     } catch (err) {
       if (!mounted) return;
@@ -171,7 +175,7 @@ class _AiDraftReviewCardState extends State<AiDraftReviewCard> {
         );
         setState(() => _draft = next);
         widget.onUpdated?.call(next);
-        toast(context, 'Created $createdNumber');
+        toast(context, tr('Created {0}', [createdNumber]));
       }
       return;
     }
@@ -217,7 +221,7 @@ class _AiDraftReviewCardState extends State<AiDraftReviewCard> {
             ),
             const SizedBox(width: 8),
             Text(
-              '${_draft.title} discarded',
+              tr('{0} discarded', [_draft.title]),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: colors.onSurfaceVariant,
               ),
@@ -239,7 +243,10 @@ class _AiDraftReviewCardState extends State<AiDraftReviewCard> {
                 Icon(Icons.check_circle_outline, color: colors.primary),
                 Expanded(
                   child: Text(
-                    'Created ${_draft.createdRecordNumber ?? "#${_draft.createdRecordId}"}',
+                    tr('Created {0}', [
+                      _draft.createdRecordNumber ??
+                          "#${_draft.createdRecordId}",
+                    ]),
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
@@ -262,7 +269,7 @@ class _AiDraftReviewCardState extends State<AiDraftReviewCard> {
                   open?.call(_draft.resourceType, _draft.createdRecordId);
                 },
                 icon: const Icon(Icons.open_in_new),
-                label: const Text('Open'),
+                label: Text(tr('Open')),
               ),
             ),
           ],
@@ -332,7 +339,7 @@ class _AiDraftReviewCardState extends State<AiDraftReviewCard> {
                 spacing: 6,
                 children: [
                   Text(
-                    'Possible existing record found',
+                    tr('Possible existing record found'),
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: colors.error,
                       fontWeight: FontWeight.w700,
@@ -364,7 +371,7 @@ class _AiDraftReviewCardState extends State<AiDraftReviewCard> {
                               dup['id'],
                             );
                           },
-                          child: const Text('Open'),
+                          child: Text(tr('Open')),
                         ),
                       ],
                     ),
@@ -381,15 +388,15 @@ class _AiDraftReviewCardState extends State<AiDraftReviewCard> {
               onTap: _pickBillingCustomer,
               borderRadius: BorderRadius.circular(12),
               child: InputDecorator(
-                decoration: const InputDecoration(
-                  labelText: 'Customer',
-                  suffixIcon: Icon(Icons.search),
+                decoration: InputDecoration(
+                  labelText: tr('Customer'),
+                  suffixIcon: const Icon(Icons.search),
                 ),
                 child: Text(
                   billingParty?['name']?.toString() ??
                       (billingParty?['id'] != null
                           ? '${billingParty!['type'] ?? 'company'} #${billingParty['id']}'
-                          : 'Tap to select customer'),
+                          : tr('Tap to select customer')),
                 ),
               ),
             ),
@@ -407,7 +414,7 @@ class _AiDraftReviewCardState extends State<AiDraftReviewCard> {
 
           if (_draft.resourceType == 'invoices' &&
               paymentMethods.isNotEmpty) ...[
-            Text('Payment methods', style: theme.textTheme.labelLarge),
+            Text(tr('Payment methods'), style: theme.textTheme.labelLarge),
             Wrap(
               spacing: 6,
               runSpacing: 6,
@@ -435,7 +442,10 @@ class _AiDraftReviewCardState extends State<AiDraftReviewCard> {
           ],
 
           if (items.isNotEmpty) ...[
-            Text('Line items ($currency)', style: theme.textTheme.labelLarge),
+            Text(
+              tr('Line items ({0})', [currency]),
+              style: theme.textTheme.labelLarge,
+            ),
             for (final (idx, item) in items.indexed)
               _DraftLineItemTile(
                 index: idx,
@@ -482,7 +492,7 @@ class _AiDraftReviewCardState extends State<AiDraftReviewCard> {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Text(
-                    'This record type is hidden in Mobile Menu settings.',
+                    tr('This record type is hidden in Mobile Menu settings.'),
                     style: TextStyle(color: colors.onSurfaceVariant),
                   ),
                 )
@@ -494,7 +504,7 @@ class _AiDraftReviewCardState extends State<AiDraftReviewCard> {
                         ? _editInForm
                         : null,
                     icon: const Icon(Icons.rate_review_outlined),
-                    label: const Text('Review in Quote Wizard'),
+                    label: Text(tr('Review in Quote Wizard')),
                   ),
                 )
               else ...[
@@ -510,7 +520,7 @@ class _AiDraftReviewCardState extends State<AiDraftReviewCard> {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.check),
-                    label: const Text('Create'),
+                    label: Text(tr('Create')),
                   ),
                 ),
                 SizedBox(
@@ -518,7 +528,7 @@ class _AiDraftReviewCardState extends State<AiDraftReviewCard> {
                   child: OutlinedButton.icon(
                     onPressed: _creating ? null : _editInForm,
                     icon: const Icon(Icons.edit_outlined),
-                    label: const Text('Edit in form'),
+                    label: Text(tr('Edit in form')),
                   ),
                 ),
               ],
@@ -526,7 +536,7 @@ class _AiDraftReviewCardState extends State<AiDraftReviewCard> {
                 height: 44,
                 child: TextButton(
                   onPressed: _creating ? null : _discard,
-                  child: const Text('Discard'),
+                  child: Text(tr('Discard')),
                 ),
               ),
             ],
@@ -638,7 +648,9 @@ class _DraftLineItemTile extends StatelessWidget {
               Expanded(
                 child: TextFormField(
                   initialValue: item['name']?.toString() ?? '',
-                  decoration: InputDecoration(labelText: 'Item ${index + 1}'),
+                  decoration: InputDecoration(
+                    labelText: tr('Item {0}', [index + 1]),
+                  ),
                   onChanged: (v) => onChanged({...item, 'name': v}),
                 ),
               ),
@@ -655,7 +667,7 @@ class _DraftLineItemTile extends StatelessWidget {
               Expanded(
                 child: TextFormField(
                   initialValue: qty.toString(),
-                  decoration: const InputDecoration(labelText: 'Qty'),
+                  decoration: InputDecoration(labelText: tr('Qty')),
                   keyboardType: TextInputType.number,
                   onChanged: (v) =>
                       onChanged({...item, 'quantity': num.tryParse(v) ?? 1}),
@@ -664,7 +676,7 @@ class _DraftLineItemTile extends StatelessWidget {
               Expanded(
                 child: TextFormField(
                   initialValue: price.toString(),
-                  decoration: const InputDecoration(labelText: 'Unit price'),
+                  decoration: InputDecoration(labelText: tr('Unit price')),
                   keyboardType: TextInputType.number,
                   onChanged: (v) =>
                       onChanged({...item, 'unit_price': num.tryParse(v) ?? 0}),
@@ -794,7 +806,9 @@ class _LookupPickerSheetState extends State<_LookupPickerSheet> {
                 children: [
                   for (final t in widget.resourceTypes)
                     ChoiceChip(
-                      label: Text(t == 'companies' ? 'Companies' : 'Contacts'),
+                      label: Text(
+                        t == 'companies' ? tr('Companies') : tr('Contacts'),
+                      ),
                       selected: _type == t,
                       onSelected: (_) {
                         setState(() => _type = t);
@@ -805,9 +819,9 @@ class _LookupPickerSheetState extends State<_LookupPickerSheet> {
               ),
             TextField(
               controller: _controller,
-              decoration: const InputDecoration(
-                hintText: 'Search…',
-                prefixIcon: Icon(Icons.search),
+              decoration: InputDecoration(
+                hintText: tr('Search…'),
+                prefixIcon: const Icon(Icons.search),
               ),
               onSubmitted: (_) => _load(),
               onChanged: (_) => _load(),
@@ -816,7 +830,7 @@ class _LookupPickerSheetState extends State<_LookupPickerSheet> {
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
                   : _rows.isEmpty
-                  ? const Center(child: Text('No matches found.'))
+                  ? Center(child: Text(tr('No matches found.')))
                   : ListView.builder(
                       itemCount: _rows.length,
                       itemBuilder: (_, idx) {

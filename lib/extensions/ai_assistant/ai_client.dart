@@ -7,6 +7,7 @@ import 'package:dio/dio.dart';
 import '../../core/extension_registry.dart';
 import '../../core/session.dart';
 import 'ai_models.dart';
+import '../../i18n/app_strings.dart';
 
 class AiExtensionException implements Exception {
   const AiExtensionException(
@@ -368,7 +369,7 @@ class AiAssistantClient {
         case 'error':
           return AiStreamFailure(
             code: map['code']?.toString() ?? 'provider_error',
-            message: map['message']?.toString() ?? 'AI request failed.',
+            message: map['message']?.toString() ?? tr('AI request failed.'),
           );
         case 'done':
           final conv = map['conversation'] is Map
@@ -709,7 +710,7 @@ class AiAssistantClient {
         : AiDraft(
             valid: false,
             resourceType: resourceType,
-            title: 'Draft',
+            title: tr('Draft'),
             fields: fields,
           );
   }

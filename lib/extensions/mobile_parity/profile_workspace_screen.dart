@@ -14,6 +14,7 @@ import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'mobile_parity_client.dart';
 import 'more_and_search_screens.dart';
+import '../../i18n/app_strings.dart';
 
 const _accentOptions = [
   ('', 'Workspace default', zoomViolet),
@@ -132,6 +133,7 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
 
   Future<void> _saveProfile() async {
     if (!_dirty || _saving) return;
+    final language = _locale;
     setState(() => _saving = true);
     try {
       widget.session.appearance(
@@ -151,7 +153,7 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
       await MobileParityClient(widget.session).updateProfile({
         'name': _nameCtrl.text.trim(),
         'email': _emailCtrl.text.trim(),
-        'locale': _locale,
+        'locale': language,
         'timezone': _timezone,
         'date_format': _dateFormat,
         'time_format': _timeFormat,
@@ -159,10 +161,23 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
         'email_signature': _signaturePayload(),
         'appearance': {'theme_mode': _themeMode, 'accent': _accentHex},
       });
+      final session = widget.session;
+      if (language != session.languageCode) {
+        session.applyLanguage(language);
+        final parity = MobileParityState.instance;
+        parity.clearRuntimeCaches();
+        unawaited(
+          Future.wait([
+            session.refreshInventoryAvailability(),
+            parity.sync(session, refresh: true),
+            _refreshLocalizedProfile(language),
+          ]),
+        );
+      }
       if (mounted) {
         setState(() => _dirty = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Profile & preferences saved.')),
+          SnackBar(content: Text(tr('Profile & preferences saved.'))),
         );
       }
     } catch (e) {
@@ -173,6 +188,18 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
       }
     } finally {
       if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _refreshLocalizedProfile(String language) async {
+    try {
+      final profile = await MobileParityClient(widget.session).getProfile();
+      if (!mounted || widget.session.languageCode != language) return;
+      setState(
+        () => _options = Map<String, dynamic>.from(profile['options'] as Map),
+      );
+    } catch (_) {
+      // Keep the available profile options during a transient network failure.
     }
   }
 
@@ -213,11 +240,11 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                 .where((z) => z.toLowerCase().contains(q.toLowerCase()))
                 .toList();
             return AppSheetFrame(
-              title: 'Select Timezone',
+              title: tr('Select Timezone'),
               icon: Icons.public_outlined,
               footer: OutlinedButton(
                 onPressed: () => Navigator.of(ctx).pop(),
-                child: const Text('Cancel'),
+                child: Text(tr('Cancel')),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -225,7 +252,7 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                 children: [
                   SearchField(
                     autofocus: true,
-                    hintText: 'Search timezone...',
+                    hintText: tr('Search timezone...'),
                     debounce: Duration.zero,
                     onChanged: (v) => setSheetState(() => q = v),
                   ),
@@ -267,8 +294,10 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
     if (next) {
       if (!caps.hardwareSupported) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Biometric hardware is unavailable on this device.'),
+          SnackBar(
+            content: Text(
+              tr('Biometric hardware is unavailable on this device.'),
+            ),
           ),
         );
         return;
@@ -277,18 +306,20 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
         final openSettings = await showDialog<bool>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text('Biometrics not set up'),
-            content: const Text(
-              'Add a fingerprint or face unlock in your device security settings first.',
+            title: Text(tr('Biometrics not set up')),
+            content: Text(
+              tr(
+                'Add a fingerprint or face unlock in your device security settings first.',
+              ),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Cancel'),
+                child: Text(tr('Cancel')),
               ),
               FilledButton(
                 onPressed: () => Navigator.of(ctx).pop(true),
-                child: const Text('Open device settings'),
+                child: Text(tr('Open device settings')),
               ),
             ],
           ),
@@ -304,22 +335,22 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
       final confirmedPassword = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text('Enable ${caps.kind.featureLabel}'),
+          title: Text(tr('Enable {0}', [caps.kind.featureLabel])),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 10,
             children: [
-              const Text(
-                'Confirm your current password to enable biometric sign-in on this device.',
+              Text(
+                tr(
+                  'Confirm your current password to enable biometric sign-in on this device.',
+                ),
               ),
               TextField(
                 controller: pwdCtrl,
                 obscureText: true,
                 autofocus: true,
-                decoration: const InputDecoration(
-                  labelText: 'Current Password',
-                ),
+                decoration: InputDecoration(labelText: tr('Current Password')),
                 onSubmitted: (v) => Navigator.of(ctx).pop(v),
               ),
             ],
@@ -327,11 +358,11 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: const Text('Cancel'),
+              child: Text(tr('Cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.of(ctx).pop(pwdCtrl.text),
-              child: const Text('Continue'),
+              child: Text(tr('Continue')),
             ),
           ],
         ),
@@ -349,7 +380,9 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
         );
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('${caps.kind.featureLabel} enabled.')),
+            SnackBar(
+              content: Text(tr('{0} enabled.', [caps.kind.featureLabel])),
+            ),
           );
         }
       } on BiometricNotEnrolledException {
@@ -371,18 +404,20 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
     final confirmDisable = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Disable ${caps.kind.featureLabel}?'),
-        content: const Text(
-          'Biometric unlock will be removed from this device and you will use your password to sign in.',
+        title: Text(tr('Disable {0}?', [caps.kind.featureLabel])),
+        content: Text(
+          tr(
+            'Biometric unlock will be removed from this device and you will use your password to sign in.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Disable'),
+            child: Text(tr('Disable')),
           ),
         ],
       ),
@@ -394,7 +429,9 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
       await widget.session.disableBiometricDevice();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${caps.kind.featureLabel} disabled.')),
+          SnackBar(
+            content: Text(tr('{0} disabled.', [caps.kind.featureLabel])),
+          ),
         );
       }
     } catch (e) {
@@ -412,18 +449,20 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Turn off on all devices?'),
-        content: const Text(
-          'All enrolled biometric devices for your account will stop working immediately.',
+        title: Text(tr('Turn off on all devices?')),
+        content: Text(
+          tr(
+            'All enrolled biometric devices for your account will stop working immediately.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Turn off everywhere'),
+            child: Text(tr('Turn off everywhere')),
           ),
         ],
       ),
@@ -435,8 +474,8 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
       await widget.session.revokeAllBiometricDevices();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Biometric unlock turned off on all devices.'),
+          SnackBar(
+            content: Text(tr('Biometric unlock turned off on all devices.')),
           ),
         );
       }
@@ -458,7 +497,7 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Change Password'),
+        title: Text(tr('Change Password')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           spacing: 8,
@@ -466,28 +505,28 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
             TextField(
               controller: currentCtrl,
               obscureText: true,
-              decoration: const InputDecoration(labelText: 'Current Password'),
+              decoration: InputDecoration(labelText: tr('Current Password')),
             ),
             TextField(
               controller: newCtrl,
               obscureText: true,
-              decoration: const InputDecoration(labelText: 'New Password'),
+              decoration: InputDecoration(labelText: tr('New Password')),
             ),
             TextField(
               controller: confirmCtrl,
               obscureText: true,
-              decoration: const InputDecoration(labelText: 'Confirm Password'),
+              decoration: InputDecoration(labelText: tr('Confirm Password')),
             ),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Update'),
+            child: Text(tr('Update')),
           ),
         ],
       ),
@@ -508,7 +547,7 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
         if (mounted) {
           ScaffoldMessenger.of(
             context,
-          ).showSnackBar(const SnackBar(content: Text('Password updated.')));
+          ).showSnackBar(SnackBar(content: Text(tr('Password updated.'))));
         }
       } catch (e) {
         if (mounted) {
@@ -527,19 +566,21 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Sign out?'),
-        content: const Text(
-          'You can sign back in with your credentials or biometric unlock if enabled.',
+        title: Text(tr('Sign out?')),
+        content: Text(
+          tr(
+            'You can sign back in with your credentials or biometric unlock if enabled.',
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: zoomCoral),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Sign Out'),
+            child: Text(tr('Sign Out')),
           ),
         ],
       ),
@@ -572,13 +613,17 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
     final colors = theme.colorScheme;
 
     return AppScaffold(
-      title: 'Profile & Preferences',
+      title: tr('Profile & Preferences'),
       parentRoute: '/more',
       dirty: _dirty,
       body: _loading
           ? const SkeletonList()
           : _error != null
-          ? StatePanel('Unable to load profile', message: _error, action: _load)
+          ? StatePanel(
+              tr('Unable to load profile'),
+              message: _error,
+              action: _load,
+            )
           : ListenableBuilder(
               listenable: widget.session,
               builder: (context, _) {
@@ -597,7 +642,7 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                             ScrollViewKeyboardDismissBehavior.onDrag,
                         padding: const EdgeInsets.all(16),
                         children: [
-                          _SectionHeader('Profile'),
+                          const _SectionHeader('Profile'),
                           Surface(
                             child: Row(
                               spacing: 12,
@@ -641,7 +686,7 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                                   children: [
                                     TextButton(
                                       onPressed: _changePhoto,
-                                      child: const Text('Change'),
+                                      child: Text(tr('Change')),
                                     ),
                                     if (_profile?['avatar_url'] != null)
                                       TextButton(
@@ -651,7 +696,7 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                                           ).deleteProfilePhoto();
                                           if (mounted) unawaited(_load());
                                         },
-                                        child: const Text('Remove'),
+                                        child: Text(tr('Remove')),
                                       ),
                                   ],
                                 ),
@@ -661,24 +706,24 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                           const SizedBox(height: 12),
                           TextField(
                             controller: _nameCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Full Name',
+                            decoration: InputDecoration(
+                              labelText: tr('Full Name'),
                             ),
                             onChanged: (_) => _markDirty(),
                           ),
                           const SizedBox(height: 10),
                           TextField(
                             controller: _emailCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Email Address',
+                            decoration: InputDecoration(
+                              labelText: tr('Email Address'),
                             ),
                             onChanged: (_) => _markDirty(),
                           ),
                           const SizedBox(height: 10),
                           RichTextField(
                             value: _emailSignature,
-                            decoration: const InputDecoration(
-                              labelText: 'Email Signature',
+                            decoration: InputDecoration(
+                              labelText: tr('Email Signature'),
                             ),
                             onChanged: (doc) {
                               _emailSignature = doc;
@@ -686,7 +731,7 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                             },
                           ),
                           const SizedBox(height: 20),
-                          _SectionHeader('Preferences'),
+                          const _SectionHeader('Preferences'),
                           if (locales.isNotEmpty) ...[
                             DropdownButtonFormField<String>(
                               initialValue:
@@ -699,8 +744,8 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                                   : (locales.first['value'] ??
                                             locales.first['id'])
                                         ?.toString(),
-                              decoration: const InputDecoration(
-                                labelText: 'Language',
+                              decoration: InputDecoration(
+                                labelText: tr('Language'),
                               ),
                               items: [
                                 for (final l in locales)
@@ -734,7 +779,7 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                               borderRadius: BorderRadius.circular(12),
                               side: BorderSide(color: colors.outlineVariant),
                             ),
-                            title: const Text('Timezone'),
+                            title: Text(tr('Timezone')),
                             subtitle: Text(_timezone),
                             trailing: const Icon(Icons.search),
                             onTap: _pickTimezone,
@@ -746,8 +791,8 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                               initialValue: dateFormats.contains(_dateFormat)
                                   ? _dateFormat
                                   : dateFormats.first,
-                              decoration: const InputDecoration(
-                                labelText: 'Date Format',
+                              decoration: InputDecoration(
+                                labelText: tr('Date Format'),
                               ),
                               items: [
                                 for (final d in dateFormats)
@@ -776,8 +821,8 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                               initialValue: timeFormats.contains(_timeFormat)
                                   ? _timeFormat
                                   : timeFormats.first,
-                              decoration: const InputDecoration(
-                                labelText: 'Time Format',
+                              decoration: InputDecoration(
+                                labelText: tr('Time Format'),
                               ),
                               items: [
                                 for (final t in timeFormats)
@@ -807,8 +852,8 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                                   startPages.any((s) => s['id'] == _startPage)
                                   ? _startPage
                                   : startPages.first['id'].toString(),
-                              decoration: const InputDecoration(
-                                labelText: 'Start Page',
+                              decoration: InputDecoration(
+                                labelText: tr('Start Page'),
                               ),
                               items: [
                                 for (final s in startPages)
@@ -827,18 +872,21 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                               },
                             ),
                           const SizedBox(height: 20),
-                          _SectionHeader('Appearance'),
+                          const _SectionHeader('Appearance'),
                           SegmentedButton<String>(
-                            segments: const [
+                            segments: [
                               ButtonSegment(
                                 value: 'system',
-                                label: Text('System'),
+                                label: Text(tr('System')),
                               ),
                               ButtonSegment(
                                 value: 'light',
-                                label: Text('Light'),
+                                label: Text(tr('Light')),
                               ),
-                              ButtonSegment(value: 'dark', label: Text('Dark')),
+                              ButtonSegment(
+                                value: 'dark',
+                                label: Text(tr('Dark')),
+                              ),
                             ],
                             selected: {_themeMode},
                             onSelectionChanged: (v) => setState(() {
@@ -874,7 +922,7 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                             ],
                           ),
                           const SizedBox(height: 20),
-                          _SectionHeader('Security'),
+                          const _SectionHeader('Security'),
                           Surface(
                             padding: EdgeInsets.zero,
                             child: Column(
@@ -884,12 +932,18 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                                   title: Text(caps.kind.featureLabel),
                                   subtitle: Text(
                                     !caps.hardwareSupported
-                                        ? 'Not supported on this device'
+                                        ? tr('Not supported on this device')
                                         : !caps.enrolledOnDevice
-                                        ? 'Not enrolled on this device — tap to open settings'
+                                        ? tr(
+                                            'Not enrolled on this device — tap to open settings',
+                                          )
                                         : biometricEnabled
-                                        ? 'Enabled for quick sign-in on this server'
-                                        : 'Sign in with biometrics instead of typing your password',
+                                        ? tr(
+                                            'Enabled for quick sign-in on this server',
+                                          )
+                                        : tr(
+                                            'Sign in with biometrics instead of typing your password',
+                                          ),
                                   ),
                                   value: biometricEnabled,
                                   onChanged: _securityBusy
@@ -908,8 +962,8 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                                       DropdownButtonFormField<AppLockTimeout>(
                                         initialValue: lockTimeout,
                                         isExpanded: true,
-                                        decoration: const InputDecoration(
-                                          labelText: 'Require unlock',
+                                        decoration: InputDecoration(
+                                          labelText: tr('Require unlock'),
                                         ),
                                         items: [
                                           for (final option
@@ -934,7 +988,7 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                                 const Divider(height: 1),
                                 ListTile(
                                   leading: const Icon(Icons.password_outlined),
-                                  title: const Text('Change Password'),
+                                  title: Text(tr('Change Password')),
                                   trailing: const Icon(Icons.chevron_right),
                                   onTap: _securityBusy ? null : _changePassword,
                                 ),
@@ -945,9 +999,9 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                                       Icons.phonelink_erase_outlined,
                                       color: zoomCoral,
                                     ),
-                                    title: const Text(
-                                      'Turn off on all devices',
-                                      style: TextStyle(color: zoomCoral),
+                                    title: Text(
+                                      tr('Turn off on all devices'),
+                                      style: const TextStyle(color: zoomCoral),
                                     ),
                                     onTap: _securityBusy
                                         ? null
@@ -958,14 +1012,14 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                             ),
                           ),
                           const SizedBox(height: 20),
-                          _SectionHeader('Account'),
+                          const _SectionHeader('Account'),
                           Surface(
                             padding: EdgeInsets.zero,
                             child: Column(
                               children: [
                                 ListTile(
                                   leading: const Icon(Icons.swap_horiz),
-                                  title: const Text('Switch Server'),
+                                  title: Text(tr('Switch Server')),
                                   trailing: const Icon(Icons.chevron_right),
                                   onTap: () => WorkspaceSwitcherSheet.show(
                                     context,
@@ -978,9 +1032,9 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                                     Icons.logout_rounded,
                                     color: zoomCoral,
                                   ),
-                                  title: const Text(
-                                    'Sign Out',
-                                    style: TextStyle(color: zoomCoral),
+                                  title: Text(
+                                    tr('Sign Out'),
+                                    style: const TextStyle(color: zoomCoral),
                                   ),
                                   onTap: _confirmSignOut,
                                 ),
@@ -1004,7 +1058,7 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
                           ),
                         ),
                         child: GradientButton(
-                          'Save Preferences',
+                          tr('Save Preferences'),
                           _dirty && !_saving ? _saveProfile : null,
                           busy: _saving,
                         ),

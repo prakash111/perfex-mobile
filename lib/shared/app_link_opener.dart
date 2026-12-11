@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart' as launcher;
 import '../core/session.dart';
 import '../core/module_visibility.dart';
 import 'in_app_web_screen.dart';
+import '../i18n/app_strings.dart';
 
 typedef ExternalLauncherDelegate =
     Future<bool> Function(Uri uri, launcher.LaunchMode mode);
@@ -109,18 +110,21 @@ abstract final class AppLinkOpener {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Open external page?'),
+        title: Text(tr('Open external page?')),
         content: Text(
-          'This link goes to ${url.host}, outside your CRM workspace. It will open in the in-app browser.',
+          tr(
+            'This link goes to {0}, outside your CRM workspace. It will open in the in-app browser.',
+            [url.host],
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Open'),
+            child: Text(tr('Open')),
           ),
         ],
       ),
@@ -160,9 +164,7 @@ abstract final class AppLinkOpener {
     final ok = await _launchOs(uri, launcher.LaunchMode.externalApplication);
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No compatible app found on this device.'),
-        ),
+        SnackBar(content: Text(tr('No compatible app found on this device.'))),
       );
     }
     return ok;

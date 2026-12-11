@@ -1,3 +1,5 @@
+import '../../i18n/app_strings.dart';
+
 typedef AiJson = Map<String, dynamic>;
 
 class AiTemplateOption {
@@ -47,15 +49,15 @@ class AiRecordAttachment {
   final String label;
 
   String get displayType => switch (relType) {
-    'invoices' => 'Invoice',
-    'documents' => 'Quotation',
-    'companies' => 'Company',
-    'contacts' => 'Contact',
-    'leads' => 'Lead',
-    'deals' => 'Deal',
-    'tasks' => 'Task',
-    'projects' => 'Project',
-    'tickets' => 'Ticket',
+    'invoices' => tr('Invoice'),
+    'documents' => tr('Quotation'),
+    'companies' => tr('Company'),
+    'contacts' => tr('Contact'),
+    'leads' => tr('Lead'),
+    'deals' => tr('Deal'),
+    'tasks' => tr('Task'),
+    'projects' => tr('Project'),
+    'tickets' => tr('Ticket'),
     _ => relType,
   };
 }
@@ -171,7 +173,7 @@ class AiDraft {
   factory AiDraft.fromJson(AiJson json) => AiDraft(
     valid: json['valid'] == true,
     resourceType: json['resource_type']?.toString() ?? '',
-    title: json['title']?.toString() ?? 'Draft record',
+    title: json['title']?.toString() ?? tr('Draft record'),
     fields: json['fields'] is Map
         ? AiJson.from(json['fields'] as Map)
         : <String, dynamic>{},
@@ -274,7 +276,7 @@ class AiConversationSummary {
 
   factory AiConversationSummary.fromJson(AiJson json) => AiConversationSummary(
     id: (json['id'] as num?)?.toInt() ?? 0,
-    title: json['title']?.toString() ?? 'Untitled conversation',
+    title: json['title']?.toString() ?? tr('Untitled conversation'),
     relType: json['rel_type']?.toString() ?? 'none',
     relId: (json['rel_id'] as num?)?.toInt(),
     relLabel: json['rel_label']?.toString(),
