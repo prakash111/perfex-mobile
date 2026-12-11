@@ -60,7 +60,7 @@ Future<String?> showDocumentTypePickerSheet(
           {
             'key': 'quote',
             'label': tr('Quote'),
-            'plural_label': 'Quotes',
+            'plural_label': tr('Quotes'),
             'formatted_draft_preview': 'Q-DRAFT',
             'can_create': true,
           },

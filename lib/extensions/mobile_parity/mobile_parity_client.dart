@@ -249,11 +249,7 @@ class MobileParityState extends ChangeNotifier {
       nav = fresh;
       killSwitched = false;
       session.updateNavManifest(fresh);
-      unawaited(
-        session.cache
-            ?.put(cacheKey, fresh)
-            .catchError((Object _) {}),
-      );
+      unawaited(session.cache?.put(cacheKey, fresh).catchError((Object _) {}));
     } catch (e) {
       if (!isCurrent()) return;
       final isDisabled =

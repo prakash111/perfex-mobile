@@ -2615,7 +2615,9 @@ class _FormState extends State<RecordForm> {
             if (req != null || v == null || v.isEmpty) return req;
             if (numeric) {
               final n = type == 'integer' ? int.tryParse(v) : num.tryParse(v);
-              if (n == null || !n.isFinite) return tr('Enter a valid {0}', [tr(type)]);
+              if (n == null || !n.isFinite) {
+                return tr('Enter a valid {0}', [tr(type)]);
+              }
               if (f['min'] != null && n < f['min'] ||
                   f['max'] != null && n > f['max']) {
                 return tr('Outside allowed range');
@@ -2711,7 +2713,7 @@ class _FormState extends State<RecordForm> {
 
   String resolvedLabel(Object? value, List<Json> options, {String? resource}) {
     if (value == null || (value is String && value.trim().isEmpty)) {
-      return tr('Select a record');
+      return 'Select a record';
     }
     final match = options
         .where((item) => recordIdsEqual(item, value))
@@ -2781,7 +2783,11 @@ class _FormState extends State<RecordForm> {
                 : const Icon(Icons.chevron_right),
           ),
           child: Text(
-            loading ? tr('Loading details…') : label,
+            loading
+                ? tr('Loading details…')
+                : placeholder
+                ? tr('Select a record')
+                : label,
             style: placeholder
                 ? TextStyle(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -2806,7 +2812,9 @@ class _FormState extends State<RecordForm> {
         .toList();
     final resource =
         schema['related_resource']?.toString() ??
-        (title == 'Companies' ? 'companies' : null);
+        (schema['attribute'] == 'companies' || title == 'Companies'
+            ? 'companies'
+            : null);
     if (resource != null &&
         resource != 'users' &&
         !session.moduleVisibility.isVisible(

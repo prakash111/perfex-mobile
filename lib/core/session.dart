@@ -387,7 +387,9 @@ class Session extends ChangeNotifier {
     final prevBottomBar = jsonEncode(bootstrap['bottom_bar']);
     try {
       final fresh = await callBackground('flutter/v1/bootstrap') as Json;
-      if (epoch != previous || languageCode != language || stage != Stage.ready) {
+      if (epoch != previous ||
+          languageCode != language ||
+          stage != Stage.ready) {
         return;
       }
       bootstrap = fresh;

@@ -99,17 +99,17 @@ class RecordActionRegistry {
   };
 
   static String sheetTitleForResource(String resource) => switch (resource) {
-    'invoices' => 'Invoice actions',
-    'documents' => 'Document actions',
-    'credit_notes' => 'Credit note actions',
-    'expenses' => 'Expense actions',
-    'deals' => 'Deal actions',
-    'tickets' => 'Ticket actions',
-    'tasks' => 'Task actions',
-    'leads' => 'Lead actions',
-    'contacts' => 'Contact actions',
-    'companies' => 'Company actions',
-    _ => 'Actions',
+    'invoices' => tr('Invoice actions'),
+    'documents' => tr('Document actions'),
+    'credit_notes' => tr('Credit note actions'),
+    'expenses' => tr('Expense actions'),
+    'deals' => tr('Deal actions'),
+    'tickets' => tr('Ticket actions'),
+    'tasks' => tr('Task actions'),
+    'leads' => tr('Lead actions'),
+    'contacts' => tr('Contact actions'),
+    'companies' => tr('Company actions'),
+    _ => tr('Actions'),
   };
 
   static num _parseAmount(Object? raw) {
