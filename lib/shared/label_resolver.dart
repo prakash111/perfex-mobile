@@ -334,15 +334,15 @@ class LabelResolver {
           ?.toString()
           .trim();
       if (explicit != null && explicit.isNotEmpty && !explicit.contains('_')) {
-        return explicit;
+        return trLabel(explicit);
       }
     }
     final fromServer = _lookupOptionLabel(raw, serverOptions);
-    if (fromServer != null) return fromServer;
+    if (fromServer != null) return trLabel(fromServer);
     final key = (raw is Map ? optionValue(raw) : raw)?.toString().trim() ?? '';
     if (key.isEmpty) return '—';
     final lower = key.toLowerCase();
-    return tr(_statusFallbacks[lower] ?? humanizeKey(key));
+    return trLabel(_statusFallbacks[lower] ?? humanizeKey(key));
   }
 
   static String priority(Object? raw, {Iterable<Map>? serverOptions}) {

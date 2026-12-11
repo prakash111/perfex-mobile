@@ -6,8 +6,12 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:perfex_mobile/app/dashboard_widgets.dart';
+import 'package:perfex_mobile/app/theme.dart';
 import 'package:perfex_mobile/core/session.dart';
 import 'package:perfex_mobile/i18n/app_strings.dart';
+import 'package:perfex_mobile/shared/label_resolver.dart';
+import 'package:perfex_mobile/shared/module_unavailable_screen.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -32,6 +36,20 @@ void main() {
         ]) {
           expect(messages[key], isNot(anyOf(isNull, equals(key))));
         }
+        expect(
+          messages.keys,
+          containsAll([
+            'Add project',
+            'Categories',
+            'Expense',
+            'Knowledge base articles',
+            'Onboarding',
+            'Quick actions',
+            'Recurring expenses',
+            'Search knowledge base articles…',
+            "This section isn't available in the mobile app",
+          ]),
+        );
         for (final entry in messages.entries) {
           expect(entry.value, isNotEmpty);
           expect(
@@ -105,6 +123,62 @@ void main() {
       expect(find.text('Create an account'), findsOneWidget);
     },
   );
+  testWidgets('French renders dashboard controls and hidden-section copy', (
+    tester,
+  ) async {
+    await tester.runAsync(() => AppStrings.delegate.load(const Locale('fr')));
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(800, 960);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: appTheme(zoomViolet, Brightness.light),
+        locale: const Locale('fr'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: const [
+          AppStrings.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        builder: (context, child) => AppLanguageBoundary(child: child!),
+        home: Scaffold(
+          body: ListView(
+            children: [
+              DashboardHero(
+                staff: 'Workspace Test',
+                hour: 12,
+                period: 'month',
+                onPeriod: (_) {},
+                onSearch: () {},
+                onNotifications: null,
+                unread: 0,
+                payload: const {'invoice_count': 0},
+                pending: false,
+                onRetry: () {},
+                onReport: () {},
+                onCreate: () {},
+              ),
+              const ModuleUnavailableView(),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Ce mois-ci'), findsOneWidget);
+    expect(find.text('Trimestre'), findsOneWidget);
+    expect(find.text('Année'), findsOneWidget);
+    expect(find.textContaining('Créer une facture'), findsOneWidget);
+    expect(find.textContaining('Ouvrir le rapport'), findsOneWidget);
+    expect(
+      find.text('Cette section n’est pas disponible dans l’application mobile'),
+      findsOneWidget,
+    );
+    expect(trLabel('recurring_expenses'), 'Dépenses récurrentes');
+    expect(LabelResolver.status({'label': 'NEW'}), 'Nouveau');
+    expect(trLabel('Installation ABC'), 'Installation ABC');
+  });
 }
 
 class _Screen extends StatelessWidget {

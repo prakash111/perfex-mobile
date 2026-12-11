@@ -121,7 +121,7 @@ class _CustomerPortalScreenState extends State<CustomerPortalScreen> {
                   children: [
                     for (final module in _modules)
                       ChoiceChip(
-                        label: Text(module['label'].toString()),
+                        label: Text(trLabel(module['label'])),
                         selected: module['key'] == _section,
                         onSelected: (_) => _select(module['key'].toString()),
                       ),
@@ -195,7 +195,7 @@ class _CustomerPortalScreenState extends State<CustomerPortalScreen> {
       const SizedBox(height: 12),
       for (final row in _rows(data['sections']))
         ListTile(
-          title: Text(row['label'].toString()),
+          title: Text(trLabel(row['label'])),
           trailing: Text(row['count'].toString()),
           onTap: () => _select(row['key'].toString()),
         ),
@@ -214,7 +214,10 @@ class _CustomerPortalScreenState extends State<CustomerPortalScreen> {
           ('locale', 'Locale'),
         ])
           if (data[key]?.toString().isNotEmpty == true)
-            ListTile(title: Text(label), subtitle: Text(data[key].toString())),
+            ListTile(
+              title: Text(trLabel(label)),
+              subtitle: Text(data[key].toString()),
+            ),
       ],
     ),
   );

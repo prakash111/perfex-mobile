@@ -177,7 +177,7 @@ class _SchemaModuleScreenState extends State<SchemaModuleScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final title = _schema?['label']?.toString() ?? widget.moduleKey;
+    final title = trLabel(_schema?['label'] ?? widget.moduleKey);
     final canCreate = _schema?['permissions']?['create'] == true;
     final bulkActions = [
       for (final b in (_schema?['bulk_actions'] as List? ?? const []))
@@ -198,7 +198,7 @@ class _SchemaModuleScreenState extends State<SchemaModuleScreen> {
         if (_selectedIds.isNotEmpty)
           for (final b in bulkActions)
             IconButton(
-              tooltip: b['label']?.toString() ?? '',
+              tooltip: trLabel(b['label']),
               icon: Icon(
                 b['destructive'] == true
                     ? Icons.delete_outline
@@ -371,7 +371,7 @@ class _SchemaModuleScreenState extends State<SchemaModuleScreen> {
             for (final filter in filters.take(8))
               ListTile(
                 dense: true,
-                title: Text(filter['label']?.toString() ?? ''),
+                title: Text(trLabel(filter['label'])),
                 subtitle: Text(
                   _activeFilters[filter['code']]?['value']?.toString() ??
                       tr('Any'),
@@ -633,7 +633,9 @@ class _SchemaRecordFormWizardState extends State<SchemaRecordFormWizard> {
     final isLast = _step >= pages.length - 1;
 
     return AppScaffold(
-      title: '${widget.existing == null ? 'New' : 'Edit'} ${widget.label}',
+      title: tr(widget.existing == null ? 'New {0}' : 'Edit {0}', [
+        trLabel(widget.label),
+      ]),
       dirty: _values.isNotEmpty,
       body: Column(
         children: [
@@ -707,7 +709,7 @@ class _SchemaRecordFormWizardState extends State<SchemaRecordFormWizard> {
 
   Widget _buildField(Json f) {
     final attr = f['attribute'].toString();
-    final label = f['label']?.toString() ?? attr;
+    final label = trLabel(f['label'] ?? attr);
     final type = f['type']?.toString() ?? 'text';
     final required = f['required'] == true;
     final displayLabel = required ? '$label *' : label;

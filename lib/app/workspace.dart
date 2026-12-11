@@ -141,10 +141,13 @@ class _WorkspaceState extends State<Workspace> {
     'billing-items' || 'billing_items' => tr('Billing item'),
     'credit-notes' || 'credit_notes' => tr('Credit note'),
     'knowledge-base' || 'knowledge_base' => tr('Article'),
-    _ => pretty(
-      resource.endsWith('s')
-          ? resource.substring(0, resource.length - 1)
-          : resource,
+    'knowledge_articles' => tr('Article'),
+    _ => trLabel(
+      pretty(
+        resource.endsWith('s')
+            ? resource.substring(0, resource.length - 1)
+            : resource,
+      ),
     ),
   };
 
@@ -321,16 +324,17 @@ class _WorkspaceState extends State<Workspace> {
         menu.any((entry) => entry.name == current);
     final width = MediaQuery.sizeOf(context).width;
     final hasMaster = available && record != null && width >= 1000;
-    String label(String key) =>
-        AppExtensionRegistry.instance.menuLabel(key) ??
-        switch (key) {
-          'dashboard' => tr('Home'),
-          'notification-preferences' => tr('Notification settings'),
-          'ai' => tr('AI Assistant'),
-          _ =>
-            menu.where((row) => row.name == key).firstOrNull?.label ??
-                pretty(key),
-        };
+    String label(String key) => trLabel(
+      AppExtensionRegistry.instance.menuLabel(key) ??
+          switch (key) {
+            'dashboard' => 'Home',
+            'notification-preferences' => 'Notification settings',
+            'ai' => 'AI Assistant',
+            _ =>
+              menu.where((row) => row.name == key).firstOrNull?.label ??
+                  pretty(key),
+          },
+    );
     final extensionSection =
         !currentVisible ||
             current == 'dashboard' ||
@@ -586,7 +590,7 @@ class _WorkspaceState extends State<Workspace> {
               onPressed: () =>
                   edit(current, null, () => setState(() => refresh++)),
               icon: const Icon(Icons.add_rounded),
-              label: Text(tr('Add {0}', [createLabel(current)])),
+              label: Text(addRecordLabel()),
             )
           : null,
       body: Column(
@@ -607,6 +611,26 @@ class _WorkspaceState extends State<Workspace> {
     );
   }
 
+  String get listLabel => switch (current) {
+    'knowledge_articles' ||
+    'knowledge-base' ||
+    'knowledge_base' => tr('Knowledge base articles'),
+    _ => trLabel(pretty(current)),
+  };
+
+  String addRecordLabel({bool lowercase = false}) {
+    if (current == 'projects') return tr('Add project');
+    final name = createLabel(current);
+    return tr('Add {0}', [lowercase ? name.toLowerCase() : name]);
+  }
+
+  String get listSearchLabel => switch (current) {
+    'knowledge_articles' ||
+    'knowledge-base' ||
+    'knowledge_base' => tr('Search knowledge base articles…'),
+    _ => tr('Search {0}…', [listLabel.toLowerCase()]),
+  };
+
   Widget listing() => Column(
     children: [
       Padding(
@@ -614,7 +638,7 @@ class _WorkspaceState extends State<Workspace> {
         child: SearchField(
           key: ValueKey('workspace-search-$current-$searchReset'),
           initialValue: search,
-          hintText: tr('Search {0}…', [tr(pretty(current)).toLowerCase()]),
+          hintText: listSearchLabel,
           debounce: const Duration(milliseconds: 260),
           onChanged: (value) {
             final next = value.trim();
@@ -700,7 +724,7 @@ class _WorkspaceState extends State<Workspace> {
                                 ? ['Today', 'Upcoming', 'Overdue', 'Done']
                                 : groups.keys)
                           ChoiceChip(
-                            label: Text(tr(status)),
+                            label: Text(trLabel(status)),
                             selected: filter == status,
                             onSelected: (_) => setState(() => filter = status),
                           ),
@@ -711,15 +735,15 @@ class _WorkspaceState extends State<Workspace> {
                     (filter != null && (groups[filter]?.isEmpty ?? true)))
                   StatePanel(
                     search.isEmpty && filter == null
-                        ? tr('No {0} yet', [tr(pretty(current)).toLowerCase()])
+                        ? tr('No {0} yet', [listLabel.toLowerCase()])
                         : tr('No results found'),
                     message: search.isEmpty && filter == null
                         ? tr('New {0} will appear here.', [
-                            tr(pretty(current)).toLowerCase(),
+                            listLabel.toLowerCase(),
                           ])
                         : tr('Try a different search or filter.'),
                     icon: sectionIcon(current),
-                    label: tr('Add {0}', [createLabel(current).toLowerCase()]),
+                    label: addRecordLabel(lowercase: true),
                     action:
                         search.isEmpty &&
                             canCreate(current) &&
@@ -749,7 +773,11 @@ class _WorkspaceState extends State<Workspace> {
                             : null,
                         icon: const Icon(Icons.chevron_left),
                       ),
-                      Text(tr('Page {0}', [page])),
+                      Text(
+                        tr('Page {0}', [
+                          MaterialLocalizations.of(context).formatDecimal(page),
+                        ]),
+                      ),
                       IconButton(
                         tooltip: tr('Next page'),
                         onPressed: page < (data['last_page'] as int? ?? 1)
@@ -949,7 +977,7 @@ class _WorkspaceState extends State<Workspace> {
                     total,
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
-                if (status != null) Pill(status, color: color),
+                if (status != null) Pill(trLabel(status), color: color),
               ],
             ),
       onTap: () => open(current, row['id']),
@@ -1205,7 +1233,10 @@ class _WorkspaceState extends State<Workspace> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 8,
                   children: [
-                    Text(title, style: Theme.of(context).textTheme.titleMedium),
+                    Text(
+                      trLabel(title),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                     LayoutBuilder(
                       builder: (context, constraints) {
                         final columns = constraints.maxWidth >= 620 ? 4 : 2;
@@ -2491,7 +2522,7 @@ class _RecordDetailState extends State<RecordDetail> {
                   ActionChip(
                     tooltip: aiAction.label,
                     avatar: Icon(aiAction.icon, size: 16),
-                    label: Text(aiAction.label),
+                    label: Text(trLabel(aiAction.label)),
                     visualDensity: VisualDensity.compact,
                     onPressed: () => aiAction.onTap(
                       context,

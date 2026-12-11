@@ -3080,7 +3080,7 @@ class _SendDocumentSheetState extends State<_SendDocumentSheet> {
   @override
   Widget build(BuildContext context) {
     return AppSheetFrame(
-      title: tr('Send {0}', [widget.formattedNumber ?? 'Quote']),
+      title: tr('Send {0}', [widget.formattedNumber ?? tr('Quote')]),
       subtitle: tr('Email customer with PDF & public link'),
       icon: Icons.send_outlined,
       footer: Row(

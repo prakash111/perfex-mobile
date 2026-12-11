@@ -184,7 +184,7 @@ void registerAiAssistantExtension() {
       menuEntries: [
         ExtensionMenuEntry(
           key: 'ai-history',
-          label: tr('AI history'),
+          label: 'AI history',
           icon: Icons.history,
           group: 'Insights',
           visible: (session) =>
@@ -199,7 +199,7 @@ void registerAiAssistantExtension() {
       quickActions: [
         ExtensionQuickAction(
           key: 'ai-ask',
-          label: tr('Ask AI'),
+          label: 'Ask AI',
           icon: Icons.auto_awesome_outlined,
           visible: (session) =>
               AiExtensionState.instance.isActive(session) &&

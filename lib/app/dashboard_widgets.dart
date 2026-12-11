@@ -298,7 +298,7 @@ class DashboardHero extends StatelessWidget {
                                       ])
                                         PressScale(
                                           child: ChoiceChip(
-                                            label: Text(label),
+                                            label: Text(tr(label)),
                                             visualDensity:
                                                 VisualDensity.compact,
                                             materialTapTargetSize:
@@ -514,7 +514,7 @@ class _HeroLink extends StatelessWidget {
           minimumSize: const Size(44, 38),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
         ),
-        child: Text('$label →'),
+        child: Text('${tr(label)} →'),
       ),
     );
   }
@@ -626,7 +626,7 @@ class KpiCard extends StatelessWidget {
             spacing: 4,
             children: [
               Text(
-                title,
+                trLabel(title),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
@@ -751,7 +751,7 @@ class AgendaRow extends StatelessWidget {
                     vertical: 4,
                   ),
                   child: Text(
-                    row['tag'].toString(),
+                    trLabel(row['tag']),
                     style: const TextStyle(color: zoomInk, fontSize: 11),
                   ),
                 ),

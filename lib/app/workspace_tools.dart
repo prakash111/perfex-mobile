@@ -177,7 +177,7 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
                         ),
                         for (final group in groups)
                           ChoiceChip(
-                            label: Text(display(group['label'])),
+                            label: Text(trLabel(group['label'])),
                             selected: searchGroup == group['resource'],
                             onSelected: (_) => setState(
                               () => searchGroup = group['resource']?.toString(),
@@ -406,7 +406,9 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
                   for (final source in sources)
                     ChoiceChip(
                       label: Text(
-                        source.isEmpty ? tr('Reports') : pretty(source),
+                        source.isEmpty
+                            ? tr('Reports')
+                            : trLabel(pretty(source)),
                         style: TextStyle(
                           color: current == source
                               ? Theme.of(context).colorScheme.onPrimary
@@ -425,9 +427,11 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
           Row(
             spacing: 8,
             children: [
-              Expanded(child: MetricCard('Reports', visible.length.toString())),
               Expanded(
-                child: MetricCard('Categories', sources.length.toString()),
+                child: MetricCard(tr('Reports'), visible.length.toString()),
+              ),
+              Expanded(
+                child: MetricCard(tr('Categories'), sources.length.toString()),
               ),
             ],
           ),
@@ -471,8 +475,8 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
           const SizedBox(height: 8),
           for (final report in visible)
             RecordTile(
-              title: display(report['title']),
-              subtitle: labelOf(report['description']),
+              title: trLabel(display(report['title'])),
+              subtitle: labelOf(trLabel(report['description'])),
               icon: Icons.bar_chart_outlined,
               onTap: () => widget.openReport(report['key'].toString()),
             ),
@@ -749,7 +753,7 @@ Widget reportPage(
 Widget _caption(String label) => Padding(
   padding: const EdgeInsets.symmetric(vertical: 10),
   child: Text(
-    label,
+    trLabel(label),
     style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
   ),
 );

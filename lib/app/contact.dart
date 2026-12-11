@@ -645,7 +645,7 @@ class _ContactDetailState extends State<ContactDetail> {
       children: [
         for (final choice in choices)
           ChoiceChip(
-            label: Text(choice),
+            label: Text(trLabel(choice)),
             selected: choice == active,
             onSelected: (_) => select(choice),
           ),
@@ -661,13 +661,16 @@ class _ContactDetailState extends State<ContactDetail> {
   Widget heading(String title, {String? label, VoidCallback? action}) => Row(
     children: [
       Expanded(
-        child: Text(title, style: Theme.of(context).textTheme.titleMedium),
+        child: Text(
+          trLabel(title),
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
       ),
       if (label != null && action != null)
         TextButton.icon(
           onPressed: busy ? null : action,
           icon: const Icon(Icons.add, size: 18),
-          label: Text(label),
+          label: Text(trLabel(label)),
         ),
     ],
   );
@@ -694,7 +697,7 @@ class _ContactDetailState extends State<ContactDetail> {
   Widget cell(String key, Object? value, {bool copy = false}) => ListTile(
     dense: true,
     contentPadding: EdgeInsets.zero,
-    title: Text(key),
+    title: Text(trLabel(key)),
     subtitle: Text(display(value)),
     trailing: copy && labelOf(value) != null
         ? IconButton(
@@ -1249,7 +1252,8 @@ class _ContactDetailState extends State<ContactDetail> {
                         formattedAmount,
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
-                    if (statusStr != null) Pill(display(item['status'])),
+                    if (statusStr != null)
+                      Pill(trLabel(display(item['status']))),
                   ],
                 ),
           onTap: () =>
@@ -1547,7 +1551,7 @@ class _PortalState extends State<_PortalAccess> {
             TextButton(onPressed: update, child: Text(tr('Retry'))),
           if (state case final Json model) ...[
             ListTile(
-              title: Text(display(model['status'])),
+              title: Text(trLabel(display(model['status']))),
               trailing: Switch(
                 value: model['approved'] == true,
                 onChanged: busy

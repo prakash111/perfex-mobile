@@ -588,7 +588,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                           child: RecordTile(
                             title: formattedNum,
                             subtitle:
-                                '$customer · ${row['type_label'] ?? 'Quote'} · $issueDate',
+                                '$customer · ${trLabel(row['type_label'] ?? 'Quote')} · $issueDate',
                             icon: Icons.description_outlined,
                             color: color,
                             trailing: Column(
@@ -875,7 +875,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
     final picked = await showAppSheet<String>(
       context: context,
       builder: (ctx) => AppSheetFrame(
-        title: tr('{0} actions', [_doc?['formatted_number'] ?? 'Document']),
+        title: tr('{0} actions', [_doc?['formatted_number'] ?? tr('Document')]),
         icon: Icons.bolt_outlined,
         footer: OutlinedButton(
           onPressed: () => Navigator.of(ctx).pop(),
@@ -887,7 +887,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
             for (final a in actions)
               ListTile(
                 enabled: a['allowed'] == true,
-                title: Text(a['label']?.toString() ?? a['key'].toString()),
+                title: Text(trLabel(a['label'] ?? a['key'])),
                 subtitle: a['allowed'] == true
                     ? null
                     : Text(
@@ -1380,7 +1380,7 @@ class _DocumentDetailScreenState extends State<DocumentDetailScreen> {
               for (final a in items)
                 ListTile(
                   leading: const Icon(Icons.history),
-                  title: Text(a['label']?.toString() ?? ''),
+                  title: Text(trLabel(a['label'])),
                   subtitle: a['at'] != null
                       ? Text(formatRecordDate(a['at'].toString(), true, null))
                       : null,

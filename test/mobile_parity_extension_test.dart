@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:perfex_mobile/app/theme.dart';
@@ -15,6 +16,7 @@ import 'package:perfex_mobile/extensions/mobile_parity/payments_screens.dart';
 import 'package:perfex_mobile/extensions/mobile_parity/profile_workspace_screen.dart';
 import 'package:perfex_mobile/extensions/mobile_parity/schema_module_screen.dart';
 import 'package:perfex_mobile/extensions/mobile_parity/users_screens.dart';
+import 'package:perfex_mobile/i18n/app_strings.dart';
 
 class _FakeCache implements DeviceCache {
   final values = <String, Object?>{};
@@ -335,8 +337,11 @@ class _ParityTestSession extends Session {
   }
 }
 
-Widget _wrap(Widget child) =>
-    MaterialApp(theme: appTheme(zoomViolet, Brightness.light), home: child);
+Widget _wrap(Widget child) => MaterialApp(
+  theme: appTheme(zoomViolet, Brightness.light),
+  builder: (context, child) => AppLanguageBoundary(child: child!),
+  home: child,
+);
 
 void main() {
   setUp(() {
@@ -378,6 +383,37 @@ void main() {
       ),
     );
     expect(find.text('Core Fallback More'), findsOneWidget);
+  });
+
+  testWidgets('More translates connector labels and searches in French', (
+    tester,
+  ) async {
+    final session = _ParityTestSession();
+    await MobileParityState.instance.sync(session);
+    await tester.runAsync(() => AppStrings.delegate.load(const Locale('fr')));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: appTheme(zoomViolet, Brightness.light),
+        locale: const Locale('fr'),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: const [
+          AppStrings.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
+        builder: (context, child) => AppLanguageBoundary(child: child!),
+        home: Scaffold(body: ParityMoreScreen(session: session)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Premiers pas'), findsOneWidget);
+    expect(find.text('Paiements'), findsWidgets);
+    expect(find.text('Getting started'), findsNothing);
+    expect(find.text('Payments'), findsNothing);
+
+    await tester.enterText(find.byType(TextField).first, 'paiement');
+    await tester.pumpAndSettle();
+    expect(find.text('Paiements'), findsWidgets);
+    expect(find.text('Premiers pas'), findsNothing);
   });
 
   testWidgets(
