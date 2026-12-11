@@ -22,7 +22,7 @@ class AppStrings {
   ];
 
   static const delegate = _AppStringsDelegate();
-  static final Map<String, Future<Map<String, String>>> _catalogs = {};
+  static final Map<String, Map<String, String>> _catalogs = {};
   static final _parameter = RegExp(r'\{(\d+)\}');
   static Map<String, String> _current = const {};
 
@@ -34,15 +34,6 @@ class AppStrings {
       orElse: () => supportedLocales.first,
     );
   }
-
-  static Future<Map<String, String>> _catalog(Locale locale) {
-    final code = locale.toString();
-    if (locale.languageCode == 'en') return SynchronousFuture(const {});
-    return _catalogs.putIfAbsent(code, () async {
-      final data = await rootBundle.loadString('assets/i18n/$code.json');
-      return Map<String, String>.from(jsonDecode(data) as Map);
-    });
-  }
 }
 
 class _AppStringsDelegate extends LocalizationsDelegate<AppStrings> {
@@ -53,8 +44,18 @@ class _AppStringsDelegate extends LocalizationsDelegate<AppStrings> {
       AppStrings.supportedLocales.contains(locale);
 
   @override
-  Future<AppStrings> load(Locale locale) =>
-      AppStrings._catalog(locale).then(AppStrings._);
+  Future<AppStrings> load(Locale locale) {
+    final code = locale.toString();
+    final cached = AppStrings._catalogs[code];
+    if (locale.languageCode == 'en' || cached != null) {
+      return SynchronousFuture(AppStrings._(cached ?? const {}));
+    }
+    return rootBundle.loadString('assets/i18n/$code.json').then((data) {
+      final messages = Map<String, String>.from(jsonDecode(data) as Map);
+      AppStrings._catalogs[code] = messages;
+      return AppStrings._(messages);
+    });
+  }
 
   @override
   bool shouldReload(_AppStringsDelegate old) => false;

@@ -652,7 +652,7 @@ class _TagInputState extends State<TagInput> {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 6,
       children: [
-        Text(widget.label, style: Theme.of(context).textTheme.titleSmall),
+        Text(tr(widget.label), style: Theme.of(context).textTheme.titleSmall),
         Wrap(
           spacing: 8,
           children: [
@@ -660,7 +660,7 @@ class _TagInputState extends State<TagInput> {
               InputChip(
                 label: Text(optionLabel(options[item.toString()] ?? item)),
                 deleteButtonTooltipMessage:
-                    'Remove ${optionLabel(options[item.toString()] ?? item)}',
+                    tr('Remove {0}', [optionLabel(options[item.toString()] ?? item)]),
                 onDeleted: () => widget.onChanged(
                   widget.values.where((value) => value != item).toList(),
                 ),

@@ -659,20 +659,20 @@ class _AuthState extends State<AuthScreen> with WidgetsBindingObserver {
     final (icon, title, message) = switch (stage) {
       Stage.inactive => (
         Icons.vpn_key_outlined,
-        'Mobile access is inactive',
-        'Ask your CRM administrator to activate the mobile connector.',
+        tr('Mobile access is inactive'),
+        tr('Ask your CRM administrator to activate the mobile connector.'),
       ),
       Stage.denied => (
         Icons.lock_outline,
-        'API access denied',
-        'Ask your administrator for staff API access.',
+        tr('API access denied'),
+        tr('Ask your administrator for staff API access.'),
       ),
       Stage.locked => (
         Icons.fingerprint,
-        'Unlock workspace',
-        'Use biometrics to continue to your CRM.',
+        tr('Unlock workspace'),
+        tr('Use biometrics to continue to your CRM.'),
       ),
-      _ => (Icons.cloud_off_outlined, 'Connection failed', session.issue),
+      _ => (Icons.cloud_off_outlined, tr('Connection failed'), session.issue),
     };
     return [
       _intro(context, icon, title, message),

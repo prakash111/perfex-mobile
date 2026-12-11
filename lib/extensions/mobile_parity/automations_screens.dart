@@ -440,7 +440,7 @@ class _AutomationWizardScreenState extends State<AutomationWizardScreen> {
 
   Future<void> _save() async {
     if (_nameCtrl.text.trim().isEmpty) {
-      setState(() => _error = 'Name is required.');
+      setState(() => _error = tr('Name is required.'));
       return;
     }
     setState(() {

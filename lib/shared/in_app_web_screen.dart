@@ -240,7 +240,7 @@ class _InAppWebScreenState extends State<InAppWebScreen> {
       if (mounted) {
         setState(() {
           _loading = false;
-          _error = 'Your web session expired. Tap Retry to sign in again.';
+          _error = tr('Your web session expired. Tap Retry to sign in again.');
         });
       }
       return;

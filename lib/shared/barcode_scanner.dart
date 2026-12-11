@@ -11,9 +11,10 @@ const _barcodeChannel = MethodChannel('zoomcrm/barcode');
 /// sheet fallback so desktop/CI/devices without scanner plugins never fail.
 Future<String?> scanOrEnterBarcode(
   BuildContext context, {
-  String title = 'Scan or enter barcode',
+  String? title,
   String? initialValue,
 }) async {
+  final heading = title ?? tr('Scan or enter barcode');
   try {
     final code = await _barcodeChannel.invokeMethod<String>('scan');
     if (code != null && code.trim().isNotEmpty) {
@@ -23,12 +24,12 @@ Future<String?> scanOrEnterBarcode(
   } on PlatformException catch (e) {
     if (!context.mounted) return null;
     final msg = e.code.toLowerCase().contains('permission')
-        ? 'Camera permission is disabled. Enable Camera in system settings or enter the barcode manually below.'
+        ? tr('Camera permission is disabled. Enable Camera in system settings or enter the barcode manually below.')
         : (e.message ??
-              'Camera scanner unavailable. Enter barcode manually below.');
+              tr('Camera scanner unavailable. Enter barcode manually below.'));
     return _manualBarcodeSheet(
       context,
-      title: title,
+      title: heading,
       initialValue: initialValue,
       notice: msg,
     );
@@ -36,9 +37,9 @@ Future<String?> scanOrEnterBarcode(
     if (!context.mounted) return null;
     return _manualBarcodeSheet(
       context,
-      title: title,
+      title: heading,
       initialValue: initialValue,
-      notice: 'Enter or scan a SKU / barcode using a keyboard scanner.',
+      notice: tr('Enter or scan a SKU / barcode using a keyboard scanner.'),
     );
   }
 }

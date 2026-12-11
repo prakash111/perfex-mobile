@@ -855,11 +855,11 @@ class _BillingItemWizardState extends State<BillingItemWizard> {
 
   void _nextStep() {
     if (_step == 0 && _nameCtrl.text.trim().isEmpty) {
-      setState(() => _error = 'Please enter an item name.');
+      setState(() => _error = tr('Please enter an item name.'));
       return;
     }
     if (_step == 1 && double.tryParse(_priceCtrl.text.trim()) == null) {
-      setState(() => _error = 'Please enter a valid unit price.');
+      setState(() => _error = tr('Please enter a valid unit price.'));
       return;
     }
     setState(() {
