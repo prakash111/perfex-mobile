@@ -183,6 +183,15 @@ class ReadPanel extends StatefulWidget {
 
 class _ReadPanelState extends State<ReadPanel> {
   late Stream<dynamic> stream = widget.load();
+  Locale? _locale;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final locale = Localizations.maybeLocaleOf(context);
+    if (_locale != null && _locale != locale) stream = widget.load();
+    _locale = locale;
+  }
   @override
   void didUpdateWidget(ReadPanel old) {
     super.didUpdateWidget(old);

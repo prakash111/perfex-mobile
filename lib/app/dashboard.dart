@@ -1462,9 +1462,9 @@ class _ReportScreenState extends State<ReportScreen> {
         : allPoints;
 
     final periodLabel = switch (period) {
-      'quarter' => 'This quarter',
-      'year' => 'This year',
-      _ => 'This month',
+      'quarter' => tr('This quarter'),
+      'year' => tr('This year'),
+      _ => tr('This month'),
     };
 
     final periodChips = Wrap(
@@ -1476,7 +1476,7 @@ class _ReportScreenState extends State<ReportScreen> {
           ('year', 'Year'),
         ])
           ChoiceChip(
-            label: Text(label),
+            label: Text(tr(label)),
             selected: key == period,
             onSelected: (_) => selectPeriod(key),
           ),

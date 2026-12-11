@@ -137,10 +137,10 @@ class _WorkspaceState extends State<Workspace> {
   }
 
   String createLabel(String resource) => switch (resource) {
-    'companies' => 'Company',
-    'billing-items' || 'billing_items' => 'Billing item',
-    'credit-notes' || 'credit_notes' => 'Credit note',
-    'knowledge-base' || 'knowledge_base' => 'Article',
+    'companies' => tr('Company'),
+    'billing-items' || 'billing_items' => tr('Billing item'),
+    'credit-notes' || 'credit_notes' => tr('Credit note'),
+    'knowledge-base' || 'knowledge_base' => tr('Article'),
     _ => pretty(
       resource.endsWith('s')
           ? resource.substring(0, resource.length - 1)

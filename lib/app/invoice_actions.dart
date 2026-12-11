@@ -393,10 +393,10 @@ class _InvoiceActionsState extends State<InvoiceActions> {
 
   Future<void> execute(String action, String label, {Json? data}) async {
     final warning = switch (action) {
-      'delete' => 'Delete this invoice?',
-      'cancel' => 'Cancel this invoice?',
-      'copy-to-credit' => 'Copy this invoice to a draft credit note?',
-      'send-overdue-notice' => 'Send an overdue notice to the customer?',
+      'delete' => tr('Delete this invoice?'),
+      'cancel' => tr('Cancel this invoice?'),
+      'copy-to-credit' => tr('Copy this invoice to a draft credit note?'),
+      'send-overdue-notice' => tr('Send an overdue notice to the customer?'),
       _ => null,
     };
     if (warning != null && (!await confirm(warning) || !mounted)) return;

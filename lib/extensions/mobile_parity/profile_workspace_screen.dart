@@ -195,7 +195,9 @@ class _ProfilePreferencesScreenState extends State<ProfilePreferencesScreen> {
     try {
       final profile = await MobileParityClient(widget.session).getProfile();
       if (!mounted || widget.session.languageCode != language) return;
-      setState(() => _options = Map<String, dynamic>.from(profile['options'] as Map));
+      setState(
+        () => _options = Map<String, dynamic>.from(profile['options'] as Map),
+      );
     } catch (_) {
       // Keep the available profile options during a transient network failure.
     }

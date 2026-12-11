@@ -62,7 +62,7 @@ class _InboxLayoutState extends State<InboxLayout> {
                       label: Text(
                         label == 'Unread' && unread > 0
                             ? tr('Unread · {0}', [unread])
-                            : label,
+                            : tr(label),
                       ),
                       selected: filter == label,
                       onSelected: widget.enabled

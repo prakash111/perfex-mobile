@@ -49,15 +49,15 @@ class AiRecordAttachment {
   final String label;
 
   String get displayType => switch (relType) {
-    'invoices' => 'Invoice',
-    'documents' => 'Quotation',
-    'companies' => 'Company',
-    'contacts' => 'Contact',
-    'leads' => 'Lead',
-    'deals' => 'Deal',
-    'tasks' => 'Task',
-    'projects' => 'Project',
-    'tickets' => 'Ticket',
+    'invoices' => tr('Invoice'),
+    'documents' => tr('Quotation'),
+    'companies' => tr('Company'),
+    'contacts' => tr('Contact'),
+    'leads' => tr('Lead'),
+    'deals' => tr('Deal'),
+    'tasks' => tr('Task'),
+    'projects' => tr('Project'),
+    'tickets' => tr('Ticket'),
     _ => relType,
   };
 }

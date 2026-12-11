@@ -620,7 +620,7 @@ class _ContactDetailState extends State<ContactDetail> {
               for (final entry in metrics.skip(index).take(2))
                 Expanded(
                   child: MetricCard(
-                    labels[entry.key] ?? pretty(entry.key.toString()),
+                    tr(labels[entry.key] ?? pretty(entry.key.toString())),
                     (entry.key == 'outstanding' || entry.key == 'paid')
                         ? MoneyFormatter.format(entry.value, currency: currency)
                         : display(entry.value),
