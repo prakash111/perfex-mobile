@@ -192,6 +192,7 @@ class _ReadPanelState extends State<ReadPanel> {
     if (_locale != null && _locale != locale) stream = widget.load();
     _locale = locale;
   }
+
   @override
   void didUpdateWidget(ReadPanel old) {
     super.didUpdateWidget(old);
