@@ -1,0 +1,30 @@
+name: Localization preparation
+on:
+  push:
+    branches: [ci/mobile-localization-prep]
+permissions:
+  contents: read
+concurrency:
+  group: mobile-localization-prep
+  cancel-in-progress: true
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          flutter-version-file: .fvmrc
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: dart fix --apply --code=prefer_const_constructors,prefer_const_literals_to_create_immutables,unnecessary_import
+      - run: dart format lib test
+      - name: Save Dart preparation patch
+        if: always()
+        run: git diff --binary -- lib test pubspec.lock > "$RUNNER_TEMP/localization.patch"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: localization-prep
+          path: ${{ runner.temp }}/localization.patch
+      - run: flutter analyze
