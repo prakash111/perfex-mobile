@@ -410,7 +410,7 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
                           ),
                           if (isDefault) Pill(tr('Default'), color: zoomAmber),
                           Pill(
-                            '$dealsCount ${dealsCount == 1 ? 'deal' : 'deals'}',
+                            trCount(dealsCount, '{0} deal', '{0} deals'),
                             color: colors.primary,
                           ),
                         ],
@@ -568,14 +568,15 @@ class _DealsSettingsWizardViewState extends State<DealsSettingsWizardView> {
           ),
           if (rotDays != null)
             Text(
-              tr('• Rots after {0} {1}', [
+              trCount(
                 rotDays,
-                rotDays == 1 ? 'day' : 'days',
-              ]),
+                '• Stale after {0} day',
+                '• Stale after {0} days',
+              ),
               style: const TextStyle(color: zoomCoral, fontSize: 12),
             ),
           Text(
-            '• $stageDeals ${stageDeals == 1 ? 'deal' : 'deals'}',
+            trCount(stageDeals, '• {0} deal', '• {0} deals'),
             style: TextStyle(color: colors.onSurfaceVariant, fontSize: 12),
           ),
         ],

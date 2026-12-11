@@ -115,7 +115,7 @@ Future<String?> showDocumentTypePickerSheet(
               ),
               subtitle: Text(
                 t['formatted_draft_preview']?.toString() ??
-                    (t['key'] == 'estimate' ? tr('EST-DRAFT') : tr('Q-DRAFT')),
+                    (t['key'] == 'estimate' ? 'EST-DRAFT' : 'Q-DRAFT'),
               ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () =>
