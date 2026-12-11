@@ -2205,7 +2205,7 @@ class ReportCard extends StatelessWidget {
       for (final row in rawPoints)
         if (parseReportNum(row[key]) != null) row,
     ];
-    final title = trLabel(report['title'] ?? 'Report');
+    final title = trLabel(labelOf(report['title']) ?? 'Report');
     final color = Theme.of(context).colorScheme.primary;
     final maximum = points.fold(
       0.0,
