@@ -93,8 +93,13 @@ void openParityModule(BuildContext context, Session session, String key) {
       context.push('/ext/parity/onboarding');
       return;
     case 'profile':
-    case 'settings':
       context.push('/ext/parity/profile');
+      return;
+    case 'notifications':
+      context.push('/notifications');
+      return;
+    case 'settings':
+      context.push('/ext/parity/settings');
       return;
     case 'inbox':
       context.push('/more/ext/parity/inbox');
@@ -295,18 +300,20 @@ class _WorkspaceSwitcherSheetState extends State<WorkspaceSwitcherSheet> {
                   widget.session.server,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
-                const SizedBox(height: 6),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                      context.push('/more/ext/parity/profile');
-                    },
-                    icon: const Icon(Icons.manage_accounts_outlined, size: 18),
-                    label: const Text('Profile & Preferences'),
+                if (widget.session.moduleVisibility.isVisible('profile')) ...[
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        context.push('/ext/parity/profile');
+                      },
+                      icon: const Icon(Icons.manage_accounts_outlined, size: 18),
+                      label: const Text('Profile & Preferences'),
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),

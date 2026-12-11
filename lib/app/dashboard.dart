@@ -529,7 +529,14 @@ class DashboardContent extends StatelessWidget {
                     avatar: avatar,
                     onPeriod: onPeriod ?? (_) {},
                     onSearch: onSearch ?? () {},
-                    onNotifications: onNotifications ?? () {},
+                    onNotifications:
+                        moduleVisibility?.isVisible(
+                              'notifications',
+                              ModuleSection.dashboard,
+                            ) ==
+                            false
+                        ? null
+                        : onNotifications ?? () {},
                     unread:
                         (agenda?['unread_count'] ?? data['unread_count'])
                             as int? ??
