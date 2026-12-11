@@ -28,3 +28,4 @@ jobs:
           name: localization-prep
           path: ${{ runner.temp }}/localization.patch
       - run: flutter analyze
+      - run: flutter test test/app_localization_test.dart
