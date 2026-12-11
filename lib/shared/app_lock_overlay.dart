@@ -33,7 +33,7 @@ class _AppLockOverlayState extends State<AppLockOverlay> {
       if (!ok && mounted) {
         setState(
           () =>
-              _error = 'Authentication did not succeed. Try again or sign out.',
+              _error = tr('Authentication did not succeed. Try again or sign out.'),
         );
       }
     } catch (e) {

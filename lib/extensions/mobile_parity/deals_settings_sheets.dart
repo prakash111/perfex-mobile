@@ -235,7 +235,7 @@ class _DealPipelineEditorSheetState extends State<_DealPipelineEditorSheet> {
   Future<void> _save() async {
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) {
-      setState(() => _error = 'Enter a pipeline name.');
+      setState(() => _error = tr('Enter a pipeline name.'));
       return;
     }
     setState(() {
@@ -478,17 +478,17 @@ class _DealStageEditorSheetState extends State<_DealStageEditorSheet> {
     final rot = rotRaw.isEmpty ? null : int.tryParse(rotRaw);
 
     if (name.isEmpty) {
-      setState(() => _error = 'Enter a stage name.');
+      setState(() => _error = tr('Enter a stage name.'));
       return;
     }
     if (prob == null || prob < 0 || prob > 100) {
       setState(
-        () => _error = 'Probability must be a whole number from 0 to 100.',
+        () => _error = tr('Probability must be a whole number from 0 to 100.'),
       );
       return;
     }
     if (rotRaw.isNotEmpty && (rot == null || rot < 1 || rot > 3650)) {
-      setState(() => _error = 'Rotting days must be between 1 and 3650.');
+      setState(() => _error = tr('Rotting days must be between 1 and 3650.'));
       return;
     }
 
@@ -668,7 +668,7 @@ class _DealLostReasonEditorSheetState
   Future<void> _save() async {
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) {
-      setState(() => _error = 'Enter a lost reason.');
+      setState(() => _error = tr('Enter a lost reason.'));
       return;
     }
     setState(() {

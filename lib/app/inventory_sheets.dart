@@ -517,31 +517,31 @@ class _OperationWizardScreenState extends State<_OperationWizardScreen> {
 
   Future<void> _submit() async {
     if (_warehouseId == null) {
-      setState(() => _error = 'Choose a source warehouse.');
+      setState(() => _error = tr('Choose a source warehouse.'));
       return;
     }
     if (_type == 'transfer' &&
         (_destinationId == null || _destinationId == _warehouseId)) {
-      setState(() => _error = 'Choose a different destination warehouse.');
+      setState(() => _error = tr('Choose a different destination warehouse.'));
       return;
     }
     if (_type == 'receipt' && _refCtrl.text.trim().isEmpty) {
-      setState(() => _error = 'Enter a supplier receipt reference.');
+      setState(() => _error = tr('Enter a supplier receipt reference.'));
       return;
     }
     if (_type == 'adjustment' && _reasonCtrl.text.trim().isEmpty) {
-      setState(() => _error = 'Enter a reason for this adjustment.');
+      setState(() => _error = tr('Enter a reason for this adjustment.'));
       return;
     }
     final payloadLines = <Json>[];
     for (final line in _lines) {
       if (line.itemId == null) {
-        setState(() => _error = 'Select an item on every line.');
+        setState(() => _error = tr('Select an item on every line.'));
         return;
       }
       final q = line.qtyCtrl.text.trim();
       if (num.tryParse(q) == null) {
-        setState(() => _error = 'Enter valid quantities on every line.');
+        setState(() => _error = tr('Enter valid quantities on every line.'));
         return;
       }
       payloadLines.add({'item_id': line.itemId, 'quantity': q});

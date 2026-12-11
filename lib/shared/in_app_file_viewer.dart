@@ -140,7 +140,7 @@ class _InAppFileViewerScreenState extends State<InAppFileViewerScreen> {
       if (count <= 0) {
         setState(() {
           _loadingInfo = false;
-          _error = 'The PDF document has no pages.';
+          _error = tr('The PDF document has no pages.');
         });
         return;
       }
@@ -153,7 +153,7 @@ class _InAppFileViewerScreenState extends State<InAppFileViewerScreen> {
       if (mounted) {
         setState(() {
           _loadingInfo = false;
-          _error = 'Could not render PDF inside the viewer.';
+          _error = tr('Could not render PDF inside the viewer.');
         });
       }
     }

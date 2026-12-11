@@ -761,7 +761,7 @@ class Session extends ChangeNotifier {
     } on TimeoutException {
       if (attempt != _startupAttempt) return;
       epoch++;
-      issue = 'The workspace did not respond. Try again or change server.';
+      issue = tr('The workspace did not respond. Try again or change server.');
       if (stage == Stage.splash) stage = Stage.failure;
     } catch (error) {
       if (attempt != _startupAttempt) return;
@@ -835,7 +835,7 @@ class Session extends ChangeNotifier {
       await refreshBiometricState();
       final reachable = await configCheck;
       if (attempt == _startupAttempt) {
-        if (!reachable) issue = 'The workspace could not be reached.';
+        if (!reachable) issue = tr('The workspace could not be reached.');
         stage = reachable ? Stage.login : Stage.connect;
       }
       return;

@@ -537,7 +537,7 @@ class _CreditDialogState extends State<_CreditDialog> {
         value <= 0 ||
         value > widget.maximum) {
       setState(
-        () => error = 'Enter an amount above zero up to the available credit.',
+        () => error = tr('Enter an amount above zero up to the available credit.'),
       );
       return;
     }

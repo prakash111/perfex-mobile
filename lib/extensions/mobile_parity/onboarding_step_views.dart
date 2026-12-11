@@ -441,7 +441,7 @@ class _OnboardingMailStepViewState extends State<OnboardingMailStepView> {
   Future<void> _sendTest() async {
     final target = _testEmailCtrl.text.trim();
     if (target.isEmpty) {
-      setState(() => _error = 'Enter an email address for the test email.');
+      setState(() => _error = tr('Enter an email address for the test email.'));
       return;
     }
     setState(() {
@@ -864,11 +864,11 @@ class _TeamEditorSheetState extends State<_TeamEditorSheet> {
   Future<void> _submit() async {
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) {
-      setState(() => _error = 'Enter a team name.');
+      setState(() => _error = tr('Enter a team name.'));
       return;
     }
     if (_managerId == null) {
-      setState(() => _error = 'Select a team manager.');
+      setState(() => _error = tr('Select a team manager.'));
       return;
     }
     setState(() {
@@ -1105,7 +1105,7 @@ class _OnboardingInviteStepViewState extends State<OnboardingInviteStepView> {
         .where((e) => e.isNotEmpty)
         .toList();
     if (emails.isEmpty) {
-      setState(() => _error = 'Enter one or more email addresses.');
+      setState(() => _error = tr('Enter one or more email addresses.'));
       return;
     }
     setState(() {

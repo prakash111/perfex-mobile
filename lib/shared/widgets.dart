@@ -59,7 +59,7 @@ class StatePanel extends StatelessWidget {
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),
               ),
-            if (action != null) GradientButton(label, action),
+            if (action != null) GradientButton(tr(label), action),
           ],
         ),
       ),
