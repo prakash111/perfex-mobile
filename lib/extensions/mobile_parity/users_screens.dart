@@ -444,7 +444,9 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                       ),
                       Text(
                         tr('API Access: {0}', [
-                          u['access_api'] == true ? tr('Enabled') : tr('Disabled'),
+                          u['access_api'] == true
+                              ? tr('Enabled')
+                              : tr('Disabled'),
                         ]),
                       ),
                       if ((u['roles'] as List? ?? const []).isNotEmpty)
