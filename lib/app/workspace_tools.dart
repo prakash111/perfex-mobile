@@ -406,7 +406,9 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
                   for (final source in sources)
                     ChoiceChip(
                       label: Text(
-                        source.isEmpty ? tr('Reports') : trLabel(pretty(source)),
+                        source.isEmpty
+                            ? tr('Reports')
+                            : trLabel(pretty(source)),
                         style: TextStyle(
                           color: current == source
                               ? Theme.of(context).colorScheme.onPrimary
@@ -425,7 +427,9 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
           Row(
             spacing: 8,
             children: [
-              Expanded(child: MetricCard(tr('Reports'), visible.length.toString())),
+              Expanded(
+                child: MetricCard(tr('Reports'), visible.length.toString()),
+              ),
               Expanded(
                 child: MetricCard(tr('Categories'), sources.length.toString()),
               ),

@@ -33,10 +33,8 @@ class AppStrings {
       _normalizeLabel(entry.key): entry.value,
   };
 
-  static String _normalizeLabel(String label) => label
-      .trim()
-      .replaceAll(_labelSeparators, ' ')
-      .toLowerCase();
+  static String _normalizeLabel(String label) =>
+      label.trim().replaceAll(_labelSeparators, ' ').toLowerCase();
 
   static Locale? localeFor(String? code) {
     if (code == null || code.trim().isEmpty) return null;

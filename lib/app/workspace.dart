@@ -612,8 +612,9 @@ class _WorkspaceState extends State<Workspace> {
   }
 
   String get listLabel => switch (current) {
-    'knowledge_articles' || 'knowledge-base' || 'knowledge_base' =>
-      tr('Knowledge base articles'),
+    'knowledge_articles' ||
+    'knowledge-base' ||
+    'knowledge_base' => tr('Knowledge base articles'),
     _ => trLabel(pretty(current)),
   };
 
@@ -624,8 +625,9 @@ class _WorkspaceState extends State<Workspace> {
   }
 
   String get listSearchLabel => switch (current) {
-    'knowledge_articles' || 'knowledge-base' || 'knowledge_base' =>
-      tr('Search knowledge base articles…'),
+    'knowledge_articles' ||
+    'knowledge-base' ||
+    'knowledge_base' => tr('Search knowledge base articles…'),
     _ => tr('Search {0}…', [listLabel.toLowerCase()]),
   };
 
@@ -771,7 +773,11 @@ class _WorkspaceState extends State<Workspace> {
                             : null,
                         icon: const Icon(Icons.chevron_left),
                       ),
-                      Text(tr('Page {0}', [MaterialLocalizations.of(context).formatDecimal(page)])),
+                      Text(
+                        tr('Page {0}', [
+                          MaterialLocalizations.of(context).formatDecimal(page),
+                        ]),
+                      ),
                       IconButton(
                         tooltip: tr('Next page'),
                         onPressed: page < (data['last_page'] as int? ?? 1)
@@ -1227,7 +1233,10 @@ class _WorkspaceState extends State<Workspace> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 8,
                   children: [
-                    Text(trLabel(title), style: Theme.of(context).textTheme.titleMedium),
+                    Text(
+                      trLabel(title),
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                     LayoutBuilder(
                       builder: (context, constraints) {
                         final columns = constraints.maxWidth >= 620 ? 4 : 2;

@@ -661,7 +661,10 @@ class _ContactDetailState extends State<ContactDetail> {
   Widget heading(String title, {String? label, VoidCallback? action}) => Row(
     children: [
       Expanded(
-        child: Text(trLabel(title), style: Theme.of(context).textTheme.titleMedium),
+        child: Text(
+          trLabel(title),
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
       ),
       if (label != null && action != null)
         TextButton.icon(
@@ -1249,7 +1252,8 @@ class _ContactDetailState extends State<ContactDetail> {
                         formattedAmount,
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
-                    if (statusStr != null) Pill(trLabel(display(item['status']))),
+                    if (statusStr != null)
+                      Pill(trLabel(display(item['status']))),
                   ],
                 ),
           onTap: () =>

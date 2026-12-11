@@ -1907,7 +1907,9 @@ class _ReportScreenState extends State<ReportScreen> {
         return trLabel(s['label']);
       }
     }
-    return trLabel(pretty(key.replaceFirst(RegExp(r'^(sum|avg|distinct):'), '')));
+    return trLabel(
+      pretty(key.replaceFirst(RegExp(r'^(sum|avg|distinct):'), '')),
+    );
   }
 
   String _formatTotalEntry(

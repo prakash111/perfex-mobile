@@ -850,7 +850,9 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
                             coreSettingsIcon(page['icon']?.toString()),
                           ),
                           title: Text(
-                            trLabel(page['label'] ?? page['title'] ?? 'Settings'),
+                            trLabel(
+                              page['label'] ?? page['title'] ?? 'Settings',
+                            ),
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                           subtitle:
@@ -982,7 +984,9 @@ class _ModuleGrid extends StatelessWidget {
                                   (item['doc_types'] as List)
                                       .whereType<Map>()
                                       .map(
-                                        (t) => trLabel(t['plural_label'] ?? t['label']),
+                                        (t) => trLabel(
+                                          t['plural_label'] ?? t['label'],
+                                        ),
                                       )
                                       .where((v) => v.isNotEmpty)
                                       .join(' · '),

@@ -179,7 +179,6 @@ void main() {
     expect(LabelResolver.status({'label': 'NEW'}), 'Nouveau');
     expect(trLabel('Installation ABC'), 'Installation ABC');
   });
-
 }
 
 class _Screen extends StatelessWidget {
