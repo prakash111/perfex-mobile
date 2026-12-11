@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:developer' as developer;
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'app/theme.dart';
@@ -13,6 +14,7 @@ import 'app/quote_wizard_screen.dart';
 import 'app/workspace.dart';
 import 'app/push.dart';
 import 'core/session.dart';
+import 'i18n/app_strings.dart';
 import 'core/bootstrap_navigation.dart';
 import 'core/extension_registry.dart';
 import 'core/module_visibility.dart';
@@ -125,7 +127,7 @@ class _MobileAppState extends ConsumerState<MobileApp> {
           SnackBar(
             content: Text(title),
             action: SnackBarAction(
-              label: 'Open',
+              label: tr('Open'),
               onPressed: () => push.route(message),
             ),
           ),
@@ -520,6 +522,12 @@ class _MobileAppState extends ConsumerState<MobileApp> {
       );
       return MaterialApp.router(
         title: session.name,
+        locale: AppStrings.localeFor(session.languageCode),
+        supportedLocales: AppStrings.supportedLocales,
+        localizationsDelegates: const [
+          AppStrings.delegate,
+          ...GlobalMaterialLocalizations.delegates,
+        ],
         scaffoldMessengerKey: messengerKey,
         theme: appTheme(seed, Brightness.light),
         darkTheme: appTheme(seed, Brightness.dark),
@@ -528,12 +536,14 @@ class _MobileAppState extends ConsumerState<MobileApp> {
           Brightness.light => ThemeMode.light,
           null => ThemeMode.system,
         },
-        builder: (context, child) => Stack(
-          children: [
+        builder: (context, child) => AppLanguageBoundary(
+          child: Stack(
+            children: [
             ?child,
-            if (session.appLocked)
-              Positioned.fill(child: AppLockOverlay(session: session)),
-          ],
+              if (session.appLocked)
+                Positioned.fill(child: AppLockOverlay(session: session)),
+            ],
+          ),
         ),
         routerConfig: router,
       );
@@ -584,20 +594,20 @@ class _NavigationErrorState extends State<_NavigationError> {
                   color: Theme.of(context).colorScheme.primary,
                 ),
                 Text(
-                  'Could not open this page',
+                  tr('Could not open this page'),
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
-                const Text(
-                  'Try the link again or return to your workspace.',
+                Text(
+                  tr('Try the link again or return to your workspace.'),
                   textAlign: TextAlign.center,
                 ),
                 FilledButton(
                   onPressed: () => context.go(widget.path),
-                  child: const Text('Retry'),
+                  child: Text(tr('Retry')),
                 ),
                 TextButton(
                   onPressed: () => context.go(signedIn ? '/' : '/auth'),
-                  child: Text(signedIn ? 'Go to home' : 'Go to sign in'),
+                  child: Text(signedIn ? tr('Go to home') : tr('Go to sign in')),
                 ),
               ],
             ),

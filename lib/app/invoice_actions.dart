@@ -18,6 +18,7 @@ import '../shared/record_payment_sheet.dart';
 import '../shared/surfaces.dart';
 import '../shared/widgets.dart';
 import 'theme.dart';
+import '../i18n/app_strings.dart';
 
 part 'invoice_action_dialogs.dart';
 
@@ -135,8 +136,8 @@ class _InvoiceActionsState extends State<InvoiceActions> {
       await showAppConfirmDialog(
         context,
         title: title,
-        message: details ?? 'Please confirm this action.',
-        confirmLabel: 'Confirm',
+        message: details ?? tr('Please confirm this action.'),
+        confirmLabel: tr('Confirm'),
         destructive:
             title.toLowerCase().contains('delete') ||
             title.toLowerCase().contains('cancel'),
@@ -149,10 +150,10 @@ class _InvoiceActionsState extends State<InvoiceActions> {
         : {'recipients': details?['receipt_recipients']};
     if (!mounted) return;
     if (_rows(config['recipients']).isEmpty) {
-      toast(context, 'The customer has no billing email.');
+      toast(context, tr('The customer has no billing email.'));
       return;
     }
-    final label = payment == null ? 'Send invoice' : 'Email payment receipt';
+    final label = payment == null ? tr('Send invoice') : tr('Email payment receipt');
     final sent = await actionForm(
       (context) => _SendInvoiceDialog(
         label: label,
@@ -172,7 +173,7 @@ class _InvoiceActionsState extends State<InvoiceActions> {
       ),
     );
     if (sent == true && mounted) {
-      toast(context, payment == null ? 'Invoice sent' : 'Payment receipt sent');
+      toast(context, payment == null ? tr('Invoice sent') : tr('Payment receipt sent'));
       session.invalidateReports();
       await load();
       if (mounted) widget.reload();
@@ -182,7 +183,7 @@ class _InvoiceActionsState extends State<InvoiceActions> {
   Future<void> payment({Json? existing, bool refund = false}) async {
     if (existing != null || refund) {
       await run(() async {
-        final label = refund ? 'Record refund' : 'Edit payment';
+        final label = refund ? tr('Record refund') : tr('Edit payment');
         final saved = await actionForm(
           (context) => _PaymentDialog(
             label: label,
@@ -201,7 +202,7 @@ class _InvoiceActionsState extends State<InvoiceActions> {
           ),
         );
         if (saved == true && mounted) {
-          toast(context, refund ? 'Refund recorded' : 'Payment saved');
+          toast(context, refund ? tr('Refund recorded') : tr('Payment saved'));
           BillingRefreshBus.instance.notifyPaymentRecorded();
           await load();
           if (mounted) widget.reload();
@@ -241,10 +242,10 @@ class _InvoiceActionsState extends State<InvoiceActions> {
     widget.reload();
     toast(
       context,
-      'Payment ${result.formattedAmount} recorded',
+      tr('Payment {0} recorded', [result.formattedAmount]),
       action: result.canViewReceipt && result.paymentId > 0
           ? SnackBarAction(
-              label: 'View receipt',
+              label: tr('View receipt'),
               onPressed: () => unawaited(
                 document(
                   '$path/payments/${result.paymentId}/receipt',
@@ -333,13 +334,13 @@ class _InvoiceActionsState extends State<InvoiceActions> {
       'mime': mime,
       'bytes': bytes,
     });
-    if (opened == true && mounted) toast(context, 'File saved');
+    if (opened == true && mounted) toast(context, tr('File saved'));
   }, refresh: false);
 
   Future<void> pdfIn() async {
     final locale = await pickRecord(
       context,
-      title: 'PDF language',
+      title: tr('PDF language'),
       selected: details?['staff_locale'],
       allowClear: false,
       load: (term) async => _rows(
@@ -358,7 +359,7 @@ class _InvoiceActionsState extends State<InvoiceActions> {
   Future<void> applyCredit() async {
     final credit = await pickRecord(
       context,
-      title: 'Apply credit note',
+      title: tr('Apply credit note'),
       allowClear: false,
       load: (term) async => _rows(
         details?['credit_notes'],
@@ -378,7 +379,7 @@ class _InvoiceActionsState extends State<InvoiceActions> {
         ),
       );
       if (applied == true && mounted) {
-        toast(context, 'Credit applied');
+        toast(context, tr('Credit applied'));
         await load();
         if (mounted) widget.reload();
       }
@@ -418,17 +419,17 @@ class _InvoiceActionsState extends State<InvoiceActions> {
     if (url == null ||
         url.scheme != 'https' ||
         url.origin != Uri.parse(session.server).origin) {
-      throw const FormatException('This invoice has no public link.');
+      throw FormatException(tr('This invoice has no public link.'));
     }
     if (copy) {
       await Clipboard.setData(ClipboardData(text: url.toString()));
-      if (mounted) toast(context, 'Public invoice link copied');
+      if (mounted) toast(context, tr('Public invoice link copied'));
     } else if (mounted) {
       await AppLinkOpener.openUrl(
         context,
         session,
         url,
-        title: 'Public invoice',
+        title: tr('Public invoice'),
       );
     }
   }, refresh: false);
@@ -482,7 +483,7 @@ class _InvoiceActionsState extends State<InvoiceActions> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Paid',
+                          tr('Paid'),
                           style: Theme.of(context).textTheme.labelMedium,
                         ),
                         Text(
@@ -496,7 +497,7 @@ class _InvoiceActionsState extends State<InvoiceActions> {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        'Amount due',
+                        tr('Amount due'),
                         style: Theme.of(context).textTheme.labelMedium,
                       ),
                       Text(
@@ -521,7 +522,7 @@ class _InvoiceActionsState extends State<InvoiceActions> {
                   child: FilledButton.tonalIcon(
                     onPressed: busy ? null : () => unawaited(payment()),
                     icon: const Icon(Icons.add, size: 18),
-                    label: const Text('Record payment'),
+                    label: Text(tr('Record payment')),
                   ),
                 )
               else if (rows.isNotEmpty &&
@@ -543,13 +544,13 @@ class _InvoiceActionsState extends State<InvoiceActions> {
           child: Column(
             spacing: 10,
             children: [
-              const Text(
-                'No payments recorded yet',
+              Text(
+                tr('No payments recorded yet'),
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
               if (canRecord)
                 GradientButton(
-                  'Record first payment',
+                  tr('Record first payment'),
                   busy ? null : () => unawaited(payment()),
                 )
               else if ((reason ?? '').isNotEmpty)
@@ -604,7 +605,7 @@ class _InvoiceActionsState extends State<InvoiceActions> {
             children: [
               ListTile(
                 title: Text(
-                  'Payment · ${MoneyFormatter.format(row['amount'], currency: currency, formatted: row['formatted_amount']?.toString())}',
+                  tr('Payment · {0}', [MoneyFormatter.format(row['amount'], currency: currency, formatted: row['formatted_amount']?.toString())]),
                 ),
                 subtitle: Text(row['status']?.toString() ?? ''),
               ),
@@ -626,7 +627,7 @@ class _InvoiceActionsState extends State<InvoiceActions> {
               for (final refund in _rows(row['refunds']))
                 ListTile(
                   title: Text(
-                    'Refund · ${MoneyFormatter.format(refund['amount'], currency: currency, formatted: refund['formatted_amount']?.toString())}',
+                    tr('Refund · {0}', [MoneyFormatter.format(refund['amount'], currency: currency, formatted: refund['formatted_amount']?.toString())]),
                   ),
                   subtitle: Text(refund['status']?.toString() ?? ''),
                 ),
@@ -700,42 +701,42 @@ class _InvoiceActionsState extends State<InvoiceActions> {
       },
       options: Options(contentType: 'multipart/form-data'),
     );
-    if (mounted) toast(context, 'File uploaded');
+    if (mounted) toast(context, tr('File uploaded'));
   });
 
   Widget files() => gaps([
     if (_allowed(details, 'upload-file'))
       ListTile(
         leading: const Icon(Icons.attach_file),
-        title: const Text('Upload file'),
+        title: Text(tr('Upload file')),
         onTap: busy ? null : upload,
       ),
     if (_rows(details?['files']).isEmpty)
-      const ListTile(title: Text('No attachments')),
+      ListTile(title: Text(tr('No attachments'))),
     for (final row in _rows(details?['files']))
       ListTile(
         title: Text(row['name'].toString()),
         subtitle: Text(
-          row['visible'] == true ? 'Visible to customer' : 'Staff only',
+          row['visible'] == true ? tr('Visible to customer') : tr('Staff only'),
         ),
         trailing: PopupMenuButton<String>(
           enabled: !busy,
-          tooltip: 'Attachment options',
+          tooltip: tr('Attachment options'),
           onSelected: (value) => fileAction(row, value),
           itemBuilder: (_) => [
             if (row['download'] == true)
-              const PopupMenuItem(value: 'download', child: Text('Download')),
+              PopupMenuItem(value: 'download', child: Text(tr('Download'))),
             if (row['change-visibility'] == true)
               PopupMenuItem(
                 value: 'visibility',
                 child: Text(
                   row['visible'] == true
-                      ? 'Hide from customer'
-                      : 'Show to customer',
+                      ? tr('Hide from customer')
+                      : tr('Show to customer'),
                 ),
               ),
             if (row['delete'] == true)
-              const PopupMenuItem(value: 'delete', child: Text('Delete')),
+              PopupMenuItem(value: 'delete', child: Text(tr('Delete'))),
           ],
         ),
       ),
@@ -770,32 +771,32 @@ class _InvoiceActionsState extends State<InvoiceActions> {
     if (_allowed(details, 'add-note'))
       ListTile(
         leading: const Icon(Icons.note_add_outlined),
-        title: const Text('Add note'),
+        title: Text(tr('Add note')),
         onTap: busy ? null : () => editNote(),
       ),
     if (_rows(details?['notes']).isEmpty)
-      const ListTile(title: Text('No notes')),
+      ListTile(title: Text(tr('No notes'))),
     for (final row in _rows(details?['notes']))
       ListTile(
         leading: row['pinned'] == true
             ? const Icon(Icons.push_pin_outlined)
             : null,
         title: Text(row['body'].toString()),
-        subtitle: row['private'] == true ? const Text('Private note') : null,
+        subtitle: row['private'] == true ? Text(tr('Private note')) : null,
         trailing: PopupMenuButton<String>(
           enabled: !busy,
-          tooltip: 'Note options',
+          tooltip: tr('Note options'),
           onSelected: (value) => noteAction(row, value),
           itemBuilder: (_) => [
             if (row['edit'] == true)
-              const PopupMenuItem(value: 'edit', child: Text('Edit')),
+              PopupMenuItem(value: 'edit', child: Text(tr('Edit'))),
             if (row['pin'] == true)
               PopupMenuItem(
                 value: 'pin',
-                child: Text(row['pinned'] == true ? 'Unpin' : 'Pin'),
+                child: Text(row['pinned'] == true ? tr('Unpin') : tr('Pin')),
               ),
             if (row['delete'] == true)
-              const PopupMenuItem(value: 'delete', child: Text('Delete')),
+              PopupMenuItem(value: 'delete', child: Text(tr('Delete'))),
           ],
         ),
       ),
@@ -905,7 +906,7 @@ class _InvoiceActionsState extends State<InvoiceActions> {
           TextButton.icon(
             onPressed: loading ? null : load,
             icon: const Icon(Icons.refresh),
-            label: const Text('Retry loading invoice actions'),
+            label: Text(tr('Retry loading invoice actions')),
           ),
         if (primary != null &&
             !primary.enabled &&
@@ -948,7 +949,7 @@ class _InvoiceActionsState extends State<InvoiceActions> {
             if (overflow.isNotEmpty)
               PopupMenuButton<int>(
                 enabled: !busy,
-                tooltip: 'Invoice actions',
+                tooltip: tr('Invoice actions'),
                 onSelected: (index) => overflow[index].onTap(),
                 itemBuilder: (_) => [
                   for (final (index, item) in overflow.indexed)
@@ -1008,7 +1009,7 @@ class _InvoiceActionsState extends State<InvoiceActions> {
             'Tasks': gaps([
               if (details?['task_link_type'] case final String type)
                 ListTile(
-                  title: const Text('Add linked task'),
+                  title: Text(tr('Add linked task')),
                   leading: const Icon(Icons.add_task),
                   onTap: busy
                       ? null
@@ -1017,7 +1018,7 @@ class _InvoiceActionsState extends State<InvoiceActions> {
                         }),
                 ),
               if (_rows(details?['tasks']).isEmpty)
-                const ListTile(title: Text('No linked tasks')),
+                ListTile(title: Text(tr('No linked tasks'))),
               for (final row in _rows(details?['tasks']))
                 ListTile(
                   title: Text(row['title'].toString()),

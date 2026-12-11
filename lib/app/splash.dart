@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../core/session.dart';
 import '../shared/workspace_brand_mark.dart';
 import 'theme.dart';
+import '../i18n/app_strings.dart';
 
 class StartupSplash extends StatefulWidget {
   const StartupSplash(this.session, {super.key});
@@ -224,7 +225,7 @@ class _StartupSplashState extends State<StartupSplash>
                                 minHeight: 5,
                                 borderRadius: BorderRadius.circular(9),
                                 backgroundColor: rings,
-                                semanticsLabel: 'Workspace startup',
+                                semanticsLabel: tr('Workspace startup'),
                               ),
                             ),
                             builder: (context, child) => appear(
@@ -233,16 +234,16 @@ class _StartupSplashState extends State<StartupSplash>
                             ),
                           ),
                           if (showRecovery && needsRecovery) ...[
-                            const Text('Still connecting…'),
+                            Text(tr('Still connecting…')),
                             Wrap(
                               children: [
                                 TextButton(
                                   onPressed: retry,
-                                  child: const Text('Retry'),
+                                  child: Text(tr('Retry')),
                                 ),
                                 TextButton(
                                   onPressed: session.changeStartupServer,
-                                  child: const Text('Change server'),
+                                  child: Text(tr('Change server')),
                                 ),
                               ],
                             ),

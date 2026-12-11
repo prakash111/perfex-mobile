@@ -8,6 +8,7 @@ import '../core/session.dart';
 import '../data/repository.dart';
 import 'formatters.dart';
 import 'widgets.dart';
+import '../i18n/app_strings.dart';
 
 Object? optionValue(Object? item) {
   if (item is! Map) return item;
@@ -430,8 +431,8 @@ class _SearchRecordState extends State<SearchRecordSheet> {
               child: Padding(
                 padding: const EdgeInsets.only(top: 8, bottom: 4),
                 child: SearchField(
-                  labelText: 'Search',
-                  hintText: 'Search…',
+                  labelText: tr('Search'),
+                  hintText: tr('Search…'),
                   debounce: Duration.zero,
                   onChanged: changeQuery,
                 ),
@@ -446,7 +447,7 @@ class _SearchRecordState extends State<SearchRecordSheet> {
                   spacing: 6,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    const Text('Popular'),
+                    Text(tr('Popular')),
                     for (final row in widget.currencyOptions.where(
                       (row) => const {
                         'USD',
@@ -470,7 +471,7 @@ class _SearchRecordState extends State<SearchRecordSheet> {
                   ? const SkeletonList(shrinkWrap: true, count: 4)
                   : error != null
                   ? StatePanel(
-                      'Couldn’t load options',
+                      tr('Couldn’t load options'),
                       message: errorText(error!),
                       action: () => changeQuery(query, debounce: false),
                     )
@@ -507,7 +508,7 @@ class _SearchRecordState extends State<SearchRecordSheet> {
                   subtitle: subtitle == null ? null : Text(subtitle),
                   selected: checked,
                   trailing: checked
-                      ? const Icon(Icons.check, semanticLabel: 'Selected')
+                      ? Icon(Icons.check, semanticLabel: tr('Selected'))
                       : null,
                   onTap: choose,
                 );
@@ -521,14 +522,14 @@ class _SearchRecordState extends State<SearchRecordSheet> {
           if (widget.allowClear)
             OutlinedButton(
               onPressed: () => Navigator.pop(context, <String, dynamic>{}),
-              child: const Text('Clear'),
+              child: Text(tr('Clear')),
             ),
           Expanded(
             child: FilledButton(
               onPressed: selection == null
                   ? null
                   : () => Navigator.pop(context, selection),
-              child: Text(currency == null ? 'Select' : 'Done'),
+              child: Text(currency == null ? tr('Select') : tr('Done')),
             ),
           ),
         ],
@@ -669,7 +670,7 @@ class _TagInputState extends State<TagInput> {
         TextField(
           controller: input,
           decoration: InputDecoration(
-            labelText: 'Add tag',
+            labelText: tr('Add tag'),
             errorText: widget.error,
           ),
           onChanged: (value) => setState(() => query = value.trim()),
@@ -691,7 +692,7 @@ class _TagInputState extends State<TagInput> {
                 ),
               if (exact == null && int.tryParse(query) == null)
                 ActionChip(
-                  label: Text('Create “$query”'),
+                  label: Text(tr('Create “{0}”', [query])),
                   onPressed: () => add(query),
                 ),
             ],
@@ -815,8 +816,8 @@ class _RecordDateSheetState extends State<RecordDateSheet> {
           ),
           if (widget.withTime)
             ListTile(
-              title: const Text('Time'),
-              subtitle: Text(widget.zone ?? 'UTC'),
+              title: Text(tr('Time')),
+              subtitle: Text(widget.zone ?? tr('UTC')),
               trailing: Text(time.format(context)),
               onTap: () async {
                 final chosen = await showTimePicker(
@@ -834,7 +835,7 @@ class _RecordDateSheetState extends State<RecordDateSheet> {
       children: [
         OutlinedButton(
           onPressed: () => Navigator.pop(context, ''),
-          child: const Text('Clear'),
+          child: Text(tr('Clear')),
         ),
         Expanded(
           child: FilledButton(
@@ -842,7 +843,7 @@ class _RecordDateSheetState extends State<RecordDateSheet> {
               context,
               datePayload(day, widget.withTime ? time : null, widget.zone),
             ),
-            child: const Text('Set date'),
+            child: Text(tr('Set date')),
           ),
         ),
       ],

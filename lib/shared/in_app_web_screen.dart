@@ -8,6 +8,7 @@ import '../app/navigation.dart';
 import '../core/session.dart';
 import 'app_link_opener.dart';
 import 'widgets.dart';
+import '../i18n/app_strings.dart';
 
 /// Abstraction over the embedded native WebView controller so widget tests can
 /// inspect navigations and simulate events without real Android/iOS views.
@@ -213,7 +214,7 @@ class _InAppWebScreenState extends State<InAppWebScreen> {
       }
       final uri = Uri.tryParse(url);
       if (uri == null || uri.scheme.toLowerCase() != 'https') {
-        throw const FormatException('Only HTTPS web pages can open in-app.');
+        throw FormatException(tr('Only HTTPS web pages can open in-app.'));
       }
       if (!mounted) return;
       setState(() {
@@ -386,8 +387,8 @@ class _InAppWebScreenState extends State<InAppWebScreen> {
       );
     }
     return StatePanel(
-      'Web view unavailable',
-      message: 'Embedded web views are supported on Android and iOS devices.',
+      tr('Web view unavailable'),
+      message: tr('Embedded web views are supported on Android and iOS devices.'),
     );
   }
 
@@ -400,14 +401,14 @@ class _InAppWebScreenState extends State<InAppWebScreen> {
     child: Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          tooltip: 'Back',
+          tooltip: tr('Back'),
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: _handleBackNavigation,
         ),
         title: Text(_title, overflow: TextOverflow.ellipsis),
         actions: [
           IconButton(
-            tooltip: 'Reload',
+            tooltip: tr('Reload'),
             icon: const Icon(Icons.refresh_rounded),
             onPressed: _issuingSession
                 ? null
@@ -421,7 +422,7 @@ class _InAppWebScreenState extends State<InAppWebScreen> {
                   },
           ),
           IconButton(
-            tooltip: 'Close',
+            tooltip: tr('Close'),
             icon: const Icon(Icons.close_rounded),
             onPressed: () => Navigator.of(context).pop(true),
           ),
@@ -446,7 +447,7 @@ class _InAppWebScreenState extends State<InAppWebScreen> {
                     children: [
                       const Icon(Icons.wifi_off_rounded, size: 42),
                       Text(
-                        'Could not open page',
+                        tr('Could not open page'),
                         style: Theme.of(context).textTheme.titleMedium
                             ?.copyWith(fontWeight: FontWeight.w700),
                       ),
@@ -461,11 +462,11 @@ class _InAppWebScreenState extends State<InAppWebScreen> {
                               unawaited(_prepareInitialUrl(forceReissue: true));
                             },
                             icon: const Icon(Icons.refresh_rounded),
-                            label: const Text('Retry'),
+                            label: Text(tr('Retry')),
                           ),
                           OutlinedButton(
                             onPressed: () => Navigator.of(context).pop(false),
-                            child: const Text('Go back'),
+                            child: Text(tr('Go back')),
                           ),
                         ],
                       ),

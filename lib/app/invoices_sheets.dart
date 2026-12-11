@@ -6,7 +6,7 @@ extension _InvoicesSheets on _InvoicesScreenState {
     await showAppSheet<void>(
       context: context,
       builder: (ctx) => AppSheetFrame(
-        title: 'Saved views',
+        title: tr('Saved views'),
         icon: Icons.bookmarks_outlined,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -42,13 +42,13 @@ extension _InvoicesSheets on _InvoicesScreenState {
     await showAppSheet<void>(
       context: context,
       builder: (ctx) => AppSheetFrame(
-        title: 'Invoice date',
+        title: tr('Invoice date'),
         icon: Icons.date_range_outlined,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              title: const Text('Today'),
+              title: Text(tr('Today')),
               onTap: () {
                 Navigator.of(ctx).pop();
                 _update(() {
@@ -59,7 +59,7 @@ extension _InvoicesSheets on _InvoicesScreenState {
               },
             ),
             ListTile(
-              title: const Text('This month'),
+              title: Text(tr('This month')),
               onTap: () {
                 Navigator.of(ctx).pop();
                 _update(() {
@@ -70,7 +70,7 @@ extension _InvoicesSheets on _InvoicesScreenState {
               },
             ),
             ListTile(
-              title: const Text('Last 30 days'),
+              title: Text(tr('Last 30 days')),
               onTap: () {
                 Navigator.of(ctx).pop();
                 _update(() {
@@ -83,7 +83,7 @@ extension _InvoicesSheets on _InvoicesScreenState {
               },
             ),
             ListTile(
-              title: const Text('Clear date filter'),
+              title: Text(tr('Clear date filter')),
               onTap: () {
                 Navigator.of(ctx).pop();
                 _update(() {
@@ -141,7 +141,7 @@ extension _InvoicesSheets on _InvoicesScreenState {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) => AppSheetFrame(
-          title: 'Filter invoices',
+          title: tr('Filter invoices'),
           icon: Icons.tune_rounded,
           footer: Row(
             spacing: 8,
@@ -152,7 +152,7 @@ extension _InvoicesSheets on _InvoicesScreenState {
                     Navigator.of(ctx).pop();
                     _clearAllFilters();
                   },
-                  child: const Text('Clear'),
+                  child: Text(tr('Clear')),
                 ),
               ),
               Expanded(
@@ -179,7 +179,7 @@ extension _InvoicesSheets on _InvoicesScreenState {
                     });
                     unawaited(_loadInvoices());
                   },
-                  child: const Text('Apply'),
+                  child: Text(tr('Apply')),
                 ),
               ),
             ],
@@ -190,12 +190,12 @@ extension _InvoicesSheets on _InvoicesScreenState {
             children: [
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Overdue invoices only'),
+                title: Text(tr('Overdue invoices only')),
                 value: localOverdue,
                 onChanged: (v) => setSheet(() => localOverdue = v),
               ),
               Text(
-                'Invoice date range',
+                tr('Invoice date range'),
                 style: Theme.of(ctx).textTheme.labelLarge,
               ),
               Row(
@@ -207,7 +207,7 @@ extension _InvoicesSheets on _InvoicesScreenState {
                         final d = await pickDate(ctx, localInvFrom);
                         if (d != null) setSheet(() => localInvFrom = d);
                       },
-                      child: Text(localInvFrom ?? 'From date'),
+                      child: Text(localInvFrom ?? tr('From date')),
                     ),
                   ),
                   Expanded(
@@ -216,12 +216,12 @@ extension _InvoicesSheets on _InvoicesScreenState {
                         final d = await pickDate(ctx, localInvTo);
                         if (d != null) setSheet(() => localInvTo = d);
                       },
-                      child: Text(localInvTo ?? 'To date'),
+                      child: Text(localInvTo ?? tr('To date')),
                     ),
                   ),
                 ],
               ),
-              Text('Due date range', style: Theme.of(ctx).textTheme.labelLarge),
+              Text(tr('Due date range'), style: Theme.of(ctx).textTheme.labelLarge),
               Row(
                 spacing: 8,
                 children: [
@@ -231,7 +231,7 @@ extension _InvoicesSheets on _InvoicesScreenState {
                         final d = await pickDate(ctx, localDueFrom);
                         if (d != null) setSheet(() => localDueFrom = d);
                       },
-                      child: Text(localDueFrom ?? 'From date'),
+                      child: Text(localDueFrom ?? tr('From date')),
                     ),
                   ),
                   Expanded(
@@ -240,7 +240,7 @@ extension _InvoicesSheets on _InvoicesScreenState {
                         final d = await pickDate(ctx, localDueTo);
                         if (d != null) setSheet(() => localDueTo = d);
                       },
-                      child: Text(localDueTo ?? 'To date'),
+                      child: Text(localDueTo ?? tr('To date')),
                     ),
                   ),
                 ],
@@ -253,9 +253,9 @@ extension _InvoicesSheets on _InvoicesScreenState {
                       )
                       ? localCustomerKey
                       : null,
-                  decoration: const InputDecoration(labelText: 'Customer'),
+                  decoration: InputDecoration(labelText: tr('Customer')),
                   items: [
-                    const DropdownMenuItem(value: null, child: Text('Any')),
+                    DropdownMenuItem(value: null, child: Text(tr('Any'))),
                     for (final c in customers)
                       DropdownMenuItem(
                         value: c['key']?.toString(),
@@ -276,9 +276,9 @@ extension _InvoicesSheets on _InvoicesScreenState {
                       agents.any((a) => a['id']?.toString() == localAgentId)
                       ? localAgentId
                       : null,
-                  decoration: const InputDecoration(labelText: 'Sale agent'),
+                  decoration: InputDecoration(labelText: tr('Sale agent')),
                   items: [
-                    const DropdownMenuItem(value: null, child: Text('Any')),
+                    DropdownMenuItem(value: null, child: Text(tr('Any'))),
                     for (final a in agents)
                       DropdownMenuItem(
                         value: a['id']?.toString(),
@@ -303,9 +303,9 @@ extension _InvoicesSheets on _InvoicesScreenState {
                       )
                       ? localDealId
                       : null,
-                  decoration: const InputDecoration(labelText: 'Deal'),
+                  decoration: InputDecoration(labelText: tr('Deal')),
                   items: [
-                    const DropdownMenuItem(value: null, child: Text('Any')),
+                    DropdownMenuItem(value: null, child: Text(tr('Any'))),
                     for (final d in deals)
                       if (int.tryParse(d['id']?.toString() ?? '')
                           case final id?)
@@ -334,9 +334,9 @@ extension _InvoicesSheets on _InvoicesScreenState {
                       )
                       ? localProjectId
                       : null,
-                  decoration: const InputDecoration(labelText: 'Project'),
+                  decoration: InputDecoration(labelText: tr('Project')),
                   items: [
-                    const DropdownMenuItem(value: null, child: Text('Any')),
+                    DropdownMenuItem(value: null, child: Text(tr('Any'))),
                     for (final p in projects)
                       if (int.tryParse(p['id']?.toString() ?? '')
                           case final id?)
@@ -361,9 +361,9 @@ extension _InvoicesSheets on _InvoicesScreenState {
                       currencies.any((c) => c['code']?.toString() == localCurr)
                       ? localCurr
                       : null,
-                  decoration: const InputDecoration(labelText: 'Currency'),
+                  decoration: InputDecoration(labelText: tr('Currency')),
                   items: [
-                    const DropdownMenuItem(value: null, child: Text('All')),
+                    DropdownMenuItem(value: null, child: Text(tr('All'))),
                     for (final c in currencies)
                       DropdownMenuItem(
                         value: c['code']?.toString(),
@@ -374,7 +374,7 @@ extension _InvoicesSheets on _InvoicesScreenState {
                   ],
                   onChanged: (val) => setSheet(() => localCurr = val),
                 ),
-              Text('Total range', style: Theme.of(ctx).textTheme.labelLarge),
+              Text(tr('Total range'), style: Theme.of(ctx).textTheme.labelLarge),
               Row(
                 spacing: 8,
                 children: [
@@ -382,8 +382,8 @@ extension _InvoicesSheets on _InvoicesScreenState {
                     child: TextField(
                       controller: minCtrl,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Min amount',
+                      decoration: InputDecoration(
+                        labelText: tr('Min amount'),
                       ),
                     ),
                   ),
@@ -391,8 +391,8 @@ extension _InvoicesSheets on _InvoicesScreenState {
                     child: TextField(
                       controller: maxCtrl,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Max amount',
+                      decoration: InputDecoration(
+                        labelText: tr('Max amount'),
                       ),
                     ),
                   ),
@@ -419,7 +419,7 @@ extension _InvoicesSheets on _InvoicesScreenState {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) => AppSheetFrame(
-          title: 'Sort invoices',
+          title: tr('Sort invoices'),
           icon: Icons.swap_vert_rounded,
           footer: FilledButton(
             onPressed: () {
@@ -430,7 +430,7 @@ extension _InvoicesSheets on _InvoicesScreenState {
               });
               unawaited(_loadInvoices());
             },
-            child: const Text('Apply'),
+            child: Text(tr('Apply')),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -438,9 +438,9 @@ extension _InvoicesSheets on _InvoicesScreenState {
             spacing: 8,
             children: [
               SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'desc', label: Text('Descending')),
-                  ButtonSegment(value: 'asc', label: Text('Ascending')),
+                segments: [
+                  ButtonSegment(value: 'desc', label: Text(tr('Descending'))),
+                  ButtonSegment(value: 'asc', label: Text(tr('Ascending'))),
                 ],
                 selected: {localDir},
                 onSelectionChanged: (sel) =>
@@ -474,7 +474,7 @@ extension _InvoicesSheets on _InvoicesScreenState {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) => AppSheetFrame(
-          title: 'Visible card fields',
+          title: tr('Visible card fields'),
           icon: Icons.view_column_outlined,
           footer: FilledButton(
             onPressed: () {
@@ -485,23 +485,23 @@ extension _InvoicesSheets on _InvoicesScreenState {
                 _showAmountPaid = localPaid;
               });
             },
-            child: const Text('Apply'),
+            child: Text(tr('Apply')),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               SwitchListTile(
-                title: const Text('Sale agent'),
+                title: Text(tr('Sale agent')),
                 value: localAgent,
                 onChanged: (v) => setSheet(() => localAgent = v),
               ),
               SwitchListTile(
-                title: const Text('Deal & Project tags'),
+                title: Text(tr('Deal & Project tags')),
                 value: localDealProj,
                 onChanged: (v) => setSheet(() => localDealProj = v),
               ),
               SwitchListTile(
-                title: const Text('Amount paid line'),
+                title: Text(tr('Amount paid line')),
                 value: localPaid,
                 onChanged: (v) => setSheet(() => localPaid = v),
               ),
@@ -524,9 +524,9 @@ extension _InvoicesSheets on _InvoicesScreenState {
   Future<void> _deleteRecurring(Json row) async {
     final ok = await showAppConfirmDialog(
       context,
-      title: 'Delete "${row['name']}"?',
-      message: 'This stops future invoices from generating.',
-      confirmLabel: 'Delete',
+      title: tr('Delete ?'),
+      message: tr('This stops future invoices from generating.'),
+      confirmLabel: tr('Delete'),
       destructive: true,
     );
     if (ok != true || !mounted) return;
@@ -558,7 +558,7 @@ extension _InvoicesSheets on _InvoicesScreenState {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheet) => AppSheetFrame(
-          title: 'Create recurring invoice',
+          title: tr('Create recurring invoice'),
           icon: Icons.autorenew_rounded,
           footer: FilledButton(
             onPressed: saving
@@ -606,7 +606,7 @@ extension _InvoicesSheets on _InvoicesScreenState {
                       });
                     }
                   },
-            child: Text(saving ? 'Creating…' : 'Create template'),
+            child: Text(saving ? tr('Creating…') : tr('Create template')),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -619,7 +619,7 @@ extension _InvoicesSheets on _InvoicesScreenState {
                 ),
               TextField(
                 controller: nameCtrl,
-                decoration: const InputDecoration(labelText: 'Template name *'),
+                decoration: InputDecoration(labelText: tr('Template name *')),
               ),
               if (customers.isNotEmpty)
                 DropdownButtonFormField<String?>(
@@ -627,7 +627,7 @@ extension _InvoicesSheets on _InvoicesScreenState {
                       customers.any((c) => c['key']?.toString() == customerKey)
                       ? customerKey
                       : null,
-                  decoration: const InputDecoration(labelText: 'Customer *'),
+                  decoration: InputDecoration(labelText: tr('Customer *')),
                   items: [
                     for (final c in customers)
                       DropdownMenuItem(
@@ -644,21 +644,21 @@ extension _InvoicesSheets on _InvoicesScreenState {
                     child: TextField(
                       controller: intervalCtrl,
                       keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(labelText: 'Every'),
+                      decoration: InputDecoration(labelText: tr('Every')),
                     ),
                   ),
                   Expanded(
                     child: DropdownButtonFormField<String>(
                       initialValue: unit,
-                      decoration: const InputDecoration(labelText: 'Unit'),
-                      items: const [
-                        DropdownMenuItem(value: 'day', child: Text('Day(s)')),
-                        DropdownMenuItem(value: 'week', child: Text('Week(s)')),
+                      decoration: InputDecoration(labelText: tr('Unit')),
+                      items: [
+                        DropdownMenuItem(value: 'day', child: Text(tr('Day(s)'))),
+                        DropdownMenuItem(value: 'week', child: Text(tr('Week(s)'))),
                         DropdownMenuItem(
                           value: 'month',
-                          child: Text('Month(s)'),
+                          child: Text(tr('Month(s)')),
                         ),
-                        DropdownMenuItem(value: 'year', child: Text('Year(s)')),
+                        DropdownMenuItem(value: 'year', child: Text(tr('Year(s)'))),
                       ],
                       onChanged: (v) => setSheet(() => unit = v ?? 'month'),
                     ),
@@ -667,14 +667,14 @@ extension _InvoicesSheets on _InvoicesScreenState {
               ),
               TextField(
                 controller: descCtrl,
-                decoration: const InputDecoration(labelText: 'Line item'),
+                decoration: InputDecoration(labelText: tr('Line item')),
               ),
               TextField(
                 controller: priceCtrl,
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                decoration: const InputDecoration(labelText: 'Amount'),
+                decoration: InputDecoration(labelText: tr('Amount')),
               ),
             ],
           ),

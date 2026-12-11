@@ -12,6 +12,7 @@ import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'deals_settings_wizard.dart';
 import 'mobile_parity_client.dart';
+import '../../i18n/app_strings.dart';
 
 /// Schema-driven workspace settings view for non-billing extension settings
 /// such as `deals`. Core settings (including Billing) open via InAppWebScreen.
@@ -304,7 +305,7 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '${_schema?['title']?.toString() ?? 'Settings'} saved.',
+            tr('{0} saved.', [_schema?['title']?.toString() ?? 'Settings']),
           ),
         ),
       );
@@ -322,23 +323,23 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
           context: context,
           useRootNavigator: true,
           builder: (ctx) => AlertDialog(
-            title: const Text('Settings changed on web'),
+            title: Text(tr('Settings changed on web')),
             content: Text(
               body['message']?.toString() ??
-                  'Someone updated these settings since you opened them. Reload the latest values or overwrite with your changes?',
+                  tr('Someone updated these settings since you opened them. Reload the latest values or overwrite with your changes?'),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(ctx).pop('cancel'),
-                child: const Text('Cancel'),
+                child: Text(tr('Cancel')),
               ),
               OutlinedButton(
                 onPressed: () => Navigator.of(ctx).pop('reload'),
-                child: const Text('Reload'),
+                child: Text(tr('Reload')),
               ),
               FilledButton(
                 onPressed: () => Navigator.of(ctx).pop('overwrite'),
-                child: const Text('Overwrite'),
+                child: Text(tr('Overwrite')),
               ),
             ],
           ),
@@ -370,7 +371,7 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
               : v.toString();
         });
         setState(() => _fieldErrors.addAll(nextErrors));
-        toast(context, 'Please review the highlighted settings.');
+        toast(context, tr('Please review the highlighted settings.'));
         return;
       }
       toast(context, errorText(e));
@@ -386,16 +387,16 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
       context: context,
       useRootNavigator: true,
       builder: (ctx) => AlertDialog(
-        title: const Text('Discard unsaved changes?'),
-        content: const Text('Your unsaved edits will be lost.'),
+        title: Text(tr('Discard unsaved changes?')),
+        content: Text(tr('Your unsaved edits will be lost.')),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Keep editing'),
+            child: Text(tr('Keep editing')),
           ),
           FilledButton(
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Discard'),
+            child: Text(tr('Discard')),
           ),
         ],
       ),
@@ -479,7 +480,7 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
               : () async {
                   final picked = await pickRecord(
                     context,
-                    title: 'Select $label',
+                    title: tr('Select {0}', [label]),
                     selected: val,
                     load: (q) async => options
                         .where(
@@ -568,7 +569,7 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
           child: SearchField(
-            hintText: 'Search settings...',
+            hintText: tr('Search settings...'),
             dense: true,
             debounce: Duration.zero,
             onChanged: (v) => setState(() => _search = v),
@@ -635,7 +636,7 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
                     ),
                   ),
                 GradientButton(
-                  'Save & Finish',
+                  tr('Save & Finish'),
                   _canEdit && _hasChanges && !_saving ? _save : null,
                   busy: _saving,
                 ),
@@ -649,7 +650,7 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final title = _schema?['title']?.toString() ?? 'Settings';
+    final title = _schema?['title']?.toString() ?? tr('Settings');
 
     return PopScope(
       canPop: !_hasChanges,
@@ -665,7 +666,7 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
           title: Text(title),
           actions: [
             IconButton(
-              tooltip: 'Refresh',
+              tooltip: tr('Refresh'),
               onPressed: _loading || _saving ? null : _load,
               icon: const Icon(Icons.refresh),
             ),
@@ -676,8 +677,8 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
             : _error != null
             ? StatePanel(
                 _permissionDenied
-                    ? 'Access restricted'
-                    : 'Could not load settings',
+                    ? tr('Access restricted')
+                    : tr('Could not load settings'),
                 message: _error,
                 icon: _permissionDenied
                     ? Icons.lock_outline

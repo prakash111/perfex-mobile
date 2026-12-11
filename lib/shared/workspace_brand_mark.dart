@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../core/session.dart';
+import '../i18n/app_strings.dart';
 
 class WorkspaceBrandMark extends StatelessWidget {
   const WorkspaceBrandMark(
@@ -67,7 +68,7 @@ class WorkspaceBrandMark extends StatelessWidget {
       );
     }
     return Semantics(
-      label: '${session.name} logo',
+      label: tr('{0} logo', [session.name]),
       image: true,
       child: hero ? Hero(tag: 'workspace-brand', child: mark) : mark,
     );

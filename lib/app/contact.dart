@@ -13,6 +13,7 @@ import '../shared/surfaces.dart';
 import '../shared/widgets.dart';
 import 'dashboard.dart';
 import 'quote_wizard_screen.dart';
+import '../i18n/app_strings.dart';
 
 typedef ContactCreate = Future<void> Function(String resource, Json prefill);
 
@@ -94,7 +95,7 @@ class _ContactDetailState extends State<ContactDetail> {
       toast(
         context,
         error is PlatformException
-            ? error.message ?? 'Document operation failed.'
+            ? error.message ?? tr('Document operation failed.')
             : errorText(error),
       );
     } finally {
@@ -106,7 +107,7 @@ class _ContactDetailState extends State<ContactDetail> {
     final origin = Uri.parse(session.server);
     final url = origin.resolve(path);
     if (url.origin != origin.origin) {
-      throw const FormatException('Couldn’t open the CRM page.');
+      throw FormatException(tr('Couldn’t open the CRM page.'));
     }
     await AppLinkOpener.openCrmPath(context, session, url.toString());
   }
@@ -119,7 +120,7 @@ class _ContactDetailState extends State<ContactDetail> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context, false),
-              child: const Text('Cancel'),
+              child: Text(tr('Cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context, true),
@@ -156,7 +157,7 @@ class _ContactDetailState extends State<ContactDetail> {
         context,
         Uri(scheme: 'mailto', path: email),
       )) {
-        throw const FormatException('No email app is available.');
+        throw FormatException(tr('No email app is available.'));
       }
     }, reload: false);
   }
@@ -175,7 +176,7 @@ class _ContactDetailState extends State<ContactDetail> {
   Future<void> linkCompany() async {
     final choice = await pickRecord(
       context,
-      title: 'Link a company',
+      title: tr('Link a company'),
       load: (term) => searchRecords(widget.api, 'companies', term),
       allowClear: false,
     );
@@ -267,7 +268,7 @@ class _ContactDetailState extends State<ContactDetail> {
     final bytes = document['bytes'] as Uint8List;
     if (bytes.length > limit) {
       throw FormatException(
-        'The CRM accepts files up to ${(limit / 1024).floor()} KB.',
+        tr('The CRM accepts files up to {0} KB.', [(limit / 1024).floor()]),
       );
     }
     await session.call(
@@ -281,13 +282,13 @@ class _ContactDetailState extends State<ContactDetail> {
       },
       options: Options(contentType: 'multipart/form-data'),
     );
-    if (mounted) toast(context, 'File uploaded');
+    if (mounted) toast(context, tr('File uploaded'));
   });
 
   Future<void> download(Json row) => mutate('', () async {
     if ((row['size'] as num? ?? 0) > 25000000) {
-      throw const FormatException(
-        'Files over 25 MB can be downloaded in the web CRM.',
+      throw FormatException(
+        tr('Files over 25 MB can be downloaded in the web CRM.'),
       );
     }
     final bytes = await session.call(
@@ -299,7 +300,7 @@ class _ContactDetailState extends State<ContactDetail> {
       'mime': row['mime'],
       'bytes': Uint8List.fromList((bytes as List).cast<int>()),
     });
-    if (saved == true && mounted) toast(context, 'File saved');
+    if (saved == true && mounted) toast(context, tr('File saved'));
   }, reload: false);
 
   Future<void> fileAction(String action, Json row) async {
@@ -450,14 +451,14 @@ class _ContactDetailState extends State<ContactDetail> {
             OutlinedButton.icon(
               onPressed: busy ? null : bookmark,
               icon: Icon(bookmarked ? Icons.bookmark : Icons.bookmark_outline),
-              label: Text(bookmarked ? 'Bookmarked' : 'Bookmark'),
+              label: Text(bookmarked ? tr('Bookmarked') : tr('Bookmark')),
             ),
             OutlinedButton.icon(
               onPressed: emailAddress == null
                   ? null
                   : () => email(emailAddress),
               icon: const Icon(Icons.mail_outline),
-              label: const Text('Email'),
+              label: Text(tr('Email')),
             ),
             for (final action in AppExtensionRegistry.instance.recordActions(
               session,
@@ -483,7 +484,7 @@ class _ContactDetailState extends State<ContactDetail> {
                 label: Text(action.label),
               ),
             PopupMenuButton<String>(
-              tooltip: 'Contact actions',
+              tooltip: tr('Contact actions'),
               enabled: !busy,
               onSelected: (action) async {
                 switch (action) {
@@ -536,47 +537,47 @@ class _ContactDetailState extends State<ContactDetail> {
               },
               itemBuilder: (_) => [
                 if (permissions)
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'edit',
-                    child: Text('Edit contact'),
+                    child: Text(tr('Edit contact')),
                   ),
                 if (canCreate('deals') &&
                     session.moduleVisibility.isVisible(
                       'deals',
                       ModuleSection.relatedTabs,
                     ))
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'deal',
-                    child: Text('Create deal'),
+                    child: Text(tr('Create deal')),
                   ),
                 if (canCreate('documents') &&
                     session.moduleVisibility.isVisible(
                       'documents',
                       ModuleSection.relatedTabs,
                     ))
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'quote',
-                    child: Text('Create quote'),
+                    child: Text(tr('Create quote')),
                   ),
                 if (permissions && model['portal'] != null)
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'portal',
-                    child: Text('Portal access'),
+                    child: Text(tr('Portal access')),
                   ),
                 if (model['can_customize'] == true)
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'layout',
-                    child: Text('Customize page'),
+                    child: Text(tr('Customize page')),
                   ),
                 if (model['impersonate_url'] != null)
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'impersonate',
-                    child: Text('Login as contact'),
+                    child: Text(tr('Login as contact')),
                   ),
                 if (model['can_delete'] == true)
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'delete',
-                    child: Text('Delete contact'),
+                    child: Text(tr('Delete contact')),
                   ),
               ],
               icon: const Icon(Icons.more_horiz),
@@ -688,7 +689,7 @@ class _ContactDetailState extends State<ContactDetail> {
         method: 'POST',
         data: {'action': 'verify_email'},
       );
-      if (mounted) toast(context, 'Verification email sent');
+      if (mounted) toast(context, tr('Verification email sent'));
     } catch (error) {
       if (mounted) toast(context, errorText(error));
     } finally {
@@ -703,11 +704,11 @@ class _ContactDetailState extends State<ContactDetail> {
     subtitle: Text(display(value)),
     trailing: copy && labelOf(value) != null
         ? IconButton(
-            tooltip: 'Copy ${key.toLowerCase()}',
+            tooltip: tr('Copy {0}', [key.toLowerCase()]),
             icon: const Icon(Icons.copy_outlined, size: 17),
             onPressed: () async {
               await Clipboard.setData(ClipboardData(text: display(value)));
-              if (mounted) toast(context, '$key copied');
+              if (mounted) toast(context, tr('{0} copied', [key]));
             },
           )
         : null,
@@ -725,7 +726,7 @@ class _ContactDetailState extends State<ContactDetail> {
         'companies::companies': [
           heading(
             'Companies',
-            label: 'Link company',
+            label: tr('Link company'),
             action: update ? linkCompany : null,
           ),
           if (canCreate('companies'))
@@ -740,7 +741,7 @@ class _ContactDetailState extends State<ContactDetail> {
                   });
                   if (mounted) setState(() => revision++);
                 },
-                child: const Text('Create company'),
+                child: Text(tr('Create company')),
               ),
             ),
           rows(
@@ -760,14 +761,14 @@ class _ContactDetailState extends State<ContactDetail> {
                     onTap: () => widget.open('companies', optionValue(company)),
                     trailing: update
                         ? PopupMenuButton<String>(
-                            tooltip: 'Company actions',
+                            tooltip: tr('Company actions'),
                             enabled: !busy,
                             onSelected: (_) =>
                                 unawaited(unlinkCompany(company)),
-                            itemBuilder: (_) => const [
+                            itemBuilder: (_) => [
                               PopupMenuItem(
                                 value: 'unlink',
-                                child: Text('Unlink company'),
+                                child: Text(tr('Unlink company')),
                               ),
                             ],
                           )
@@ -779,7 +780,7 @@ class _ContactDetailState extends State<ContactDetail> {
       'core::activity-log': [
         heading(
           'Activity',
-          label: 'Log activity',
+          label: tr('Log activity'),
           action: update || model['can_create_note'] == true
               ? () => activity()
               : null,
@@ -813,28 +814,28 @@ class _ContactDetailState extends State<ContactDetail> {
                         note['can_delete'] == true ||
                         note['can_pin'] == true
                     ? PopupMenuButton<String>(
-                        tooltip: 'Note actions',
+                        tooltip: tr('Note actions'),
                         onSelected: (action) =>
                             unawaited(noteAction(action, note)),
                         itemBuilder: (_) => [
                           if (note['can_update'] == true)
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'edit',
-                              child: Text('Edit note'),
+                              child: Text(tr('Edit note')),
                             ),
                           if (note['can_pin'] == true)
                             PopupMenuItem(
                               value: 'pin',
                               child: Text(
                                 note['pinned'] == true
-                                    ? 'Unpin note'
-                                    : 'Pin note',
+                                    ? tr('Unpin note')
+                                    : tr('Pin note'),
                               ),
                             ),
                           if (note['can_delete'] == true)
-                            const PopupMenuItem(
+                            PopupMenuItem(
                               value: 'delete',
-                              child: Text('Delete note'),
+                              child: Text(tr('Delete note')),
                             ),
                         ],
                       )
@@ -848,7 +849,7 @@ class _ContactDetailState extends State<ContactDetail> {
       'core::details': [
         heading(
           'Details',
-          label: 'Edit',
+          label: tr('Edit'),
           action: update
               ? () async {
                   await editContact(model, row);
@@ -864,8 +865,8 @@ class _ContactDetailState extends State<ContactDetail> {
               if (labelOf(model['owner'] ?? row['user']) == null && update)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Owner'),
-                  subtitle: const Text('Assign owner'),
+                  title: Text(tr('Owner')),
+                  subtitle: Text(tr('Assign owner')),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () async {
                     await editContact(model, row);
@@ -882,7 +883,7 @@ class _ContactDetailState extends State<ContactDetail> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Tags'),
+                      Text(tr('Tags')),
                       Wrap(
                         spacing: 6,
                         children: [
@@ -902,7 +903,7 @@ class _ContactDetailState extends State<ContactDetail> {
                   child: TextButton(
                     onPressed: () =>
                         unawaited(AppLinkOpener.openMaps(context, address)),
-                    child: const Text('Open in maps'),
+                    child: Text(tr('Open in maps')),
                   ),
                 ),
               cell('Locale', model['locale'] ?? 'Workspace default'),
@@ -920,11 +921,11 @@ class _ContactDetailState extends State<ContactDetail> {
               children: [
                 cell('Customer portal', model['portal']),
                 if (model['portal_email_verified'] == false)
-                  const Text('Email not verified'),
+                  Text(tr('Email not verified')),
                 if (model['can_send_portal_verification'] == true)
                   TextButton(
                     onPressed: sendingVerification ? null : sendVerification,
-                    child: const Text('Send verification email'),
+                    child: Text(tr('Send verification email')),
                   ),
               ],
             ),
@@ -947,7 +948,7 @@ class _ContactDetailState extends State<ContactDetail> {
     return [
       heading(
         'Tasks',
-        label: 'Add task',
+        label: tr('Add task'),
         action: canCreate('tasks')
             ? () => createRelated('tasks', {
                 'taskable': {
@@ -994,7 +995,7 @@ class _ContactDetailState extends State<ContactDetail> {
     return [
       heading(
         'Sales',
-        label: choice == 'Deals' ? 'Create deal' : 'Create quote',
+        label: choice == 'Deals' ? tr('Create deal') : tr('Create quote'),
         action: choice == 'Deals' && canCreate('deals')
             ? () => createRelated('deals', {
                 'contact_id': {'id': id, 'name': recordTitle(contact)},
@@ -1056,7 +1057,7 @@ class _ContactDetailState extends State<ContactDetail> {
     return [
       heading(
         'Billing',
-        label: 'New invoice',
+        label: tr('New invoice'),
         action:
             canCreate('invoices') &&
                 visibility.isVisible('invoices', ModuleSection.relatedTabs)
@@ -1094,7 +1095,7 @@ class _ContactDetailState extends State<ContactDetail> {
     return [
       heading(
         'Support',
-        label: 'New ticket',
+        label: tr('New ticket'),
         action: canCreate('tickets')
             ? () => createRelated('tickets', {
                 'contact_id': {'id': id, 'name': recordTitle(contact)},
@@ -1118,7 +1119,7 @@ class _ContactDetailState extends State<ContactDetail> {
   List<Widget> files(bool update, int limit, String web) => [
     heading(
       'Files',
-      label: 'Upload',
+      label: tr('Upload'),
       action: update ? () => upload(limit) : null,
     ),
     rows(
@@ -1129,13 +1130,13 @@ class _ContactDetailState extends State<ContactDetail> {
           RecordTile(
             title: recordTitle(file),
             subtitle: [
-              labelOf(file['size']) == null ? null : '${file['size']} bytes',
+              labelOf(file['size']) == null ? null : tr('{0} bytes', [file['size']]),
               labelOf(file['subtitle']),
             ].nonNulls.join(' · '),
             icon: Icons.insert_drive_file_outlined,
             onTap: busy ? null : () => download(file),
             trailing: PopupMenuButton<String>(
-              tooltip: 'File actions',
+              tooltip: tr('File actions'),
               enabled: !busy,
               onSelected: (action) => unawaited(
                 action == 'download'
@@ -1143,20 +1144,20 @@ class _ContactDetailState extends State<ContactDetail> {
                     : fileAction(action, file),
               ),
               itemBuilder: (_) => [
-                const PopupMenuItem(value: 'download', child: Text('Download')),
+                PopupMenuItem(value: 'download', child: Text(tr('Download'))),
                 if (update)
                   PopupMenuItem(
                     value: 'visibility',
                     child: Text(
                       file['visible'] == true
-                          ? 'Hide from customer'
-                          : 'Share with customer',
+                          ? tr('Hide from customer')
+                          : tr('Share with customer'),
                     ),
                   ),
                 if (update)
-                  const PopupMenuItem(
+                  PopupMenuItem(
                     value: 'delete',
-                    child: Text('Delete file'),
+                    child: Text(tr('Delete file')),
                   ),
               ],
             ),
@@ -1201,7 +1202,7 @@ class _ContactDetailState extends State<ContactDetail> {
         alignment: Alignment.centerLeft,
         child: TextButton(
           onPressed: () => mutate('', () => openLink(url), reload: false),
-          child: const Text('Connect an account'),
+          child: Text(tr('Connect an account')),
         ),
       ),
   ];
@@ -1349,12 +1350,12 @@ class _ContactRowsState extends State<_ContactRows> {
             padding: const EdgeInsets.only(bottom: 8),
             child: Surface(
               child: ListTile(
-                title: const Text('Couldn’t load records'),
+                title: Text(tr('Couldn’t load records')),
                 subtitle: Text(errorText(error!)),
                 trailing: IconButton(
                   onPressed: fetch,
                   icon: const Icon(Icons.refresh),
-                  tooltip: 'Retry',
+                  tooltip: tr('Retry'),
                 ),
               ),
             ),
@@ -1362,7 +1363,7 @@ class _ContactRowsState extends State<_ContactRows> {
         else if (tiles.isEmpty)
           Surface(child: Text(widget.empty)),
         if (more && !busy && error == null)
-          TextButton(onPressed: fetch, child: const Text('Load more')),
+          TextButton(onPressed: fetch, child: Text(tr('Load more'))),
       ],
     );
   }
@@ -1391,7 +1392,7 @@ class _ActivityEditorState extends State<_ActivityEditor> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.row == null ? 'Log activity' : 'Edit note'),
+    title: Text(widget.row == null ? tr('Log activity') : tr('Edit note')),
     content: SingleChildScrollView(
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1399,7 +1400,7 @@ class _ActivityEditorState extends State<_ActivityEditor> {
           if (widget.row == null)
             DropdownButtonFormField<String>(
               initialValue: kind,
-              decoration: const InputDecoration(labelText: 'Type'),
+              decoration: InputDecoration(labelText: tr('Type')),
               items: [
                 for (final type in ['note', 'call', 'meeting', 'activity'])
                   DropdownMenuItem(value: type, child: Text(pretty(type))),
@@ -1411,12 +1412,12 @@ class _ActivityEditorState extends State<_ActivityEditor> {
             maxLines: 4,
             maxLength: kind == 'note' ? 10000 : 5000,
             onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(labelText: 'Description'),
+            decoration: InputDecoration(labelText: tr('Description')),
           ),
           if (kind == 'note' &&
               (widget.row == null || widget.row?['private'] == true))
             SwitchListTile(
-              title: const Text('Private note'),
+              title: Text(tr('Private note')),
               value: private,
               onChanged: (value) => setState(() => private = value),
             ),
@@ -1426,7 +1427,7 @@ class _ActivityEditorState extends State<_ActivityEditor> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: Text(tr('Cancel')),
       ),
       FilledButton(
         onPressed: input.text.trim().isEmpty
@@ -1436,7 +1437,7 @@ class _ActivityEditorState extends State<_ActivityEditor> {
                 'body': input.text.trim(),
                 if (kind == 'note') 'private': private,
               }),
-        child: const Text('Save'),
+        child: Text(tr('Save')),
       ),
     ],
   );
@@ -1514,8 +1515,8 @@ class _PortalState extends State<_PortalAccess> {
         toast(
           context,
           action == 'invite'
-              ? 'Portal invitation sent'
-              : 'Portal access updated',
+              ? tr('Portal invitation sent')
+              : tr('Portal access updated'),
         );
       }
     } catch (exception) {
@@ -1536,7 +1537,7 @@ class _PortalState extends State<_PortalAccess> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
         children: [
-          Text('Portal access', style: Theme.of(context).textTheme.titleLarge),
+          Text(tr('Portal access'), style: Theme.of(context).textTheme.titleLarge),
           if (busy) const LinearProgressIndicator(),
           if (error != null)
             Text(
@@ -1544,7 +1545,7 @@ class _PortalState extends State<_PortalAccess> {
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           if (state == null && !busy)
-            TextButton(onPressed: update, child: const Text('Retry')),
+            TextButton(onPressed: update, child: Text(tr('Retry'))),
           if (state case final Json model) ...[
             ListTile(
               title: Text(display(model['status'])),
@@ -1557,28 +1558,28 @@ class _PortalState extends State<_PortalAccess> {
             ),
             OutlinedButton(
               onPressed: busy ? null : () => update('invite'),
-              child: const Text('Send invitation or reset link'),
+              child: Text(tr('Send invitation or reset link')),
             ),
             const SizedBox(height: 12),
             TextField(
               controller: password,
               obscureText: true,
-              decoration: const InputDecoration(labelText: 'New password'),
+              decoration: InputDecoration(labelText: tr('New password')),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: confirmation,
               obscureText: true,
-              decoration: const InputDecoration(labelText: 'Confirm password'),
+              decoration: InputDecoration(labelText: tr('Confirm password')),
             ),
             TextButton(
               onPressed: busy ? null : () => update('password'),
-              child: const Text('Set password'),
+              child: Text(tr('Set password')),
             ),
             Text(
               model['customized'] == true
-                  ? 'Custom permissions'
-                  : 'Default permissions',
+                  ? tr('Custom permissions')
+                  : tr('Default permissions'),
               style: Theme.of(context).textTheme.titleMedium,
             ),
             for (final permission
@@ -1598,11 +1599,11 @@ class _PortalState extends State<_PortalAccess> {
               ),
             FilledButton(
               onPressed: busy ? null : () => update('permissions'),
-              child: const Text('Save custom permissions'),
+              child: Text(tr('Save custom permissions')),
             ),
             TextButton(
               onPressed: busy ? null : () => update('defaults'),
-              child: const Text('Restore defaults'),
+              child: Text(tr('Restore defaults')),
             ),
           ],
         ],
@@ -1677,7 +1678,7 @@ class _ContactLayoutState extends State<_ContactLayout> {
         busy = false;
       });
       if (save || reset) {
-        toast(context, reset ? 'Page layout restored' : 'Page layout saved');
+        toast(context, reset ? tr('Page layout restored') : tr('Page layout saved'));
       }
     } catch (exception) {
       if (!mounted) return;
@@ -1710,7 +1711,7 @@ class _ContactLayoutState extends State<_ContactLayout> {
           leading: hidden == null
               ? null
               : Checkbox(
-                  semanticLabel: 'Show ${labels[id]}',
+                  semanticLabel: tr('Show {0}', [labels[id]]),
                   value: !hidden.contains(id),
                   onChanged: busy
                       ? null
@@ -1726,14 +1727,14 @@ class _ContactLayoutState extends State<_ContactLayout> {
             mainAxisSize: MainAxisSize.min,
             children: [
               IconButton(
-                tooltip: 'Move up',
+                tooltip: tr('Move up'),
                 icon: const Icon(Icons.arrow_upward),
                 onPressed: busy || index == 0
                     ? null
                     : () => move(order, index, -1),
               ),
               IconButton(
-                tooltip: 'Move down',
+                tooltip: tr('Move down'),
                 icon: const Icon(Icons.arrow_downward),
                 onPressed: busy || index + 1 == order.length
                     ? null
@@ -1753,7 +1754,7 @@ class _ContactLayoutState extends State<_ContactLayout> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Customize page', style: Theme.of(context).textTheme.titleLarge),
+          Text(tr('Customize page'), style: Theme.of(context).textTheme.titleLarge),
           if (busy) const LinearProgressIndicator(),
           if (error != null)
             Text(
@@ -1782,19 +1783,19 @@ class _ContactLayoutState extends State<_ContactLayout> {
               ),
             )
           else if (!busy)
-            TextButton(onPressed: load, child: const Text('Retry')),
+            TextButton(onPressed: load, child: Text(tr('Retry'))),
           if (layout != null)
             Row(
               spacing: 8,
               children: [
                 OutlinedButton(
                   onPressed: busy ? null : () => load(reset: true),
-                  child: const Text('Restore defaults'),
+                  child: Text(tr('Restore defaults')),
                 ),
                 Expanded(
                   child: FilledButton(
                     onPressed: busy ? null : () => load(save: true),
-                    child: const Text('Save layout'),
+                    child: Text(tr('Save layout')),
                   ),
                 ),
               ],

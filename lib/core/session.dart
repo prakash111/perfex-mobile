@@ -11,6 +11,7 @@ import 'biometric_service.dart';
 import 'bootstrap_navigation.dart';
 import 'core_settings_repository.dart';
 import 'module_visibility.dart';
+import '../i18n/app_strings.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -36,7 +37,7 @@ Uri serverUri(String input) {
       uri.userInfo.isNotEmpty ||
       uri.hasQuery ||
       uri.hasFragment) {
-    throw const FormatException('Enter an HTTPS CRM address.');
+    throw FormatException(tr('Enter an HTTPS CRM address.'));
   }
   final base = uri.toString().replaceFirst(RegExp(r'/+$'), '');
   return Uri.parse(
@@ -64,15 +65,15 @@ String errorText(Object error) {
   if (error is DioException) {
     final body = error.response?.data;
     if (isOffline(error)) {
-      return 'Cannot reach the server. Check your connection.';
+      return tr('Cannot reach the server. Check your connection.');
     }
     if (body is Map && body['message'] is String) {
       return body['message'] as String;
     }
-    return 'Request failed (${error.response?.statusCode ?? 'network'}).';
+    return tr('Request failed ({0}).', [error.response?.statusCode ?? tr('network')]);
   }
   if (error is FormatException) return error.message;
-  return 'The request could not be completed.';
+  return tr('The request could not be completed.');
 }
 
 class Session extends ChangeNotifier {
@@ -191,6 +192,34 @@ class Session extends ChangeNotifier {
       ];
     }
     return const [];
+  }
+
+  String? _workspaceLanguage;
+  String? get languageCode =>
+      bootstrap['locale']?.toString() ?? _workspaceLanguage;
+
+  String localizedCacheKey(String key) {
+    final locale = AppStrings.localeFor(languageCode);
+    return locale == null || locale.languageCode == 'en'
+        ? key
+        : '$locale|$key';
+  }
+
+  void applyLanguage(String language) {
+    if (language == languageCode) return;
+    bootstrap['locale'] = language;
+    _workspaceLanguage = language;
+    _navManifest = null;
+    _invalidateVisibility();
+    CoreSettingsRepository.instance.clear();
+    if (server.isNotEmpty) {
+      unawaited(
+        vault.write(key: 'mobile_locale:$server', value: language)
+            .catchError((Object _) {}),
+      );
+    }
+    resourceRevision.value++;
+    notifyListeners();
   }
 
   void updateLocaleFormats({
@@ -498,7 +527,11 @@ class Session extends ChangeNotifier {
     try {
       final result = await dio.get<Json>(
         _apiUrl(base, 'flutter/v1/mobile/config'),
-        options: Options(headers: {'Cache-Control': 'no-cache'}),
+        options: Options(headers: {
+          'Cache-Control': 'no-cache',
+          if (languageCode case final String language)
+            'Accept-Language': language.replaceAll('_', '-'),
+        }),
         cancelToken: cancelToken,
       );
       final data = result.data;
@@ -774,6 +807,7 @@ class Session extends ChangeNotifier {
       return;
     }
     final origin = server;
+    _workspaceLanguage = await vault.read(key: 'mobile_locale:$origin');
     await _loadCachedBrand(origin, attempt);
     if (attempt != _startupAttempt) return;
     final configCheck = _checkStartupConfig(origin, attempt);
@@ -890,7 +924,7 @@ class Session extends ChangeNotifier {
   }) async {
     final email = (accountEmail ?? currentUserEmail).trim();
     if (email.isEmpty) {
-      throw const FormatException('Account email is unavailable.');
+      throw FormatException(tr('Account email is unavailable.'));
     }
     await biometricService.enrol(this, password: password, accountEmail: email);
     _biometricAccountEmail = email;
@@ -988,7 +1022,7 @@ class Session extends ChangeNotifier {
     );
     final url = res is Map ? res['url']?.toString() : null;
     if (url == null || url.isEmpty) {
-      throw const FormatException('Could not initialize in-app web session.');
+      throw FormatException(tr('Could not initialize in-app web session.'));
     }
     return url;
   }
@@ -1004,16 +1038,15 @@ class Session extends ChangeNotifier {
       );
     } on DioException catch (e) {
       if (e.response?.statusCode == 404) {
-        throw const FormatException(
-          'Mobile connector unavailable. Check the CRM address and ask your '
-          'administrator to enable FlutterAppConnector.',
+        throw FormatException(
+          tr('Mobile connector unavailable. Check the CRM address and ask your administrator to enable FlutterAppConnector.'),
         );
       }
       rethrow;
     }
     if (response.data?['api_version'] != 1) {
-      throw const FormatException(
-        'This server does not provide the mobile connector.',
+      throw FormatException(
+        tr('This server does not provide the mobile connector.'),
       );
     }
     return response.data!;
@@ -1077,10 +1110,10 @@ class Session extends ChangeNotifier {
   }) async {
     final background = _isBackgroundCall;
     if (path.startsWith('/') || path.contains('..') || path.contains('://')) {
-      throw const FormatException('Invalid API path.');
+      throw FormatException(tr('Invalid API path.'));
     }
     if (auth && customer && !path.startsWith('flutter/v1/customer/')) {
-      throw const FormatException('This action is only available to staff.');
+      throw FormatException(tr('This action is only available to staff.'));
     }
     final current = epoch, origin = server, bearer = _tokens['access_token'];
     Future<Response<dynamic>> send() => dio.request<dynamic>(
@@ -1099,6 +1132,8 @@ class Session extends ChangeNotifier {
         method: method,
         headers: {
           ...?options?.headers,
+          if (languageCode case final String language)
+            'Accept-Language': language.replaceAll('_', '-'),
           if (auth) 'Authorization': 'Bearer ${_tokens['access_token']}',
         },
       ),
@@ -1208,7 +1243,7 @@ class Session extends ChangeNotifier {
       if (e.response?.statusCode == 401) {
         challenge = '';
         move(Stage.login);
-        throw const FormatException('Verification expired. Sign in again.');
+        throw FormatException(tr('Verification expired. Sign in again.'));
       }
       rethrow;
     }
@@ -1299,7 +1334,7 @@ class Session extends ChangeNotifier {
       if (current != epoch) return;
       if (previous is! Json) rethrow;
       bootstrap = previous;
-      final cachedNav = await activeCache.read('mobile_parity_nav');
+      final cachedNav = await activeCache.read(localizedCacheKey('mobile_parity_nav'));
       if (current != epoch) return;
       if (cachedNav is Map) {
         _navManifest = Map<String, dynamic>.from(cachedNav);
@@ -1314,6 +1349,11 @@ class Session extends ChangeNotifier {
       _inventorySuppressed = false;
       offline = false;
       unawaited(activeCache.put('bootstrap', fresh).catchError((Object _) {}));
+    }
+    final locale = bootstrap['locale']?.toString();
+    if (locale != null && locale != _workspaceLanguage) {
+      _workspaceLanguage = locale;
+      unawaited(vault.write(key: 'mobile_locale:$server', value: locale).catchError((Object _) {}));
     }
     brand = {..._validBrand(bootstrap), ...brand};
     AppDateTimeFormatter.configure(
@@ -1349,7 +1389,7 @@ class Session extends ChangeNotifier {
         final timer = Map<String, dynamic>.from(res['timer'] as Map);
         taskTimer = {
           ...timer,
-          'title': timer['task_name'] ?? timer['title'] ?? 'Task',
+          'title': timer['task_name'] ?? timer['title'] ?? tr('Task'),
         };
         notifyListeners();
       }

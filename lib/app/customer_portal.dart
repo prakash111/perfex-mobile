@@ -5,6 +5,7 @@ import '../core/session.dart';
 import '../shared/formatters.dart';
 import '../shared/surfaces.dart';
 import '../shared/widgets.dart';
+import '../i18n/app_strings.dart';
 
 class CustomerPortalScreen extends StatefulWidget {
   const CustomerPortalScreen({required this.session, super.key});
@@ -73,10 +74,10 @@ class _CustomerPortalScreenState extends State<CustomerPortalScreen> {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: const Text('Customer Portal'),
+        title: Text(tr('Customer Portal')),
         actions: [
           IconButton(
-            tooltip: 'Sign out',
+            tooltip: tr('Sign out'),
             onPressed: _signingOut ? null : _logout,
             icon: const Icon(Icons.logout),
           ),
@@ -93,18 +94,18 @@ class _CustomerPortalScreenState extends State<CustomerPortalScreen> {
           2 => 'profile',
           _ => 'dashboard',
         }),
-        destinations: const [
+        destinations: [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
-            label: 'Overview',
+            label: tr('Overview'),
           ),
           NavigationDestination(
             icon: Icon(Icons.folder_outlined),
-            label: 'Records',
+            label: tr('Records'),
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline),
-            label: 'Profile',
+            label: tr('Profile'),
           ),
         ],
       ),
@@ -129,14 +130,14 @@ class _CustomerPortalScreenState extends State<CustomerPortalScreen> {
               ),
             Expanded(
               child: _section == 'records'
-                  ? const StatePanel('No customer records are available.')
+                  ? StatePanel(tr('No customer records are available.'))
                   : FutureBuilder<Json>(
                       key: ValueKey(_section),
                       future: _data,
                       builder: (context, snapshot) {
                         if (snapshot.hasError) {
                           return StatePanel(
-                            'Could not load this page',
+                            tr('Could not load this page'),
                             message: errorText(snapshot.error!),
                             action: _refresh,
                           );
@@ -184,7 +185,7 @@ class _CustomerPortalScreenState extends State<CustomerPortalScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Welcome, ${customer?['name'] ?? ''}',
+              tr('Welcome, {0}', [customer?['name'] ?? '']),
               style: Theme.of(context).textTheme.titleLarge,
             ),
             if (data['company'] case final String company) Text(company),
@@ -293,7 +294,7 @@ class _CustomerRecordsState extends State<_CustomerRecords> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (rows.isEmpty) const StatePanel('No records yet'),
+        if (rows.isEmpty) StatePanel(tr('No records yet')),
         for (final row in rows)
           ListTile(
             title: Text(row['name'].toString()),
@@ -311,7 +312,7 @@ class _CustomerRecordsState extends State<_CustomerRecords> {
         if (page != null)
           TextButton(
             onPressed: _loading ? null : () => _loadMore(page),
-            child: Text(_loading ? 'Loading…' : 'Load more'),
+            child: Text(_loading ? tr('Loading…') : tr('Load more')),
           ),
       ],
     );

@@ -233,7 +233,7 @@ class MobileParityState extends ChangeNotifier {
       await _rememberCurrentWorkspace(session);
       final cached = session.cache == null
           ? null
-          : await session.cache!.read('mobile_parity_nav');
+          : await session.cache!.read(session.localizedCacheKey('mobile_parity_nav'));
       if (targetEpoch != session.epoch) return;
       if (cached is Map && nav == null && !refresh) {
         nav = Map<String, dynamic>.from(cached);
@@ -247,7 +247,7 @@ class MobileParityState extends ChangeNotifier {
       session.updateNavManifest(fresh);
       unawaited(
         session.cache
-            ?.put('mobile_parity_nav', fresh)
+            ?.put(session.localizedCacheKey('mobile_parity_nav'), fresh)
             .catchError((Object _) {}),
       );
     } catch (e) {
@@ -277,7 +277,7 @@ class MobileParityState extends ChangeNotifier {
     String key, {
     bool refresh = false,
   }) async {
-    final cacheKey = '${session.server}|$key';
+    final cacheKey = session.localizedCacheKey('${session.server}|$key');
     if (!refresh && _schemaCache.containsKey(cacheKey)) {
       return _schemaCache[cacheKey]!;
     }
@@ -308,7 +308,7 @@ class MobileParityState extends ChangeNotifier {
       nav = {...nav!, 'pins': saved};
       notifyListeners();
       unawaited(
-        session.cache?.put('mobile_parity_nav', nav!).catchError((Object _) {}),
+        session.cache?.put(session.localizedCacheKey('mobile_parity_nav'), nav!).catchError((Object _) {}),
       );
     }
   }

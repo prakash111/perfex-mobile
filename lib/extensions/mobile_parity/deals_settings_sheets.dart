@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/session.dart';
 import '../../shared/app_scaffold.dart';
 import 'mobile_parity_client.dart';
+import '../../i18n/app_strings.dart';
 
 /// Modal sheet to create, edit, or delete a Deal Pipeline.
 Future<Json?> showDealPipelineEditorSheet(
@@ -74,13 +75,13 @@ Future<int?> _pickMoveTargetStageDialog(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 12,
           children: [
-            const Text(
-              'Deals are still in it. Choose the stage they move to before it is deleted.',
+            Text(
+              tr('Deals are still in it. Choose the stage they move to before it is deleted.'),
             ),
             DropdownButtonFormField<int>(
               initialValue: selectedId,
               isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Move deals to'),
+              decoration: InputDecoration(labelText: tr('Move deals to')),
               items: [
                 for (final t in targets)
                   DropdownMenuItem<int>(
@@ -101,7 +102,7 @@ Future<int?> _pickMoveTargetStageDialog(
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -109,7 +110,7 @@ Future<int?> _pickMoveTargetStageDialog(
               foregroundColor: Theme.of(ctx).colorScheme.onError,
             ),
             onPressed: () => Navigator.of(ctx).pop(selectedId),
-            child: const Text('Move deals & delete'),
+            child: Text(tr('Move deals & delete')),
           ),
         ],
       ),
@@ -165,9 +166,9 @@ class _DealPipelineEditorSheetState extends State<_DealPipelineEditorSheet> {
     final pipelineId = int.tryParse(widget.existing!['id'].toString()) ?? 0;
     final confirmed = await showAppConfirmDialog(
       context,
-      title: 'Delete pipeline?',
-      message: 'Delete "${_nameCtrl.text.trim()}"?',
-      confirmLabel: 'Delete',
+      title: tr('Delete pipeline?'),
+      message: tr('Delete ?'),
+      confirmLabel: tr('Delete'),
       destructive: true,
     );
     if (confirmed != true || !mounted) return;
@@ -193,7 +194,7 @@ class _DealPipelineEditorSheetState extends State<_DealPipelineEditorSheet> {
         ];
         final targetId = await _pickMoveTargetStageDialog(
           context,
-          title: 'Delete pipeline',
+          title: tr('Delete pipeline'),
           targets: eligible,
         );
         if (targetId == null || !mounted) {
@@ -268,27 +269,27 @@ class _DealPipelineEditorSheetState extends State<_DealPipelineEditorSheet> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return AppSheetFrame(
-      title: _isEdit ? 'Edit pipeline' : 'Add pipeline',
+      title: _isEdit ? tr('Edit pipeline') : tr('Add pipeline'),
       icon: Icons.view_kanban_outlined,
       footer: Row(
         spacing: 10,
         children: [
           if (_isEdit && !widget.isDefault)
             IconButton(
-              tooltip: 'Delete pipeline',
+              tooltip: tr('Delete pipeline'),
               onPressed: _busy ? null : _delete,
               icon: Icon(Icons.delete_outline, color: colors.error),
             ),
           Expanded(
             child: OutlinedButton(
               onPressed: _busy ? null : () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
+              child: Text(tr('Cancel')),
             ),
           ),
           Expanded(
             child: FilledButton(
               onPressed: _busy ? null : _save,
-              child: Text(_busy ? 'Saving...' : 'Save'),
+              child: Text(_busy ? tr('Saving...') : tr('Save')),
             ),
           ),
         ],
@@ -303,18 +304,18 @@ class _DealPipelineEditorSheetState extends State<_DealPipelineEditorSheet> {
           TextFormField(
             controller: _nameCtrl,
             textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(
-              labelText: 'Pipeline name *',
-              hintText: 'e.g. Enterprise Sales',
+            decoration: InputDecoration(
+              labelText: tr('Pipeline name *'),
+              hintText: tr('e.g. Enterprise Sales'),
             ),
           ),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             value: _allowOverride,
             onChanged: _busy ? null : (v) => setState(() => _allowOverride = v),
-            title: const Text('Allow probability per deal'),
-            subtitle: const Text(
-              'Deals in this pipeline may set their own probability instead of their stage\'s.',
+            title: Text(tr('Allow probability per deal')),
+            subtitle: Text(
+              tr('Deals in this pipeline may set their own probability instead of their stage\'s.'),
             ),
           ),
           if (!widget.isDefault)
@@ -322,9 +323,9 @@ class _DealPipelineEditorSheetState extends State<_DealPipelineEditorSheet> {
               contentPadding: EdgeInsets.zero,
               value: _isDefault,
               onChanged: _busy ? null : (v) => setState(() => _isDefault = v),
-              title: const Text('Make default pipeline'),
-              subtitle: const Text(
-                'New deals start in this pipeline unless another is chosen.',
+              title: Text(tr('Make default pipeline')),
+              subtitle: Text(
+                tr('New deals start in this pipeline unless another is chosen.'),
               ),
             ),
           if (!_isEdit)
@@ -334,9 +335,9 @@ class _DealPipelineEditorSheetState extends State<_DealPipelineEditorSheet> {
               onChanged: _busy
                   ? null
                   : (v) => setState(() => _withStartingStages = v),
-              title: const Text('Create starting stages'),
-              subtitle: const Text(
-                'Adds Qualified, Discovery, Proposal sent, and Negotiation.',
+              title: Text(tr('Create starting stages')),
+              subtitle: Text(
+                tr('Adds Qualified, Discovery, Proposal sent, and Negotiation.'),
               ),
             ),
         ],
@@ -399,9 +400,9 @@ class _DealStageEditorSheetState extends State<_DealStageEditorSheet> {
     final stageId = int.tryParse(widget.existing!['id'].toString()) ?? 0;
     final confirmed = await showAppConfirmDialog(
       context,
-      title: 'Delete stage?',
-      message: 'Delete "${_nameCtrl.text.trim()}"?',
-      confirmLabel: 'Delete',
+      title: tr('Delete stage?'),
+      message: tr('Delete ?'),
+      confirmLabel: tr('Delete'),
       destructive: true,
     );
     if (confirmed != true || !mounted) return;
@@ -426,7 +427,7 @@ class _DealStageEditorSheetState extends State<_DealStageEditorSheet> {
         ];
         final targetId = await _pickMoveTargetStageDialog(
           context,
-          title: 'Delete stage',
+          title: tr('Delete stage'),
           targets: eligible,
         );
         if (targetId == null || !mounted) {
@@ -516,27 +517,27 @@ class _DealStageEditorSheetState extends State<_DealStageEditorSheet> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return AppSheetFrame(
-      title: _isEdit ? 'Edit stage' : 'Add stage',
+      title: _isEdit ? tr('Edit stage') : tr('Add stage'),
       icon: Icons.filter_alt_outlined,
       footer: Row(
         spacing: 10,
         children: [
           if (_isEdit && !widget.isLastOfPipeline)
             IconButton(
-              tooltip: 'Delete stage',
+              tooltip: tr('Delete stage'),
               onPressed: _busy ? null : _delete,
               icon: Icon(Icons.delete_outline, color: colors.error),
             ),
           Expanded(
             child: OutlinedButton(
               onPressed: _busy ? null : () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
+              child: Text(tr('Cancel')),
             ),
           ),
           Expanded(
             child: FilledButton(
               onPressed: _busy ? null : _save,
-              child: Text(_busy ? 'Saving...' : 'Save'),
+              child: Text(_busy ? tr('Saving...') : tr('Save')),
             ),
           ),
         ],
@@ -551,9 +552,9 @@ class _DealStageEditorSheetState extends State<_DealStageEditorSheet> {
           TextFormField(
             controller: _nameCtrl,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              labelText: 'Stage name *',
-              hintText: 'e.g. Security Review',
+            decoration: InputDecoration(
+              labelText: tr('Stage name *'),
+              hintText: tr('e.g. Security Review'),
             ),
           ),
           Row(
@@ -563,8 +564,8 @@ class _DealStageEditorSheetState extends State<_DealStageEditorSheet> {
                 child: TextFormField(
                   controller: _probCtrl,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Probability (%) *',
+                  decoration: InputDecoration(
+                    labelText: tr('Probability (%) *'),
                     suffixText: '%',
                   ),
                 ),
@@ -573,16 +574,16 @@ class _DealStageEditorSheetState extends State<_DealStageEditorSheet> {
                 child: TextFormField(
                   controller: _rotCtrl,
                   keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Rotting days',
-                    hintText: 'Never rot',
+                  decoration: InputDecoration(
+                    labelText: tr('Rotting days'),
+                    hintText: tr('Never rot'),
                   ),
                 ),
               ),
             ],
           ),
           Text(
-            'Deals idle longer than Rotting days highlight on the board when rotting is enabled.',
+            tr('Deals idle longer than Rotting days highlight on the board when rotting is enabled.'),
             style: Theme.of(
               context,
             ).textTheme.bodySmall?.copyWith(color: colors.onSurfaceVariant),
@@ -629,9 +630,9 @@ class _DealLostReasonEditorSheetState
   Future<void> _delete() async {
     final confirmed = await showAppConfirmDialog(
       context,
-      title: 'Delete lost reason?',
-      message: 'Delete "${_nameCtrl.text.trim()}"?',
-      confirmLabel: 'Delete',
+      title: tr('Delete lost reason?'),
+      message: tr('Delete ?'),
+      confirmLabel: tr('Delete'),
       destructive: true,
     );
     if (confirmed != true || !mounted) return;
@@ -688,27 +689,27 @@ class _DealLostReasonEditorSheetState
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     return AppSheetFrame(
-      title: _isEdit ? 'Edit lost reason' : 'Add lost reason',
+      title: _isEdit ? tr('Edit lost reason') : tr('Add lost reason'),
       icon: Icons.flag_outlined,
       footer: Row(
         spacing: 10,
         children: [
           if (_isEdit)
             IconButton(
-              tooltip: 'Delete lost reason',
+              tooltip: tr('Delete lost reason'),
               onPressed: _busy ? null : _delete,
               icon: Icon(Icons.delete_outline, color: colors.error),
             ),
           Expanded(
             child: OutlinedButton(
               onPressed: _busy ? null : () => Navigator.of(context).pop(),
-              child: const Text('Cancel'),
+              child: Text(tr('Cancel')),
             ),
           ),
           Expanded(
             child: FilledButton(
               onPressed: _busy ? null : _save,
-              child: Text(_busy ? 'Saving...' : 'Save'),
+              child: Text(_busy ? tr('Saving...') : tr('Save')),
             ),
           ),
         ],
@@ -723,9 +724,9 @@ class _DealLostReasonEditorSheetState
           TextFormField(
             controller: _nameCtrl,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              labelText: 'Reason *',
-              hintText: 'e.g. Budget constraints',
+            decoration: InputDecoration(
+              labelText: tr('Reason *'),
+              hintText: tr('e.g. Budget constraints'),
             ),
           ),
         ],

@@ -8,6 +8,7 @@ import 'motion.dart';
 import 'orbit.dart';
 import 'rich_text_field.dart';
 import 'surfaces.dart';
+import '../i18n/app_strings.dart';
 
 export 'search_field.dart';
 
@@ -112,7 +113,7 @@ class SkeletonList extends StatelessWidget {
         ),
     ];
     return Semantics(
-      label: 'Loading records',
+      label: tr('Loading records'),
       child: ExcludeSemantics(
         child: MotionLoop(
           duration: const Duration(milliseconds: 1400),
@@ -369,7 +370,7 @@ class OfflineNotice extends StatelessWidget {
             color: const Color(0xfff59e0b),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: const Padding(
+          child: Padding(
             padding: EdgeInsets.all(10),
             child: Row(
               spacing: 7,
@@ -381,7 +382,7 @@ class OfflineNotice extends StatelessWidget {
                 ),
                 Expanded(
                   child: Text(
-                    'You’re offline · showing cached data',
+                    tr('You’re offline · showing cached data'),
                     style: TextStyle(
                       color: Color(0xff2b1700),
                       fontWeight: FontWeight.w700,
@@ -400,12 +401,12 @@ class OfflineNotice extends StatelessWidget {
               Expanded(
                 child: Text(
                   pending == 0
-                      ? 'Check for a connection'
-                      : '$pending ${pending == 1 ? 'change' : 'changes'} waiting to sync',
+                      ? tr('Check for a connection')
+                      : tr('{0} {1} waiting to sync', [pending, pending == 1 ? 'change' : 'changes']),
                   style: const TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
-              TextButton(onPressed: onSync, child: const Text('Sync now')),
+              TextButton(onPressed: onSync, child: Text(tr('Sync now'))),
             ],
           ),
         ),

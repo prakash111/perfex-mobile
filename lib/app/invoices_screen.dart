@@ -15,6 +15,7 @@ import '../shared/record_payment_sheet.dart';
 import '../shared/surfaces.dart';
 import '../shared/widgets.dart';
 import 'theme.dart';
+import '../i18n/app_strings.dart';
 
 part 'invoices_sheets.dart';
 
@@ -447,7 +448,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     await showAppSheet<void>(
       context: context,
       builder: (ctx) => AppSheetFrame(
-        title: 'Invoices',
+        title: tr('Invoices'),
         icon: Icons.add_circle_outline,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -482,16 +483,16 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     final numLabel = DocumentNumberFormatter.format(row);
     final ok = await showAppConfirmDialog(
       context,
-      title: 'Delete $numLabel?',
-      message: 'This invoice will be permanently deleted.',
-      confirmLabel: 'Delete',
+      title: tr('Delete {0}?', [numLabel]),
+      message: tr('This invoice will be permanently deleted.'),
+      confirmLabel: tr('Delete'),
       destructive: true,
     );
     if (ok != true || !mounted) return;
     try {
       await widget.session.call('resources/invoices/$id', method: 'DELETE');
       if (!mounted) return;
-      toast(context, '$numLabel deleted.');
+      toast(context, tr('{0} deleted.', [numLabel]));
       await _loadInvoices();
     } catch (e) {
       if (mounted) toast(context, errorText(e));
@@ -503,9 +504,9 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     final count = _selectedIds.length;
     final ok = await showAppConfirmDialog(
       context,
-      title: 'Delete $count invoice${count == 1 ? '' : 's'}?',
-      message: 'Invoices with payments or protected numbers will be skipped.',
-      confirmLabel: 'Delete',
+      title: tr('Delete {0} invoice{1}?', [count, count == 1 ? '' : 's']),
+      message: tr('Invoices with payments or protected numbers will be skipped.'),
+      confirmLabel: tr('Delete'),
       destructive: true,
     );
     if (ok != true || !mounted) return;
@@ -519,8 +520,8 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
       toast(
         context,
         skipped > 0
-            ? 'Deleted $deleted, skipped $skipped protected.'
-            : 'Deleted $deleted invoice${deleted == 1 ? '' : 's'}.',
+            ? tr('Deleted {0}, skipped {1} protected.', [deleted, skipped])
+            : tr('Deleted {0} invoice{1}.', [deleted, deleted == 1 ? '' : 's']),
       );
       await _loadInvoices();
     } catch (e) {
@@ -540,7 +541,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                     _permissions['update_any'] == true));
 
     return AppScaffold(
-      title: 'Invoices',
+      title: tr('Invoices'),
       isTabRoot: widget.inTab,
       parentRoute: widget.inTab ? null : '/more',
       inTab: widget.inTab,
@@ -548,17 +549,17 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
       actions: [
         if (canCreate)
           IconButton(
-            tooltip: _tab == 1 ? 'Create recurring invoice' : 'Create invoice',
+            tooltip: _tab == 1 ? tr('Create recurring invoice') : tr('Create invoice'),
             icon: const Icon(Icons.add_rounded),
             onPressed: _handleCreatePressed,
           ),
         ...widget.trailingActions,
       ],
       body: _forbidden
-          ? const StatePanel(
-              'Access restricted',
+          ? StatePanel(
+              tr('Access restricted'),
               message:
-                  'Ask your administrator for permission to view invoices.',
+                  tr('Ask your administrator for permission to view invoices.'),
               icon: Icons.lock_outline,
             )
           : _loadingMeta
@@ -569,11 +570,11 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
                     child: SegmentedButton<int>(
-                      segments: const [
-                        ButtonSegment(value: 0, label: Text('Invoices')),
+                      segments: [
+                        ButtonSegment(value: 0, label: Text(tr('Invoices'))),
                         ButtonSegment(
                           value: 1,
-                          label: Text('Recurring invoices'),
+                          label: Text(tr('Recurring invoices')),
                         ),
                       ],
                       selected: {_tab},
@@ -612,7 +613,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
               SearchField(
                 key: const ValueKey('invoices-search'),
                 controller: _searchCtrl,
-                hintText: 'Search number, customer, reference…',
+                hintText: tr('Search number, customer, reference…'),
                 debounce: Duration.zero,
                 onChanged: _onSearchChanged,
                 onCleared: () => unawaited(_loadInvoices()),
@@ -635,7 +636,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                         ),
                       FilterChip(
                         avatar: const Icon(Icons.date_range_outlined, size: 17),
-                        label: const Text('Invoice date'),
+                        label: Text(tr('Invoice date')),
                         selected:
                             _invoiceDateFrom != null || _invoiceDateTo != null,
                         onSelected: (_) =>
@@ -647,7 +648,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                           label: Text('$_advancedFilterCount'),
                           child: const Icon(Icons.tune_rounded, size: 17),
                         ),
-                        label: const Text('Filters'),
+                        label: Text(tr('Filters')),
                         onPressed: _openFiltersSheet,
                       ),
                       ActionChip(
@@ -660,7 +661,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                           Icons.view_column_outlined,
                           size: 17,
                         ),
-                        label: const Text('Columns'),
+                        label: Text(tr('Columns')),
                         onPressed: _openColumnsSheet,
                       ),
                     ],
@@ -697,13 +698,13 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      '${_selectedIds.length} selected',
+                      tr('{0} selected', [_selectedIds.length]),
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
                   TextButton(
                     onPressed: () => setState(() => _selectedIds.clear()),
-                    child: const Text('Cancel'),
+                    child: Text(tr('Cancel')),
                   ),
                   if (canBulkDelete)
                     FilledButton.icon(
@@ -713,7 +714,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                       ),
                       onPressed: _bulkBusy ? null : _bulkDeleteSelected,
                       icon: const Icon(Icons.delete_outline, size: 18),
-                      label: Text(_bulkBusy ? 'Deleting…' : 'Delete'),
+                      label: Text(_bulkBusy ? tr('Deleting…') : tr('Delete')),
                     ),
                 ],
               ),
@@ -727,7 +728,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                   padding: const EdgeInsets.all(16),
                   children: [
                     StatePanel(
-                      'Unable to load invoices',
+                      tr('Unable to load invoices'),
                       message: errorText(_error!),
                       icon: Icons.error_outline,
                       action: () => _loadInvoices(page: _page),
@@ -752,20 +753,20 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                           _hasActiveFilters ||
                                   _status != 'all' ||
                                   _searchCtrl.text.trim().isNotEmpty
-                              ? 'No matching invoices'
-                              : 'No invoices yet',
+                              ? tr('No matching invoices')
+                              : tr('No invoices yet'),
                           message:
                               _hasActiveFilters ||
                                   _status != 'all' ||
                                   _searchCtrl.text.trim().isNotEmpty
-                              ? 'Try adjusting or clearing your filters.'
-                              : 'Create your first invoice to bill a customer.',
+                              ? tr('Try adjusting or clearing your filters.')
+                              : tr('Create your first invoice to bill a customer.'),
                           icon: Icons.receipt_long_outlined,
                           label: _hasActiveFilters || _status != 'all'
-                              ? 'Clear filters'
+                              ? tr('Clear filters')
                               : (_permissions['create'] == true
-                                    ? 'Create Invoice'
-                                    : 'Retry'),
+                                    ? tr('Create Invoice')
+                                    : tr('Retry')),
                           action: _hasActiveFilters || _status != 'all'
                               ? _clearAllFilters
                               : (_permissions['create'] == true
@@ -801,10 +802,10 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     child: Row(
       spacing: 6,
       children: [
-        ActionChip(label: const Text('Clear all'), onPressed: _clearAllFilters),
+        ActionChip(label: Text(tr('Clear all')), onPressed: _clearAllFilters),
         if (_savedView != null && _savedView != 'all-invoices')
           InputChip(
-            label: Text('View: ${_savedViewLabel()}'),
+            label: Text(tr('View: {0}', [_savedViewLabel()])),
             onDeleted: () {
               setState(() => _savedView = null);
               unawaited(_loadInvoices());
@@ -813,7 +814,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
         if (_invoiceDateFrom != null || _invoiceDateTo != null)
           InputChip(
             label: Text(
-              'Invoice: ${_invoiceDateFrom ?? '…'} → ${_invoiceDateTo ?? '…'}',
+              tr('Invoice: {0} → {1}', [_invoiceDateFrom ?? '…', _invoiceDateTo ?? '…']),
             ),
             onDeleted: () {
               setState(() {
@@ -825,7 +826,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
           ),
         if (_dueDateFrom != null || _dueDateTo != null)
           InputChip(
-            label: Text('Due: ${_dueDateFrom ?? '…'} → ${_dueDateTo ?? '…'}'),
+            label: Text(tr('Due: {0} → {1}', [_dueDateFrom ?? '…', _dueDateTo ?? '…'])),
             onDeleted: () {
               setState(() {
                 _dueDateFrom = null;
@@ -836,7 +837,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
           ),
         if (_customerLabel != null)
           InputChip(
-            label: Text('Customer: $_customerLabel'),
+            label: Text(tr('Customer: {0}', [_customerLabel])),
             onDeleted: () {
               setState(() {
                 _customerKey = null;
@@ -847,7 +848,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
           ),
         if (_saleAgentLabel != null)
           InputChip(
-            label: Text('Agent: $_saleAgentLabel'),
+            label: Text(tr('Agent: {0}', [_saleAgentLabel])),
             onDeleted: () {
               setState(() {
                 _saleAgentId = null;
@@ -858,7 +859,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
           ),
         if (_dealLabel != null)
           InputChip(
-            label: Text('Deal: $_dealLabel'),
+            label: Text(tr('Deal: {0}', [_dealLabel])),
             onDeleted: () {
               setState(() {
                 _dealId = null;
@@ -869,7 +870,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
           ),
         if (_projectLabel != null)
           InputChip(
-            label: Text('Project: $_projectLabel'),
+            label: Text(tr('Project: {0}', [_projectLabel])),
             onDeleted: () {
               setState(() {
                 _projectId = null;
@@ -880,7 +881,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
           ),
         if (_currencyFilter != null)
           InputChip(
-            label: Text('Currency: $_currencyFilter'),
+            label: Text(tr('Currency: {0}', [_currencyFilter])),
             onDeleted: () {
               setState(() => _currencyFilter = null);
               unawaited(_loadInvoices());
@@ -889,7 +890,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
         if ((_amountMin ?? '').isNotEmpty || (_amountMax ?? '').isNotEmpty)
           InputChip(
             label: Text(
-              'Total: ${_amountMin?.isNotEmpty == true ? _amountMin : '0'} – ${_amountMax?.isNotEmpty == true ? _amountMax : '∞'}',
+              tr('Total: {0} – {1}', [_amountMin?.isNotEmpty == true ? _amountMin : '0', _amountMax?.isNotEmpty == true ? _amountMax : '∞']),
             ),
             onDeleted: () {
               setState(() {
@@ -901,7 +902,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
           ),
         if (_overdueOnly)
           InputChip(
-            label: const Text('Overdue only'),
+            label: Text(tr('Overdue only')),
             onDeleted: () {
               setState(() => _overdueOnly = false);
               unawaited(_loadInvoices());
@@ -963,7 +964,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                     spacing: 2,
                     children: [
                       Text(
-                        'Outstanding',
+                        tr('Outstanding'),
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: colors.onSurfaceVariant,
                         ),
@@ -983,7 +984,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                     spacing: 2,
                     children: [
                       Text(
-                        'Overdue',
+                        tr('Overdue'),
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: zoomCoral,
                         ),
@@ -1142,7 +1143,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                         ),
                         if (formattedDue != null)
                           Text(
-                            'Due $formattedDue',
+                            tr('Due {0}', [formattedDue]),
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w600,
@@ -1155,7 +1156,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                     ),
                     if (canDelete)
                       PopupMenuButton<String>(
-                        tooltip: 'Invoice actions',
+                        tooltip: tr('Invoice actions'),
                         padding: EdgeInsets.zero,
                         icon: Icon(
                           Icons.more_vert,
@@ -1169,12 +1170,12 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                             unawaited(_deleteSingleInvoice(row));
                           }
                         },
-                        itemBuilder: (_) => const [
+                        itemBuilder: (_) => [
                           PopupMenuItem(
                             value: 'view',
-                            child: Text('View invoice'),
+                            child: Text(tr('View invoice')),
                           ),
-                          PopupMenuItem(value: 'delete', child: Text('Delete')),
+                          PopupMenuItem(value: 'delete', child: Text(tr('Delete'))),
                         ],
                       ),
                   ],
@@ -1195,7 +1196,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                   children: [
                     if (invDateStr.isNotEmpty)
                       Text(
-                        'Invoice date $invDateStr',
+                        tr('Invoice date {0}', [invDateStr]),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: colors.onSurfaceVariant,
                         ),
@@ -1207,7 +1208,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                       ),
                     if (dueDateStr.isNotEmpty)
                       Text(
-                        'Due $dueDateStr${dueInDays != null ? ' (in ${dueInDays == 0 ? 'today' : '${dueInDays}d'})' : ''}',
+                        tr('Due {0}{1}', [dueDateStr, dueInDays != null ? ' (in ${dueInDays == 0 ? 'today' : '${dueInDays}d'})' : '']),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: isOverdue
                               ? zoomCoral
@@ -1219,7 +1220,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                 ),
                 if (_showAmountPaid && row['formatted_amount_paid'] != null)
                   Text(
-                    'Paid: ${row['formatted_amount_paid']}',
+                    tr('Paid: {0}', [row['formatted_amount_paid']]),
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: colors.onSurfaceVariant,
                     ),
@@ -1263,7 +1264,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
               SearchField(
                 key: const ValueKey('recurring-invoices-search'),
                 controller: _recurringSearchCtrl,
-                hintText: 'Search recurring templates or customer…',
+                hintText: tr('Search recurring templates or customer…'),
                 debounce: Duration.zero,
                 onChanged: _onSearchChanged,
                 onCleared: () => unawaited(_loadRecurring()),
@@ -1295,7 +1296,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
               ? const SkeletonList()
               : _recurringError != null && _recurringRows.isEmpty
               ? StatePanel(
-                  'Unable to load recurring invoices',
+                  tr('Unable to load recurring invoices'),
                   message: errorText(_recurringError!),
                   icon: Icons.error_outline,
                   action: () => _loadRecurring(page: _recurringPage),
@@ -1314,13 +1315,13 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                     children: [
                       if (_recurringRows.isEmpty)
                         StatePanel(
-                          'No recurring invoices',
+                          tr('No recurring invoices'),
                           message:
-                              'Create a recurring template to auto-generate invoices on a schedule.',
+                              tr('Create a recurring template to auto-generate invoices on a schedule.'),
                           icon: Icons.autorenew_rounded,
                           label: _canCreateRecurring
-                              ? 'Create recurring invoice'
-                              : 'Retry',
+                              ? tr('Create recurring invoice')
+                              : tr('Retry'),
                           action: _canCreateRecurring
                               ? _openCreateRecurringSheet
                               : () => _loadRecurring(),
@@ -1349,7 +1350,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                                       _StatusChip(
                                         label:
                                             r['status_label']?.toString() ??
-                                            'Active',
+                                            tr('Active'),
                                         icon: r['is_active'] == true
                                             ? Icons.autorenew
                                             : Icons.pause_circle_outline,
@@ -1393,7 +1394,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                                               r['next_recurring_date']) !=
                                           null)
                                         Text(
-                                          'Next ${_formatDateLabel((r['formatted_next_recurring_date'] ?? r['next_recurring_date']).toString())}',
+                                          tr('Next {0}', [_formatDateLabel((r['formatted_next_recurring_date'] ?? r['next_recurring_date']).toString())]),
                                           style: theme.textTheme.bodySmall
                                               ?.copyWith(
                                                 color: colors.onSurfaceVariant,
@@ -1401,7 +1402,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                                         ),
                                       if (r['cycles_remaining'] != null)
                                         Text(
-                                          '${r['cycles_remaining']} left',
+                                          tr('{0} left', [r['cycles_remaining']]),
                                           style: theme.textTheme.bodySmall
                                               ?.copyWith(
                                                 color: colors.onSurfaceVariant,
@@ -1421,8 +1422,8 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                                             ),
                                             child: Text(
                                               r['is_active'] == true
-                                                  ? 'Pause'
-                                                  : 'Resume',
+                                                  ? tr('Pause')
+                                                  : tr('Resume'),
                                             ),
                                           ),
                                         if (r['permissions']['delete'] == true)
@@ -1430,7 +1431,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                                             onPressed: () =>
                                                 unawaited(_deleteRecurring(r)),
                                             child: Text(
-                                              'Delete',
+                                              tr('Delete'),
                                               style: TextStyle(
                                                 color: colors.error,
                                               ),

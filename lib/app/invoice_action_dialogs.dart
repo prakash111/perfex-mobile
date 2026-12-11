@@ -80,7 +80,7 @@ class _SendInvoiceDialogState extends State<_SendInvoiceDialog> {
           if (widget.invoice) ...[
             if (languages.length > 1)
               ListTile(
-                title: const Text('Language'),
+                title: Text(tr('Language')),
                 subtitle: Text(
                   optionLabel(
                     languages
@@ -95,7 +95,7 @@ class _SendInvoiceDialogState extends State<_SendInvoiceDialog> {
                     : () async {
                         final chosen = await pickRecord(
                           context,
-                          title: 'Email language',
+                          title: tr('Email language'),
                           allowClear: false,
                           selected: language,
                           load: (term) async => languages
@@ -108,7 +108,7 @@ class _SendInvoiceDialogState extends State<_SendInvoiceDialog> {
                       },
               ),
             SwitchListTile(
-              title: const Text('Attach PDF'),
+              title: Text(tr('Attach PDF')),
               value: attachPdf,
               onChanged: submitting
                   ? null
@@ -116,7 +116,7 @@ class _SendInvoiceDialogState extends State<_SendInvoiceDialog> {
             ),
             if (electronic != null)
               SwitchListTile(
-                title: const Text('Attach e-invoice'),
+                title: Text(tr('Attach e-invoice')),
                 subtitle: blocked.isEmpty ? null : Text(blocked.join(' ')),
                 value: attachEInvoice,
                 onChanged: submitting || blocked.isNotEmpty
@@ -145,11 +145,11 @@ class _SendInvoiceDialogState extends State<_SendInvoiceDialog> {
       actions: [
         TextButton(
           onPressed: submitting ? null : () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
         FilledButton(
           onPressed: submitting || selected.isEmpty ? null : submit,
-          child: Text(submitting ? 'Sending…' : widget.label),
+          child: Text(submitting ? tr('Sending…') : widget.label),
         ),
       ],
     );
@@ -299,11 +299,11 @@ class _PaymentDialogState extends State<_PaymentDialog> {
                   (widget.refund ||
                       widget.existing?['amount_editable'] != false),
               decoration: InputDecoration(
-                labelText: 'Amount',
+                labelText: tr('Amount'),
                 prefixText: currency.isEmpty
                     ? null
                     : '${currency.toUpperCase() == 'INR' ? '₹' : currency} ',
-                helperText: 'Maximum $formattedLimit',
+                helperText: tr('Maximum {0}', [formattedLimit]),
                 errorText: issue('amount'),
               ),
               validator: (text) {
@@ -322,7 +322,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
                 subtitle: Text(
                   field.errorText ??
                       (date.isEmpty
-                          ? 'Choose a date'
+                          ? tr('Choose a date')
                           : formatRecordDate(date, false, widget.zone)),
                 ),
                 trailing: const Icon(Icons.calendar_month_outlined),
@@ -352,9 +352,9 @@ class _PaymentDialogState extends State<_PaymentDialog> {
                 validator: (_) =>
                     method == null ? 'Choose a payment method.' : null,
                 builder: (field) => ListTile(
-                  title: const Text('Payment method'),
+                  title: Text(tr('Payment method')),
                   subtitle: Text(
-                    field.errorText ?? method ?? 'Choose a method',
+                    field.errorText ?? method ?? tr('Choose a method'),
                   ),
                   trailing: const Icon(Icons.expand_more),
                   onTap: busy || widget.existing?['method_editable'] == false
@@ -362,7 +362,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
                       : () async {
                           final selected = await pickRecord(
                             context,
-                            title: 'Payment method',
+                            title: tr('Payment method'),
                             selected: method,
                             allowClear: false,
                             load: (term) async => [
@@ -387,7 +387,7 @@ class _PaymentDialogState extends State<_PaymentDialog> {
                 controller: reference,
                 enabled: !busy,
                 decoration: InputDecoration(
-                  labelText: 'Reference',
+                  labelText: tr('Reference'),
                   errorText: issue('reference'),
                 ),
               ),
@@ -396,14 +396,14 @@ class _PaymentDialogState extends State<_PaymentDialog> {
                 enabled: !busy,
                 maxLines: 2,
                 decoration: InputDecoration(
-                  labelText: 'Notes',
+                  labelText: tr('Notes'),
                   errorText: issue('notes'),
                 ),
               ),
               if (widget.existing == null &&
                   widget.facts['receipt_enabled'] == true)
                 SwitchListTile(
-                  title: const Text('Email payment receipt'),
+                  title: Text(tr('Email payment receipt')),
                   value: receipt,
                   onChanged: busy
                       ? null
@@ -417,11 +417,11 @@ class _PaymentDialogState extends State<_PaymentDialog> {
       actions: [
         TextButton(
           onPressed: busy ? null : () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
         FilledButton(
           onPressed: busy ? null : submit,
-          child: Text(busy ? 'Saving…' : widget.label),
+          child: Text(busy ? tr('Saving…') : widget.label),
         ),
       ],
     );
@@ -452,7 +452,7 @@ class _NoteDialogState extends State<_NoteDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     scrollable: true,
-    title: Text(widget.row == null ? 'Add note' : 'Edit note'),
+    title: Text(widget.row == null ? tr('Add note') : tr('Edit note')),
     content: Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -462,11 +462,11 @@ class _NoteDialogState extends State<_NoteDialog> {
           maxLength: 10000,
           minLines: 3,
           maxLines: 5,
-          decoration: const InputDecoration(labelText: 'Note'),
+          decoration: InputDecoration(labelText: tr('Note')),
         ),
         if (widget.row == null || widget.row?['private'] == true)
           SwitchListTile(
-            title: const Text('Private note'),
+            title: Text(tr('Private note')),
             value: private,
             onChanged: (value) => setState(() => private = value),
           ),
@@ -475,7 +475,7 @@ class _NoteDialogState extends State<_NoteDialog> {
     actions: [
       TextButton(
         onPressed: () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: Text(tr('Cancel')),
       ),
       FilledButton(
         onPressed: body.text.trim().isEmpty
@@ -484,7 +484,7 @@ class _NoteDialogState extends State<_NoteDialog> {
                 'body': body.text.trim(),
                 'private': private,
               }),
-        child: const Text('Save note'),
+        child: Text(tr('Save note')),
       ),
     ],
   );
@@ -558,13 +558,13 @@ class _CreditDialogState extends State<_CreditDialog> {
   @override
   Widget build(BuildContext context) => AlertDialog(
     scrollable: true,
-    title: Text('Apply ${widget.title}'),
+    title: Text(tr('Apply {0}', [widget.title])),
     content: TextFormField(
       controller: amount,
       enabled: !busy,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       decoration: InputDecoration(
-        labelText: 'Amount to apply',
+        labelText: tr('Amount to apply'),
         prefixText: widget.currency.isEmpty
             ? null
             : '${widget.currency.toUpperCase() == 'INR' ? '₹' : widget.currency} ',
@@ -574,11 +574,11 @@ class _CreditDialogState extends State<_CreditDialog> {
     actions: [
       TextButton(
         onPressed: busy ? null : () => Navigator.pop(context),
-        child: const Text('Cancel'),
+        child: Text(tr('Cancel')),
       ),
       FilledButton(
         onPressed: busy ? null : submit,
-        child: Text(busy ? 'Applying…' : 'Apply credit'),
+        child: Text(busy ? tr('Applying…') : tr('Apply credit')),
       ),
     ],
   );

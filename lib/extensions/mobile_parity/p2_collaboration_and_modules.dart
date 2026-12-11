@@ -13,6 +13,7 @@ import '../../shared/rich_text_field.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'mobile_parity_client.dart';
+import '../../i18n/app_strings.dart';
 
 class RecordCollabSlot extends StatefulWidget {
   const RecordCollabSlot({
@@ -152,8 +153,8 @@ class _RecordCollabSlotState extends State<RecordCollabSlot> {
               Expanded(
                 child: TextField(
                   controller: _noteCtrl,
-                  decoration: const InputDecoration(
-                    hintText: 'Add a staff note...',
+                  decoration: InputDecoration(
+                    hintText: tr('Add a staff note...'),
                     isDense: true,
                   ),
                 ),
@@ -174,12 +175,12 @@ class _RecordCollabSlotState extends State<RecordCollabSlot> {
                     children: [
                       Expanded(
                         child: Text(
-                          n['user']?['name']?.toString() ?? 'Staff',
+                          n['user']?['name']?.toString() ?? tr('Staff'),
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
                       if (n['is_pinned'] == true)
-                        const Pill('Pinned', color: zoomViolet),
+                        Pill(tr('Pinned'), color: zoomViolet),
                       if (id != null)
                         IconButton(
                           icon: const Icon(Icons.delete_outline, size: 18),
@@ -199,14 +200,14 @@ class _RecordCollabSlotState extends State<RecordCollabSlot> {
         ] else if (_tab == 1) ...[
           RichTextField(
             value: _commentDoc,
-            decoration: const InputDecoration(labelText: 'Add Comment'),
+            decoration: InputDecoration(labelText: tr('Add Comment')),
             onChanged: (doc) => _commentDoc = doc,
           ),
           Align(
             alignment: Alignment.centerRight,
             child: FilledButton(
               onPressed: _addComment,
-              child: const Text('Post Comment'),
+              child: Text(tr('Post Comment')),
             ),
           ),
           for (final c in _comments)
@@ -216,7 +217,7 @@ class _RecordCollabSlotState extends State<RecordCollabSlot> {
                 spacing: 4,
                 children: [
                   Text(
-                    c['author_name']?.toString() ?? 'Staff',
+                    c['author_name']?.toString() ?? tr('Staff'),
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   RichTextView(document: c['body']),
@@ -225,14 +226,14 @@ class _RecordCollabSlotState extends State<RecordCollabSlot> {
             ),
         ] else if (_tab == 2) ...[
           if (_files.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.all(12),
-              child: Text('No attachments yet.'),
+              child: Text(tr('No attachments yet.')),
             ),
           for (final f in _files)
             RecordTile(
               title: f['file_name']?.toString() ?? '',
-              subtitle: '${f['mime_type'] ?? ''} · ${f['size'] ?? 0} bytes',
+              subtitle: tr('{0} · {1} bytes', [f['mime_type'] ?? '', f['size'] ?? 0]),
               trailing: id == null
                   ? null
                   : IconButton(
@@ -247,9 +248,9 @@ class _RecordCollabSlotState extends State<RecordCollabSlot> {
             ),
         ] else if (_tab == 3) ...[
           if (_activity.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.all(12),
-              child: Text('No activity logged yet.'),
+              child: Text(tr('No activity logged yet.')),
             ),
           for (final a in _activity)
             RecordTile(
@@ -264,7 +265,7 @@ class _RecordCollabSlotState extends State<RecordCollabSlot> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    list['name']?.toString() ?? 'Checklist',
+                    list['name']?.toString() ?? tr('Checklist'),
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   for (final item in _asList(list['items']))
@@ -340,7 +341,7 @@ class _P2InboxScreenState extends State<P2InboxScreen> {
   @override
   Widget build(BuildContext context) {
     return AppScaffold(
-      title: 'Inbox & Conversations',
+      title: tr('Inbox & Conversations'),
       parentRoute: '/more',
       body: Column(
         children: [
@@ -372,12 +373,12 @@ class _P2InboxScreenState extends State<P2InboxScreen> {
                 ? const SkeletonList()
                 : _error != null
                 ? StatePanel(
-                    'Unable to load inbox',
+                    tr('Unable to load inbox'),
                     message: _error,
                     action: _load,
                   )
                 : _conversations.isEmpty
-                ? const StatePanel('Inbox is empty', icon: Icons.inbox_outlined)
+                ? StatePanel(tr('Inbox is empty'), icon: Icons.inbox_outlined)
                 : RefreshIndicator(
                     onRefresh: _load,
                     child: ListView.builder(
@@ -460,7 +461,7 @@ class _ConversationThreadScreenState extends State<_ConversationThreadScreen> {
         if (m is Map) Map<String, dynamic>.from(m),
     ];
     return AppScaffold(
-      title: _conv?['subject']?.toString() ?? 'Conversation',
+      title: _conv?['subject']?.toString() ?? tr('Conversation'),
       parentRoute: '/more/ext/parity/inbox',
       actions: [
         PopupMenuButton<String>(
@@ -476,10 +477,10 @@ class _ConversationThreadScreenState extends State<_ConversationThreadScreen> {
             );
             unawaited(_load());
           },
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: 'open', child: Text('Mark Open')),
-            PopupMenuItem(value: 'snoozed', child: Text('Snooze 24h')),
-            PopupMenuItem(value: 'done', child: Text('Mark Done')),
+          itemBuilder: (_) => [
+            PopupMenuItem(value: 'open', child: Text(tr('Mark Open'))),
+            PopupMenuItem(value: 'snoozed', child: Text(tr('Snooze 24h'))),
+            PopupMenuItem(value: 'done', child: Text(tr('Mark Done'))),
           ],
         ),
       ],
@@ -507,7 +508,7 @@ class _ConversationThreadScreenState extends State<_ConversationThreadScreen> {
                               ),
                             ),
                             if (m['is_internal'] == true)
-                              const Pill('Internal Note', color: zoomAmber),
+                              Pill(tr('Internal Note'), color: zoomAmber),
                           ],
                         ),
                         RichTextView(document: m['body']),
@@ -590,14 +591,14 @@ class _P2PartyStatementSheetState extends State<P2PartyStatementSheet> {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Account Statement',
+                  tr('Account Statement'),
                   style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
                 ),
               ),
               IconButton(
-                tooltip: 'Open PDF',
+                tooltip: tr('Open PDF'),
                 icon: const Icon(Icons.picture_as_pdf_outlined),
                 onPressed: () => unawaited(
                   InAppFileViewerScreen.openFromEndpoint(
@@ -606,7 +607,7 @@ class _P2PartyStatementSheetState extends State<P2PartyStatementSheet> {
                     endpointPath:
                         'mobile/statements/${widget.partyType}/${widget.partyId}',
                     query: {'period': _period, 'format': 'pdf'},
-                    title: 'Account Statement',
+                    title: tr('Account Statement'),
                     fileName: 'statement-${widget.partyId}.pdf',
                   ),
                 ),
@@ -619,12 +620,12 @@ class _P2PartyStatementSheetState extends State<P2PartyStatementSheet> {
           ),
           DropdownButtonFormField<String>(
             initialValue: _period,
-            decoration: const InputDecoration(labelText: 'Period'),
-            items: const [
-              DropdownMenuItem(value: 'this_month', child: Text('This Month')),
-              DropdownMenuItem(value: 'last_month', child: Text('Last Month')),
-              DropdownMenuItem(value: 'this_year', child: Text('This Year')),
-              DropdownMenuItem(value: 'all', child: Text('All Time')),
+            decoration: InputDecoration(labelText: tr('Period')),
+            items: [
+              DropdownMenuItem(value: 'this_month', child: Text(tr('This Month'))),
+              DropdownMenuItem(value: 'last_month', child: Text(tr('Last Month'))),
+              DropdownMenuItem(value: 'this_year', child: Text(tr('This Year'))),
+              DropdownMenuItem(value: 'all', child: Text(tr('All Time'))),
             ],
             onChanged: (v) {
               if (v != null) {
@@ -645,14 +646,14 @@ class _P2PartyStatementSheetState extends State<P2PartyStatementSheet> {
                 spacing: 6,
                 children: [
                   Text(
-                    'Range: ${_data!['start_date']} to ${_data!['end_date']}',
+                    tr('Range: {0} to {1}', [_data!['start_date'], _data!['end_date']]),
                   ),
                   Text(
-                    'Balance Due: ${_data!['summary']?['formatted_balance_due'] ?? MoneyFormatter.format(_data!['summary']?['balance_due'] ?? 0, currency: _data!['currency']?.toString(), symbol: _data!['currency_symbol']?.toString())}',
+                    tr('Balance Due: {0}', [_data!['summary']?['formatted_balance_due'] ?? MoneyFormatter.format(_data!['summary']?['balance_due'] ?? 0, currency: _data!['currency']?.toString(), symbol: _data!['currency_symbol']?.toString())]),
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   Text(
-                    'Entries: ${(_data!['entries'] as List? ?? const []).length}',
+                    tr('Entries: {0}', [(_data!['entries'] as List? ?? const []).length]),
                   ),
                 ],
               ),
@@ -700,8 +701,8 @@ Future<void> runWorkflowActionSheet(
           session,
           endpointPath: 'mobile/$seg/$recordId/actions/pdf',
           title: resource == 'credit_notes'
-              ? 'Credit Note #$recordId'
-              : 'Document #$recordId',
+              ? tr('Credit Note #{0}', [recordId])
+              : tr('Document #{0}', [recordId]),
           fileName: '$seg-$recordId.pdf',
         ),
       );
@@ -722,9 +723,9 @@ Future<void> runWorkflowActionSheet(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (actions.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.all(16),
-              child: Text('No actions available for the current status.'),
+              child: Text(tr('No actions available for the current status.')),
             )
           else
             for (final act in actions)

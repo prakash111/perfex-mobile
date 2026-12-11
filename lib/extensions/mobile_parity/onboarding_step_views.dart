@@ -9,6 +9,7 @@ import '../../shared/record_inputs.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'mobile_parity_client.dart';
+import '../../i18n/app_strings.dart';
 
 /// Maps Heroicon names from Core OnboardingStep definitions to Material icons.
 IconData onboardingIconForName(String? iconName) => switch (iconName) {
@@ -58,7 +59,7 @@ class OnboardingWelcomeStepView extends StatelessWidget {
               if (s['key'] != 'welcome' && s['key'] != 'finish') s,
           ];
     final heading =
-        meta['what_youll_set_up']?.toString() ?? 'What you will set up';
+        meta['what_youll_set_up']?.toString() ?? tr('What you will set up');
     final skipNote =
         meta['skip_note']?.toString() ??
         'You can skip optional steps and finish them later from Settings.';
@@ -114,7 +115,7 @@ class OnboardingWelcomeStepView extends StatelessWidget {
                                     ),
                                   ),
                                   if (rawHighlights[i]['status'] == 'completed')
-                                    const Pill('Done', color: zoomTeal),
+                                    Pill(tr('Done'), color: zoomTeal),
                                 ],
                               ),
                               if ((rawHighlights[i]['description'] ?? '')
@@ -217,10 +218,10 @@ class OnboardingSchedulerStepView extends StatelessWidget {
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Copy cron command',
+                      tooltip: tr('Copy cron command'),
                       onPressed: () {
                         Clipboard.setData(ClipboardData(text: cronEntry));
-                        toast(context, 'Cron command copied.');
+                        toast(context, tr('Cron command copied.'));
                       },
                       icon: const Icon(Icons.copy_outlined, size: 18),
                     ),
@@ -251,7 +252,7 @@ class OnboardingSchedulerStepView extends StatelessWidget {
                   OutlinedButton.icon(
                     onPressed: busy ? null : onRefresh,
                     icon: const Icon(Icons.refresh, size: 16),
-                    label: const Text('Check status'),
+                    label: Text(tr('Check status')),
                   ),
                 ],
               ),
@@ -514,7 +515,7 @@ class _OnboardingMailStepViewState extends State<OnboardingMailStepView> {
               if (configuredDriver != null && configuredDriver.isNotEmpty)
                 TextButton(
                   onPressed: _savingMail ? null : _disconnect,
-                  child: const Text('Disconnect'),
+                  child: Text(tr('Disconnect')),
                 ),
             ],
           ),
@@ -538,8 +539,8 @@ class _OnboardingMailStepViewState extends State<OnboardingMailStepView> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 12,
             children: [
-              const Text(
-                'Mail Driver & Sender',
+              Text(
+                tr('Mail Driver & Sender'),
                 style: TextStyle(fontWeight: FontWeight.w800),
               ),
               if (!sendsWithEnv && _drivers.isNotEmpty)
@@ -551,7 +552,7 @@ class _OnboardingMailStepViewState extends State<OnboardingMailStepView> {
                       ? _selectedDriver
                       : null,
                   isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'Mail driver *'),
+                  decoration: InputDecoration(labelText: tr('Mail driver *')),
                   items: [
                     for (final d in _drivers)
                       DropdownMenuItem(
@@ -576,7 +577,7 @@ class _OnboardingMailStepViewState extends State<OnboardingMailStepView> {
                           ? '${f['label']} *'
                           : f['label']?.toString(),
                       helperText: f['secret_stored'] == true
-                          ? 'Saved on server (leave blank to keep existing).'
+                          ? tr('Saved on server (leave blank to keep existing).')
                           : null,
                     ),
                   ),
@@ -586,16 +587,16 @@ class _OnboardingMailStepViewState extends State<OnboardingMailStepView> {
                 keyboardType: TextInputType.emailAddress,
                 decoration: InputDecoration(
                   labelText: sendsWithEnv
-                      ? 'From email (environment)'
-                      : 'From email *',
-                  hintText: 'noreply@yourcompany.com',
+                      ? tr('From email (environment)')
+                      : tr('From email *'),
+                  hintText: tr('noreply@yourcompany.com'),
                 ),
               ),
               TextField(
                 controller: _fromNameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'From name *',
-                  hintText: 'Acme CRM',
+                decoration: InputDecoration(
+                  labelText: tr('From name *'),
+                  hintText: tr('Acme CRM'),
                 ),
               ),
               FilledButton.tonalIcon(
@@ -606,7 +607,7 @@ class _OnboardingMailStepViewState extends State<OnboardingMailStepView> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.save_outlined, size: 18),
-                label: const Text('Save Email Settings'),
+                label: Text(tr('Save Email Settings')),
               ),
             ],
           ),
@@ -617,8 +618,8 @@ class _OnboardingMailStepViewState extends State<OnboardingMailStepView> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 10,
               children: [
-                const Text(
-                  'Send Test Email',
+                Text(
+                  tr('Send Test Email'),
                   style: TextStyle(fontWeight: FontWeight.w800),
                 ),
                 Row(
@@ -628,9 +629,9 @@ class _OnboardingMailStepViewState extends State<OnboardingMailStepView> {
                       child: TextField(
                         controller: _testEmailCtrl,
                         keyboardType: TextInputType.emailAddress,
-                        decoration: const InputDecoration(
-                          labelText: 'Test recipient email',
-                          hintText: 'you@example.com',
+                        decoration: InputDecoration(
+                          labelText: tr('Test recipient email'),
+                          hintText: tr('you@example.com'),
                         ),
                       ),
                     ),
@@ -641,7 +642,7 @@ class _OnboardingMailStepViewState extends State<OnboardingMailStepView> {
                               dimension: 16,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Text('Send'),
+                          : Text(tr('Send')),
                     ),
                   ],
                 ),
@@ -694,9 +695,9 @@ class OnboardingTeamsStepView extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Workspace Teams',
+                      tr('Workspace Teams'),
                       style: TextStyle(fontWeight: FontWeight.w800),
                     ),
                   ),
@@ -710,13 +711,13 @@ class OnboardingTeamsStepView extends StatelessWidget {
                       if (updated != null) onUpdated(updated);
                     },
                     icon: const Icon(Icons.add, size: 16),
-                    label: const Text('Add team'),
+                    label: Text(tr('Add team')),
                   ),
                 ],
               ),
               if (teams.isEmpty)
                 Text(
-                  'No teams created yet. Add a team with a manager and members.',
+                  tr('No teams created yet. Add a team with a manager and members.'),
                   style: theme.textTheme.bodySmall,
                 )
               else
@@ -745,14 +746,14 @@ class OnboardingTeamsStepView extends StatelessWidget {
                                 children: [
                                   Expanded(
                                     child: Text(
-                                      team['name']?.toString() ?? 'Team',
+                                      team['name']?.toString() ?? tr('Team'),
                                       style: const TextStyle(
                                         fontWeight: FontWeight.w700,
                                       ),
                                     ),
                                   ),
                                   if (team['is_default'] == true)
-                                    const Pill('Default', color: zoomTeal),
+                                    Pill(tr('Default'), color: zoomTeal),
                                 ],
                               ),
                               Text(
@@ -760,8 +761,8 @@ class OnboardingTeamsStepView extends StatelessWidget {
                                   if ((team['manager_name'] ?? '')
                                       .toString()
                                       .isNotEmpty)
-                                    'Manager: ${team['manager_name']}',
-                                  '${team['members_count'] ?? 0} member(s)',
+                                    tr('Manager: {0}', [team['manager_name']]),
+                                  tr('{0} member(s)', [team['members_count'] ?? 0]),
                                 ].join(' · '),
                                 style: theme.textTheme.bodySmall,
                               ),
@@ -769,7 +770,7 @@ class OnboardingTeamsStepView extends StatelessWidget {
                           ),
                         ),
                         IconButton(
-                          tooltip: 'Edit team',
+                          tooltip: tr('Edit team'),
                           onPressed: () async {
                             final updated = await showAppSheet<Json>(
                               context: context,
@@ -925,8 +926,8 @@ class _TeamEditorSheetState extends State<_TeamEditorSheet> {
         'Select manager';
 
     return AppSheetFrame(
-      title: _isEdit ? 'Edit Team' : 'Add Team',
-      subtitle: 'Assign a manager and members to this team.',
+      title: _isEdit ? tr('Edit Team') : tr('Add Team'),
+      subtitle: tr('Assign a manager and members to this team.'),
       icon: Icons.groups_outlined,
       footer: Row(
         spacing: 10,
@@ -934,7 +935,7 @@ class _TeamEditorSheetState extends State<_TeamEditorSheet> {
           if (_isEdit && !_isDefault)
             OutlinedButton(
               onPressed: _busy ? null : _delete,
-              child: const Text('Delete'),
+              child: Text(tr('Delete')),
             ),
           Expanded(
             child: FilledButton(
@@ -944,7 +945,7 @@ class _TeamEditorSheetState extends State<_TeamEditorSheet> {
                       dimension: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : Text(_isEdit ? 'Save team' : 'Create team'),
+                  : Text(_isEdit ? tr('Save team') : tr('Create team')),
             ),
           ),
         ],
@@ -955,15 +956,15 @@ class _TeamEditorSheetState extends State<_TeamEditorSheet> {
         children: [
           TextField(
             controller: _nameCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Team name *',
-              hintText: 'e.g. Sales Team',
+            decoration: InputDecoration(
+              labelText: tr('Team name *'),
+              hintText: tr('e.g. Sales Team'),
             ),
           ),
           TextField(
             controller: _descCtrl,
-            decoration: const InputDecoration(
-              labelText: 'Description (optional)',
+            decoration: InputDecoration(
+              labelText: tr('Description (optional)'),
             ),
           ),
           InkWell(
@@ -972,7 +973,7 @@ class _TeamEditorSheetState extends State<_TeamEditorSheet> {
                 : () async {
                     final picked = await pickRecord(
                       context,
-                      title: 'Select team manager',
+                      title: tr('Select team manager'),
                       selected: _managerId,
                       load: (q) async => widget.users
                           .where(
@@ -994,16 +995,16 @@ class _TeamEditorSheetState extends State<_TeamEditorSheet> {
                     }
                   },
             child: InputDecorator(
-              decoration: const InputDecoration(
-                labelText: 'Team manager *',
+              decoration: InputDecoration(
+                labelText: tr('Team manager *'),
                 suffixIcon: Icon(Icons.chevron_right),
               ),
               child: Text(mgrName),
             ),
           ),
           if (widget.users.isNotEmpty) ...[
-            const Text(
-              'Team members',
+            Text(
+              tr('Team members'),
               style: TextStyle(fontWeight: FontWeight.w600),
             ),
             Wrap(
@@ -1012,7 +1013,7 @@ class _TeamEditorSheetState extends State<_TeamEditorSheet> {
               children: [
                 for (final u in widget.users)
                   FilterChip(
-                    label: Text(u['name']?.toString() ?? 'User'),
+                    label: Text(u['name']?.toString() ?? tr('User')),
                     selected: _memberIds.contains(
                       int.tryParse(u['id'].toString()),
                     ),
@@ -1035,7 +1036,7 @@ class _TeamEditorSheetState extends State<_TeamEditorSheet> {
           ],
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Default team'),
+            title: Text(tr('Default team')),
             value: _isDefault,
             onChanged: _busy ? null : (v) => setState(() => _isDefault = v),
           ),
@@ -1166,8 +1167,8 @@ class _OnboardingInviteStepViewState extends State<OnboardingInviteStepView> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: 12,
             children: [
-              const Text(
-                'Invite Team Members',
+              Text(
+                tr('Invite Team Members'),
                 style: TextStyle(fontWeight: FontWeight.w800),
               ),
               TextField(
@@ -1175,15 +1176,15 @@ class _OnboardingInviteStepViewState extends State<OnboardingInviteStepView> {
                 minLines: 2,
                 maxLines: 3,
                 keyboardType: TextInputType.emailAddress,
-                decoration: const InputDecoration(
-                  labelText: 'Email address(es) *',
-                  hintText: 'alex@company.com, sam@company.com',
-                  helperText: 'Separate multiple emails with commas or spaces.',
+                decoration: InputDecoration(
+                  labelText: tr('Email address(es) *'),
+                  hintText: tr('alex@company.com, sam@company.com'),
+                  helperText: tr('Separate multiple emails with commas or spaces.'),
                 ),
               ),
               if (roles.isNotEmpty) ...[
-                const Text(
-                  'Roles',
+                Text(
+                  tr('Roles'),
                   style: TextStyle(fontWeight: FontWeight.w600),
                 ),
                 Wrap(
@@ -1212,8 +1213,8 @@ class _OnboardingInviteStepViewState extends State<OnboardingInviteStepView> {
                 ),
               ],
               if (teams.isNotEmpty) ...[
-                const Text(
-                  'Teams',
+                Text(
+                  tr('Teams'),
                   style: TextStyle(fontWeight: FontWeight.w600),
                 ),
                 Wrap(
@@ -1243,7 +1244,7 @@ class _OnboardingInviteStepViewState extends State<OnboardingInviteStepView> {
               ],
               SwitchListTile.adaptive(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('API / mobile access'),
+                title: Text(tr('API / mobile access')),
                 value: _accessApi,
                 onChanged: (v) => setState(() => _accessApi = v),
               ),
@@ -1272,7 +1273,7 @@ class _OnboardingInviteStepViewState extends State<OnboardingInviteStepView> {
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Icon(Icons.send_outlined, size: 18),
-                label: const Text('Send invitations'),
+                label: Text(tr('Send invitations')),
               ),
             ],
           ),
@@ -1283,8 +1284,8 @@ class _OnboardingInviteStepViewState extends State<OnboardingInviteStepView> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: 8,
               children: [
-                const Text(
-                  'Invitations sent',
+                Text(
+                  tr('Invitations sent'),
                   style: TextStyle(fontWeight: FontWeight.w800),
                 ),
                 for (final inv in invitations)
@@ -1311,7 +1312,7 @@ class _OnboardingInviteStepViewState extends State<OnboardingInviteStepView> {
                         ),
                       ),
                       if (inv['expired'] == true)
-                        const Pill('Expired', color: zoomAmber)
+                        Pill(tr('Expired'), color: zoomAmber)
                       else if ((inv['created_human'] ?? '')
                           .toString()
                           .isNotEmpty)
@@ -1320,7 +1321,7 @@ class _OnboardingInviteStepViewState extends State<OnboardingInviteStepView> {
                           style: theme.textTheme.bodySmall,
                         ),
                       IconButton(
-                        tooltip: 'Delete invitation',
+                        tooltip: tr('Delete invitation'),
                         onPressed: () {
                           final id = int.tryParse(inv['id'].toString());
                           if (id != null) _deleteInvite(id);
@@ -1363,7 +1364,7 @@ class OnboardingFinishStepView extends StatelessWidget {
         Surface(child: Text(body, style: theme.textTheme.bodyMedium)),
         if (nextActions.isNotEmpty) ...[
           Text(
-            'Next steps',
+            tr('Next steps'),
             style: theme.textTheme.titleSmall?.copyWith(
               fontWeight: FontWeight.w800,
             ),

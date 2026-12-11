@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 
 import '../shared/quick_create_controller.dart';
+import '../i18n/app_strings.dart';
 
 /// Records navigation transitions and unexpected non-user route removals
 /// without logging PII or query payload contents.
@@ -212,14 +213,14 @@ class BrandedErrorFallback extends StatelessWidget {
                     color: colors.error,
                   ),
                   Text(
-                    'Something went wrong',
+                    tr('Something went wrong'),
                     textAlign: TextAlign.center,
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
                   ),
                   Text(
-                    'This view ran into an unexpected error. Your unsaved draft is preserved when possible.',
+                    tr('This view ran into an unexpected error. Your unsaved draft is preserved when possible.'),
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: colors.onSurfaceVariant,
@@ -250,23 +251,23 @@ class BrandedErrorFallback extends StatelessWidget {
                           ),
                         );
                         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-                          const SnackBar(
-                            content: Text('Diagnostics copied to clipboard.'),
+                          SnackBar(
+                            content: Text(tr('Diagnostics copied to clipboard.')),
                           ),
                         );
                       },
                       icon: const Icon(Icons.copy_rounded, size: 16),
-                      label: const Text('Copy diagnostics'),
+                      label: Text(tr('Copy diagnostics')),
                     ),
                   ],
                   if (canPopLocal || canPopRoot)
                     FilledButton(
                       onPressed: goBack,
-                      child: const Text('Go back'),
+                      child: Text(tr('Go back')),
                     ),
                   OutlinedButton(
                     onPressed: goHome,
-                    child: const Text('Back to Home'),
+                    child: Text(tr('Back to Home')),
                   ),
                 ],
               ),

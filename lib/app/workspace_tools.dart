@@ -11,6 +11,7 @@ import '../shared/motion.dart';
 import 'conversation.dart';
 import '../shared/widgets.dart';
 import 'dashboard.dart';
+import '../i18n/app_strings.dart';
 
 class WorkspaceTools extends StatefulWidget {
   const WorkspaceTools({
@@ -105,7 +106,7 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
         key: ValueKey((session.server, session.epoch)),
         session: session,
       ),
-      _ => const StatePanel('Page unavailable'),
+      _ => StatePanel(tr('Page unavailable')),
     };
   }
 
@@ -115,7 +116,7 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
         child: SearchField(
           controller: searchText,
-          hintText: 'Search CRM records…',
+          hintText: tr('Search CRM records…'),
           onChanged: (_) {},
           onSubmitted: searchFor,
         ),
@@ -159,7 +160,7 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
                   )
                   .toList();
               if (groups.isEmpty) {
-                return const StatePanel('No results', icon: Icons.search_off);
+                return StatePanel(tr('No results'), icon: Icons.search_off);
               }
               return ListView(
                 padding: const EdgeInsets.all(16),
@@ -170,7 +171,7 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
                       spacing: 8,
                       children: [
                         ChoiceChip(
-                          label: const Text('All'),
+                          label: Text(tr('All')),
                           selected: searchGroup == null,
                           onSelected: (_) => setState(() => searchGroup = null),
                         ),
@@ -235,7 +236,7 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               FilterChip(
-                label: Text('Unread · ${data['unread_count'] ?? 0}'),
+                label: Text(tr('Unread · {0}', [data['unread_count'] ?? 0])),
                 selected: unreadOnly,
                 onSelected: (value) => setState(() => unreadOnly = value),
               ),
@@ -243,13 +244,13 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
                 TextButton(
                   onPressed: () =>
                       write('flutter/v1/notifications/read-all', reload),
-                  child: const Text('Mark all read'),
+                  child: Text(tr('Mark all read')),
                 ),
             ],
           ),
           if (items.isEmpty)
-            const StatePanel(
-              'No notifications',
+            StatePanel(
+              tr('No notifications'),
               icon: Icons.notifications_none,
             ),
           for (final (label, group) in [
@@ -264,7 +265,7 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
                   subtitle: labelOf(row['created_at']),
                   icon: Icons.notifications_none,
                   trailing: row['read_at'] == null
-                      ? const Pill('Unread')
+                      ? Pill(tr('Unread'))
                       : null,
                   onTap: () async {
                     if (row['read_at'] == null) {
@@ -358,7 +359,7 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
               MaterialLocalizations.of(context).formatMediumDate(selected),
             ),
             if (forDay(selected).isEmpty)
-              const Surface(child: Text('No events on this date.')),
+              Surface(child: Text(tr('No events on this date.'))),
             for (final event in forDay(selected))
               RecordTile(
                 title: display(event['title']),
@@ -383,8 +384,8 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
         return visibility.isVisible(src, ModuleSection.any);
       }).toList();
       if (reports.isEmpty) {
-        return const StatePanel(
-          'No reports available',
+        return StatePanel(
+          tr('No reports available'),
           icon: Icons.bar_chart_outlined,
         );
       }
@@ -410,7 +411,7 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
                   for (final source in sources)
                     ChoiceChip(
                       label: Text(
-                        source.isEmpty ? 'Reports' : pretty(source),
+                        source.isEmpty ? tr('Reports') : pretty(source),
                         style: TextStyle(
                           color: current == source
                               ? Theme.of(context).colorScheme.onPrimary
@@ -471,7 +472,7 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
               },
             ),
           const SizedBox(height: 8),
-          Text('Reports', style: Theme.of(context).textTheme.titleMedium),
+          Text(tr('Reports'), style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 8),
           for (final report in visible)
             RecordTile(
@@ -509,7 +510,7 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
         child: Column(
           children: [
             SwitchListTile(
-              title: const Text('Dark mode'),
+              title: Text(tr('Dark mode')),
               value: Theme.of(context).brightness == Brightness.dark,
               onChanged: (value) {
                 session.appearance(
@@ -521,7 +522,7 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
             if (session.remember)
               SwitchListTile(
                 value: session.biometric,
-                title: const Text('Biometric unlock'),
+                title: Text(tr('Biometric unlock')),
                 onChanged: (value) async {
                   try {
                     await session.enableBiometric(value);
@@ -533,7 +534,7 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
               ),
             if (session.moduleVisibility.isVisible('notifications'))
               ListTile(
-                title: const Text('Push notifications'),
+                title: Text(tr('Push notifications')),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => context.push('/notification-preferences'),
               ),
@@ -546,8 +547,8 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: 8,
           children: [
-            const Text(
-              'Accent color',
+            Text(
+              tr('Accent color'),
               style: TextStyle(fontWeight: FontWeight.w800),
             ),
             Wrap(
@@ -566,7 +567,7 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
                     icon: Icon(Icons.circle, color: color, size: 28),
                   ),
                 IconButton(
-                  tooltip: 'Server accent',
+                  tooltip: tr('Server accent'),
                   onPressed: () => session.appearance(accent: ''),
                   icon: const Icon(Icons.restart_alt),
                 ),
@@ -610,7 +611,7 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
           }
         },
         icon: const Icon(Icons.logout),
-        label: const Text('Log out'),
+        label: Text(tr('Log out')),
       ),
     ],
   );
@@ -644,7 +645,7 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
               child: Surface(
                 padding: EdgeInsets.zero,
                 child: ListTile(
-                  title: const Text('Push notifications'),
+                  title: Text(tr('Push notifications')),
                   leading: const Icon(Icons.notifications_outlined),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: session.showPushPrompt,
@@ -654,10 +655,10 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
           Surface(
             padding: EdgeInsets.zero,
             child: ListTile(
-              title: const Text('Quiet hours'),
+              title: Text(tr('Quiet hours')),
               subtitle: Text(
                 hours == null
-                    ? 'Off'
+                    ? tr('Off')
                     : '${hours['start']}–${hours['end']} · ${hours['timezone']}',
               ),
               leading: const Icon(Icons.bedtime_outlined),
@@ -679,9 +680,9 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
             ),
           ),
           const SizedBox(height: 12),
-          const _PreferenceRow('Event', [
-            Text('Push', textAlign: TextAlign.center),
-            Text('Email', textAlign: TextAlign.center),
+          _PreferenceRow('Event', [
+            Text(tr('Push'), textAlign: TextAlign.center),
+            Text(tr('Email'), textAlign: TextAlign.center),
           ]),
           Surface(
             padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -693,7 +694,7 @@ class _WorkspaceToolsState extends State<WorkspaceTools> {
                       if (event.value[channel] is bool)
                         Semantics(
                           label:
-                              '${pretty(channel)} for ${display(event.value['name'])}',
+                              tr('{0} for {1}', [pretty(channel), display(event.value['name'])]),
                           child: FittedBox(
                             child: Switch(
                               value: event.value[channel] == true,
@@ -790,7 +791,7 @@ class _QuietHoursState extends State<_QuietHours> {
         ? null
         : 'Use HH:mm';
     return AlertDialog(
-      title: const Text('Quiet hours'),
+      title: Text(tr('Quiet hours')),
       content: Form(
         key: form,
         child: Column(
@@ -799,19 +800,19 @@ class _QuietHoursState extends State<_QuietHours> {
           children: [
             TextFormField(
               controller: start,
-              decoration: const InputDecoration(labelText: 'Start'),
+              decoration: InputDecoration(labelText: tr('Start')),
               validator: time,
             ),
             TextFormField(
               controller: end,
-              decoration: const InputDecoration(labelText: 'End'),
+              decoration: InputDecoration(labelText: tr('End')),
               validator: (value) =>
                   value == start.text ? 'Choose a different time' : time(value),
             ),
             TextFormField(
               controller: zone,
-              decoration: const InputDecoration(
-                labelText: 'Time zone',
+              decoration: InputDecoration(
+                labelText: tr('Time zone'),
                 hintText: 'Asia/Kolkata',
               ),
               validator: (value) => value == null || value.trim().isEmpty
@@ -825,11 +826,11 @@ class _QuietHoursState extends State<_QuietHours> {
         if (widget.current != null)
           TextButton(
             onPressed: () => Navigator.pop(context, {'quiet_hours': null}),
-            child: const Text('Turn off'),
+            child: Text(tr('Turn off')),
           ),
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: Text(tr('Cancel')),
         ),
         FilledButton(
           onPressed: () {
@@ -843,7 +844,7 @@ class _QuietHoursState extends State<_QuietHours> {
               });
             }
           },
-          child: const Text('Save'),
+          child: Text(tr('Save')),
         ),
       ],
     );
@@ -894,7 +895,7 @@ class _TaskTimerState extends State<TaskTimer> {
       widget.session.invalidateReports();
       widget.session.invalidateResources('tasks');
       widget.onChanged?.call();
-      toast(context, start ? 'Timer started' : 'Timer stopped');
+      toast(context, start ? tr('Timer started') : tr('Timer stopped'));
     } catch (error) {
       if (mounted) toast(context, errorText(error));
     } finally {
@@ -938,8 +939,8 @@ class _TaskTimerState extends State<TaskTimer> {
               children: [
                 Text(
                   started == null
-                      ? 'Task timer'
-                      : 'Tracking · ${current?['title'] ?? 'Task'}',
+                      ? tr('Task timer')
+                      : tr('Tracking · {0}', [current?['title'] ?? 'Task']),
                   style: const TextStyle(color: Colors.white70, fontSize: 12),
                 ),
                 if (started != null)
@@ -959,7 +960,7 @@ class _TaskTimerState extends State<TaskTimer> {
             ),
           ),
           IconButton(
-            tooltip: 'Start timer',
+            tooltip: tr('Start timer'),
             color: Colors.white,
             onPressed: busy || widget.session.taskTimer != null
                 ? null
@@ -967,7 +968,7 @@ class _TaskTimerState extends State<TaskTimer> {
             icon: const Icon(Icons.play_arrow_rounded),
           ),
           IconButton(
-            tooltip: 'Stop timer',
+            tooltip: tr('Stop timer'),
             color: Colors.white,
             onPressed: busy || current == null
                 ? null

@@ -1,3 +1,4 @@
+import '../../i18n/app_strings.dart';
 typedef AiJson = Map<String, dynamic>;
 
 class AiTemplateOption {
@@ -171,7 +172,7 @@ class AiDraft {
   factory AiDraft.fromJson(AiJson json) => AiDraft(
     valid: json['valid'] == true,
     resourceType: json['resource_type']?.toString() ?? '',
-    title: json['title']?.toString() ?? 'Draft record',
+    title: json['title']?.toString() ?? tr('Draft record'),
     fields: json['fields'] is Map
         ? AiJson.from(json['fields'] as Map)
         : <String, dynamic>{},
@@ -274,7 +275,7 @@ class AiConversationSummary {
 
   factory AiConversationSummary.fromJson(AiJson json) => AiConversationSummary(
     id: (json['id'] as num?)?.toInt() ?? 0,
-    title: json['title']?.toString() ?? 'Untitled conversation',
+    title: json['title']?.toString() ?? tr('Untitled conversation'),
     relType: json['rel_type']?.toString() ?? 'none',
     relId: (json['rel_id'] as num?)?.toInt(),
     relLabel: json['rel_label']?.toString(),

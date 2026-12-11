@@ -9,19 +9,20 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 
 import 'session.dart';
+import '../i18n/app_strings.dart';
 
 enum AppLockTimeout {
-  off(key: 'off', label: 'Off', duration: null),
+  off(key: 'off', label: tr('Off'), duration: null),
   immediately(
     key: 'immediately',
-    label: 'Immediately',
+    label: tr('Immediately'),
     duration: Duration.zero,
   ),
-  oneMinute(key: '1m', label: 'After 1 min', duration: Duration(minutes: 1)),
-  fiveMinutes(key: '5m', label: 'After 5 min', duration: Duration(minutes: 5)),
+  oneMinute(key: '1m', label: tr('After 1 min'), duration: Duration(minutes: 1)),
+  fiveMinutes(key: '5m', label: tr('After 5 min'), duration: Duration(minutes: 5)),
   fifteenMinutes(
     key: '15m',
-    label: 'After 15 min',
+    label: tr('After 15 min'),
     duration: Duration(minutes: 15),
   );
 
@@ -385,8 +386,8 @@ class BiometricService {
   }) async {
     final caps = await detectCapabilities();
     if (!caps.hardwareSupported) {
-      throw const FormatException(
-        'This device does not support biometric hardware.',
+      throw FormatException(
+        tr('This device does not support biometric hardware.'),
       );
     }
     if (!caps.enrolledOnDevice) {
@@ -396,7 +397,7 @@ class BiometricService {
       'Confirm ${caps.kind.featureLabel.toLowerCase()} for ${session.name}',
     );
     if (!approved) {
-      throw const FormatException('Biometric confirmation cancelled.');
+      throw FormatException(tr('Biometric confirmation cancelled.'));
     }
 
     await _ensureKeyValid();
@@ -413,7 +414,7 @@ class BiometricService {
     );
     if (response is! Map ||
         (response['biometric_token'] ?? '').toString().isEmpty) {
-      throw const FormatException('Could not register biometric device.');
+      throw FormatException(tr('Could not register biometric device.'));
     }
     final cleanEmail = accountEmail.trim().toLowerCase();
     await session.vault.write(
@@ -445,13 +446,13 @@ class BiometricService {
         : (await lastEnrolledEmail(session.vault, session.server)) ?? '';
 
     if (targetEmail.isEmpty) {
-      throw const FormatException(
-        'Biometric unlock is not set up for this account on this server.',
+      throw FormatException(
+        tr('Biometric unlock is not set up for this account on this server.'),
       );
     }
     if (isLockedOut(session.server, targetEmail)) {
-      throw const FormatException(
-        'Too many biometric attempts. Sign in with your password.',
+      throw FormatException(
+        tr('Too many biometric attempts. Sign in with your password.'),
       );
     }
 
@@ -461,8 +462,8 @@ class BiometricService {
       targetEmail,
     );
     if (stored == null) {
-      throw const FormatException(
-        'Biometric unlock is not set up for this account on this server.',
+      throw FormatException(
+        tr('Biometric unlock is not set up for this account on this server.'),
       );
     }
 
@@ -470,8 +471,8 @@ class BiometricService {
     if (!validKey) {
       await clearLocalEnrolment(session.vault, session.server, targetEmail);
       session.setBiometricState(enabled: false);
-      throw const FormatException(
-        'Device biometrics changed. Sign in with your password to re-enable biometric unlock.',
+      throw FormatException(
+        tr('Device biometrics changed. Sign in with your password to re-enable biometric unlock.'),
       );
     }
 
@@ -481,11 +482,11 @@ class BiometricService {
       final nextCount = (_failedAttempts[bucket] ?? 0) + 1;
       _failedAttempts[bucket] = nextCount;
       if (nextCount >= maxFailedAttempts) {
-        throw const FormatException(
-          'Too many failed attempts. Please sign in with your password.',
+        throw FormatException(
+          tr('Too many failed attempts. Please sign in with your password.'),
         );
       }
-      throw const FormatException('Biometric verification did not match.');
+      throw FormatException(tr('Biometric verification did not match.'));
     }
 
     try {
@@ -500,7 +501,7 @@ class BiometricService {
         },
       );
       if (res is! Map) {
-        throw const FormatException('Biometric sign-in failed.');
+        throw FormatException(tr('Biometric sign-in failed.'));
       }
       final map = Map<String, dynamic>.from(res);
       final nextToken = map.remove('biometric_token')?.toString() ?? '';
@@ -525,8 +526,8 @@ class BiometricService {
       if (code == 401 || code == 403 || code == 429) {
         await clearLocalEnrolment(session.vault, session.server, targetEmail);
         session.setBiometricState(enabled: false);
-        throw const FormatException(
-          'Biometric session expired or revoked. Sign in with your password.',
+        throw FormatException(
+          tr('Biometric session expired or revoked. Sign in with your password.'),
         );
       }
       rethrow;

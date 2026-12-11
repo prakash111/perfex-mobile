@@ -14,8 +14,8 @@ Future<void> _showStockItemSheet(
   await showAppSheet<void>(
     context: context,
     builder: (ctx) => AppSheetFrame(
-      title: row['item']?.toString() ?? 'Stock item',
-      subtitle: 'SKU: ${row['sku'] ?? ''} · ${row['warehouse'] ?? ''}',
+      title: row['item']?.toString() ?? tr('Stock item'),
+      subtitle: tr('SKU: {0} · {1}', [row['sku'] ?? '', row['warehouse'] ?? '']),
       icon: Icons.inventory_2_outlined,
       footer: canDraft
           ? Row(
@@ -34,7 +34,7 @@ Future<void> _showStockItemSheet(
                       );
                     },
                     icon: const Icon(Icons.swap_horiz_rounded, size: 18),
-                    label: const Text('Transfer'),
+                    label: Text(tr('Transfer')),
                   ),
                 ),
                 Expanded(
@@ -50,7 +50,7 @@ Future<void> _showStockItemSheet(
                       );
                     },
                     icon: const Icon(Icons.tune_rounded, size: 18),
-                    label: const Text('Adjust stock'),
+                    label: Text(tr('Adjust stock')),
                   ),
                 ),
               ],
@@ -81,16 +81,16 @@ Future<void> _showStockItemSheet(
                           ? zoomAmber
                           : zoomTeal,
                     ),
-                    if (isLow) const Pill('Low stock', color: zoomCoral),
+                    if (isLow) Pill(tr('Low stock'), color: zoomCoral),
                   ],
                 ),
               ],
             ),
             if (row['barcode'] != null && row['barcode'].toString().isNotEmpty)
-              Text('Barcode: ${row['barcode']}'),
+              Text(tr('Barcode: {0}', [row['barcode']])),
             if (row['reorder_quantity'] != null)
               Text(
-                'Reorder level: ${row['reorder_quantity']} ${row['unit'] ?? ''}',
+                tr('Reorder level: {0} {1}', [row['reorder_quantity'], row['unit'] ?? '']),
               ),
           ],
         ),
@@ -209,19 +209,19 @@ class _OperationDetailSheetState extends State<_OperationDetailSheet> {
         context: context,
         useRootNavigator: true,
         builder: (dCtx) => AlertDialog(
-          title: Text('${pretty(action)} operation'),
+          title: Text(tr('{0} operation', [pretty(action)])),
           content: TextField(
             controller: _reasonCtrl,
-            decoration: const InputDecoration(labelText: 'Reason *'),
+            decoration: InputDecoration(labelText: tr('Reason *')),
           ),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dCtx).pop(false),
-              child: const Text('Cancel'),
+              child: Text(tr('Cancel')),
             ),
             FilledButton(
               onPressed: () => Navigator.of(dCtx).pop(true),
-              child: const Text('Confirm'),
+              child: Text(tr('Confirm')),
             ),
           ],
         ),
@@ -264,7 +264,7 @@ class _OperationDetailSheetState extends State<_OperationDetailSheet> {
     final op = _op;
     return AppSheetFrame(
       title: op == null
-          ? 'Operation #${widget.operationId}'
+          ? tr('Operation #{0}', [widget.operationId])
           : '${pretty(op['type'].toString())} #${op['id']}',
       subtitle: op == null
           ? null
@@ -279,45 +279,45 @@ class _OperationDetailSheetState extends State<_OperationDetailSheet> {
                 if (_actions['post'] == true)
                   FilledButton(
                     onPressed: _acting ? null : () => _runTransition('post'),
-                    child: const Text('Post operation'),
+                    child: Text(tr('Post operation')),
                   ),
                 if (_actions['dispatch'] == true)
                   FilledButton(
                     onPressed: _acting
                         ? null
                         : () => _runTransition('dispatch'),
-                    child: const Text('Dispatch transfer'),
+                    child: Text(tr('Dispatch transfer')),
                   ),
                 if (_actions['receive'] == true)
                   FilledButton(
                     onPressed: _acting ? null : () => _runTransition('receive'),
-                    child: const Text('Receive transfer'),
+                    child: Text(tr('Receive transfer')),
                   ),
                 if (_actions['discrepancy'] == true)
                   OutlinedButton(
                     onPressed: _acting
                         ? null
                         : () => _runTransition('discrepancy', askReason: true),
-                    child: const Text('Record shortage'),
+                    child: Text(tr('Record shortage')),
                   ),
                 if (_actions['send_back'] == true)
                   OutlinedButton(
                     onPressed: _acting
                         ? null
                         : () => _runTransition('send_back', askReason: true),
-                    child: const Text('Return to source'),
+                    child: Text(tr('Return to source')),
                   ),
                 if (_actions['cancel'] == true)
                   OutlinedButton(
                     onPressed: _acting ? null : () => _runTransition('cancel'),
-                    child: const Text('Cancel draft'),
+                    child: Text(tr('Cancel draft')),
                   ),
                 if (_actions['reverse'] == true)
                   OutlinedButton(
                     onPressed: _acting
                         ? null
                         : () => _runTransition('reverse', askReason: true),
-                    child: const Text('Reverse'),
+                    child: Text(tr('Reverse')),
                   ),
               ],
             ),
@@ -328,7 +328,7 @@ class _OperationDetailSheetState extends State<_OperationDetailSheet> {
             )
           : _error != null && op == null
           ? StatePanel(
-              'Could not load operation',
+              tr('Could not load operation'),
               message: _error,
               action: _load,
             )
@@ -349,18 +349,18 @@ class _OperationDetailSheetState extends State<_OperationDetailSheet> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: 4,
                       children: [
-                        Text('Warehouse: ${op['warehouse_name'] ?? ''}'),
+                        Text(tr('Warehouse: {0}', [op['warehouse_name'] ?? ''])),
                         if (op['destination_name'] != null)
-                          Text('Destination: ${op['destination_name']}'),
+                          Text(tr('Destination: {0}', [op['destination_name']])),
                         if ((op['reference'] ?? '').toString().isNotEmpty)
-                          Text('Reference: ${op['reference']}'),
+                          Text(tr('Reference: {0}', [op['reference']])),
                         if ((op['reason'] ?? '').toString().isNotEmpty)
-                          Text('Reason: ${op['reason']}'),
-                        Text('By: ${op['actor_name'] ?? 'System'}'),
+                          Text(tr('Reason: {0}', [op['reason']])),
+                        Text(tr('By: {0}', [op['actor_name'] ?? 'System'])),
                       ],
                     ),
                   ),
-                Text('Lines', style: Theme.of(context).textTheme.labelLarge),
+                Text(tr('Lines'), style: Theme.of(context).textTheme.labelLarge),
                 for (final l in _lines)
                   Surface(
                     child: Column(
@@ -391,7 +391,7 @@ class _OperationDetailSheetState extends State<_OperationDetailSheet> {
                             ),
                             decoration: InputDecoration(
                               labelText:
-                                  'Receive qty (remaining ${l['remaining_quantity']} ${l['unit'] ?? ''})',
+                                  tr('Receive qty (remaining {0} {1})', [l['remaining_quantity'], l['unit'] ?? '']),
                             ),
                           ),
                       ],
@@ -399,7 +399,7 @@ class _OperationDetailSheetState extends State<_OperationDetailSheet> {
                   ),
                 if (_postings.isNotEmpty) ...[
                   Text(
-                    'Audit trail',
+                    tr('Audit trail'),
                     style: Theme.of(context).textTheme.labelLarge,
                   ),
                   for (final p in _postings)
@@ -563,7 +563,7 @@ class _OperationWizardScreenState extends State<_OperationWizardScreen> {
         .where((w) => w['active'] != false)
         .toList();
     return AppScaffold(
-      title: 'New stock operation',
+      title: tr('New stock operation'),
       dirty: _dirty,
       body: Column(
         children: [
@@ -583,19 +583,19 @@ class _OperationWizardScreenState extends State<_OperationWizardScreen> {
                   ),
                 DropdownButtonFormField<String>(
                   initialValue: _type,
-                  decoration: const InputDecoration(
-                    labelText: 'Operation type',
+                  decoration: InputDecoration(
+                    labelText: tr('Operation type'),
                   ),
-                  items: const [
-                    DropdownMenuItem(value: 'receipt', child: Text('Receipt')),
-                    DropdownMenuItem(value: 'issue', child: Text('Issue')),
+                  items: [
+                    DropdownMenuItem(value: 'receipt', child: Text(tr('Receipt'))),
+                    DropdownMenuItem(value: 'issue', child: Text(tr('Issue'))),
                     DropdownMenuItem(
                       value: 'transfer',
-                      child: Text('Transfer'),
+                      child: Text(tr('Transfer')),
                     ),
                     DropdownMenuItem(
                       value: 'adjustment',
-                      child: Text('Adjustment'),
+                      child: Text(tr('Adjustment')),
                     ),
                   ],
                   onChanged: (v) {
@@ -611,8 +611,8 @@ class _OperationWizardScreenState extends State<_OperationWizardScreen> {
                   initialValue: _warehouseId,
                   decoration: InputDecoration(
                     labelText: _type == 'transfer'
-                        ? 'Source warehouse *'
-                        : 'Warehouse *',
+                        ? tr('Source warehouse *')
+                        : tr('Warehouse *'),
                   ),
                   items: [
                     for (final w in activeWarehouses)
@@ -630,8 +630,8 @@ class _OperationWizardScreenState extends State<_OperationWizardScreen> {
                   const SizedBox(height: 12),
                   DropdownButtonFormField<int?>(
                     initialValue: _destinationId,
-                    decoration: const InputDecoration(
-                      labelText: 'Destination warehouse *',
+                    decoration: InputDecoration(
+                      labelText: tr('Destination warehouse *'),
                     ),
                     items: [
                       for (final w in activeWarehouses)
@@ -653,8 +653,8 @@ class _OperationWizardScreenState extends State<_OperationWizardScreen> {
                   onChanged: (_) => _dirty = true,
                   decoration: InputDecoration(
                     labelText: _type == 'receipt'
-                        ? 'Supplier receipt reference *'
-                        : 'Reference (optional)',
+                        ? tr('Supplier receipt reference *')
+                        : tr('Reference (optional)'),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -663,8 +663,8 @@ class _OperationWizardScreenState extends State<_OperationWizardScreen> {
                   onChanged: (_) => _dirty = true,
                   decoration: InputDecoration(
                     labelText: _type == 'adjustment'
-                        ? 'Reason *'
-                        : 'Reason / note (optional)',
+                        ? tr('Reason *')
+                        : tr('Reason / note (optional)'),
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -672,7 +672,7 @@ class _OperationWizardScreenState extends State<_OperationWizardScreen> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'Items',
+                      tr('Items'),
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
                     TextButton.icon(
@@ -685,7 +685,7 @@ class _OperationWizardScreenState extends State<_OperationWizardScreen> {
                         _dirty = true;
                       }),
                       icon: const Icon(Icons.add, size: 18),
-                      label: const Text('Add line'),
+                      label: Text(tr('Add line')),
                     ),
                   ],
                 ),
@@ -697,12 +697,12 @@ class _OperationWizardScreenState extends State<_OperationWizardScreen> {
                       children: [
                         ListTile(
                           contentPadding: EdgeInsets.zero,
-                          title: Text(line.itemLabel ?? 'Select stock item *'),
+                          title: Text(line.itemLabel ?? tr('Select stock item *')),
                           trailing: const Icon(Icons.search),
                           onTap: () async {
                             final picked = await pickRecord(
                               context,
-                              title: 'Select stock item',
+                              title: tr('Select stock item'),
                               load: (q) async {
                                 final term = q.trim().toLowerCase();
                                 return [
@@ -749,14 +749,14 @@ class _OperationWizardScreenState extends State<_OperationWizardScreen> {
                                 ),
                                 decoration: InputDecoration(
                                   labelText: _type == 'adjustment'
-                                      ? 'Delta (+/-)'
-                                      : 'Quantity *',
+                                      ? tr('Delta (+/-)')
+                                      : tr('Quantity *'),
                                 ),
                               ),
                             ),
                             if (_lines.length > 1)
                               IconButton(
-                                tooltip: 'Remove line',
+                                tooltip: tr('Remove line'),
                                 onPressed: () => setState(() {
                                   _lines[idx].qtyCtrl.dispose();
                                   _lines.removeAt(idx);
@@ -774,8 +774,8 @@ class _OperationWizardScreenState extends State<_OperationWizardScreen> {
                     contentPadding: EdgeInsets.zero,
                     title: Text(
                       _type == 'transfer'
-                          ? 'Dispatch transfer immediately'
-                          : 'Post operation immediately',
+                          ? tr('Dispatch transfer immediately')
+                          : tr('Post operation immediately'),
                     ),
                     value: _postNow,
                     onChanged: (v) => setState(() => _postNow = v),
@@ -793,8 +793,8 @@ class _OperationWizardScreenState extends State<_OperationWizardScreen> {
                   onPressed: _saving ? null : _submit,
                   child: Text(
                     _saving
-                        ? 'Submitting…'
-                        : (_postNow ? 'Submit operation' : 'Save as draft'),
+                        ? tr('Submitting…')
+                        : (_postNow ? tr('Submit operation') : tr('Save as draft')),
                   ),
                 ),
               ),

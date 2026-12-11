@@ -8,6 +8,7 @@ import '../shared/quick_create_controller.dart';
 import '../shared/widgets.dart';
 import 'form.dart';
 import 'navigation.dart';
+import '../i18n/app_strings.dart';
 
 class QuickCreateSheet extends StatelessWidget {
   const QuickCreateSheet(this.repo, this.fields, this.label, {super.key});
@@ -206,14 +207,14 @@ class _LoadingQuickCreateBodyState extends State<_LoadingQuickCreateBody> {
             children: [
               Expanded(
                 child: Text(
-                  'New ${widget.label}',
+                  tr('New {0}', [widget.label]),
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
               IconButton(
-                tooltip: 'Close',
+                tooltip: tr('Close'),
                 icon: const Icon(Icons.close),
                 onPressed: () => Navigator.of(context).pop(),
               ),
@@ -226,9 +227,9 @@ class _LoadingQuickCreateBodyState extends State<_LoadingQuickCreateBody> {
           Padding(
             padding: const EdgeInsets.all(16),
             child: StatePanel(
-              'Couldn’t load form',
+              tr('Couldn’t load form'),
               message: _error is TimeoutException
-                  ? 'Loading timed out after ${widget.timeout.inSeconds} seconds.'
+                  ? tr('Loading timed out after {0} seconds.', [widget.timeout.inSeconds])
                   : errorText(_error!),
               icon: Icons.warning_amber_outlined,
               action: _load,

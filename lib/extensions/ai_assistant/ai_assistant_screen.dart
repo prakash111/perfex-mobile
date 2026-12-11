@@ -19,6 +19,7 @@ import 'ai_history_screen.dart';
 import 'ai_models.dart';
 import 'markdown_view.dart';
 import 'rich_text_converter.dart';
+import '../../i18n/app_strings.dart';
 
 const _shareChannel = MethodChannel('zoomcrm/share');
 
@@ -28,10 +29,10 @@ Future<void> _defaultShareHandler(BuildContext context, String text) async {
   } on MissingPluginException {
     await Clipboard.setData(ClipboardData(text: text));
     await HapticFeedback.selectionClick();
-    if (context.mounted) toast(context, 'Copied to share');
+    if (context.mounted) toast(context, tr('Copied to share'));
   } catch (_) {
     await Clipboard.setData(ClipboardData(text: text));
-    if (context.mounted) toast(context, 'Copied to share');
+    if (context.mounted) toast(context, tr('Copied to share'));
   }
 }
 
@@ -64,53 +65,53 @@ class AiAssistantScreen extends StatefulWidget {
 }
 
 class _AiAssistantScreenState extends State<AiAssistantScreen> {
-  static const _fallbackTemplates = <AiTemplateOption>[
+  static List<AiTemplateOption> get _fallbackTemplates => [
     AiTemplateOption(
       key: 'payment_reminder',
-      label: 'Payment reminder',
-      description: 'Polite reminder for an overdue or upcoming invoice.',
+      label: tr('Payment reminder'),
+      description: tr('Polite reminder for an overdue or upcoming invoice.'),
       prompt: 'Draft a polite payment reminder.',
     ),
     AiTemplateOption(
       key: 'follow_up',
-      label: 'Follow-up',
-      description: 'Check in cleanly with next steps.',
+      label: tr('Follow-up'),
+      description: tr('Check in cleanly with next steps.'),
       prompt: 'Draft a helpful customer follow-up.',
     ),
     AiTemplateOption(
       key: 'quotation_cover_letter',
-      label: 'Quotation cover letter',
-      description: 'Introduce scope and pricing clearly.',
+      label: tr('Quotation cover letter'),
+      description: tr('Introduce scope and pricing clearly.'),
       prompt: 'Write a quotation cover letter.',
     ),
     AiTemplateOption(
       key: 'invoice_notes_terms',
-      label: 'Invoice notes & terms',
-      description: 'Ready-to-paste invoice customer notes and terms.',
+      label: tr('Invoice notes & terms'),
+      description: tr('Ready-to-paste invoice customer notes and terms.'),
       prompt: 'Draft clear invoice notes and payment terms.',
     ),
     AiTemplateOption(
       key: 'product_description',
-      label: 'Product or service description',
-      description: 'Crisp description highlighting deliverables.',
+      label: tr('Product or service description'),
+      description: tr('Crisp description highlighting deliverables.'),
       prompt: 'Write a clear service description.',
     ),
     AiTemplateOption(
       key: 'email_reply',
-      label: 'Email reply',
-      description: 'Direct email reply to customer questions.',
+      label: tr('Email reply'),
+      description: tr('Direct email reply to customer questions.'),
       prompt: 'Draft an email reply.',
     ),
     AiTemplateOption(
       key: 'record_summary',
-      label: 'Record summary',
-      description: 'Key dates, amounts, and status summary.',
+      label: tr('Record summary'),
+      description: tr('Key dates, amounts, and status summary.'),
       prompt: 'Summarize this CRM record and next steps.',
     ),
     AiTemplateOption(
       key: 'meeting_notes_checklist',
-      label: 'Meeting notes to checklist',
-      description: 'Convert notes into `- [ ]` action items.',
+      label: tr('Meeting notes to checklist'),
+      description: tr('Convert notes into `- [ ]` action items.'),
       prompt: 'Turn these notes into an actionable checklist.',
     ),
   ];
@@ -428,13 +429,13 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       ClipboardData(text: RichTextConverter.toPlainText(markdown)),
     );
     await HapticFeedback.selectionClick();
-    if (mounted) toast(context, 'Copied');
+    if (mounted) toast(context, tr('Copied'));
   }
 
   Future<void> _copyMarkdown(String markdown) async {
     await Clipboard.setData(ClipboardData(text: markdown));
     await HapticFeedback.selectionClick();
-    if (mounted) toast(context, 'Copied as Markdown');
+    if (mounted) toast(context, tr('Copied as Markdown'));
   }
 
   Future<void> _share(String markdown) async {
@@ -457,20 +458,20 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       targets = [
         if (_attachment!.relType == 'invoices' ||
             _attachment!.relType == 'documents') ...[
-          const AiSaveTarget(
+          AiSaveTarget(
             field: 'customer_notes',
-            label: 'Customer notes',
+            label: tr('Customer notes'),
             richText: false,
           ),
-          const AiSaveTarget(
+          AiSaveTarget(
             field: 'terms',
-            label: 'Terms & conditions',
+            label: tr('Terms & conditions'),
             richText: false,
           ),
           if (_attachment!.relType == 'documents')
-            const AiSaveTarget(
+            AiSaveTarget(
               field: 'content',
-              label: 'Document content (Rich text)',
+              label: tr('Document content (Rich text)'),
               richText: true,
             ),
         ] else if ([
@@ -478,14 +479,14 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           'tasks',
           'projects',
         ].contains(_attachment!.relType))
-          const AiSaveTarget(
+          AiSaveTarget(
             field: 'description',
-            label: 'Description (Rich text)',
+            label: tr('Description (Rich text)'),
             richText: true,
           ),
-        const AiSaveTarget(
+        AiSaveTarget(
           field: 'note',
-          label: 'Internal note',
+          label: tr('Internal note'),
           richText: false,
         ),
       ];
@@ -510,7 +511,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           spacing: 8,
           children: [
             Text(
-              'Save to ${_attachment!.displayType} ${_attachment!.label}',
+              tr('Save to {0} {1}', [_attachment!.displayType, _attachment!.label]),
               style: Theme.of(ctx).textTheme.titleLarge,
             ),
             for (final target in targets)
@@ -522,7 +523,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                 ),
                 title: Text(target.label),
                 subtitle: target.richText
-                    ? const Text('Saved as ProseMirror rich-text document')
+                    ? Text(tr('Saved as ProseMirror rich-text document'))
                     : null,
                 onTap: () => Navigator.of(ctx).pop(target.field),
               ),
@@ -541,7 +542,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
         generationId: item.generationId,
       );
       if (mounted) {
-        toast(context, 'Saved to ${_attachment!.label}');
+        toast(context, tr('Saved to {0}', [_attachment!.label]));
       }
     } catch (err) {
       if (mounted) toast(context, aiErrorMessage(err));
@@ -608,16 +609,16 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
               spacing: 12,
               children: [
                 Text(
-                  'Templates & options',
+                  tr('Templates & options'),
                   style: Theme.of(ctx).textTheme.titleLarge,
                 ),
-                Text('Template', style: Theme.of(ctx).textTheme.labelLarge),
+                Text(tr('Template'), style: Theme.of(ctx).textTheme.labelLarge),
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
                   children: [
                     ChoiceChip(
-                      label: const Text('Free-form'),
+                      label: Text(tr('Free-form')),
                       selected: _selectedTemplate == null,
                       onSelected: (_) {
                         setState(() => _selectedTemplate = null);
@@ -640,7 +641,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                       ),
                   ],
                 ),
-                Text('Tone', style: Theme.of(ctx).textTheme.labelLarge),
+                Text(tr('Tone'), style: Theme.of(ctx).textTheme.labelLarge),
                 Wrap(
                   spacing: 6,
                   children: [
@@ -660,7 +661,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                       ),
                   ],
                 ),
-                Text('Length', style: Theme.of(ctx).textTheme.labelLarge),
+                Text(tr('Length'), style: Theme.of(ctx).textTheme.labelLarge),
                 Wrap(
                   spacing: 6,
                   children: [
@@ -675,7 +676,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                       ),
                   ],
                 ),
-                Text('Language', style: Theme.of(ctx).textTheme.labelLarge),
+                Text(tr('Language'), style: Theme.of(ctx).textTheme.labelLarge),
                 Wrap(
                   spacing: 6,
                   children: [
@@ -699,7 +700,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                   height: 44,
                   child: FilledButton(
                     onPressed: () => Navigator.of(ctx).pop(),
-                    child: const Text('Apply'),
+                    child: Text(tr('Apply')),
                   ),
                 ),
               ],
@@ -797,8 +798,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
           'ai_assistant',
           ModuleSection.ai,
         )) {
-      return const AppScaffold(
-        title: 'AI Assistant',
+      return AppScaffold(
+        title: tr('AI Assistant'),
         parentRoute: '/more',
         body: ModuleUnavailableView(),
       );
@@ -809,33 +810,33 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
 
     return AppScaffold(
       title: widget.pickMode && widget.targetFieldLabel != null
-          ? 'Draft ${widget.targetFieldLabel}'
-          : 'AI Assistant',
+          ? tr('Draft {0}', [widget.targetFieldLabel])
+          : tr('AI Assistant'),
       parentRoute: '/more',
       resizeToAvoidBottomInset: true,
       actions: [
         Semantics(
-          label: 'Templates and options',
+          label: tr('Templates and options'),
           button: true,
           child: IconButton(
-            tooltip: 'Templates & options',
+            tooltip: tr('Templates & options'),
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             onPressed: ready ? _openTemplateSheet : null,
             icon: const Icon(Icons.tune),
           ),
         ),
         Semantics(
-          label: 'AI history',
+          label: tr('AI history'),
           button: true,
           child: IconButton(
-            tooltip: 'AI history',
+            tooltip: tr('AI history'),
             constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
             onPressed: _openHistory,
             icon: const Icon(Icons.history),
           ),
         ),
         IconButton(
-          tooltip: 'New chat',
+          tooltip: tr('New chat'),
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           onPressed: _streaming ? null : _newConversation,
           icon: const Icon(Icons.add_comment_outlined),
@@ -854,11 +855,11 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                           padding: const EdgeInsets.all(16),
                           children: [
                             if (_messages.isEmpty && !_streaming)
-                              const StatePanel(
-                                'AI Assistant',
+                              StatePanel(
+                                tr('AI Assistant'),
                                 icon: Icons.auto_awesome_outlined,
                                 message:
-                                    'Draft content with templates, attach a CRM record for context, or ask me to prepare an invoice, quote, contact, or task.',
+                                    tr('Draft content with templates, attach a CRM record for context, or ask me to prepare an invoice, quote, contact, or task.'),
                               ),
                             for (final (index, entry) in _messages.indexed)
                               _buildBubble(
@@ -877,7 +878,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                             if (_streaming) _buildTypingIndicator(context),
                             if (_error != null)
                               StatePanel(
-                                'Couldn’t send message',
+                                tr('Couldn’t send message'),
                                 message: _error,
                                 action: _retryText == null
                                     ? null
@@ -920,8 +921,8 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                             minLines: 1,
                             decoration: InputDecoration(
                               hintText: _attachment == null
-                                  ? 'Ask AI or say "Create an invoice…"'
-                                  : 'Ask about ${_attachment!.label}…',
+                                  ? tr('Ask AI or say ')
+                                  : tr('Ask about {0}…', [_attachment!.label]),
                             ),
                             textInputAction: TextInputAction.send,
                             onSubmitted: (_) => _sendPrompt(),
@@ -929,7 +930,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                         ),
                         if (_streaming)
                           Semantics(
-                            label: 'Stop generating',
+                            label: tr('Stop generating'),
                             button: true,
                             child: FilledButton(
                               style: FilledButton.styleFrom(
@@ -944,7 +945,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                           )
                         else
                           Semantics(
-                            label: 'Send',
+                            label: tr('Send'),
                             button: true,
                             child: FilledButton(
                               style: FilledButton.styleFrom(
@@ -994,13 +995,13 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
               else
                 ActionChip(
                   avatar: const Icon(Icons.attach_file, size: 16),
-                  label: const Text('Attach record'),
+                  label: Text(tr('Attach record')),
                   onPressed: _streaming ? null : _pickAttachment,
                 ),
               if (_selectedTemplate != null)
                 InputChip(
                   label: Text(
-                    'Template: $_selectedTemplate',
+                    tr('Template: {0}', [_selectedTemplate]),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -1018,7 +1019,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
               runSpacing: 4,
               children: [
                 Text(
-                  'Context used:',
+                  tr('Context used:'),
                   style: theme.textTheme.labelSmall?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),
@@ -1123,33 +1124,33 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                     children: [
                       _ActionIconButton(
                         icon: Icons.copy_outlined,
-                        tooltip: 'Copy',
-                        semanticsLabel: 'Copy response',
+                        tooltip: tr('Copy'),
+                        semanticsLabel: tr('Copy response'),
                         onPressed: () => _copyPlain(entry.text),
                       ),
                       _ActionIconButton(
                         icon: Icons.code_rounded,
-                        tooltip: 'Copy as Markdown',
-                        semanticsLabel: 'Copy as Markdown',
+                        tooltip: tr('Copy as Markdown'),
+                        semanticsLabel: tr('Copy as Markdown'),
                         onPressed: () => _copyMarkdown(entry.text),
                       ),
                       _ActionIconButton(
                         icon: Icons.share_outlined,
-                        tooltip: 'Share',
-                        semanticsLabel: 'Share response',
+                        tooltip: tr('Share'),
+                        semanticsLabel: tr('Share response'),
                         onPressed: () => _share(entry.text),
                       ),
                       if (isLastAssistant && _conversationId != null)
                         _ActionIconButton(
                           icon: Icons.refresh,
-                          tooltip: 'Regenerate',
-                          semanticsLabel: 'Regenerate response',
+                          tooltip: tr('Regenerate'),
+                          semanticsLabel: tr('Regenerate response'),
                           onPressed: _streaming ? null : _regenerateLast,
                         ),
                       _ActionIconButton(
                         icon: Icons.bookmark_add_outlined,
-                        tooltip: 'Save to record',
-                        semanticsLabel: 'Save to record',
+                        tooltip: tr('Save to record'),
+                        semanticsLabel: tr('Save to record'),
                         onPressed: () => _saveToRecordSheet(entry),
                       ),
                       if (widget.pickMode)
@@ -1160,7 +1161,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                               context,
                             ).pop(RichTextConverter.toPlainText(entry.text)),
                             icon: const Icon(Icons.input, size: 17),
-                            label: const Text('Insert into field'),
+                            label: Text(tr('Insert into field')),
                           ),
                         ),
                     ],
@@ -1365,7 +1366,7 @@ class _AttachmentPickerSheetState extends State<_AttachmentPickerSheet> {
           spacing: 10,
           children: [
             Text(
-              'Attach CRM record',
+              tr('Attach CRM record'),
               style: Theme.of(context).textTheme.titleLarge,
             ),
             SingleChildScrollView(
@@ -1387,8 +1388,8 @@ class _AttachmentPickerSheetState extends State<_AttachmentPickerSheet> {
             ),
             TextField(
               controller: _search,
-              decoration: const InputDecoration(
-                hintText: 'Search record…',
+              decoration: InputDecoration(
+                hintText: tr('Search record…'),
                 prefixIcon: Icon(Icons.search),
               ),
               onChanged: (_) => _load(),
@@ -1398,7 +1399,7 @@ class _AttachmentPickerSheetState extends State<_AttachmentPickerSheet> {
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
                   : _rows.isEmpty
-                  ? const Center(child: Text('No records found.'))
+                  ? Center(child: Text(tr('No records found.')))
                   : ListView.builder(
                       itemCount: _rows.length,
                       itemBuilder: (_, idx) {

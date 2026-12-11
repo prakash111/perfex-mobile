@@ -11,6 +11,7 @@ import '../../shared/label_resolver.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'mobile_parity_client.dart';
+import '../../i18n/app_strings.dart';
 
 class AutomationsListScreen extends StatefulWidget {
   const AutomationsListScreen({
@@ -115,11 +116,11 @@ class _AutomationsListScreenState extends State<AutomationsListScreen> {
   @override
   Widget build(BuildContext context) {
     return AppScaffold(
-      title: 'Automations',
+      title: tr('Automations'),
       parentRoute: '/more',
       actions: [
         IconButton(
-          tooltip: 'New Automation',
+          tooltip: tr('New Automation'),
           icon: const Icon(Icons.add),
           onPressed: () => _openWizard(null),
         ),
@@ -128,15 +129,15 @@ class _AutomationsListScreenState extends State<AutomationsListScreen> {
           ? const SkeletonList()
           : _error != null
           ? StatePanel(
-              'Unable to load automations',
+              tr('Unable to load automations'),
               message: _error,
               action: _load,
             )
           : _items.isEmpty
           ? StatePanel(
-              'No automations yet',
+              tr('No automations yet'),
               action: () => _openWizard(null),
-              label: 'Create Automation',
+              label: tr('Create Automation'),
             )
           : RefreshIndicator(
               onRefresh: _load,
@@ -149,7 +150,7 @@ class _AutomationsListScreenState extends State<AutomationsListScreen> {
                   return RecordTile(
                     title: a['name']?.toString() ?? '',
                     subtitle:
-                        '${a['subject_key'] ?? ''} · ${a['executions_count'] ?? 0} runs',
+                        tr('{0} · {1} runs', [a['subject_key'] ?? '', a['executions_count'] ?? 0]),
                     trailing: Switch(
                       value: enabled,
                       onChanged: (next) async {
@@ -243,7 +244,7 @@ class _AutomationDetailScreenState extends State<AutomationDetailScreen> {
     final editableOnMobile = a?['editable_on_mobile'] != false;
     final webUrl = a?['edit_on_web_url']?.toString();
     return AppScaffold(
-      title: a?['name']?.toString() ?? 'Automation',
+      title: a?['name']?.toString() ?? tr('Automation'),
       parentRoute: '/more/ext/parity/automations',
       onBackPressed: () {
         if (Navigator.of(context).canPop()) {
@@ -253,7 +254,7 @@ class _AutomationDetailScreenState extends State<AutomationDetailScreen> {
       actions: [
         if (a != null && editableOnMobile)
           IconButton(
-            tooltip: 'Edit Wizard',
+            tooltip: tr('Edit Wizard'),
             icon: const Icon(Icons.edit_outlined),
             onPressed: () async {
               final saved = await Navigator.of(context).push<bool>(
@@ -276,12 +277,12 @@ class _AutomationDetailScreenState extends State<AutomationDetailScreen> {
           ? const Center(child: CircularProgressIndicator())
           : _error != null
           ? StatePanel(
-              'Unable to load automation',
+              tr('Unable to load automation'),
               message: _error,
               action: _load,
             )
           : a == null
-          ? const StatePanel('Automation not found')
+          ? StatePanel(tr('Automation not found'))
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
@@ -317,7 +318,7 @@ class _AutomationDetailScreenState extends State<AutomationDetailScreen> {
                       if ((a['description'] ?? '').toString().isNotEmpty)
                         Text(a['description'].toString()),
                       Text(
-                        'Module: ${a['subject_key'] ?? ''} · Runs: ${a['executions_count'] ?? 0}',
+                        tr('Module: {0} · Runs: {1}', [a['subject_key'] ?? '', a['executions_count'] ?? 0]),
                       ),
                     ],
                   ),
@@ -329,7 +330,7 @@ class _AutomationDetailScreenState extends State<AutomationDetailScreen> {
                     OutlinedButton.icon(
                       onPressed: _testRun,
                       icon: const Icon(Icons.play_arrow_outlined),
-                      label: const Text('Dry-Run Test'),
+                      label: Text(tr('Dry-Run Test')),
                     ),
                     if (!editableOnMobile && webUrl != null)
                       OutlinedButton.icon(
@@ -338,11 +339,11 @@ class _AutomationDetailScreenState extends State<AutomationDetailScreen> {
                             context,
                             widget.session,
                             Uri.parse(webUrl),
-                            title: a['name']?.toString() ?? 'Automation',
+                            title: a['name']?.toString() ?? tr('Automation'),
                           ),
                         ),
                         icon: const Icon(Icons.tune_outlined),
-                        label: const Text('Open workflow editor'),
+                        label: Text(tr('Open workflow editor')),
                       ),
                   ],
                 ),
@@ -350,13 +351,13 @@ class _AutomationDetailScreenState extends State<AutomationDetailScreen> {
                   const SizedBox(height: 10),
                   Surface(
                     child: Text(
-                      'Dry-run ${_testResult!['would_execute'] == true ? 'would execute' : 'would not execute'} (${(_testResult!['actions_planned'] as List? ?? const []).length} planned actions)',
+                      tr('Dry-run {0} ({1} planned actions)', [_testResult!['would_execute'] == true ? 'would execute' : 'would not execute', (_testResult!['actions_planned'] as List? ?? const []).length]),
                     ),
                   ),
                 ],
                 const SizedBox(height: 16),
                 Text(
-                  'Recent Execution Logs',
+                  tr('Recent Execution Logs'),
                   style: Theme.of(context).textTheme.titleSmall,
                 ),
                 const SizedBox(height: 6),
@@ -479,7 +480,7 @@ class _AutomationWizardScreenState extends State<AutomationWizardScreen> {
     ];
 
     return AppScaffold(
-      title: widget.existing == null ? 'New Automation' : 'Edit Automation',
+      title: widget.existing == null ? tr('New Automation') : tr('Edit Automation'),
       dirty: _nameCtrl.text.trim().isNotEmpty,
       body: ListView(
         padding: const EdgeInsets.all(16),
@@ -494,12 +495,12 @@ class _AutomationWizardScreenState extends State<AutomationWizardScreen> {
             ),
           TextField(
             controller: _nameCtrl,
-            decoration: const InputDecoration(labelText: 'Automation Name *'),
+            decoration: InputDecoration(labelText: tr('Automation Name *')),
           ),
           const SizedBox(height: 10),
           TextField(
             controller: _descCtrl,
-            decoration: const InputDecoration(labelText: 'Description'),
+            decoration: InputDecoration(labelText: tr('Description')),
           ),
           const SizedBox(height: 12),
           if (subjects.isNotEmpty)
@@ -507,7 +508,7 @@ class _AutomationWizardScreenState extends State<AutomationWizardScreen> {
               initialValue: subjects.any((s) => s['key'] == _subjectKey)
                   ? _subjectKey
                   : subjects.first['key'].toString(),
-              decoration: const InputDecoration(labelText: 'Module'),
+              decoration: InputDecoration(labelText: tr('Module')),
               items: [
                 for (final s in subjects)
                   DropdownMenuItem(
@@ -525,7 +526,7 @@ class _AutomationWizardScreenState extends State<AutomationWizardScreen> {
               initialValue: triggers.any((t) => t['key'] == _triggerKey)
                   ? _triggerKey
                   : triggers.first['key'].toString(),
-              decoration: const InputDecoration(labelText: 'Trigger'),
+              decoration: InputDecoration(labelText: tr('Trigger')),
               items: [
                 for (final t in triggers)
                   DropdownMenuItem(
@@ -543,7 +544,7 @@ class _AutomationWizardScreenState extends State<AutomationWizardScreen> {
               initialValue: actions.any((a) => a['key'] == _actionKey)
                   ? _actionKey
                   : actions.first['key'].toString(),
-              decoration: const InputDecoration(labelText: 'Action'),
+              decoration: InputDecoration(labelText: tr('Action')),
               items: [
                 for (final a in actions)
                   DropdownMenuItem(
@@ -558,13 +559,13 @@ class _AutomationWizardScreenState extends State<AutomationWizardScreen> {
           const SizedBox(height: 12),
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
-            title: const Text('Enabled immediately'),
+            title: Text(tr('Enabled immediately')),
             value: _enabled,
             onChanged: (v) => setState(() => _enabled = v),
           ),
           const SizedBox(height: 16),
           GradientButton(
-            'Save Automation',
+            tr('Save Automation'),
             _saving ? null : _save,
             busy: _saving,
           ),

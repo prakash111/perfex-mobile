@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import '../core/session.dart';
+import '../i18n/app_strings.dart';
 part 'repository.g.dart';
 
 @Riverpod(keepAlive: true)
@@ -15,7 +16,8 @@ abstract interface class AppRepository {
 class CrmRepository implements AppRepository {
   CrmRepository(this.session);
   final Session session;
-  String key(String path, Json? query) => '$path?${jsonEncode(query ?? {})}';
+  String key(String path, Json? query) =>
+      session.localizedCacheKey('$path?${jsonEncode(query ?? {})}');
   Future<dynamic> overlay(dynamic cache, String path, dynamic value) async {
     if (value is! Map || !path.startsWith('resources/')) return value;
     final jobs = (await cache?.read('outbox') as List?) ?? [];
@@ -50,15 +52,16 @@ class CrmRepository implements AppRepository {
   }) async* {
     final cache = session.cache,
         epoch = session.epoch,
-        address = key(path, query);
+        address = key(path, query),
+        language = session.languageCode;
     final saved = await cache?.read(address);
-    if (session.epoch != epoch) return;
+    if (session.epoch != epoch || session.languageCode != language) return;
     if (!refresh && saved != null) yield await overlay(cache, path, saved);
     try {
       final fresh = background
           ? await session.callBackground(path, query: query)
           : await session.call(path, query: query);
-      if (session.epoch != epoch) return;
+      if (session.epoch != epoch || session.languageCode != language) return;
       await cache?.put(address, fresh);
       if (session.offline) {
         session.offline = false;
@@ -216,7 +219,7 @@ Future<dynamic> guardedWrite(
   }
   final key = 'reconcile/$path';
   if (!force && await cache.read(key) != null) {
-    throw const FormatException('Check the server record before trying again.');
+    throw FormatException(tr('Check the server record before trying again.'));
   }
   await cache.put(key, true);
   final dynamic result;
@@ -230,8 +233,8 @@ Future<dynamic> guardedWrite(
       await cache.put(key, null);
       rethrow;
     }
-    throw const FormatException(
-      'The server outcome is unknown. Check the record before trying again.',
+    throw FormatException(
+      tr('The server outcome is unknown. Check the record before trying again.'),
     );
   }
   await cache.put(key, null);

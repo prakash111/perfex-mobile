@@ -15,6 +15,7 @@ import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
 import 'mobile_parity_client.dart';
 import 'p2_collaboration_and_modules.dart';
+import '../../i18n/app_strings.dart';
 
 class SchemaModuleScreen extends StatefulWidget {
   const SchemaModuleScreen({
@@ -160,7 +161,7 @@ class _SchemaModuleScreenState extends State<SchemaModuleScreen> {
       if (!mounted) return;
       setState(() => _selectedIds.clear());
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Bulk action "$action" completed.')),
+        SnackBar(content: Text(tr('Bulk action  completed.'))),
       );
       unawaited(_load());
     } catch (e) {
@@ -188,7 +189,7 @@ class _SchemaModuleScreenState extends State<SchemaModuleScreen> {
     ];
 
     return AppScaffold(
-      title: _selectedIds.isEmpty ? title : '${_selectedIds.length} selected',
+      title: _selectedIds.isEmpty ? title : tr('{0} selected', [_selectedIds.length]),
       parentRoute: '/more',
       hasInlineSearch: _schema?['list']?['searchable'] == true,
       actions: [
@@ -205,7 +206,7 @@ class _SchemaModuleScreenState extends State<SchemaModuleScreen> {
             ),
         if (filters.isNotEmpty)
           IconButton(
-            tooltip: 'Filters',
+            tooltip: tr('Filters'),
             icon: Badge(
               isLabelVisible: _activeFilters.isNotEmpty,
               label: Text('${_activeFilters.length}'),
@@ -215,7 +216,7 @@ class _SchemaModuleScreenState extends State<SchemaModuleScreen> {
           ),
         if (canCreate)
           IconButton(
-            tooltip: 'New',
+            tooltip: tr('New'),
             icon: const Icon(Icons.add),
             onPressed: () => _openForm(null),
           ),
@@ -227,7 +228,7 @@ class _SchemaModuleScreenState extends State<SchemaModuleScreen> {
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
               child: SearchField(
                 key: ValueKey('schema-search-${widget.moduleKey}'),
-                hintText: 'Search $title...',
+                hintText: tr('Search {0}...', [title]),
                 dense: true,
                 onChanged: (v) {
                   if (_search == v) return;
@@ -245,18 +246,18 @@ class _SchemaModuleScreenState extends State<SchemaModuleScreen> {
                 ? const SkeletonList()
                 : _error != null
                 ? StatePanel(
-                    'Unable to load $title',
+                    tr('Unable to load {0}', [title]),
                     message: _error,
                     action: _load,
                   )
                 : _rows.isEmpty
                 ? StatePanel(
-                    'No $title yet',
+                    tr('No {0} yet', [title]),
                     message: canCreate
-                        ? 'Tap + to add your first entry.'
-                        : 'Nothing to show here yet.',
+                        ? tr('Tap + to add your first entry.')
+                        : tr('Nothing to show here yet.'),
                     action: canCreate ? () => _openForm(null) : null,
-                    label: 'Create new',
+                    label: tr('Create new'),
                   )
                 : RefreshIndicator(
                     onRefresh: _load,
@@ -350,7 +351,7 @@ class _SchemaModuleScreenState extends State<SchemaModuleScreen> {
     await showAppSheet<void>(
       context: context,
       builder: (ctx) => AppSheetFrame(
-        title: 'Filters',
+        title: tr('Filters'),
         icon: Icons.filter_list_rounded,
         footer: TextButton(
           onPressed: () {
@@ -358,7 +359,7 @@ class _SchemaModuleScreenState extends State<SchemaModuleScreen> {
             Navigator.of(ctx).pop();
             unawaited(_load());
           },
-          child: const Text('Clear all'),
+          child: Text(tr('Clear all')),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -370,7 +371,7 @@ class _SchemaModuleScreenState extends State<SchemaModuleScreen> {
                 dense: true,
                 title: Text(filter['label']?.toString() ?? ''),
                 subtitle: Text(
-                  _activeFilters[filter['code']]?['value']?.toString() ?? 'Any',
+                  _activeFilters[filter['code']]?['value']?.toString() ?? tr('Any'),
                 ),
                 onTap: () {
                   final opts = filter['options'] as List?;
@@ -442,7 +443,7 @@ class _SchemaRecordDetailSheet extends StatelessWidget {
                   TextButton.icon(
                     onPressed: onEdit,
                     icon: const Icon(Icons.edit_outlined, size: 18),
-                    label: const Text('Edit'),
+                    label: Text(tr('Edit')),
                   ),
                 IconButton(
                   onPressed: () => Navigator.of(context).pop(),
@@ -492,10 +493,10 @@ class _SchemaRecordDetailSheet extends StatelessWidget {
                                 Expanded(
                                   flex: 3,
                                   child: Text(
-                                    const {
-                                          'total',
-                                          'amount',
-                                          'subtotal',
+                                    {
+                                          tr('total'),
+                                          tr('amount'),
+                                          tr('subtotal'),
                                           'tax_total',
                                           'discount_total',
                                           'amount_due',
@@ -669,15 +670,15 @@ class _SchemaRecordFormWizardState extends State<SchemaRecordFormWizard> {
                         onPressed: _saving
                             ? null
                             : () => setState(() => _step--),
-                        child: const Text('Back'),
+                        child: Text(tr('Back')),
                       ),
                     ),
                   Expanded(
                     flex: 2,
                     child: GradientButton(
                       isLast
-                          ? (widget.existing == null ? 'Create' : 'Save')
-                          : 'Continue (${_step + 1}/${pages.length})',
+                          ? (widget.existing == null ? tr('Create') : tr('Save'))
+                          : tr('Continue ({0}/{1})', [_step + 1, pages.length]),
                       _saving
                           ? null
                           : () {
@@ -732,7 +733,7 @@ class _SchemaRecordFormWizardState extends State<SchemaRecordFormWizard> {
           side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
         ),
         title: Text(displayLabel),
-        subtitle: Text(current.isEmpty ? 'Select date' : current),
+        subtitle: Text(current.isEmpty ? tr('Select date') : current),
         trailing: const Icon(Icons.calendar_today_outlined),
         onTap: () async {
           final picked = await pickRecordDate(
@@ -785,15 +786,15 @@ class _SchemaRecordFormWizardState extends State<SchemaRecordFormWizard> {
         ),
         title: Text(displayLabel),
         subtitle: Text(
-          _values['${attr}_label']?.toString() ??
+          _values[tr('{0}_label', [attr])]?.toString() ??
               _values[attr]?.toString() ??
-              'Tap to select',
+              tr('Tap to select'),
         ),
         trailing: const Icon(Icons.search),
         onTap: () async {
           final picked = await pickRecord(
             context,
-            title: 'Select $label',
+            title: tr('Select {0}', [label]),
             load: (q) =>
                 searchRecords(CrmRepository(widget.session), targetResource, q),
           );

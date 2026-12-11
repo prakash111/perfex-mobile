@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../app/theme.dart';
 import '../app/navigation.dart';
 import 'motion.dart';
+import '../i18n/app_strings.dart';
 
 const violet = zoomViolet;
 const cyan = zoomTeal;
@@ -80,9 +81,9 @@ class GradientButton extends StatelessWidget {
             ? Duration.zero
             : const Duration(milliseconds: 170),
         child: complete
-            ? const Icon(
+            ? Icon(
                 Icons.check_rounded,
-                semanticLabel: 'Credentials accepted',
+                semanticLabel: tr('Credentials accepted'),
               )
             : busy
             ? const SizedBox.square(

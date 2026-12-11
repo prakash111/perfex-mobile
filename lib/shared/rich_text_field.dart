@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import '../i18n/app_strings.dart';
 
 /// Utilities for CRM ProseMirror rich-text documents:
 /// `{"type": "doc", "attrs"?: {...}, "content": [...]}`.
@@ -928,7 +929,7 @@ class _RichTextFieldState extends State<RichTextField> {
         ),
         if (unsupported.isNotEmpty)
           Text(
-            'Preserves ${unsupported.join(', ')} added on the web.',
+            tr('Preserves {0} added on the web.', [unsupported.join(', ')]),
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),

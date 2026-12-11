@@ -13,6 +13,7 @@ import 'app_scaffold.dart';
 import 'formatters.dart';
 import 'record_inputs.dart';
 import 'surfaces.dart';
+import '../i18n/app_strings.dart';
 
 /// Shared notification bus so creating a payment refreshes invoice detail,
 /// payments tab, invoices list, payments list, and dashboard consistently.
@@ -374,11 +375,11 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
   Future<void> _pickInvoice() async {
     final picked = await pickRecord(
       context,
-      title: 'Select invoice',
+      title: tr('Select invoice'),
       resource: 'invoices',
       selected: _selectedInvoice?.id,
       allowClear: false,
-      emptyMessage: 'No invoices awaiting payment',
+      emptyMessage: tr('No invoices awaiting payment'),
       load: _loadPayableInvoices,
       itemBuilder: (ctx, row, selected, onTap) {
         final theme = Theme.of(ctx);
@@ -428,13 +429,13 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
               Row(
                 children: [
                   Text(
-                    'Due $dueFormatted',
+                    tr('Due {0}', [dueFormatted]),
                     style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                   if (dueDateLabel != null) ...[
                     const Text(' · '),
                     Text(
-                      'Due $dueDateLabel',
+                      tr('Due {0}', [dueDateLabel]),
                       style: TextStyle(
                         color: isOverdue ? zoomCoral : colors.onSurfaceVariant,
                         fontWeight: isOverdue ? FontWeight.w700 : null,
@@ -446,7 +447,7 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
             ],
           ),
           trailing: selected
-              ? const Icon(Icons.check, semanticLabel: 'Selected')
+              ? Icon(Icons.check, semanticLabel: tr('Selected'))
               : null,
         );
       },
@@ -462,11 +463,11 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
   Future<void> _pickPaymentMethod() async {
     final picked = await pickRecord(
       context,
-      title: 'Payment method',
+      title: tr('Payment method'),
       selected: _paymentMethodId,
       allowClear: false,
       emptyMessage:
-          'No payment methods available · Add on web in Billing Settings.',
+          tr('No payment methods available · Add on web in Billing Settings.'),
       load: (q) async {
         final needle = q.trim().toLowerCase();
         if (needle.isEmpty) return _methods;
@@ -681,10 +682,10 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
         : null;
 
     return AppSheetFrame(
-      title: _isEditing ? 'Edit Payment' : 'Record Payment',
+      title: _isEditing ? tr('Edit Payment') : tr('Record Payment'),
       icon: Icons.payments_outlined,
       footer: GradientButton(
-        _isEditing ? 'Save changes' : 'Record payment',
+        _isEditing ? tr('Save changes') : tr('Record payment'),
         _canSubmit ? () => unawaited(_submit()) : null,
         busy: _saving,
       ),
@@ -717,7 +718,7 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
                     ),
                   ),
                   if (formattedDue != null)
-                    Pill('Due $formattedDue', color: zoomViolet),
+                    Pill(tr('Due {0}', [formattedDue]), color: zoomViolet),
                 ],
               ),
             )
@@ -731,13 +732,13 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
                   onTap: _saving ? null : _pickInvoice,
                   child: InputDecorator(
                     decoration: InputDecoration(
-                      labelText: 'Invoice *',
+                      labelText: tr('Invoice *'),
                       errorText: _fieldErrors['invoice_id'],
                       suffixIcon: const Icon(Icons.chevron_right),
                     ),
                     child: _selectedInvoice == null
                         ? Text(
-                            'Tap to select invoice',
+                            tr('Tap to select invoice'),
                             style: TextStyle(color: colors.onSurfaceVariant),
                           )
                         : Text(
@@ -746,7 +747,7 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
                               if ((_selectedInvoice!.customerName ?? '')
                                   .isNotEmpty)
                                 _selectedInvoice!.customerName!,
-                              if (formattedDue != null) 'Due $formattedDue',
+                              if (formattedDue != null) tr('Due {0}', [formattedDue]),
                             ].join(' · '),
                           ),
                   ),
@@ -758,9 +759,9 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
             textInputAction: TextInputAction.next,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
-              labelText: 'Amount *',
+              labelText: tr('Amount *'),
               prefixText: '$_currencySymbol ',
-              helperText: formattedDue != null ? 'Max $formattedDue' : null,
+              helperText: formattedDue != null ? tr('Max {0}', [formattedDue]) : null,
               errorText: _fieldErrors['amount'] ?? _localAmountValidation(),
               suffixIcon: (due != null && due > 0 && !_isEditing)
                   ? TextButton(
@@ -770,7 +771,7 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
                                 due == due.truncateToDouble()
                                 ? due.toInt().toString()
                                 : due.toStringAsFixed(2),
-                      child: const Text('Full amount'),
+                      child: Text(tr('Full amount')),
                     )
                   : null,
             ),
@@ -787,7 +788,7 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
                 child: InputDecorator(
                   decoration: InputDecoration(
                     labelText:
-                        'Payment method${_methods.isNotEmpty ? ' *' : ''}',
+                        tr('Payment method{0}', [_methods.isNotEmpty ? ' *' : '']),
                     errorText: _fieldErrors['payment_method_id'],
                     suffixIcon: _loadingMethods
                         ? const Padding(
@@ -802,10 +803,10 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
                   child: Text(
                     _paymentMethodName ??
                         (_loadingMethods
-                            ? 'Loading payment methods…'
+                            ? tr('Loading payment methods…')
                             : _methodsLoaded && _methods.isEmpty
-                            ? 'No active methods configured'
-                            : 'Select payment method'),
+                            ? tr('No active methods configured')
+                            : tr('Select payment method')),
                     style: _paymentMethodName == null
                         ? TextStyle(color: colors.onSurfaceVariant)
                         : null,
@@ -814,7 +815,7 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
               ),
               if (_methodsLoaded && _methods.isEmpty)
                 Text(
-                  'No active payment methods configured. Add one on web in Billing Settings > Payment Methods.',
+                  tr('No active payment methods configured. Add one on web in Billing Settings > Payment Methods.'),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),
@@ -828,7 +829,7 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
                 : () async {
                     final picked = await pickRecordDate(
                       context,
-                      title: 'Payment date',
+                      title: tr('Payment date'),
                       time: false,
                       value: _date,
                     );
@@ -841,7 +842,7 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
                   },
             child: InputDecorator(
               decoration: InputDecoration(
-                labelText: 'Payment date',
+                labelText: tr('Payment date'),
                 errorText: _fieldErrors['payment_date'],
                 suffixIcon: const Icon(Icons.calendar_today_outlined),
               ),
@@ -852,7 +853,7 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
             controller: _refController,
             textInputAction: TextInputAction.next,
             decoration: InputDecoration(
-              labelText: 'Reference',
+              labelText: tr('Reference'),
               errorText: _fieldErrors['reference'],
             ),
           ),
@@ -861,14 +862,14 @@ class _RecordPaymentSheetState extends State<RecordPaymentSheet> {
             maxLines: 2,
             textInputAction: TextInputAction.done,
             decoration: InputDecoration(
-              labelText: 'Notes',
+              labelText: tr('Notes'),
               errorText: _fieldErrors['notes'],
             ),
           ),
           if (!_isEditing)
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Email receipt to customer'),
+              title: Text(tr('Email receipt to customer')),
               value: _sendReceipt,
               onChanged: _saving
                   ? null

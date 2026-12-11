@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../i18n/app_strings.dart';
 
 class FormWizard extends StatelessWidget {
   const FormWizard({
@@ -64,7 +65,7 @@ class FormWizard extends StatelessWidget {
               spacing: 7,
               children: [
                 Text(
-                  'Step ${index + 1} of ${steps.length} · ${steps[index]}',
+                  tr('Step {0} of {1} · {2}', [index + 1, steps.length, steps[index]]),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: Theme.of(
@@ -75,7 +76,7 @@ class FormWizard extends StatelessWidget {
                   value: (index + 1) / steps.length,
                   minHeight: 5,
                   borderRadius: BorderRadius.circular(4),
-                  semanticsLabel: 'Form progress',
+                  semanticsLabel: tr('Form progress'),
                 ),
               ],
             ),

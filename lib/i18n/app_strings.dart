@@ -1,0 +1,109 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
+
+class AppStrings {
+  AppStrings._();
+
+  static const supportedLocales = [
+    Locale('en'),
+    Locale('de'),
+    Locale('es'),
+    Locale('fr'),
+    Locale('id'),
+    Locale('it'),
+    Locale('pt', 'BR'),
+    Locale('tr'),
+  ];
+
+  static const delegate = _AppStringsDelegate();
+  static final Map<String, Future<Map<String, String>>> _catalogs = {};
+  static final _parameter = RegExp(r'\{(\d+)\}');
+  static Map<String, String> _current = const {};
+
+  static Locale? localeFor(String? code) {
+    if (code == null || code.trim().isEmpty) return null;
+    final language = code.trim().split(RegExp('[-_]')).first.toLowerCase();
+    return supportedLocales.firstWhere(
+      (locale) => locale.languageCode == language,
+      orElse: () => supportedLocales.first,
+    );
+  }
+
+  static Future<Map<String, String>> _catalog(Locale locale) {
+    final code = locale.toString();
+    if (locale.languageCode == 'en') return SynchronousFuture(const {});
+    return _catalogs.putIfAbsent(code, () async {
+      final data = await rootBundle.loadString('assets/i18n/$code.json');
+      return Map<String, String>.from(jsonDecode(data) as Map);
+    });
+  }
+}
+
+class _AppStringsDelegate extends LocalizationsDelegate<AppStrings> {
+  const _AppStringsDelegate();
+
+  @override
+  bool isSupported(Locale locale) =>
+      AppStrings.supportedLocales.contains(locale);
+
+  @override
+  Future<AppStrings> load(Locale locale) {
+    return AppStrings._catalog(locale).then((messages) {
+      AppStrings._current = messages;
+      Intl.defaultLocale = locale.toString();
+      return AppStrings._();
+    });
+  }
+
+  @override
+  bool shouldReload(_AppStringsDelegate old) => false;
+}
+
+/// Translate application copy and interpolate values supplied by the workspace.
+String tr(String message, [List<Object?> arguments = const []]) {
+  final localized = AppStrings._current[message] ?? message;
+  if (arguments.isEmpty) return localized;
+  return localized.replaceAllMapped(AppStrings._parameter, (match) {
+    final index = int.parse(match[1]!);
+    return index < arguments.length ? '${arguments[index]}' : match[0]!;
+  });
+}
+
+/// Existing routes and forms retain their state when the language changes.
+class AppLanguageBoundary extends StatefulWidget {
+  const AppLanguageBoundary({required this.child, super.key});
+
+  final Widget child;
+
+  @override
+  State<AppLanguageBoundary> createState() => _AppLanguageBoundaryState();
+}
+
+class _AppLanguageBoundaryState extends State<AppLanguageBoundary> {
+  Locale? _locale;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final locale = Localizations.localeOf(context);
+    if (_locale != null && locale != _locale) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        context.visitChildElements(_refresh);
+      });
+    }
+    _locale = locale;
+  }
+
+  void _refresh(Element element) {
+    element.markNeedsBuild();
+    element.visitChildren(_refresh);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}

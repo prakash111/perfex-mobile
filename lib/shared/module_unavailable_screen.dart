@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../core/module_visibility.dart';
 import '../core/session.dart';
 import 'widgets.dart';
+import '../i18n/app_strings.dart';
 
 /// Neutral placeholder shown whenever a deep link, push notification, or route
 /// targets a module disabled in Mobile Menu settings (distinct from role-based
@@ -41,7 +42,7 @@ class ModuleUnavailableView extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'Your workspace administrator has hidden this section from mobile access.',
+                tr('Your workspace administrator has hidden this section from mobile access.'),
                 textAlign: TextAlign.center,
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: colors.onSurfaceVariant,
@@ -56,7 +57,7 @@ class ModuleUnavailableView extends StatelessWidget {
                       if (router != null) router.go('/');
                     },
                 icon: const Icon(Icons.home_outlined),
-                label: const Text('Home'),
+                label: Text(tr('Home')),
               ),
             ],
           ),
@@ -74,7 +75,7 @@ class ModuleUnavailableScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Not available')),
+      appBar: AppBar(title: Text(tr('Not available'))),
       body: ModuleUnavailableView(onHome: onHome),
     );
   }
@@ -91,8 +92,8 @@ Widget buildMobileErrorOrUnavailablePanel(
 
   final denied = error is DioException && error.response?.statusCode == 403;
   return StatePanel(
-    denied ? 'Access restricted' : 'Couldn’t load data',
-    message: denied ? 'Ask your administrator for access.' : errorText(error),
+    denied ? tr('Access restricted') : tr('Couldn’t load data'),
+    message: denied ? tr('Ask your administrator for access.') : errorText(error),
     icon: denied ? Icons.lock_outline : Icons.warning_amber_outlined,
     action: denied ? null : onRetry,
   );

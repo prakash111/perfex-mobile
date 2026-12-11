@@ -8,6 +8,7 @@ import '../core/session.dart';
 import '../data/repository.dart';
 import '../shared/app_scaffold.dart';
 import 'theme.dart';
+import '../i18n/app_strings.dart';
 
 /// Root navigator key shared by GoRouter and full-screen wizards/sheets so
 /// routes and bottom sheets never mount beneath the tab shell bottom nav.
@@ -228,7 +229,7 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
                                 (
                                   key: 'home',
                                   route: '/',
-                                  label: 'Home',
+                                  label: tr('Home'),
                                   icon: Icons.home_outlined,
                                 ),
                                 for (final item
@@ -236,7 +237,7 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
                                   (
                                     key: item.key,
                                     route: _shellRouteForModule(item.key),
-                                    label: item.label,
+                                    label: tr(item.label),
                                     icon: ModuleVisibility.iconForName(
                                       item.icon,
                                       item.key,
@@ -249,7 +250,7 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
                                   (
                                     key: 'more',
                                     route: '/more',
-                                    label: 'More',
+                                    label: tr('More'),
                                     icon: Icons.grid_view_rounded,
                                   ),
                               ];
@@ -384,7 +385,7 @@ class DockedWorkspaceNav extends StatelessWidget {
           foregroundPainter: _DockTopBorderPainter(palette.dockBorder),
           child: Semantics(
             container: true,
-            label: 'Main navigation',
+            label: tr('Main navigation'),
             child: Padding(
               padding: EdgeInsets.fromLTRB(8, 8, 8, 8 + bottomInset),
               child: Row(
@@ -398,7 +399,7 @@ class DockedWorkspaceNav extends StatelessWidget {
                                         ? 'home'
                                         : t.$1.substring(1),
                                     route: t.$1,
-                                    label: t.$2,
+                                    label: tr(t.$2),
                                     icon: t.$3,
                                   ),
                               ])
@@ -461,7 +462,7 @@ class _DockedTabItem extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: badgeCount > 0 ? '$label, $badgeCount due or overdue' : label,
+      label: badgeCount > 0 ? tr('{0}, {1} due or overdue', [label, badgeCount]) : label,
       onTap: onTap,
       child: ExcludeSemantics(
         child: InkWell(

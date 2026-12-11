@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import 'app_scaffold.dart';
+import '../i18n/app_strings.dart';
 
 const _barcodeChannel = MethodChannel('zoomcrm/barcode');
 
@@ -92,14 +93,14 @@ class _ManualBarcodeSheetState extends State<_ManualBarcodeSheet> {
         Expanded(
           child: OutlinedButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
+            child: Text(tr('Cancel')),
           ),
         ),
         Expanded(
           child: FilledButton.icon(
             onPressed: () => Navigator.of(context).pop(_ctrl.text.trim()),
             icon: const Icon(Icons.search),
-            label: const Text('Lookup'),
+            label: Text(tr('Lookup')),
           ),
         ),
       ],
@@ -120,8 +121,8 @@ class _ManualBarcodeSheetState extends State<_ManualBarcodeSheet> {
           controller: _ctrl,
           autofocus: true,
           textInputAction: TextInputAction.search,
-          decoration: const InputDecoration(
-            labelText: 'Barcode or SKU',
+          decoration: InputDecoration(
+            labelText: tr('Barcode or SKU'),
             hintText: 'e.g. 8901234567890',
             prefixIcon: Icon(Icons.qr_code_2_outlined),
           ),
