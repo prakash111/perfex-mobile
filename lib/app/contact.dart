@@ -694,7 +694,7 @@ class _ContactDetailState extends State<ContactDetail> {
   Widget cell(String key, Object? value, {bool copy = false}) => ListTile(
     dense: true,
     contentPadding: EdgeInsets.zero,
-    title: Text(key),
+    title: Text(trLabel(key)),
     subtitle: Text(display(value)),
     trailing: copy && labelOf(value) != null
         ? IconButton(
@@ -1249,7 +1249,7 @@ class _ContactDetailState extends State<ContactDetail> {
                         formattedAmount,
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
-                    if (statusStr != null) Pill(display(item['status'])),
+                    if (statusStr != null) Pill(trLabel(display(item['status']))),
                   ],
                 ),
           onTap: () =>
@@ -1547,7 +1547,7 @@ class _PortalState extends State<_PortalAccess> {
             TextButton(onPressed: update, child: Text(tr('Retry'))),
           if (state case final Json model) ...[
             ListTile(
-              title: Text(display(model['status'])),
+              title: Text(trLabel(display(model['status']))),
               trailing: Switch(
                 value: model['approved'] == true,
                 onChanged: busy

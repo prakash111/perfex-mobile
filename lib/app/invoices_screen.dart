@@ -680,7 +680,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
                     children: [
                       for (final st in statuses)
                         ChoiceChip(
-                          label: Text(st['label']?.toString() ?? ''),
+                          label: Text(trLabel(st['label'])),
                           selected: _status == st['code']?.toString(),
                           onSelected: (_) {
                             setState(() => _status = st['code'].toString());

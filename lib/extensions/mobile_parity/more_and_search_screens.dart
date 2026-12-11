@@ -660,9 +660,11 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
         final q = _query.trim().toLowerCase();
         final filtered = items.where((item) {
           if (q.isEmpty) return true;
-          final label = (item['label'] ?? '').toString().toLowerCase();
+          final label = trLabel(item['label']).toLowerCase();
           final key = (item['key'] ?? '').toString().toLowerCase();
-          return label.contains(q) || key.contains(q);
+          return label.contains(q) ||
+              (item['label'] ?? '').toString().toLowerCase().contains(q) ||
+              key.contains(q);
         }).toList();
         final pinnedItems = [
           for (final pinKey in pins)
@@ -694,7 +696,7 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
                 }).toList();
             if (entries.isNotEmpty) {
               settingsSections.add((
-                label: (sec['label'] ?? '').toString(),
+                label: trLabel(sec['label']),
                 entries: entries,
               ));
             }
@@ -789,7 +791,7 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
                     .where((i) => i['group'] == group['key'])
                     .isNotEmpty) ...[
                   Text(
-                    group['label']?.toString() ?? '',
+                    trLabel(group['label']),
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w800,
                     ),
@@ -848,8 +850,7 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
                             coreSettingsIcon(page['icon']?.toString()),
                           ),
                           title: Text(
-                            (page['label'] ?? page['title'] ?? tr('Settings'))
-                                .toString(),
+                            trLabel(page['label'] ?? page['title'] ?? 'Settings'),
                             style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                           subtitle:
@@ -857,7 +858,7 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
                                   .toString()
                                   .trim()
                                   .isNotEmpty
-                              ? Text(page['description'].toString())
+                              ? Text(trLabel(page['description']))
                               : null,
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -867,7 +868,7 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
                                   .toString()
                                   .trim()
                                   .isNotEmpty)
-                                Pill(page['badge'].toString()),
+                                Pill(trLabel(page['badge'])),
                               const Icon(Icons.chevron_right),
                             ],
                           ),
@@ -967,7 +968,7 @@ class _ModuleGrid extends StatelessWidget {
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Text(
-                                item['label']?.toString() ?? '',
+                                trLabel(item['label']),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -981,9 +982,9 @@ class _ModuleGrid extends StatelessWidget {
                                   (item['doc_types'] as List)
                                       .whereType<Map>()
                                       .map(
-                                        (t) => t['plural_label'] ?? t['label'],
+                                        (t) => trLabel(t['plural_label'] ?? t['label']),
                                       )
-                                      .where((v) => v != null)
+                                      .where((v) => v.isNotEmpty)
                                       .join(' · '),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -1146,7 +1147,7 @@ class _ParityGlobalSearchScreenState extends State<ParityGlobalSearchScreen> {
                 ),
                 for (final key in filterModules)
                   FilterChip(
-                    label: Text(key),
+                    label: Text(trLabel(key)),
                     selected: activeFilters.contains(key),
                     onSelected: (selected) {
                       setState(() {
@@ -1180,7 +1181,7 @@ class _ParityGlobalSearchScreenState extends State<ParityGlobalSearchScreen> {
                                   'Search results appear when modules are enabled for mobile search.',
                                 )
                               : tr('Find records across {0}.', [
-                                  filterModules.take(5).join(', '),
+                                  filterModules.take(5).map(trLabel).join(', '),
                                 ]))
                         : tr('Try another keyword or clear module filters.'),
                     icon: Icons.manage_search_rounded,
@@ -1192,7 +1193,7 @@ class _ParityGlobalSearchScreenState extends State<ParityGlobalSearchScreen> {
                         Padding(
                           padding: const EdgeInsets.only(bottom: 6, top: 8),
                           child: Text(
-                            group['label']?.toString() ?? '',
+                            trLabel(group['label']),
                             style: Theme.of(context).textTheme.labelLarge,
                           ),
                         ),

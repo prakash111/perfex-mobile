@@ -237,7 +237,7 @@ class _WorkspaceShellState extends State<WorkspaceShell> {
                                   (
                                     key: item.key,
                                     route: _shellRouteForModule(item.key),
-                                    label: tr(item.label),
+                                    label: trLabel(item.label),
                                     icon: ModuleVisibility.iconForName(
                                       item.icon,
                                       item.key,
@@ -406,7 +406,7 @@ class DockedWorkspaceNav extends StatelessWidget {
                           .indexed)
                     Expanded(
                       child: _DockedTabItem(
-                        label: tab.label,
+                        label: trLabel(tab.label),
                         icon: tab.icon,
                         selected: index == selected,
                         badgeCount: tab.key == 'tasks' ? taskCount : 0,

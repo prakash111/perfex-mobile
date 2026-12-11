@@ -34,7 +34,7 @@ class ModuleUnavailableView extends StatelessWidget {
               ),
               const SizedBox(height: 16),
               Text(
-                "This section isn't available in the mobile app",
+                tr("This section isn't available in the mobile app"),
                 textAlign: TextAlign.center,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w700,

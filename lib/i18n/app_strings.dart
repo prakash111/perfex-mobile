@@ -24,7 +24,19 @@ class AppStrings {
   static const delegate = _AppStringsDelegate();
   static final Map<String, Map<String, String>> _catalogs = {};
   static final _parameter = RegExp(r'\{(\d+)\}');
+  static final _labelSeparators = RegExp(r'[\s_]+');
   static Map<String, String> _current = const {};
+  static Map<String, String> _labels = const {};
+
+  late final Map<String, String> _normalizedLabels = {
+    for (final entry in _messages.entries)
+      _normalizeLabel(entry.key): entry.value,
+  };
+
+  static String _normalizeLabel(String label) => label
+      .trim()
+      .replaceAll(_labelSeparators, ' ')
+      .toLowerCase();
 
   static Locale? localeFor(String? code) {
     if (code == null || code.trim().isEmpty) return null;
@@ -71,6 +83,14 @@ String tr(String message, [List<Object?> arguments = const []]) {
   });
 }
 
+/// Localize known app and API metadata labels; retain custom workspace labels.
+String trLabel(Object? value) {
+  final label = value?.toString() ?? '';
+  return AppStrings._current[label] ??
+      AppStrings._labels[AppStrings._normalizeLabel(label)] ??
+      label;
+}
+
 /// Use complete phrases for each plural form so translations can inflect them.
 String trCount(num count, String one, String other) => tr(
   Intl.pluralLogic(count, one: one, other: other),
@@ -94,9 +114,9 @@ class _AppLanguageBoundaryState extends State<AppLanguageBoundary> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final locale = Localizations.localeOf(context);
-    AppStrings._current =
-        Localizations.of<AppStrings>(context, AppStrings)?._messages ??
-        const {};
+    final strings = Localizations.of<AppStrings>(context, AppStrings);
+    AppStrings._current = strings?._messages ?? const {};
+    AppStrings._labels = strings?._normalizedLabels ?? const {};
     Intl.defaultLocale = locale.toString();
     if (_locale != null && locale != _locale) {
       WidgetsBinding.instance.addPostFrameCallback((_) {

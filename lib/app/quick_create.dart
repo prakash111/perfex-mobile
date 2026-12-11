@@ -207,7 +207,7 @@ class _LoadingQuickCreateBodyState extends State<_LoadingQuickCreateBody> {
             children: [
               Expanded(
                 child: Text(
-                  tr('New {0}', [widget.label]),
+                  tr('New {0}', [trLabel(widget.label)]),
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),

@@ -616,7 +616,7 @@ class _RecordWizardScreenState extends State<RecordWizardScreen> {
       resizeToAvoidBottomInset: true,
       appBar: AppBar(
         leading: BackButton(onPressed: () => Navigator.of(context).pop(false)),
-        title: Text('${creating ? 'New' : 'Edit'} ${widget.resourceLabel}'),
+        title: Text(tr(creating ? 'New {0}' : 'Edit {0}', [trLabel(widget.resourceLabel)])),
       ),
       body: SafeArea(
         top: false,
@@ -4485,7 +4485,9 @@ class _FormState extends State<RecordForm> {
   @override
   Widget build(BuildContext context) {
     final titleText =
-        '${creating ? 'New' : 'Edit'} ${widget.resourceLabel ?? 'record'}';
+        tr(creating ? 'New {0}' : 'Edit {0}', [
+          trLabel(widget.resourceLabel ?? tr('record')),
+        ]);
     return PopScope<Object?>(
       canPop: closing,
       onPopInvokedWithResult: (didPop, _) {

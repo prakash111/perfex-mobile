@@ -392,7 +392,7 @@ class _P2InboxScreenState extends State<P2InboxScreen> {
                         return RecordTile(
                           title: c['subject']?.toString() ?? '',
                           subtitle:
-                              '${c['channel']?['name'] ?? ''} · ${c['assignee']?['name'] ?? 'Unassigned'}',
+                              '${c['channel']?['name'] ?? ''} · ${c['assignee']?['name'] ?? tr('Unassigned')}',
                           trailing: Pill(
                             c['status']?.toString() ?? '',
                             color: zoomViolet,

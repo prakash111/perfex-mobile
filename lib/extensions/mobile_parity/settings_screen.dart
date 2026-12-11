@@ -652,7 +652,7 @@ class _SchemaSettingsScreenState extends State<SchemaSettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final title = _schema?['title']?.toString() ?? tr('Settings');
+    final title = trLabel(_schema?['title'] ?? 'Settings');
 
     return PopScope(
       canPop: !_hasChanges,
