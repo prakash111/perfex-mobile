@@ -1,4 +1,4 @@
-package com.zoomnearby.perfex_mobile
+package com.perfexcrm.com
 
 import android.app.Activity
 import android.app.AlertDialog

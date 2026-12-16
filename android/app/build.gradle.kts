@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "com.zoomnearby.perfex_mobile"
+    namespace = "com.perfexcrm.com"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -21,7 +21,7 @@ android {
 
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = System.getenv("PACKAGE_ID")?.takeIf { it.isNotBlank() } ?: "com.zoomnearby.ai.zoomnearby_mobile"
+        applicationId = System.getenv("PACKAGE_ID")?.takeIf { it.isNotBlank() } ?: "com.perfexcrm.com"
         manifestPlaceholders["appAuthRedirectScheme"] = applicationId + ".auth"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
@@ -68,7 +68,7 @@ flutter {
 }
 
 val googleServicesFile = file("google-services.json")
-val targetApplicationId = System.getenv("PACKAGE_ID")?.takeIf { it.isNotBlank() } ?: "com.zoomnearby.ai.zoomnearby_mobile"
+val targetApplicationId = System.getenv("PACKAGE_ID")?.takeIf { it.isNotBlank() } ?: "com.perfexcrm.com"
 val hasMatchingFirebaseClient = googleServicesFile.exists() &&
     Regex("\"package_name\"\\s*:\\s*\"${Regex.escape(targetApplicationId)}\"")
         .containsMatchIn(googleServicesFile.readText())

@@ -17,7 +17,7 @@
                 android:resource="@xml/document_preview_paths"/>
         </provider>
         <activity
-            android:name="com.zoomnearby.perfex_mobile.MainActivity"
+            android:name="com.perfexcrm.com.MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:taskAffinity=""

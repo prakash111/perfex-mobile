@@ -1,7 +1,7 @@
 name: perfex_mobile
 description: Schema-driven staff mobile client for Perfex CRM Next.
 publish_to: none
-version: 1.2.0+91427584
+version: 1.2.0+1
 environment:
   sdk: '>=3.10.0 <4.0.0'
 dependencies:
