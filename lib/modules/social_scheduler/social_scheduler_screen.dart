@@ -288,7 +288,9 @@ class _SocialSchedulerScreenState extends ConsumerState<SocialSchedulerScreen>
                       const Spacer(),
                       FilledButton.icon(
                         key: const Key('social_ai_generate_btn'),
-                        onPressed: aiState.isLoading ? null : _triggerAiGeneration,
+                        onPressed: aiState.isLoading
+                            ? null
+                            : _triggerAiGeneration,
                         icon: aiState.isLoading
                             ? const SizedBox(
                                 width: 16,
