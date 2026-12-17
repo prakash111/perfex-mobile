@@ -161,9 +161,7 @@ class _SocialSchedulerScreenState extends ConsumerState<SocialSchedulerScreen>
                 ),
                 const _KeepAliveTab(
                   child: Center(
-                    child: Text(
-                      'Connect your social accounts in the web dashboard.',
-                    ),
+                    child: Text('Connect your social accounts in the web dashboard.'),
                   ),
                 ),
               ],
