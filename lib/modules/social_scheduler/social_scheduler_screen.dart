@@ -40,6 +40,9 @@ class _SocialSchedulerScreenState extends ConsumerState<SocialSchedulerScreen>
   DateTime _scheduledAt = DateTime.now().add(const Duration(hours: 1));
   String _selectedTone = 'professional';
 
+  static const _accountsHint =
+      'Connect your social accounts in the web dashboard.';
+
   static const _stepTitles = [
     'Content',
     'Networks',
@@ -92,9 +95,10 @@ class _SocialSchedulerScreenState extends ConsumerState<SocialSchedulerScreen>
         _composerOpen = false;
         _wizardStep = 0;
       });
-      final msg = _publishNow
-          ? 'Post dispatched immediately.'
-          : 'Post scheduled.';
+      var msg = 'Post scheduled.';
+      if (_publishNow) {
+        msg = 'Post dispatched immediately.';
+      }
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     } finally {
       if (mounted) {
@@ -160,9 +164,7 @@ class _SocialSchedulerScreenState extends ConsumerState<SocialSchedulerScreen>
                   ),
                 ),
                 const _KeepAliveTab(
-                  child: Center(
-                    child: Text('Connect your social accounts in the web dashboard.'),
-                  ),
+                  child: Center(child: Text(_accountsHint)),
                 ),
               ],
             ),
@@ -231,6 +233,7 @@ class _SocialSchedulerScreenState extends ConsumerState<SocialSchedulerScreen>
   }
 
   Widget _buildContentStep(BuildContext context, SocialAiCaptionState aiState) {
+    final onGenerate = aiState.isLoading ? null : _triggerAiGeneration;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -286,9 +289,7 @@ class _SocialSchedulerScreenState extends ConsumerState<SocialSchedulerScreen>
                       const Spacer(),
                       FilledButton.icon(
                         key: const Key('social_ai_generate_btn'),
-                        onPressed: aiState.isLoading
-                            ? null
-                            : _triggerAiGeneration,
+                        onPressed: onGenerate,
                         icon: aiState.isLoading
                             ? const SizedBox(
                                 width: 16,
