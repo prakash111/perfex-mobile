@@ -66,9 +66,7 @@ class _SocialSchedulerScreenState extends ConsumerState<SocialSchedulerScreen>
   Future<void> _triggerAiGeneration() async {
     final fetcher =
         widget.onGenerateAi ??
-        (String prompt, String tone) async {
-          return '[$tone] $prompt';
-        };
+        (String prompt, String tone) async => '[$tone] $prompt';
 
     await ref
         .read(socialAiCaptionProvider.notifier)
@@ -96,13 +94,8 @@ class _SocialSchedulerScreenState extends ConsumerState<SocialSchedulerScreen>
         _composerOpen = false;
         _wizardStep = 0;
       });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _publishNow ? 'Post dispatched immediately.' : 'Post scheduled.',
-          ),
-        ),
-      );
+      final msg = _publishNow ? 'Post dispatched immediately.' : 'Post scheduled.';
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     } finally {
       if (mounted) {
         setState(() => _submitting = false);
@@ -168,16 +161,16 @@ class _SocialSchedulerScreenState extends ConsumerState<SocialSchedulerScreen>
                 ),
                 const _KeepAliveTab(
                   child: Center(
-                    child: Text('Connect your social accounts in the web dashboard.'),
+                    child: Text(
+                      'Connect your social accounts in the web dashboard.',
+                    ),
                   ),
                 ),
               ],
             ),
       floatingActionButton: widget.manifest.canCreate && !_composerOpen
           ? FloatingActionButton.extended(
-              onPressed: () => setState(() {
-                _composerOpen = true;
-              }),
+              onPressed: () => setState(() => _composerOpen = true),
               icon: const Icon(Icons.add),
               label: Text('New Post (Step ${_wizardStep + 1}/5)'),
             )
@@ -258,8 +251,11 @@ class _SocialSchedulerScreenState extends ConsumerState<SocialSchedulerScreen>
                   TextField(
                     key: const Key('social_ai_prompt_input'),
                     controller: _promptController,
-                    onChanged: (v) =>
-                        ref.read(socialAiCaptionProvider.notifier).updatePrompt(v),
+                    onChanged: (v) {
+                      ref
+                          .read(socialAiCaptionProvider.notifier)
+                          .updatePrompt(v);
+                    },
                     decoration: const InputDecoration(
                       labelText: 'AI Prompt / Topic',
                       border: OutlineInputBorder(),
@@ -293,9 +289,8 @@ class _SocialSchedulerScreenState extends ConsumerState<SocialSchedulerScreen>
                       const Spacer(),
                       FilledButton.icon(
                         key: const Key('social_ai_generate_btn'),
-                        onPressed: aiState.isLoading
-                            ? null
-                            : _triggerAiGeneration,
+                        onPressed:
+                            aiState.isLoading ? null : _triggerAiGeneration,
                         icon: aiState.isLoading
                             ? const SizedBox(
                                 width: 16,
@@ -371,6 +366,10 @@ class _SocialSchedulerScreenState extends ConsumerState<SocialSchedulerScreen>
   }
 
   Widget _buildScheduleStep(BuildContext context) {
+    final locSummary =
+        '${widget.manifest.timezone} · ${widget.manifest.locale}'
+        ' · ${widget.manifest.dateFormat}';
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -410,9 +409,7 @@ class _SocialSchedulerScreenState extends ConsumerState<SocialSchedulerScreen>
         ListTile(
           leading: const Icon(Icons.public),
           title: const Text('Timezone'),
-          subtitle: Text(
-            '${widget.manifest.timezone} · ${widget.manifest.locale} · ${widget.manifest.dateFormat}',
-          ),
+          subtitle: Text(locSummary),
         ),
       ],
     );
