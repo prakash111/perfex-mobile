@@ -68,13 +68,12 @@ class _SocialSchedulerScreenState extends ConsumerState<SocialSchedulerScreen>
       return '[$tone] $prompt';
     }
 
-    await ref
-        .read(socialAiCaptionProvider.notifier)
-        .generate(
-          prompt: _promptController.text,
-          tone: _selectedTone,
-          fetcher: widget.onGenerateAi ?? defaultFetcher,
-        );
+    final notifier = ref.read(socialAiCaptionProvider.notifier);
+    await notifier.generate(
+      prompt: _promptController.text,
+      tone: _selectedTone,
+      fetcher: widget.onGenerateAi ?? defaultFetcher,
+    );
   }
 
   Future<void> _submitPost() async {
@@ -254,9 +253,8 @@ class _SocialSchedulerScreenState extends ConsumerState<SocialSchedulerScreen>
                     key: const Key('social_ai_prompt_input'),
                     controller: _promptController,
                     onChanged: (v) {
-                      ref
-                          .read(socialAiCaptionProvider.notifier)
-                          .updatePrompt(v);
+                      final n = ref.read(socialAiCaptionProvider.notifier);
+                      n.updatePrompt(v);
                     },
                     decoration: const InputDecoration(
                       labelText: 'AI Prompt / Topic',
