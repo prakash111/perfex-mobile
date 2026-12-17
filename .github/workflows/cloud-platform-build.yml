@@ -64,7 +64,7 @@ jobs:
             [[ "$SIGNING_NAMESPACE" == "${key_id^^}" ]]
           fi
       - run: python3 tool/branding.py
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           flutter-version-file: .fvmrc
           cache: false
@@ -80,7 +80,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 tool/branding.py --artwork
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           flutter-version-file: .fvmrc
           cache: false
@@ -113,7 +113,7 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 tool/branding.py --artwork
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           flutter-version-file: .fvmrc
           cache: false
@@ -157,7 +157,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           flutter-version-file: .fvmrc
           cache: false
