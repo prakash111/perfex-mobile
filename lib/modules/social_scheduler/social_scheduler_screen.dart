@@ -64,16 +64,16 @@ class _SocialSchedulerScreenState extends ConsumerState<SocialSchedulerScreen>
   }
 
   Future<void> _triggerAiGeneration() async {
-    final fetcher =
-        widget.onGenerateAi ??
-        (String prompt, String tone) async => '[$tone] $prompt';
+    Future<String> defaultFetcher(String prompt, String tone) async {
+      return '[$tone] $prompt';
+    }
 
     await ref
         .read(socialAiCaptionProvider.notifier)
         .generate(
           prompt: _promptController.text,
           tone: _selectedTone,
-          fetcher: fetcher,
+          fetcher: widget.onGenerateAi ?? defaultFetcher,
         );
   }
 
@@ -94,8 +94,9 @@ class _SocialSchedulerScreenState extends ConsumerState<SocialSchedulerScreen>
         _composerOpen = false;
         _wizardStep = 0;
       });
-      final msg =
-          _publishNow ? 'Post dispatched immediately.' : 'Post scheduled.';
+      final msg = _publishNow
+          ? 'Post dispatched immediately.'
+          : 'Post scheduled.';
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
     } finally {
       if (mounted) {
@@ -366,9 +367,10 @@ class _SocialSchedulerScreenState extends ConsumerState<SocialSchedulerScreen>
   }
 
   Widget _buildScheduleStep(BuildContext context) {
-    final locSummary =
-        '${widget.manifest.timezone} · ${widget.manifest.locale}'
-        ' · ${widget.manifest.dateFormat}';
+    final tz = widget.manifest.timezone;
+    final loc = widget.manifest.locale;
+    final fmt = widget.manifest.dateFormat;
+    final locSummary = '$tz · $loc · $fmt';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
