@@ -16,6 +16,8 @@ enum ModuleSection {
   ai,
 }
 
+typedef MobileSurface = ModuleSection;
+
 class ModuleManifestItem {
   const ModuleManifestItem({
     required this.key,
@@ -28,6 +30,8 @@ class ModuleManifestItem {
     required this.status,
     required this.sections,
     required this.permissions,
+    this.hiddenEverywhere = false,
+    this.hiddenSurfaces = const {},
     this.group = 'operations',
     this.groupLabel = 'Tools & Administration',
     this.lockReason,
@@ -52,6 +56,8 @@ class ModuleManifestItem {
   final String group;
   final String groupLabel;
   final String? lockReason;
+  final bool hiddenEverywhere;
+  final Set<ModuleSection> hiddenSurfaces;
   final Map<ModuleSection, bool> sections;
   final Map<String, bool> permissions;
   final List<String> requires;
@@ -63,17 +69,53 @@ class ModuleManifestItem {
   final bool supportsBoard;
   final bool supportsBottomBar;
 
+  static ModuleSection? _parseSurfaceKey(String raw) {
+    return switch (raw.trim().toLowerCase().replaceAll('-', '_')) {
+      'bottom_bar' || 'bottombar' => ModuleSection.bottomBar,
+      'more' => ModuleSection.more,
+      'dashboard' => ModuleSection.dashboard,
+      'quick_create' || 'quickcreate' => ModuleSection.quickCreate,
+      'search' => ModuleSection.search,
+      'related_tabs' || 'relatedtabs' => ModuleSection.relatedTabs,
+      'notifications' => ModuleSection.notifications,
+      'ai' || 'ai_assistant' => ModuleSection.ai,
+      _ => null,
+    };
+  }
+
   factory ModuleManifestItem.fromJson(Map<String, dynamic> json) {
     final rawSections = json['sections'] is Map
         ? Map<String, dynamic>.from(json['sections'] as Map)
         : const <String, dynamic>{};
+    final explicitHiddenEverywhere = json['hidden_everywhere'] == true;
+    final enabledFlag = json['enabled'] != false && !explicitHiddenEverywhere;
+
+    final hiddenSet = <ModuleSection>{};
+    if (json['hidden_surfaces'] is List) {
+      for (final raw in json['hidden_surfaces'] as List) {
+        final parsed = _parseSurfaceKey(raw.toString());
+        if (parsed != null) hiddenSet.add(parsed);
+      }
+    }
+
     final sections = <ModuleSection, bool>{};
     for (final s in ModuleSection.values) {
       if (s == ModuleSection.any) continue;
-      sections[s] = rawSections.containsKey(s.name)
-          ? rawSections[s.name] == true
-          : (json['enabled'] ?? true) == true;
+      if (hiddenSet.contains(s)) {
+        sections[s] = false;
+      } else if (rawSections.containsKey(s.name)) {
+        sections[s] = rawSections[s.name] == true;
+      } else {
+        sections[s] = enabledFlag;
+      }
+      if (sections[s] == false) {
+        hiddenSet.add(s);
+      }
     }
+    final isHiddenAll =
+        explicitHiddenEverywhere ||
+        !enabledFlag ||
+        !sections.values.any((v) => v);
 
     final rawPerms = json['permissions'] is Map
         ? Map<String, dynamic>.from(json['permissions'] as Map)
@@ -95,12 +137,14 @@ class ModuleManifestItem {
       icon: (json['icon'] ?? 'squares-2x2').toString(),
       routeKey: (json['route_key'] ?? json['key'] ?? '').toString(),
       order: (json['order'] as num?)?.toInt() ?? 0,
-      enabled: json['enabled'] != false,
+      enabled: !isHiddenAll,
       locked: json['locked'] == true,
       status: (json['status'] ?? 'everywhere').toString(),
       group: (json['group'] ?? 'operations').toString(),
       groupLabel: (json['group_label'] ?? 'Tools & Administration').toString(),
       lockReason: json['lock_reason']?.toString(),
+      hiddenEverywhere: isHiddenAll,
+      hiddenSurfaces: Set<ModuleSection>.unmodifiable(hiddenSet),
       sections: sections,
       permissions: perms,
       requires: [
@@ -301,27 +345,21 @@ class ModuleVisibility {
     return _aliases[underscored] ?? underscored;
   }
 
-  /// True when the module is locked, or enabled and visible in [section].
-  bool isVisible(
-    String moduleKey, [
-    ModuleSection section = ModuleSection.any,
-  ]) {
+  /// True ONLY when master toggle is off / `hidden_everywhere == true`.
+  bool isHiddenEverywhere(String moduleKey) {
     final key = canonicalKey(moduleKey);
-    if (key.isEmpty || _lockedKeys.contains(key)) return true;
+    if (key.isEmpty || _lockedKeys.contains(key)) return false;
 
     final entry = _modules[key];
     if (!hasManifest) {
-      if (key == 'settings') return _settingsAllowed;
-      if (key == 'inventory') {
-        return entry?.enabled == true;
-      }
-      return true;
+      if (key == 'settings') return !_settingsAllowed;
+      if (key == 'inventory') return entry?.enabled != true;
+      return false;
     }
 
     if (entry == null) {
-      if (key == 'settings') return _settingsAllowed;
-      // Older manifests did not always list the workspace shell entries.
-      return const {
+      if (key == 'settings') return !_settingsAllowed;
+      return !const {
         'more',
         'profile',
         'notifications',
@@ -329,12 +367,36 @@ class ModuleVisibility {
         'social_scheduler',
       }.contains(key);
     }
-    if (entry.locked) return true;
-    if (!entry.enabled) return false;
+    if (entry.locked) return false;
+    return entry.hiddenEverywhere ||
+        !entry.enabled ||
+        !entry.sections.values.any((v) => v);
+  }
+
+  /// True when [moduleKey] is hidden everywhere OR hidden on [surface].
+  bool isHiddenIn(String moduleKey, ModuleSection surface) {
+    if (isHiddenEverywhere(moduleKey)) return true;
+    if (surface == ModuleSection.any) return false;
+    final key = canonicalKey(moduleKey);
+    final entry = _modules[key];
+    if (entry == null || entry.locked) return false;
+    if (entry.hiddenSurfaces.contains(surface)) return true;
+    return !(entry.sections[surface] ?? true);
+  }
+
+  /// True whenever the module is not hidden everywhere, so opening from allowed
+  /// surfaces (e.g. More when only Bottom bar is hidden) is never blocked.
+  bool canOpenModule(String moduleKey) => !isHiddenEverywhere(moduleKey);
+
+  /// True when the module is locked, or enabled and visible in [section].
+  bool isVisible(
+    String moduleKey, [
+    ModuleSection section = ModuleSection.any,
+  ]) {
     if (section == ModuleSection.any) {
-      return entry.sections.values.any((v) => v);
+      return canOpenModule(moduleKey);
     }
-    return entry.sections[section] ?? false;
+    return !isHiddenIn(moduleKey, section);
   }
 
   final bool _settingsAllowed;
@@ -433,6 +495,7 @@ class ModuleVisibility {
       'profile' => '/ext/parity/profile',
       'settings' => '/ext/parity/settings',
       'reports' => '/more/reports',
+      'social_scheduler' => '/more/social-scheduler',
       _ => '/more/$key',
     };
   }
