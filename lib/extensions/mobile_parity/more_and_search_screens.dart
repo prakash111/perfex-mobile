@@ -935,95 +935,120 @@ class _ModuleGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final cols = constraints.maxWidth >= 600 ? 3 : 2;
-        final width = (constraints.maxWidth - (cols - 1) * 8) / cols;
-        return Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final item in items)
-              SizedBox(
-                key: ValueKey('more-module-${item['key']}'),
-                width: width,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(18),
-                  onTap: () => onOpen(item['key'].toString()),
-                  onLongPress: () => onTogglePin(item['key'].toString()),
-                  child: Surface(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    child: Row(
-                      spacing: 8,
-                      children: [
-                        Icon(
-                          parityIcon(item['icon']?.toString()),
-                          size: 20,
-                          color: theme.colorScheme.primary,
-                        ),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
+    return ListenableBuilder(
+      listenable: AppExtensionRegistry.instance,
+      builder: (context, _) => LayoutBuilder(
+        builder: (context, constraints) {
+          final cols = constraints.maxWidth >= 600 ? 3 : 2;
+          final width = (constraints.maxWidth - (cols - 1) * 8) / cols;
+          return Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final item in items)
+                Builder(
+                  builder: (context) {
+                    final itemKey = item['key']?.toString() ?? '';
+                    final extBadge = AppExtensionRegistry.instance.badgeFor(
+                      itemKey,
+                    );
+                    return SizedBox(
+                      key: ValueKey('more-module-$itemKey'),
+                      width: width,
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(18),
+                        onTap: () => onOpen(itemKey),
+                        onLongPress: () => onTogglePin(itemKey),
+                        child: Surface(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          child: Row(
+                            spacing: 8,
                             children: [
-                              Text(
-                                trLabel(item['label']),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 13.5,
+                              Icon(
+                                parityIcon(item['icon']?.toString()),
+                                size: 20,
+                                color: theme.colorScheme.primary,
+                              ),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      trLabel(item['label']),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: 13.5,
+                                      ),
+                                    ),
+                                    if (extBadge != null)
+                                      Text(
+                                        tr(extBadge),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              color: theme.colorScheme.primary,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                      )
+                                    else if (item['doc_types'] is List &&
+                                        (item['doc_types'] as List).isNotEmpty)
+                                      Text(
+                                        (item['doc_types'] as List)
+                                            .whereType<Map>()
+                                            .map(
+                                              (t) => trLabel(
+                                                t['plural_label'] ?? t['label'],
+                                              ),
+                                            )
+                                            .where((v) => v.isNotEmpty)
+                                            .join(' · '),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              color: theme
+                                                  .colorScheme
+                                                  .onSurfaceVariant,
+                                            ),
+                                      ),
+                                  ],
                                 ),
                               ),
-                              if (item['doc_types'] is List &&
-                                  (item['doc_types'] as List).isNotEmpty)
-                                Text(
-                                  (item['doc_types'] as List)
-                                      .whereType<Map>()
-                                      .map(
-                                        (t) => trLabel(
-                                          t['plural_label'] ?? t['label'],
-                                        ),
-                                      )
-                                      .where((v) => v.isNotEmpty)
-                                      .join(' · '),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    color: theme.colorScheme.onSurfaceVariant,
-                                  ),
+                              if ((item['badge_count'] as int? ?? 0) > 0)
+                                Pill(
+                                  item['badge_count'].toString(),
+                                  color: zoomCoral,
                                 ),
+                              GestureDetector(
+                                onTap: () => onTogglePin(itemKey),
+                                child: Icon(
+                                  pins.contains(itemKey)
+                                      ? Icons.push_pin
+                                      : Icons.push_pin_outlined,
+                                  size: 16,
+                                  color: pins.contains(itemKey)
+                                      ? theme.colorScheme.primary
+                                      : theme.colorScheme.onSurfaceVariant,
+                                ),
+                              ),
                             ],
                           ),
                         ),
-                        if ((item['badge_count'] as int? ?? 0) > 0)
-                          Pill(
-                            item['badge_count'].toString(),
-                            color: zoomCoral,
-                          ),
-                        GestureDetector(
-                          onTap: () => onTogglePin(item['key'].toString()),
-                          child: Icon(
-                            pins.contains(item['key'].toString())
-                                ? Icons.push_pin
-                                : Icons.push_pin_outlined,
-                            size: 16,
-                            color: pins.contains(item['key'].toString())
-                                ? theme.colorScheme.primary
-                                : theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                      ),
+                    );
+                  },
                 ),
-              ),
-          ],
-        );
-      },
+            ],
+          );
+        },
+      ),
     );
   }
 }
