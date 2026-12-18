@@ -80,7 +80,8 @@ class AiAssistantSessionController extends ChangeNotifier {
       _clientOverride ?? AiAssistantClient(session);
 
   String _computeSessionKey(Session session) {
-    final userId = session.user['id']?.toString() ?? '';
+    final staff = session.bootstrap['staff'];
+    final userId = staff is Map ? (staff['id']?.toString() ?? '') : '';
     return '${session.server}|${session.epoch}|$userId';
   }
 

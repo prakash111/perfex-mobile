@@ -26,7 +26,11 @@ class _FakeAiClient extends AiAssistantClient {
 
   @override
   Future<AiStatusInfo> fetchStatus({bool refresh = false}) async {
-    return const AiStatusInfo(extensionEnabled: true, status: 'ready');
+    return const AiStatusInfo(
+      extensionEnabled: true,
+      status: 'ready',
+      requireReview: false,
+    );
   }
 
   @override
@@ -36,10 +40,11 @@ class _FakeAiClient extends AiAssistantClient {
     String? relType,
     int? relId,
     String? template,
-    required String tone,
-    required String length,
-    required String language,
+    String? tone,
+    String? length,
+    String? language,
     List<AiMessageItem> history = const [],
+    bool stream = true,
     CancelToken? cancelToken,
   }) {
     lastCancelToken = cancelToken;
@@ -90,13 +95,10 @@ void main() {
 
       // Complete AI response while screen is detached
       client.activeController!.add(
-        const AiStreamStart(
-          conversationId: 42,
-          contextChips: ['Record header'],
-        ),
+        AiStreamStart(conversationId: 42, contextChips: ['Record header']),
       );
       client.activeController!.add(
-        const AiStreamDone(
+        AiStreamDone(
           conversationId: 42,
           generationId: 100,
           reply: '- Item 1\n- Item 2',

@@ -137,7 +137,6 @@ class _AiAssistantScreenState extends State<AiAssistantScreen>
   String get _language => _controller.language;
   List<AiMessageItem> get _messages => _controller.messages;
   String get _streamBuffer => _controller.streamBuffer;
-  AiDraft? get _streamDraft => _controller.streamDraft;
   List<String> get _contextChips => _controller.contextChips;
   List<AiSaveTarget> get _saveTargets => _controller.saveTargets;
 
