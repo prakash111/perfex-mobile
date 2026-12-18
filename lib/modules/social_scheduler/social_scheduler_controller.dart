@@ -136,12 +136,15 @@ class SocialSchedulerController extends ChangeNotifier {
           _manifest = SocialSchedulerManifest.fromJson(
             Map<String, dynamic>.from(res),
           );
-        } else {
+          _manifestError = null;
+        } else if (!_manifest.visible) {
           _manifest = const SocialSchedulerManifest(visible: false);
         }
         _manifestLoaded = true;
       } catch (_) {
-        _manifest = const SocialSchedulerManifest(visible: false);
+        if (!_manifest.visible) {
+          _manifest = const SocialSchedulerManifest(visible: false);
+        }
         _manifestLoaded = true;
         _manifestError = 'Could not load Social Scheduler status.';
       } finally {
@@ -169,7 +172,9 @@ class SocialSchedulerController extends ChangeNotifier {
   }
 
   Future<void> loadAll(Session session) async {
-    await syncManifest(session, force: true);
+    if (!_manifestLoaded) {
+      await syncManifest(session);
+    }
     if (!_manifest.visible) return;
     await Future.wait([
       loadPosts(session),
