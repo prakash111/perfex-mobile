@@ -1,24 +1,28 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'social_ai_controller.dart';
-import 'social_scheduler_manifest.dart';
 
-typedef SocialPostSubmitter =
-    Future<void> Function({
-      required String content,
-      required bool publishNow,
-      required DateTime? scheduledAt,
-      required String timezone,
-    });
+import '../../core/session.dart';
+import '../../shared/app_scaffold.dart';
+import '../../shared/module_unavailable_screen.dart';
+import '../../shared/surfaces.dart';
+import '../../shared/widgets.dart';
+import 'social_ai_controller.dart';
+import 'social_post_wizard.dart';
+import 'social_scheduler_controller.dart';
+import 'social_scheduler_manifest.dart';
 
 class SocialSchedulerScreen extends ConsumerStatefulWidget {
   final SocialSchedulerManifest manifest;
+  final Session? session;
   final SocialAiFetcher? onGenerateAi;
   final SocialPostSubmitter? onSubmitPost;
 
   const SocialSchedulerScreen({
     super.key,
     required this.manifest,
+    this.session,
     this.onGenerateAi,
     this.onSubmitPost,
   });
@@ -28,422 +32,560 @@ class SocialSchedulerScreen extends ConsumerStatefulWidget {
       _SocialSchedulerScreenState();
 }
 
-class _SocialSchedulerScreenState extends ConsumerState<SocialSchedulerScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabController;
-  final TextEditingController _promptController = TextEditingController();
-  final TextEditingController _contentController = TextEditingController();
-
-  bool _composerOpen = false;
-  int _wizardStep = 0;
-  bool _publishNow = false;
-  bool _submitting = false;
-  DateTime _scheduledAt = DateTime.now().add(const Duration(hours: 1));
-  String _selectedTone = 'professional';
-
-  static const _accountsHint =
-      'Connect your social accounts in the web dashboard.';
-
-  static const _stepTitles = [
-    'Content',
-    'Networks',
-    'Media',
-    'Schedule',
-    'Review',
-  ];
+class _SocialSchedulerScreenState extends ConsumerState<SocialSchedulerScreen> {
+  final SocialSchedulerController _controller =
+      SocialSchedulerController.instance;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _controller.addListener(_onChanged);
+    final s = widget.session;
+    if (s != null && widget.manifest.visible) {
+      unawaited(_controller.loadAll(s));
+    }
   }
 
   @override
   void dispose() {
-    _tabController.dispose();
-    _promptController.dispose();
-    _contentController.dispose();
+    _controller.removeListener(_onChanged);
     super.dispose();
   }
 
-  Future<void> _triggerAiGeneration() async {
-    Future<String> defaultFetcher(String prompt, String tone) async {
-      return '[$tone] $prompt';
-    }
-
-    final notifier = ref.read(socialAiCaptionProvider.notifier);
-    await notifier.generate(
-      prompt: _promptController.text,
-      tone: _selectedTone,
-      fetcher: widget.onGenerateAi ?? defaultFetcher,
-    );
+  void _onChanged() {
+    if (mounted) setState(() {});
   }
 
-  Future<void> _submitPost() async {
-    if (_submitting) return;
-    setState(() => _submitting = true);
-    try {
-      if (widget.onSubmitPost != null) {
-        await widget.onSubmitPost!(
-          content: _contentController.text.trim(),
-          publishNow: _publishNow && widget.manifest.canPublish,
-          scheduledAt: _publishNow ? null : _scheduledAt,
-          timezone: widget.manifest.timezone,
-        );
-      }
-      if (!mounted) return;
-      setState(() {
-        _composerOpen = false;
-        _wizardStep = 0;
-      });
-      var msg = 'Post scheduled.';
-      if (_publishNow) {
-        msg = 'Post dispatched immediately.';
-      }
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-    } finally {
-      if (mounted) {
-        setState(() => _submitting = false);
-      }
+  SocialSchedulerManifest get _manifest {
+    if (widget.session != null && _controller.manifestLoaded) {
+      return _controller.manifest;
     }
+    return widget.manifest;
+  }
+
+  Future<void> _openComposer([Map<String, dynamic>? existing]) async {
+    final m = _manifest;
+    if (!m.canCreate && existing == null) return;
+    final ok = await openSocialPostWizard(
+      context,
+      manifest: m,
+      accounts: _controller.accounts,
+      onGenerateAi: widget.onGenerateAi ?? _defaultAiFetcher,
+      onSubmitPost:
+          widget.onSubmitPost ??
+          ({
+            required String content,
+            required String title,
+            required String status,
+            required DateTime? scheduledAt,
+            required String timezone,
+            required List<int> accountIds,
+            String? trackUrl,
+          }) async {
+            final s = widget.session;
+            if (s == null) return;
+            if (existing != null && existing['id'] != null) {
+              await s.call(
+                'flutter-app/social-scheduler/posts/${existing['id']}',
+                method: 'PUT',
+                data: {
+                  'title': title,
+                  'base_content': content,
+                  'timezone': timezone,
+                  if (scheduledAt != null)
+                    'scheduled_at': scheduledAt.toUtc().toIso8601String(),
+                },
+              );
+            } else {
+              await s.call(
+                'flutter-app/social-scheduler/posts',
+                method: 'POST',
+                data: {
+                  'title': title,
+                  'base_content': content,
+                  'status': status,
+                  'timezone': timezone,
+                  if (scheduledAt != null)
+                    'scheduled_at': scheduledAt.toUtc().toIso8601String(),
+                  if (accountIds.isNotEmpty) 'account_ids': accountIds,
+                  if (trackUrl != null) 'track_url': trackUrl,
+                },
+              );
+            }
+          },
+      initialPost: existing,
+    );
+    if (ok == true && mounted && widget.session != null) {
+      unawaited(_controller.loadAll(widget.session!));
+    }
+  }
+
+  Future<String> _defaultAiFetcher(
+    String prompt,
+    String tone, {
+    String action = 'generate',
+    String content = '',
+    List<String> networks = const [],
+    int? maxChars,
+  }) async {
+    final s = widget.session;
+    if (s == null) return '[$tone] $prompt';
+    final res = await s.call(
+      'flutter-app/social-scheduler/ai/generate',
+      method: 'POST',
+      data: {
+        'action': action,
+        'prompt': prompt,
+        'content': content,
+        'tone': tone,
+        if (networks.isNotEmpty) 'networks': networks,
+        if (maxChars != null) 'max_chars': maxChars,
+      },
+    );
+    if (res is Map && res['ok'] == true && res['content'] != null) {
+      return res['content'].toString();
+    }
+    throw Exception('Could not generate AI content.');
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.manifest.visible) {
-      return const SizedBox.shrink();
+    final m = _manifest;
+    if (!m.visible) {
+      return const AppScaffold(
+        title: 'Social Scheduler',
+        parentRoute: '/more',
+        body: ModuleUnavailableView(),
+      );
     }
 
-    final aiState = ref.watch(socialAiCaptionProvider);
+    final tabs = <({String label, Widget body})>[
+      (label: 'Agenda', body: _buildAgendaTab(context, m)),
+      if (m.canApprove)
+        (label: 'Approvals', body: _buildApprovalsTab(context, m)),
+      if (m.canAnalytics)
+        (label: 'Analytics', body: _buildAnalyticsTab(context)),
+      (label: 'Accounts', body: _buildAccountsTab(context)),
+    ];
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.manifest.title),
+    return DefaultTabController(
+      length: tabs.length,
+      child: AppScaffold(
+        title: m.title,
+        parentRoute: '/more',
         actions: [
-          if (_composerOpen)
-            TextButton(
-              onPressed: () => setState(() => _composerOpen = false),
-              child: const Text('Back to Tabs'),
+          if (widget.session != null)
+            IconButton(
+              tooltip: 'Refresh',
+              onPressed: () => _controller.loadAll(widget.session!),
+              icon: const Icon(Icons.refresh),
+            ),
+          if (m.canCreate)
+            IconButton(
+              key: const Key('social_appbar_new_post'),
+              tooltip: 'New Post',
+              onPressed: () => _openComposer(),
+              icon: const Icon(Icons.add),
             ),
         ],
-        bottom: _composerOpen
-            ? null
-            : TabBar(
-                controller: _tabController,
-                tabs: const [
-                  Tab(text: 'Agenda'),
-                  Tab(text: 'Approvals'),
-                  Tab(text: 'Analytics'),
-                  Tab(text: 'Accounts'),
-                ],
-              ),
+        bottom: TabBar(
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          tabs: [for (final t in tabs) Tab(text: t.label)],
+        ),
+        body: TabBarView(children: [for (final t in tabs) t.body]),
+        floatingActionButton: m.canCreate
+            ? FloatingActionButton.extended(
+                key: const Key('social_fab_new_post'),
+                onPressed: () => _openComposer(),
+                icon: const Icon(Icons.add),
+                label: const Text('New Post'),
+              )
+            : null,
       ),
-      body: _composerOpen
-          ? _buildComposerWizard(context, aiState)
-          : TabBarView(
-              controller: _tabController,
+    );
+  }
+
+  Widget _buildAgendaTab(BuildContext context, SocialSchedulerManifest m) {
+    const filters = [
+      ('all', 'All'),
+      ('scheduled', 'Scheduled'),
+      ('draft', 'Draft'),
+      ('pending_approval', 'Pending Approval'),
+      ('published', 'Published'),
+      ('failed', 'Failed'),
+    ];
+
+    final posts = _controller.posts;
+    final loading = _controller.postsLoading && posts.isEmpty;
+
+    return RefreshIndicator(
+      onRefresh: () async {
+        if (widget.session != null) {
+          await _controller.loadPosts(widget.session!);
+        }
+      },
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              spacing: 8,
               children: [
-                const _KeepAliveTab(
-                  child: Center(child: Text('Scheduled Posts Agenda')),
-                ),
-                _KeepAliveTab(
-                  child: Center(
-                    child: Text(
-                      widget.manifest.canApprove
-                          ? 'Approvals Inbox'
-                          : 'Approval permission required',
-                    ),
+                for (final (key, label) in filters)
+                  ChoiceChip(
+                    label: Text(label),
+                    selected: _controller.statusFilter == key,
+                    onSelected: (_) {
+                      if (widget.session != null) {
+                        _controller.setStatusFilter(widget.session!, key);
+                      }
+                    },
                   ),
-                ),
-                _KeepAliveTab(
-                  child: Center(
-                    child: Text(
-                      widget.manifest.canAnalytics
-                          ? 'Performance Overview'
-                          : 'Analytics permission required',
-                    ),
-                  ),
-                ),
-                const _KeepAliveTab(child: Center(child: Text(_accountsHint))),
               ],
             ),
-      floatingActionButton: widget.manifest.canCreate && !_composerOpen
-          ? FloatingActionButton.extended(
-              onPressed: () => setState(() => _composerOpen = true),
-              icon: const Icon(Icons.add),
-              label: Text('New Post (Step ${_wizardStep + 1}/5)'),
-            )
-          : null,
-    );
-  }
-
-  Widget _buildComposerWizard(
-    BuildContext context,
-    SocialAiCaptionState aiState,
-  ) {
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Step ${_wizardStep + 1} of 5: ${_stepTitles[_wizardStep]}',
-            style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 12),
-          Expanded(
-            child: SingleChildScrollView(
-              child: switch (_wizardStep) {
-                0 => _buildContentStep(context, aiState),
-                1 => const Text(
-                  'Select connected social accounts in your CRM workspace.',
+          if (loading)
+            const SkeletonList(shrinkWrap: true, count: 4)
+          else if (_controller.postsError != null)
+            StatePanel(
+              'Could not load posts',
+              icon: Icons.cloud_off_outlined,
+              message: _controller.postsError,
+              actionLabel: 'Retry',
+              onAction: widget.session == null
+                  ? null
+                  : () => _controller.loadPosts(widget.session!),
+            )
+          else if (posts.isEmpty)
+            StatePanel(
+              'No posts yet',
+              icon: Icons.campaign_outlined,
+              message: 'Create, schedule, or publish your first social post.',
+              actionLabel: m.canCreate ? 'Create your first post' : null,
+              onAction: m.canCreate ? () => _openComposer() : null,
+            )
+          else
+            for (final post in posts)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Surface(
+                  padding: const EdgeInsets.all(12),
+                  child: InkWell(
+                    onTap: () => _openPostSheet(context, m, post),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 6,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                (post['title']?.toString().trim().isNotEmpty ==
+                                        true)
+                                    ? post['title'].toString()
+                                    : 'Untitled Post',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            Pill((post['status'] ?? 'draft').toString()),
+                          ],
+                        ),
+                        Text(
+                          (post['base_content'] ?? '').toString(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if (post['scheduled_at'] != null)
+                          Text(
+                            '${post['scheduled_at']} (${m.timezone})',
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
-                2 => const Text('Optional media attachments (images/video).'),
-                3 => _buildScheduleStep(context),
-                _ => _buildReviewStep(context),
-              },
-            ),
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              if (_wizardStep > 0)
-                OutlinedButton(
-                  onPressed: () => setState(() => _wizardStep--),
-                  child: const Text('Back'),
-                )
-              else
-                const SizedBox.shrink(),
-              if (_wizardStep < 4)
-                FilledButton(
-                  onPressed: () => setState(() => _wizardStep++),
-                  child: const Text('Next'),
-                )
-              else
-                FilledButton(
-                  onPressed: _submitting ? null : _submitPost,
-                  child: Text(_publishNow ? 'Publish Now' : 'Schedule Post'),
-                ),
-            ],
-          ),
+              ),
         ],
       ),
     );
   }
 
-  Widget _buildContentStep(BuildContext context, SocialAiCaptionState aiState) {
-    final onGenerate = aiState.isLoading ? null : _triggerAiGeneration;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+  Future<void> _openPostSheet(
+    BuildContext context,
+    SocialSchedulerManifest m,
+    Map<String, dynamic> post,
+  ) async {
+    final id = int.tryParse(post['id']?.toString() ?? '') ?? 0;
+    final variants = (post['variants'] as List? ?? const [])
+        .whereType<Map>()
+        .map((v) => Map<String, dynamic>.from(v))
+        .toList();
+
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 10,
+            children: [
+              Text(
+                (post['title']?.toString().trim().isNotEmpty == true)
+                    ? post['title'].toString()
+                    : 'Post Details',
+                style: Theme.of(ctx).textTheme.titleMedium,
+              ),
+              Text((post['base_content'] ?? '').toString()),
+              if (variants.isNotEmpty)
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final v in variants)
+                      Pill('${v['provider']}: ${v['status']}'),
+                  ],
+                ),
+              Row(
+                children: [
+                  if (m.canEdit)
+                    OutlinedButton(
+                      onPressed: () {
+                        Navigator.of(ctx).pop();
+                        unawaited(_openComposer(post));
+                      },
+                      child: const Text('Edit'),
+                    ),
+                  const SizedBox(width: 8),
+                  if (m.canDelete && widget.session != null && id > 0)
+                    TextButton(
+                      onPressed: () async {
+                        Navigator.of(ctx).pop();
+                        await _controller.deletePost(widget.session!, id);
+                      },
+                      child: const Text('Delete'),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildApprovalsTab(BuildContext context, SocialSchedulerManifest m) {
+    final items = _controller.approvals;
+    if (_controller.approvalsLoading && items.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: SkeletonList(shrinkWrap: true, count: 4),
+      );
+    }
+    if (items.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: StatePanel(
+          'No posts waiting for approval',
+          icon: Icons.verified_outlined,
+          message: 'Posts submitted for review will appear here.',
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
       children: [
-        if (widget.manifest.aiEnabled) ...[
-          Card(
-            child: Padding(
+        for (final item in items)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Surface(
               padding: const EdgeInsets.all(12),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 8,
                 children: [
-                  const Text(
-                    'AI Assistant',
-                    style: TextStyle(fontWeight: FontWeight.w600),
+                  Text(
+                    (item['title']?.toString().trim().isNotEmpty == true)
+                        ? item['title'].toString()
+                        : 'Post #${item['id']}',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    key: const Key('social_ai_prompt_input'),
-                    controller: _promptController,
-                    onChanged: (v) {
-                      final n = ref.read(socialAiCaptionProvider.notifier);
-                      n.updatePrompt(v);
-                    },
-                    decoration: const InputDecoration(
-                      labelText: 'AI Prompt / Topic',
-                      border: OutlineInputBorder(),
+                  Text((item['base_content'] ?? '').toString()),
+                  if (item['scheduled_at'] != null)
+                    Text(
+                      '${item['scheduled_at']} (${m.timezone})',
+                      style: Theme.of(context).textTheme.labelSmall,
                     ),
-                  ),
-                  const SizedBox(height: 8),
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    spacing: 8,
                     children: [
-                      DropdownButton<String>(
-                        value: _selectedTone,
-                        items: const [
-                          DropdownMenuItem(
-                            value: 'professional',
-                            child: Text('Professional'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'friendly',
-                            child: Text('Friendly'),
-                          ),
-                          DropdownMenuItem(
-                            value: 'promotional',
-                            child: Text('Promotional'),
-                          ),
-                        ],
-                        onChanged: (val) {
-                          if (val != null) {
-                            setState(() => _selectedTone = val);
-                          }
-                        },
+                      OutlinedButton(
+                        onPressed: widget.session == null
+                            ? null
+                            : () => _controller.decideApproval(
+                                widget.session!,
+                                int.parse(item['id'].toString()),
+                                'reject',
+                              ),
+                        child: const Text('Request Changes'),
                       ),
-                      const Spacer(),
-                      FilledButton.icon(
-                        key: const Key('social_ai_generate_btn'),
-                        onPressed: onGenerate,
-                        icon: aiState.isLoading
-                            ? const SizedBox(
-                                width: 16,
-                                height: 16,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Icon(Icons.auto_awesome),
-                        label: Text(
-                          aiState.isLoading
-                              ? 'Generating...'
-                              : 'Generate with AI',
-                        ),
+                      FilledButton(
+                        onPressed: widget.session == null
+                            ? null
+                            : () => _controller.decideApproval(
+                                widget.session!,
+                                int.parse(item['id'].toString()),
+                                'approve',
+                              ),
+                        child: const Text('Approve'),
                       ),
                     ],
                   ),
-                  if (aiState.status == SocialAiStatus.error &&
-                      aiState.errorMessage != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Text(
-                        aiState.errorMessage!,
-                        style: const TextStyle(color: Colors.red),
-                      ),
-                    ),
-                  if (aiState.status == SocialAiStatus.completed &&
-                      aiState.generatedText.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: Colors.blue.shade200),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            aiState.generatedText,
-                            key: const Key('social_ai_result_text'),
-                          ),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: TextButton(
-                              onPressed: () {
-                                _contentController.text = aiState.generatedText;
-                              },
-                              child: const Text('Use in Post'),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
                 ],
               ),
             ),
           ),
-          const SizedBox(height: 12),
-        ],
-        TextField(
-          key: const Key('social_post_content_input'),
-          controller: _contentController,
-          maxLines: 5,
-          decoration: const InputDecoration(
-            labelText: 'Post Content',
-            border: OutlineInputBorder(),
-          ),
-        ),
       ],
     );
   }
 
-  Widget _buildScheduleStep(BuildContext context) {
-    final tz = widget.manifest.timezone;
-    final loc = widget.manifest.locale;
-    final fmt = widget.manifest.dateFormat;
-    final locSummary = '$tz · $loc · $fmt';
+  Widget _buildAnalyticsTab(BuildContext context) {
+    if (_controller.analyticsLoading && _controller.analyticsSummary.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: SkeletonList(shrinkWrap: true, count: 4),
+      );
+    }
+    final summary = _controller.analyticsSummary;
+    final platforms = _controller.analyticsPlatforms;
+    final kpis = [
+      ('Published', summary['published'] ?? 0),
+      ('Scheduled', summary['scheduled'] ?? 0),
+      ('Failed', summary['failed'] ?? 0),
+      ('Impressions', summary['impressions'] ?? 0),
+      ('Clicks', summary['short_link_clicks'] ?? 0),
+    ];
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return ListView(
+      padding: const EdgeInsets.all(16),
       children: [
-        if (widget.manifest.canPublish)
-          SwitchListTile(
-            key: const Key('social_publish_now_switch'),
-            title: const Text('Publish Now'),
-            subtitle: const Text('Post immediately'),
-            value: _publishNow,
-            onChanged: (val) => setState(() => _publishNow = val),
-          ),
-        if (!_publishNow)
-          ListTile(
-            key: const Key('social_scheduled_datetime_picker'),
-            leading: const Icon(Icons.schedule),
-            title: const Text('Scheduled Date & Time'),
-            subtitle: Text(_scheduledAt.toLocal().toString()),
-            onTap: () async {
-              final pickedDate = await showDatePicker(
-                context: context,
-                initialDate: _scheduledAt,
-                firstDate: DateTime.now(),
-                lastDate: DateTime.now().add(const Duration(days: 365)),
-              );
-              if (!mounted || pickedDate == null) return;
-              setState(() {
-                _scheduledAt = DateTime(
-                  pickedDate.year,
-                  pickedDate.month,
-                  pickedDate.day,
-                  _scheduledAt.hour,
-                  _scheduledAt.minute,
-                );
-              });
-            },
-          ),
-        ListTile(
-          leading: const Icon(Icons.public),
-          title: const Text('Timezone'),
-          subtitle: Text(locSummary),
+        Wrap(
+          spacing: 10,
+          runSpacing: 10,
+          children: [
+            for (final (label, value) in kpis)
+              SizedBox(
+                width: 156,
+                child: Surface(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: Theme.of(context).textTheme.labelMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        value.toString(),
+                        style: Theme.of(context).textTheme.headlineSmall,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
         ),
+        const SizedBox(height: 16),
+        if (platforms.isEmpty)
+          const StatePanel(
+            'No platform metrics yet',
+            icon: Icons.bar_chart_outlined,
+            message: 'Publish posts to start collecting performance metrics.',
+          )
+        else
+          for (final p in platforms)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Surface(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        (p['provider'] ?? '').toString().toUpperCase(),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    Text('Published: ${p['published'] ?? 0}'),
+                  ],
+                ),
+              ),
+            ),
       ],
     );
   }
 
-  Widget _buildReviewStep(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildAccountsTab(BuildContext context) {
+    final accounts = _controller.accounts;
+    if (_controller.accountsLoading && accounts.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: SkeletonList(shrinkWrap: true, count: 4),
+      );
+    }
+    if (accounts.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(16),
+        child: StatePanel(
+          'No social accounts connected',
+          icon: Icons.link_off_outlined,
+          message:
+              'Connect social accounts in Web Admin → Social Scheduler → Accounts.',
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
       children: [
-        Text('Mode: ${_publishNow ? 'Publish Now' : 'Scheduled'}'),
-        const SizedBox(height: 8),
-        Text('Timezone: ${widget.manifest.timezone}'),
-        const SizedBox(height: 8),
-        Text('Content: ${_contentController.text}'),
+        for (final acc in accounts)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Surface(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  const Icon(Icons.public),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '${acc['name'] ?? acc['provider']} (${(acc['provider'] ?? '').toString().toUpperCase()})',
+                          style: const TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        if ((acc['handle'] ?? '').toString().isNotEmpty)
+                          Text((acc['handle'] ?? '').toString()),
+                      ],
+                    ),
+                  ),
+                  Pill((acc['status'] ?? 'active').toString()),
+                ],
+              ),
+            ),
+          ),
       ],
     );
-  }
-}
-
-class _KeepAliveTab extends StatefulWidget {
-  final Widget child;
-  const _KeepAliveTab({required this.child});
-
-  @override
-  State<_KeepAliveTab> createState() => _KeepAliveTabState();
-}
-
-class _KeepAliveTabState extends State<_KeepAliveTab>
-    with AutomaticKeepAliveClientMixin {
-  @override
-  bool get wantKeepAlive => true;
-
-  @override
-  Widget build(BuildContext context) {
-    super.build(context);
-    return widget.child;
   }
 }

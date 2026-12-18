@@ -1,19 +1,28 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/extension_registry.dart';
 import '../../core/session.dart';
+import '../../shared/app_scaffold.dart';
 import '../../shared/module_unavailable_screen.dart';
-import 'social_scheduler_manifest.dart';
+import '../../shared/widgets.dart';
+import 'social_scheduler_controller.dart';
 import 'social_scheduler_screen.dart';
 
-void registerSocialSchedulerExtension() {
+void registerSocialSchedulerExtension({Session? session}) {
+  if (session != null) {
+    unawaited(SocialSchedulerController.instance.syncManifest(session));
+  }
+
   AppExtensionRegistry.instance.register(
     AppExtension(
       id: 'social_scheduler',
       sectionOverrides: [
         ExtensionSectionOverride(
           section: 'social-scheduler',
-          builder: (context, session) => _SocialSchedulerHost(session: session),
+          builder: (context, activeSession) =>
+              _SocialSchedulerHost(session: activeSession),
         ),
       ],
       menuEntries: [
@@ -21,8 +30,9 @@ void registerSocialSchedulerExtension() {
           key: 'social-scheduler',
           label: 'Social Scheduler',
           icon: Icons.campaign_outlined,
-          group: 'Other modules',
-          visible: (session) => !session.customer && !session.offline,
+          group: 'Tools & Administration',
+          visible: (activeSession) => SocialSchedulerController.instance
+              .isMenuVisibleFor(activeSession),
         ),
       ],
     ),
@@ -39,95 +49,48 @@ class _SocialSchedulerHost extends StatefulWidget {
 }
 
 class _SocialSchedulerHostState extends State<_SocialSchedulerHost> {
-  late final Future<SocialSchedulerManifest> _manifestFuture;
+  final SocialSchedulerController _controller =
+      SocialSchedulerController.instance;
 
   @override
   void initState() {
     super.initState();
-    _manifestFuture = _loadManifest();
+    _controller.addListener(_onChanged);
+    unawaited(_controller.syncManifest(widget.session));
   }
 
-  Future<SocialSchedulerManifest> _loadManifest() async {
-    try {
-      final res = await widget.session.callBackground(
-        'flutter-app/social-scheduler/manifest',
-      );
-      if (res is Map) {
-        return SocialSchedulerManifest.fromJson(Map<String, dynamic>.from(res));
-      }
-    } catch (_) {}
-    return const SocialSchedulerManifest(visible: false);
+  @override
+  void dispose() {
+    _controller.removeListener(_onChanged);
+    super.dispose();
   }
 
-  Future<String> _generateAi(String prompt, String tone) async {
-    final res = await widget.session.call(
-      'flutter-app/social-scheduler/ai/generate',
-      method: 'POST',
-      data: {'prompt': prompt, 'tone': tone},
-    );
-    if (res is Map && res['ok'] == true && res['content'] != null) {
-      return res['content'].toString();
-    }
-    throw Exception('Could not generate AI content.');
-  }
-
-  Future<void> _submitPost({
-    required String content,
-    required bool publishNow,
-    required DateTime? scheduledAt,
-    required String timezone,
-  }) async {
-    final accountsRes = await widget.session.call(
-      'flutter-app/social-scheduler/accounts',
-    );
-    final accountsList = accountsRes is Map && accountsRes['data'] is List
-        ? accountsRes['data'] as List
-        : const [];
-    final accountIds = accountsList
-        .whereType<Map>()
-        .map((a) => int.tryParse(a['id']?.toString() ?? ''))
-        .whereType<int>()
-        .toList();
-
-    if (accountIds.isEmpty) {
-      throw Exception('Connect a social account in the web dashboard first.');
-    }
-
-    await widget.session.call(
-      'flutter-app/social-scheduler/posts',
-      method: 'POST',
-      data: {
-        'base_content': content,
-        'status': publishNow ? 'publish_now' : 'scheduled',
-        'timezone': timezone,
-        if (scheduledAt != null)
-          'scheduled_at': scheduledAt.toUtc().toIso8601String(),
-        'account_ids': accountIds,
-      },
-    );
+  void _onChanged() {
+    if (mounted) setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<SocialSchedulerManifest>(
-      future: _manifestFuture,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
-        }
-        final manifest =
-            snapshot.data ?? const SocialSchedulerManifest(visible: false);
-        if (!manifest.visible) {
-          return const ModuleUnavailableView();
-        }
-        return SocialSchedulerScreen(
-          manifest: manifest,
-          onGenerateAi: _generateAi,
-          onSubmitPost: _submitPost,
-        );
-      },
-    );
+    if (!_controller.manifestLoaded || _controller.manifestLoading) {
+      return const AppScaffold(
+        title: 'Social Scheduler',
+        parentRoute: '/more',
+        body: Padding(
+          padding: EdgeInsets.all(16),
+          child: SkeletonList(shrinkWrap: true, count: 5),
+        ),
+      );
+    }
+
+    final manifest = _controller.manifest;
+    if (!manifest.visible) {
+      return const AppScaffold(
+        title: 'Social Scheduler',
+        parentRoute: '/more',
+        body: ModuleUnavailableView(),
+      );
+    }
+
+    return SocialSchedulerScreen(manifest: manifest, session: widget.session);
   }
 }
