@@ -22,7 +22,7 @@ Future<void> registerAppExtensions({Session? session}) async {
     'social_scheduler',
     () async {
       await social_ext.loadLibrary();
-      social_ext.registerSocialSchedulerExtension(session: session);
+      social_ext.registerSocialSchedulerExtension();
     },
     session: session,
   );
