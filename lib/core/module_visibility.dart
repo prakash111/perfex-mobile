@@ -321,7 +321,13 @@ class ModuleVisibility {
     if (entry == null) {
       if (key == 'settings') return _settingsAllowed;
       // Older manifests did not always list the workspace shell entries.
-      return const {'more', 'profile', 'notifications'}.contains(key);
+      return const {
+        'more',
+        'profile',
+        'notifications',
+        'social-scheduler',
+        'social_scheduler',
+      }.contains(key);
     }
     if (entry.locked) return true;
     if (!entry.enabled) return false;
@@ -539,6 +545,9 @@ class ModuleVisibility {
     if (key == 'ai_assistant') return Icons.auto_awesome_outlined;
     if (key == 'inbox') return Icons.inbox_outlined;
     if (key == 'onboarding') return Icons.rocket_launch_outlined;
+    if (key == 'social-scheduler' || key == 'social_scheduler') {
+      return Icons.campaign_outlined;
+    }
 
     return switch (iconName.trim().toLowerCase()) {
       'home' => Icons.home_outlined,
