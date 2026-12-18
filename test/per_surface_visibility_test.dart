@@ -52,8 +52,8 @@ void main() {
     expect(vis.isHiddenIn('settings', MobileSurface.bottomBar), isTrue);
     expect(vis.isHiddenIn('settings', MobileSurface.more), isFalse);
     expect(vis.settingsVisible, isTrue);
-    expect(vis.bottomBar.any((m) => m.key == 'settings'), isFalse);
-    expect(vis.bottomBar.any((m) => m.key == 'leads'), isTrue);
+    expect(vis.bottomBarModules().any((m) => m.key == 'settings'), isFalse);
+    expect(vis.bottomBarModules().any((m) => m.key == 'leads'), isTrue);
   });
 
   test('more only hidden hides from More but keeps other surfaces open', () {
