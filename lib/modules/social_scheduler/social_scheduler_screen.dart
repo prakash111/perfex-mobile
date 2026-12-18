@@ -3,12 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'social_ai_controller.dart';
 import 'social_scheduler_manifest.dart';
 
-typedef SocialPostSubmitter = Future<void> Function({
-  required String content,
-  required bool publishNow,
-  required DateTime? scheduledAt,
-  required String timezone,
-});
+typedef SocialPostSubmitter =
+    Future<void> Function({
+      required String content,
+      required bool publishNow,
+      required DateTime? scheduledAt,
+      required String timezone,
+    });
 
 class SocialSchedulerScreen extends ConsumerStatefulWidget {
   final SocialSchedulerManifest manifest;
@@ -163,9 +164,7 @@ class _SocialSchedulerScreenState extends ConsumerState<SocialSchedulerScreen>
                     ),
                   ),
                 ),
-                const _KeepAliveTab(
-                  child: Center(child: Text(_accountsHint)),
-                ),
+                const _KeepAliveTab(child: Center(child: Text(_accountsHint))),
               ],
             ),
       floatingActionButton: widget.manifest.canCreate && !_composerOpen
