@@ -286,7 +286,7 @@ class SocialSchedulerController extends ChangeNotifier {
     await session.call(
       'flutter-app/social-scheduler/approvals/$postId',
       method: 'POST',
-      data: {'decision': decision, if (note != null) 'note': note},
+      data: {'decision': decision, 'note': ?note},
     );
     await Future.wait([loadApprovals(session), loadPosts(session)]);
   }

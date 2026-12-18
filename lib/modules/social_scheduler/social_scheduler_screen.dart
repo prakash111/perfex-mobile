@@ -108,7 +108,7 @@ class _SocialSchedulerScreenState extends ConsumerState<SocialSchedulerScreen> {
                   if (scheduledAt != null)
                     'scheduled_at': scheduledAt.toUtc().toIso8601String(),
                   if (accountIds.isNotEmpty) 'account_ids': accountIds,
-                  if (trackUrl != null) 'track_url': trackUrl,
+                  'track_url': ?trackUrl,
                 },
               );
             }
@@ -139,7 +139,7 @@ class _SocialSchedulerScreenState extends ConsumerState<SocialSchedulerScreen> {
         'content': content,
         'tone': tone,
         if (networks.isNotEmpty) 'networks': networks,
-        if (maxChars != null) 'max_chars': maxChars,
+        'max_chars': ?maxChars,
       },
     );
     if (res is Map && res['ok'] == true && res['content'] != null) {
@@ -188,12 +188,18 @@ class _SocialSchedulerScreenState extends ConsumerState<SocialSchedulerScreen> {
               icon: const Icon(Icons.add),
             ),
         ],
-        bottom: TabBar(
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
-          tabs: [for (final t in tabs) Tab(text: t.label)],
+        body: Column(
+          children: [
+            TabBar(
+              isScrollable: true,
+              tabAlignment: TabAlignment.start,
+              tabs: [for (final t in tabs) Tab(text: t.label)],
+            ),
+            Expanded(
+              child: TabBarView(children: [for (final t in tabs) t.body]),
+            ),
+          ],
         ),
-        body: TabBarView(children: [for (final t in tabs) t.body]),
         floatingActionButton: m.canCreate
             ? FloatingActionButton.extended(
                 key: const Key('social_fab_new_post'),
@@ -254,8 +260,8 @@ class _SocialSchedulerScreenState extends ConsumerState<SocialSchedulerScreen> {
               'Could not load posts',
               icon: Icons.cloud_off_outlined,
               message: _controller.postsError,
-              actionLabel: 'Retry',
-              onAction: widget.session == null
+              label: 'Retry',
+              action: widget.session == null
                   ? null
                   : () => _controller.loadPosts(widget.session!),
             )
@@ -264,8 +270,8 @@ class _SocialSchedulerScreenState extends ConsumerState<SocialSchedulerScreen> {
               'No posts yet',
               icon: Icons.campaign_outlined,
               message: 'Create, schedule, or publish your first social post.',
-              actionLabel: m.canCreate ? 'Create your first post' : null,
-              onAction: m.canCreate ? () => _openComposer() : null,
+              label: 'Create your first post',
+              action: m.canCreate ? () => _openComposer() : null,
             )
           else
             for (final post in posts)
