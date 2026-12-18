@@ -87,9 +87,13 @@ class AiAssistantSessionController extends ChangeNotifier {
 
   void _attachSession(Session session) {
     if (!identical(_attachedSession, session)) {
+      final hadPrevious = _attachedSession != null;
       _attachedSession?.removeListener(_onSessionChanged);
       _attachedSession = session;
       session.addListener(_onSessionChanged);
+      if (hadPrevious) {
+        reset();
+      }
     }
     _syncSession(session);
   }
@@ -206,6 +210,9 @@ class AiAssistantSessionController extends ChangeNotifier {
     if (hasCachedState) {
       // Render cached/in-flight state immediately without flashing a spinner.
       unawaited(_refreshStatusSilently(session));
+      if (_attachment != null && _contextChips.isEmpty && !isStreaming) {
+        unawaited(_loadAttachmentContext(session));
+      }
       notifyListeners();
       return;
     }
@@ -219,14 +226,7 @@ class AiAssistantSessionController extends ChangeNotifier {
       final info = await client.fetchStatus(refresh: true);
       _status = info;
       if (_attachment != null) {
-        try {
-          final rec = await client.fetchRecordHistory(
-            _attachment!.relType,
-            _attachment!.relId.toString(),
-          );
-          _contextChips = rec.contextChips;
-          _saveTargets = rec.saveTargets;
-        } catch (_) {}
+        await _loadAttachmentContext(session);
       }
     } catch (err) {
       _errorMessage = aiErrorMessage(err);
@@ -234,6 +234,19 @@ class AiAssistantSessionController extends ChangeNotifier {
       _bootstrapping = false;
       notifyListeners();
     }
+  }
+
+  Future<void> _loadAttachmentContext(Session session) async {
+    final att = _attachment;
+    if (att == null) return;
+    try {
+      final rec = await _clientFor(
+        session,
+      ).fetchRecordHistory(att.relType, att.relId.toString());
+      _contextChips = rec.contextChips;
+      _saveTargets = rec.saveTargets;
+      notifyListeners();
+    } catch (_) {}
   }
 
   Future<void> _refreshStatusSilently(Session session) async {
