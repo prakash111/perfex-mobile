@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -13,6 +12,7 @@ import '../../shared/module_unavailable_screen.dart';
 import '../../shared/motion.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
+import 'ai_assistant_controller.dart';
 import 'ai_client.dart';
 import 'ai_draft_card.dart';
 import 'ai_history_screen.dart';
@@ -64,7 +64,8 @@ class AiAssistantScreen extends StatefulWidget {
   State<AiAssistantScreen> createState() => _AiAssistantScreenState();
 }
 
-class _AiAssistantScreenState extends State<AiAssistantScreen> {
+class _AiAssistantScreenState extends State<AiAssistantScreen>
+    with WidgetsBindingObserver {
   static List<AiTemplateOption> get _fallbackTemplates => [
     AiTemplateOption(
       key: 'payment_reminder',
@@ -117,45 +118,70 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   ];
 
   late final AiAssistantClient _client = AiAssistantClient(widget.session);
+  final AiAssistantSessionController _controller =
+      AiAssistantSessionController.instance;
   final _inputController = TextEditingController();
   final _scrollController = ScrollController();
   late final VoidCallback _releaseBottomNav;
 
-  AiStatusInfo? _status;
-  bool _loading = true;
-  bool _streaming = false;
-  String? _error, _retryText;
-  CancelToken? _activeCancel;
-  StreamSubscription<AiStreamEvent>? _streamSub;
-
-  int? _conversationId;
-  late AiRecordAttachment? _attachment = widget.initialAttachment;
-  String? _selectedTemplate;
-  String _tone = 'Professional';
-  String _length = 'Medium';
-  String _language = 'English';
-
-  final List<AiMessageItem> _messages = [];
-  String _streamBuffer = '';
-  AiDraft? _streamDraft;
-  List<String> _contextChips = const [];
-  List<AiSaveTarget> _saveTargets = const [];
+  AiStatusInfo? get _status => _controller.status;
+  bool get _loading => _controller.bootstrapping;
+  bool get _streaming => _controller.isStreaming;
+  String? get _error => _controller.errorMessage;
+  String? get _retryText => _controller.retryPrompt;
+  int? get _conversationId => _controller.conversationId;
+  AiRecordAttachment? get _attachment => _controller.attachment;
+  String? get _selectedTemplate => _controller.selectedTemplate;
+  String get _tone => _controller.tone;
+  String get _length => _controller.length;
+  String get _language => _controller.language;
+  List<AiMessageItem> get _messages => _controller.messages;
+  String get _streamBuffer => _controller.streamBuffer;
+  List<String> get _contextChips => _controller.contextChips;
+  List<AiSaveTarget> get _saveTargets => _controller.saveTargets;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _releaseBottomNav = bottomNavVisibility.acquire();
-    _selectedTemplate = widget.initialTemplate;
-    if (widget.initialPrompt != null && widget.initialPrompt!.isNotEmpty) {
-      _inputController.text = widget.initialPrompt!;
+    _controller.addListener(_onControllerChanged);
+    _controller.setScreenVisible(true);
+    final seedPrompt = widget.initialPrompt;
+    if (seedPrompt != null && seedPrompt.isNotEmpty) {
+      _inputController.text = seedPrompt;
+    } else if (_controller.draftText.isNotEmpty) {
+      _inputController.text = _controller.draftText;
     }
+    _inputController.addListener(_onDraftChanged);
     unawaited(_init());
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(_controller.handleAppResumed(widget.session));
+    }
+  }
+
+  void _onDraftChanged() {
+    _controller.updateDraftText(_inputController.text);
+  }
+
+  void _onControllerChanged() {
+    if (!mounted) return;
+    setState(() {});
+    if (_controller.isStreaming) {
+      _scrollToBottom();
+    }
+  }
+
+  @override
   void dispose() {
-    _streamSub?.cancel();
-    _activeCancel?.cancel('disposed');
+    WidgetsBinding.instance.removeObserver(this);
+    _controller.removeListener(_onControllerChanged);
+    _controller.setScreenVisible(false);
+    _inputController.removeListener(_onDraftChanged);
     _inputController.dispose();
     _scrollController.dispose();
     _releaseBottomNav();
@@ -163,257 +189,41 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
   }
 
   Future<void> _init() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final info = await _client.fetchStatus(refresh: true);
-      if (!mounted) return;
-      _status = info;
-      if (widget.initialConversationId != null) {
-        await _openConversation(
-          widget.initialConversationId!,
-          refreshStatus: false,
-        );
-      } else if (_attachment != null) {
-        try {
-          final rec = await _client.fetchRecordHistory(
-            _attachment!.relType,
-            _attachment!.relId.toString(),
-          );
-          if (mounted) {
-            _contextChips = rec.contextChips;
-            _saveTargets = rec.saveTargets;
-          }
-        } catch (_) {}
-      }
-    } catch (err) {
-      if (mounted) _error = aiErrorMessage(err);
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
+    await _controller.ensureInitialized(
+      widget.session,
+      initialConversationId: widget.initialConversationId,
+      initialAttachment: widget.initialAttachment,
+      initialTemplate: widget.initialTemplate,
+      initialPrompt: widget.initialPrompt,
+    );
   }
 
   Future<void> _openConversation(int id, {bool refreshStatus = true}) async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    try {
-      final data = await _client.loadConversation(id);
-      if (!mounted) return;
-      setState(() {
-        _conversationId = id;
-        _messages
-          ..clear()
-          ..addAll(data.messages);
-        _attachment = data.attachment;
-        _contextChips = data.contextChips;
-        _saveTargets = data.saveTargets;
-      });
-      if (refreshStatus && _status == null) {
-        _status = await _client.fetchStatus();
-      }
-    } catch (err) {
-      if (mounted) setState(() => _error = aiErrorMessage(err));
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
+    await _controller.openConversation(
+      widget.session,
+      id,
+      refreshStatus: refreshStatus,
+    );
   }
 
   Future<void> _sendPrompt([String? override]) async {
     final text = (override ?? _inputController.text).trim();
     if (text.isEmpty || _streaming || !(_status?.isReady ?? false)) return;
-
     if (override == null) _inputController.clear();
-    final cancel = CancelToken();
-    _activeCancel = cancel;
-
-    setState(() {
-      _messages.add(AiMessageItem(outgoing: true, text: text));
-      _streaming = true;
-      _streamBuffer = '';
-      _streamDraft = null;
-      _error = null;
-      _retryText = null;
-    });
     _scrollToBottom();
-
-    await _consumeStream(
-      _client.sendMessage(
-        message: text,
-        conversationId: _conversationId,
-        relType: _attachment?.relType,
-        relId: _attachment?.relId,
-        template: _selectedTemplate,
-        tone: _tone,
-        length: _length,
-        language: _language,
-        history: _messages,
-        cancelToken: cancel,
-      ),
-      retryPrompt: text,
+    await _controller.sendPrompt(
+      widget.session,
+      text,
+      clearDraft: override == null,
     );
   }
 
   Future<void> _regenerateLast() async {
-    if (_streaming || _conversationId == null) return;
-    final cancel = CancelToken();
-    _activeCancel = cancel;
-
-    setState(() {
-      _streaming = true;
-      _streamBuffer = '';
-      _streamDraft = null;
-      _error = null;
-    });
-
-    await _consumeStream(
-      _client.regenerate(
-        conversationId: _conversationId!,
-        tone: _tone,
-        length: _length,
-        language: _language,
-        cancelToken: cancel,
-      ),
-    );
-  }
-
-  Future<void> _consumeStream(
-    Stream<AiStreamEvent> stream, {
-    String? retryPrompt,
-  }) async {
-    var completed = false;
-    final completer = Completer<void>();
-
-    _streamSub = stream.listen(
-      (event) {
-        if (!mounted) return;
-        switch (event) {
-          case AiStreamStart(
-            :final conversationId,
-            :final contextChips,
-            :final saveTargets,
-          ):
-            setState(() {
-              _conversationId ??= conversationId;
-              if (contextChips.isNotEmpty) _contextChips = contextChips;
-              if (saveTargets.isNotEmpty) _saveTargets = saveTargets;
-            });
-          case AiStreamDelta(:final text):
-            setState(() => _streamBuffer += text);
-            _scrollToBottom();
-          case AiStreamDraftEvent(:final draft):
-            setState(() => _streamDraft = draft);
-          case AiStreamFailure(:final message):
-            setState(() {
-              _error = message;
-              _retryText = retryPrompt;
-            });
-          case AiStreamDone(
-            :final conversationId,
-            :final generationId,
-            :final reply,
-            :final draft,
-            :final contextChips,
-            :final saveTargets,
-          ):
-            completed = true;
-            final finalText = reply.isNotEmpty ? reply : _streamBuffer;
-            setState(() {
-              _conversationId ??= conversationId;
-              if (contextChips.isNotEmpty) _contextChips = contextChips;
-              if (saveTargets.isNotEmpty) _saveTargets = saveTargets;
-              _messages.add(
-                AiMessageItem(
-                  outgoing: false,
-                  text: finalText,
-                  generationId: generationId,
-                  draft: draft ?? _streamDraft,
-                  contextChips: _contextChips,
-                  saveTargets: _saveTargets,
-                  template: _selectedTemplate,
-                  tone: _tone,
-                  length: _length,
-                  language: _language,
-                ),
-              );
-              _streaming = false;
-              _streamBuffer = '';
-              _streamDraft = null;
-            });
-            _scrollToBottom();
-        }
-      },
-      onError: (Object err) {
-        if (!mounted) return;
-        setState(() {
-          _streaming = false;
-          if (_streamBuffer.trim().isNotEmpty) {
-            _messages.add(
-              AiMessageItem(
-                outgoing: false,
-                text: _streamBuffer.trim(),
-                draft: _streamDraft,
-                contextChips: _contextChips,
-                saveTargets: _saveTargets,
-              ),
-            );
-            _streamBuffer = '';
-          }
-          _error = aiErrorMessage(err);
-          _retryText = retryPrompt;
-        });
-        if (!completer.isCompleted) completer.complete();
-      },
-      onDone: () {
-        if (mounted && !completed) {
-          setState(() {
-            if (_streamBuffer.trim().isNotEmpty) {
-              _messages.add(
-                AiMessageItem(
-                  outgoing: false,
-                  text: _streamBuffer.trim(),
-                  draft: _streamDraft,
-                  contextChips: _contextChips,
-                  saveTargets: _saveTargets,
-                ),
-              );
-            }
-            _streaming = false;
-            _streamBuffer = '';
-            _streamDraft = null;
-          });
-        }
-        if (!completer.isCompleted) completer.complete();
-      },
-      cancelOnError: true,
-    );
-
-    await completer.future;
+    await _controller.regenerateLast(widget.session);
   }
 
   void _stopStreaming() {
-    _activeCancel?.cancel('user_stopped');
-    unawaited(_streamSub?.cancel());
-    if (!mounted) return;
-    setState(() {
-      if (_streamBuffer.trim().isNotEmpty) {
-        _messages.add(
-          AiMessageItem(
-            outgoing: false,
-            text: _streamBuffer.trim(),
-            draft: _streamDraft,
-            contextChips: _contextChips,
-            saveTargets: _saveTargets,
-          ),
-        );
-      }
-      _streaming = false;
-      _streamBuffer = '';
-      _streamDraft = null;
-    });
+    _controller.stopStreaming();
   }
 
   void _scrollToBottom() {
@@ -624,7 +434,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                       label: Text(tr('Free-form')),
                       selected: _selectedTemplate == null,
                       onSelected: (_) {
-                        setState(() => _selectedTemplate = null);
+                        _controller.selectTemplate(null);
                         setModalState(() {});
                       },
                     ),
@@ -633,12 +443,10 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                         label: Text(tpl.label),
                         selected: _selectedTemplate == tpl.key,
                         onSelected: (_) {
-                          setState(() {
-                            _selectedTemplate = tpl.key;
-                            if (_inputController.text.trim().isEmpty) {
-                              _inputController.text = tpl.prompt;
-                            }
-                          });
+                          _controller.selectTemplate(tpl.key);
+                          if (_inputController.text.trim().isEmpty) {
+                            _inputController.text = tpl.prompt;
+                          }
                           setModalState(() {});
                         },
                       ),
@@ -658,7 +466,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                         label: Text(t),
                         selected: _tone == t,
                         onSelected: (_) {
-                          setState(() => _tone = t);
+                          _controller.updateOptions(tone: t);
                           setModalState(() {});
                         },
                       ),
@@ -673,7 +481,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                         label: Text(l),
                         selected: _length == l,
                         onSelected: (_) {
-                          setState(() => _length = l);
+                          _controller.updateOptions(length: l);
                           setModalState(() {});
                         },
                       ),
@@ -693,7 +501,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                         label: Text(lang),
                         selected: _language == lang,
                         onSelected: (_) {
-                          setState(() => _language = lang);
+                          _controller.updateOptions(language: lang);
                           setModalState(() {});
                         },
                       ),
@@ -724,22 +532,11 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
       builder: (_) => _AttachmentPickerSheet(client: _client),
     );
     if (chosen == null || !mounted) return;
-    setState(() {
-      _attachment = chosen;
-      _contextChips = const ['Record header'];
-    });
+    _controller.setAttachment(chosen);
   }
 
   void _newConversation() {
-    setState(() {
-      _conversationId = null;
-      _messages.clear();
-      _error = null;
-      _retryText = null;
-      _streamBuffer = '';
-      _streamDraft = null;
-      _contextChips = const [];
-    });
+    _controller.newConversation();
   }
 
   List<String> get _contextualPrompts {
@@ -986,10 +783,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                   ),
                   onDeleted: _streaming
                       ? null
-                      : () => setState(() {
-                          _attachment = null;
-                          _contextChips = const [];
-                        }),
+                      : () => _controller.setAttachment(null),
                   onPressed: _streaming ? null : _pickAttachment,
                 )
               else
@@ -1005,7 +799,7 @@ class _AiAssistantScreenState extends State<AiAssistantScreen> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
-                  onDeleted: () => setState(() => _selectedTemplate = null),
+                  onDeleted: () => _controller.selectTemplate(null),
                 ),
               ActionChip(
                 label: Text('$_tone · $_length · $_language'),

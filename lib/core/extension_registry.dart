@@ -234,11 +234,30 @@ class AppExtensionRegistry extends ChangeNotifier {
     }
   }
 
+  final Map<String, String> _badges = <String, String>{};
+
+  String? badgeFor(String key) => _badges[key];
+
+  void setBadge(String key, String? label) {
+    final next = label?.trim();
+    if (next == null || next.isEmpty) {
+      if (_badges.remove(key) != null) {
+        notifyListeners();
+      }
+      return;
+    }
+    if (_badges[key] != next) {
+      _badges[key] = next;
+      notifyListeners();
+    }
+  }
+
   void notifyChanged() => notifyListeners();
 
   void reset() {
     _extensions.clear();
     _loadedLoaders.clear();
+    _badges.clear();
     hostActions = null;
     enabled = true;
     notifyListeners();
