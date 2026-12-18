@@ -84,6 +84,19 @@ class _SocialSchedulerHostState extends State<_SocialSchedulerHost> {
 
     final manifest = _controller.manifest;
     if (!manifest.visible) {
+      if (_controller.manifestError != null) {
+        return AppScaffold(
+          title: 'Social Scheduler',
+          parentRoute: '/more',
+          body: StatePanel(
+            'Unable to load Social Scheduler',
+            message: _controller.manifestError!,
+            action: () => unawaited(
+              _controller.syncManifest(widget.session, force: true),
+            ),
+          ),
+        );
+      }
       return const AppScaffold(
         title: 'Social Scheduler',
         parentRoute: '/more',
