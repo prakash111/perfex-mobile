@@ -23,6 +23,9 @@ import '../../i18n/app_strings.dart';
 
 IconData parityIcon(String? icon) => switch (icon) {
   'sparkles' => Icons.auto_awesome_outlined,
+  'social-scheduler' ||
+  'social_scheduler' ||
+  'campaign' => Icons.campaign_outlined,
   'home' => Icons.home_outlined,
   'funnel' => Icons.filter_alt_outlined,
   'briefcase' => Icons.work_outline,
@@ -112,6 +115,10 @@ void openParityModule(BuildContext context, Session session, String key) {
     case 'ai':
     case 'ai_assistant':
       context.push('/more/ai');
+      return;
+    case 'social-scheduler':
+    case 'social_scheduler':
+      context.push('/more/social-scheduler');
       return;
     case 'dashboard':
       context.go('/');
@@ -645,6 +652,9 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
           );
         }
 
+        final extEntries = AppExtensionRegistry.instance.menuEntries(
+          widget.session,
+        );
         final items = [
           for (final row in (nav['items'] as List? ?? const []))
             if (row is Map &&
@@ -654,6 +664,21 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
                 ))
               Map<String, dynamic>.from(row),
         ];
+        final existingKeys = items
+            .map((i) => i['key']?.toString() ?? '')
+            .toSet();
+        for (final ext in extEntries) {
+          if (!existingKeys.contains(ext.key) &&
+              visibility.isVisible(ext.key, ModuleSection.more)) {
+            items.add({
+              'key': ext.key,
+              'label': ext.label,
+              'icon': ext.key,
+              'group': ext.group,
+            });
+            existingKeys.add(ext.key);
+          }
+        }
         final pins = state.pins
             .where((k) => visibility.isVisible(k, ModuleSection.more))
             .toList();
@@ -674,6 +699,14 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
           for (final g in (nav['groups'] as List? ?? const []))
             if (g is Map) Map<String, dynamic>.from(g),
         ];
+        final groupKeys = groups.map((g) => g['key']?.toString() ?? '').toSet();
+        for (final item in filtered) {
+          final gk = item['group']?.toString() ?? '';
+          if (gk.isNotEmpty && !groupKeys.contains(gk)) {
+            groups.add({'key': gk, 'label': gk});
+            groupKeys.add(gk);
+          }
+        }
         final settingsSections = <({String label, List<Json> entries})>[];
         if (visibility.settingsVisible && state.settingsSections.isNotEmpty) {
           for (final sec in state.settingsSections) {
