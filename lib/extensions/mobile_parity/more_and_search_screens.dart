@@ -669,9 +669,11 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
                 ))
               Map<String, dynamic>.from(row),
         ];
-        final existingKeys = items
-            .map((i) => ModuleVisibility.canonicalKey(i['key']?.toString() ?? ''))
-            .toSet();
+        final existingKeys = <String>{};
+        for (final i in items) {
+          final k = i['key']?.toString() ?? '';
+          existingKeys.add(ModuleVisibility.canonicalKey(k));
+        }
         String normalizeGroupKey(String raw) => switch (raw.trim()) {
           'Getting started' => 'getting_started',
           'Finance' => 'finance',
