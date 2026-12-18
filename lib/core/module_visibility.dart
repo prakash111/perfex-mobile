@@ -433,6 +433,7 @@ class ModuleVisibility {
       'profile' => '/ext/parity/profile',
       'settings' => '/ext/parity/settings',
       'reports' => '/more/reports',
+      'social_scheduler' => '/more/social-scheduler',
       _ => '/more/$key',
     };
   }

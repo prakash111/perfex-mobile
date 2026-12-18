@@ -933,5 +933,68 @@ void main() {
         expect(find.byType(ModuleUnavailableView), findsOneWidget);
       },
     );
+
+    test(
+      'social_scheduler resolves hyphenated route and obeys bottom_bar vs more surface visibility',
+      () {
+        expect(
+          ModuleVisibility.routeForModule('social_scheduler'),
+          '/more/social-scheduler',
+        );
+        expect(
+          ModuleVisibility.routeForModule('social-scheduler'),
+          '/more/social-scheduler',
+        );
+
+        final enabledVis = ModuleVisibility.fromSessionData(
+          bootstrap: null,
+          navManifest: {
+            'bottom_bar': ['leads', 'social_scheduler'],
+            'modules': [
+              _moduleEntry('home', 'Home', locked: true),
+              _moduleEntry('more', 'More', locked: true),
+              _moduleEntry('leads', 'Leads'),
+              _moduleEntry(
+                'social_scheduler',
+                'Social Scheduler',
+                group: 'operations',
+              ),
+            ],
+          },
+        );
+        expect(
+          enabledVis.bottomBarModules().map((m) => m.key).toList(),
+          ['leads', 'social_scheduler'],
+        );
+
+        final hiddenBottomBarVis = ModuleVisibility.fromSessionData(
+          bootstrap: null,
+          navManifest: {
+            'bottom_bar': ['leads', 'social_scheduler'],
+            'modules': [
+              _moduleEntry('home', 'Home', locked: true),
+              _moduleEntry('more', 'More', locked: true),
+              _moduleEntry('leads', 'Leads'),
+              _moduleEntry(
+                'social_scheduler',
+                'Social Scheduler',
+                group: 'operations',
+                sections: {'bottomBar': false, 'more': true},
+              ),
+            ],
+          },
+        );
+        expect(
+          hiddenBottomBarVis.bottomBarModules().map((m) => m.key).toList(),
+          ['leads'],
+        );
+        final moreKeys = hiddenBottomBarVis
+            .moreMenuGroups()
+            .expand((g) => g.items)
+            .map((m) => m.key)
+            .toList();
+        expect(moreKeys, contains('social_scheduler'));
+      },
+    );
   });
 }
