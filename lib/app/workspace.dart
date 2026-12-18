@@ -330,6 +330,7 @@ class _WorkspaceState extends State<Workspace> {
             'dashboard' => 'Home',
             'notification-preferences' => 'Notification settings',
             'ai' => 'AI Assistant',
+            'ai-history' || 'ai_history' => 'AI History',
             _ =>
               menu.where((row) => row.name == key).firstOrNull?.label ??
                   pretty(key),

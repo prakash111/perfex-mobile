@@ -23,6 +23,7 @@ import '../../i18n/app_strings.dart';
 
 IconData parityIcon(String? icon) => switch (icon) {
   'sparkles' => Icons.auto_awesome_outlined,
+  'ai-history' || 'ai_history' || 'history' => Icons.history,
   'social-scheduler' ||
   'social_scheduler' ||
   'campaign' => Icons.campaign_outlined,
@@ -115,6 +116,10 @@ void openParityModule(BuildContext context, Session session, String key) {
     case 'ai':
     case 'ai_assistant':
       context.push('/more/ai');
+      return;
+    case 'ai-history':
+    case 'ai_history':
+      context.push('/more/ai-history');
       return;
     case 'social-scheduler':
     case 'social_scheduler':
