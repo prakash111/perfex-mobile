@@ -83,11 +83,11 @@ class SocialAiCaptionNotifier extends Notifier<SocialAiCaptionState> {
         generatedText: result.trim(),
         clearError: true,
       );
-    } catch (e) {
+    } catch (_) {
       if (requestId != _activeRequestId) return;
       state = state.copyWith(
         status: SocialAiStatus.error,
-        errorMessage: e.toString(),
+        errorMessage: 'Could not generate AI content. Please try again.',
       );
     }
   }
