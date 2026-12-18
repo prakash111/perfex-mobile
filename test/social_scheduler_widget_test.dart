@@ -118,7 +118,8 @@ void main() {
           child: MaterialApp(home: SocialSchedulerScreen(manifest: manifest)),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.text('Agenda'), findsOneWidget);
       expect(find.text('Approvals'), findsOneWidget);
@@ -169,17 +170,21 @@ void main() {
           ),
         ),
       );
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       await tester.tap(find.byKey(const Key('social_fab_new_post')));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       // Step 1 -> Step 2 (Content)
       await tester.tap(find.text('Next'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       await tester.tap(find.byKey(const Key('social_inline_ai_toggle')));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       await tester.enterText(
         find.byKey(const Key('social_ai_prompt_input')),
@@ -190,11 +195,13 @@ void main() {
 
       // Switch to Step 3 (Schedule) while AI request is in-flight
       await tester.tap(find.text('Next'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       expect(find.textContaining('Asia/Kolkata'), findsOneWidget);
       await tester.tap(find.byKey(const Key('social_publish_now_radio')));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       expect(
         find.byKey(const Key('social_scheduled_datetime_picker')),
         findsNothing,
@@ -202,10 +209,12 @@ void main() {
 
       // Complete AI request while on Schedule step, then return to Content
       completer.complete('Perfex CRM Next is live!');
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
       await tester.tap(find.text('Back'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Perfex CRM Next is live!'), findsOneWidget);
     },
   );
