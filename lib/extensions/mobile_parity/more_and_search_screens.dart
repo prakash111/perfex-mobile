@@ -669,19 +669,28 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
                 ))
               Map<String, dynamic>.from(row),
         ];
-        final existingKeys = items
-            .map((i) => i['key']?.toString() ?? '')
-            .toSet();
+        final existingKeys = <String>{};
+        for (final i in items) {
+          final k = i['key']?.toString() ?? '';
+          existingKeys.add(ModuleVisibility.canonicalKey(k));
+        }
+        String normalizeGroupKey(String raw) => switch (raw.trim()) {
+          'Getting started' => 'getting_started',
+          'Finance' => 'finance',
+          'Tools & Administration' => 'operations',
+          _ => raw,
+        };
         for (final ext in extEntries) {
-          if (!existingKeys.contains(ext.key) &&
+          final canonicalExt = ModuleVisibility.canonicalKey(ext.key);
+          if (!existingKeys.contains(canonicalExt) &&
               visibility.isVisible(ext.key, ModuleSection.more)) {
             items.add({
               'key': ext.key,
               'label': ext.label,
               'icon': ext.key,
-              'group': ext.group,
+              'group': normalizeGroupKey(ext.group),
             });
-            existingKeys.add(ext.key);
+            existingKeys.add(canonicalExt);
           }
         }
         final pins = state.pins
