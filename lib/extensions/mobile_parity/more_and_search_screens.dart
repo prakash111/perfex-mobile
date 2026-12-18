@@ -670,11 +670,7 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
               Map<String, dynamic>.from(row),
         ];
         final existingKeys = items
-            .map(
-              (i) => ModuleVisibility.canonicalKey(
-                i['key']?.toString() ?? '',
-              ),
-            )
+            .map((i) => ModuleVisibility.canonicalKey(i['key']?.toString() ?? ''))
             .toSet();
         String normalizeGroupKey(String raw) => switch (raw.trim()) {
           'Getting started' => 'getting_started',
