@@ -460,6 +460,16 @@ calculateInvoiceLine(
   );
 }
 
+String _scheduleDateString(Object? value) {
+  if (value is Map) {
+    final date = value['date']?.toString().trim() ?? '';
+    final time = value['time']?.toString().trim() ?? '';
+    if (date.isEmpty) return '';
+    return time.isNotEmpty ? '${date}T$time' : date;
+  }
+  return value?.toString().trim() ?? '';
+}
+
 dynamic inputValue(Json f, dynamic v, {String parentAttr = ''}) {
   if (f['type'] == 'object' && childrenOf(f).isEmpty) {
     return jsonObjectValue(v);
@@ -505,27 +515,59 @@ dynamic inputValue(Json f, dynamic v, {String parentAttr = ''}) {
         inputValue((f['items'] as Json?) ?? <String, dynamic>{}, item),
     ];
   }
-  if ((['reference', 'select'].contains(f['type']) ||
-          ['country', 'locale'].contains(f['format'])) &&
+  final attr = f['attribute']?.toString() ?? '';
+  if ((['reference', 'select', 'integer', 'number'].contains(f['type']) ||
+          ['country', 'locale'].contains(f['format']) ||
+          f['related_resource'] != null ||
+          attr == 'project_phase_id' ||
+          (parentAttr == 'taskable' && attr == 'id')) &&
       v is Map) {
-    return v['value'] ?? v['id'];
+    final raw = v['value'] ?? v['id'];
+    if (f['type'] == 'integer' ||
+        attr == 'project_phase_id' ||
+        (parentAttr == 'taskable' && attr == 'id')) {
+      if (raw == null || raw.toString().trim().isEmpty) return null;
+      return raw is int ? raw : (int.tryParse(raw.toString()) ?? raw);
+    }
+    return raw;
+  }
+  if ((f['type'] == 'integer' ||
+          attr == 'project_phase_id' ||
+          (parentAttr == 'taskable' && attr == 'id')) &&
+      v is String) {
+    final trimmed = v.trim();
+    if (trimmed.isEmpty) return null;
+    return int.tryParse(trimmed) ?? v;
   }
   return v;
 }
 
-Json schemaValues(List<Json> fields, Map values, {String parentAttr = ''}) => {
-  for (final f in fields)
-    if (f['read_only'] != true &&
-        visible(f, values) &&
-        (values.containsKey(f['attribute']) ||
-            f['attribute'] == 'metadata' ||
-            f['attribute'] == 'classification'))
-      f['attribute'] as String: inputValue(
-        f,
-        values[f['attribute']],
-        parentAttr: parentAttr,
-      ),
-};
+Json schemaValues(List<Json> fields, Map values, {String parentAttr = ''}) {
+  final result = <String, dynamic>{
+    for (final f in fields)
+      if (f['read_only'] != true &&
+          visible(f, values) &&
+          (values.containsKey(f['attribute']) ||
+              f['attribute'] == 'metadata' ||
+              f['attribute'] == 'classification'))
+        f['attribute'] as String: inputValue(
+          f,
+          values[f['attribute']],
+          parentAttr: parentAttr,
+        ),
+  };
+  final taskable = result['taskable'];
+  final taskableType = taskable is Map
+      ? (taskable['type']?.toString() ?? '')
+      : '';
+  if (taskableType.isNotEmpty &&
+      taskableType != 'projects' &&
+      taskableType != 'project' &&
+      result.containsKey('project_phase_id')) {
+    result['project_phase_id'] = null;
+  }
+  return result;
+}
 
 /// Root-navigator wizard route that opens immediately without an intermediate
 /// bottom sheet, rendering field-level skeletons only if the schema is not yet cached.
@@ -2159,11 +2201,23 @@ class _FormState extends State<RecordForm> {
     final chips = itemChoices.isEmpty ? choices : itemChoices;
     final format = f['format'];
     if (f['attribute'] == 'tags') {
+      final rawOpts = (itemsSchema?['options'] as List? ?? [])
+          .whereType<Json>()
+          .toList();
+      final rowTags = widget.row?['tags'];
+      final tagOpts = <Json>[
+        ...rawOpts,
+        if (rowTags is List)
+          for (final t in rowTags)
+            if (t is Map)
+              <String, dynamic>{
+                'value': t['id'] ?? t['value'],
+                'label': (t['name'] ?? t['label'] ?? '').toString(),
+              },
+      ];
       result = TagInput(
         values: tagPayload(value),
-        options: (itemsSchema?['options'] as List? ?? [])
-            .whereType<Json>()
-            .toList(),
+        options: tagOpts,
         onChanged: change,
         label: title,
         error: error,
@@ -2197,6 +2251,7 @@ class _FormState extends State<RecordForm> {
           f['type'] == 'datetime' ||
           format == 'date-time' ||
           format == 'datetime';
+      final rawDateStr = _scheduleDateString(value);
       result = FormField<dynamic>(
         initialValue: value,
         validator: requiredValue,
@@ -2206,7 +2261,7 @@ class _FormState extends State<RecordForm> {
               context,
               title: title,
               time: withTime,
-              value: value?.toString(),
+              value: rawDateStr.isEmpty ? null : rawDateStr,
               zone: session.bootstrap['timezone']?.toString(),
             );
             if (selected != null && state.mounted) {
@@ -2221,10 +2276,10 @@ class _FormState extends State<RecordForm> {
               suffixIcon: const Icon(Icons.calendar_month_outlined),
             ),
             child: Text(
-              value == null || value == ''
+              rawDateStr.isEmpty
                   ? tr('Set date')
                   : formatRecordDate(
-                      value.toString(),
+                      rawDateStr,
                       withTime,
                       session.bootstrap['timezone']?.toString(),
                     ),
@@ -2810,15 +2865,41 @@ class _FormState extends State<RecordForm> {
     String? error,
     ValueChanged<dynamic> change,
   ) {
-    final selected = value is List ? value : const [];
-    final options = (schema['options'] as List? ?? [])
-        .whereType<Json>()
-        .toList();
+    final rawSelected = value is List ? value : const [];
+    final detailKey = switch (schema['attribute']?.toString()) {
+      'assignees' => 'assignee_details',
+      'followers' => 'follower_details',
+      _ => null,
+    };
+    final detailOpts = detailKey != null && widget.row?[detailKey] is List
+        ? (widget.row![detailKey] as List)
+              .whereType<Map>()
+              .map(
+                (u) => <String, dynamic>{
+                  'value': u['id'] ?? u['value'],
+                  'label': (u['name'] ?? u['label'] ?? '').toString(),
+                },
+              )
+              .toList()
+        : const <Json>[];
+    final options = <Json>[
+      ...(schema['options'] as List? ?? []).whereType<Json>(),
+      ...detailOpts,
+    ];
     final resource =
         schema['related_resource']?.toString() ??
         (schema['attribute'] == 'companies' || title == 'Companies'
             ? 'companies'
             : null);
+    final selected = rawSelected.where((item) {
+      if (item == null) return false;
+      if (item is String &&
+          (item.trim().isEmpty || item.trim() == 'Select a record')) {
+        return false;
+      }
+      final lbl = resolvedLabel(item, options, resource: resource);
+      return lbl != 'Select a record' && lbl.trim().isNotEmpty;
+    }).toList();
     if (resource != null &&
         resource != 'users' &&
         !session.moduleVisibility.isVisible(
@@ -2868,7 +2949,7 @@ class _FormState extends State<RecordForm> {
           children: [
             for (final (index, item) in selected.indexed)
               InputChip(
-                label: Text(resolvedLabel(item, options)),
+                label: Text(resolvedLabel(item, options, resource: resource)),
                 onDeleted: () => change([...selected]..removeAt(index)),
               ),
           ],
