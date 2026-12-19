@@ -7,7 +7,6 @@ import '../../app/form.dart';
 import '../../app/navigation.dart';
 import '../../app/quote_wizard_screen.dart';
 import '../../app/theme.dart';
-import '../../core/core_settings_repository.dart';
 import '../../core/extension_registry.dart';
 import '../../core/module_visibility.dart';
 import '../../core/session.dart';
@@ -17,7 +16,6 @@ import '../../shared/app_scaffold.dart';
 import '../../shared/quick_create_controller.dart';
 import '../../shared/surfaces.dart';
 import '../../shared/widgets.dart';
-import 'core_settings_menu_screen.dart';
 import 'mobile_parity_client.dart';
 import '../../i18n/app_strings.dart';
 
@@ -721,50 +719,6 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
             groupKeys.add(gk);
           }
         }
-        final settingsSections = <({String label, List<Json> entries})>[];
-        if (visibility.settingsVisible && state.settingsSections.isNotEmpty) {
-          for (final sec in state.settingsSections) {
-            final entries =
-                [
-                  for (final e in (sec['entries'] as List? ?? const []))
-                    if (e is Map) Map<String, dynamic>.from(e),
-                ].where((e) {
-                  final key = (e['key'] ?? e['id'] ?? '').toString();
-                  if (!visibility.isSettingsPageVisible(key)) return false;
-                  if (q.isEmpty) return true;
-                  final title = (e['label'] ?? '').toString().toLowerCase();
-                  final desc = (e['description'] ?? '')
-                      .toString()
-                      .toLowerCase();
-                  return title.contains(q) ||
-                      desc.contains(q) ||
-                      key.toLowerCase().contains(q) ||
-                      'settings'.contains(q);
-                }).toList();
-            if (entries.isNotEmpty) {
-              settingsSections.add((
-                label: trLabel(sec['label']),
-                entries: entries,
-              ));
-            }
-          }
-        } else if (visibility.settingsVisible) {
-          final fallbackEntries = state.settingsPages.where((p) {
-            final key = (p['key'] ?? '').toString();
-            if (!visibility.isSettingsPageVisible(key)) return false;
-            if (q.isEmpty) return true;
-            final title = (p['label'] ?? p['title'] ?? '')
-                .toString()
-                .toLowerCase();
-            return title.contains(q) ||
-                key.toLowerCase().contains(q) ||
-                'settings'.contains(q);
-          }).toList();
-          if (fallbackEntries.isNotEmpty) {
-            settingsSections.add((label: '', entries: fallbackEntries));
-          }
-        }
-
         return RefreshIndicator(
           onRefresh: () async {
             await Future.wait([
@@ -804,7 +758,7 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
                 ],
               ),
               const SizedBox(height: 14),
-              if (filtered.isEmpty && settingsSections.isEmpty)
+              if (filtered.isEmpty)
                 StatePanel(
                   q.isEmpty
                       ? tr('No modules enabled here')
@@ -855,108 +809,6 @@ class _ParityMoreScreenState extends State<ParityMoreScreen> {
                   ),
                   const SizedBox(height: 16),
                 ],
-              ],
-              if (settingsSections.isNotEmpty) ...[
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        tr('Settings'),
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () => context.push('/ext/parity/settings'),
-                      child: Text(tr('All Settings')),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                for (final sec in settingsSections) ...[
-                  if (sec.label.isNotEmpty) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6, bottom: 6),
-                      child: Text(
-                        sec.label,
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                  for (final page in sec.entries)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Surface(
-                        padding: EdgeInsets.zero,
-                        child: ListTile(
-                          leading: Icon(
-                            coreSettingsIcon(page['icon']?.toString()),
-                          ),
-                          title: Text(
-                            trLabel(
-                              page['label'] ?? page['title'] ?? 'Settings',
-                            ),
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          subtitle:
-                              (page['description'] ?? '')
-                                  .toString()
-                                  .trim()
-                                  .isNotEmpty
-                              ? Text(trLabel(page['description']))
-                              : null,
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: 6,
-                            children: [
-                              if ((page['badge'] ?? '')
-                                  .toString()
-                                  .trim()
-                                  .isNotEmpty)
-                                Pill(trLabel(page['badge'])),
-                              const Icon(Icons.chevron_right),
-                            ],
-                          ),
-                          onTap: () async {
-                            final path =
-                                page['path']?.toString().trim().isNotEmpty ==
-                                    true
-                                ? page['path'].toString().trim()
-                                : '/admin/settings/${page['key']}';
-                            final label =
-                                (page['label'] ??
-                                        page['title'] ??
-                                        tr('Settings'))
-                                    .toString();
-                            await AppLinkOpener.openCrmPath(
-                              context,
-                              widget.session,
-                              path,
-                              title: label,
-                            );
-                            if (context.mounted) {
-                              unawaited(
-                                CoreSettingsRepository.instance.refresh(
-                                  widget.session,
-                                ),
-                              );
-                              unawaited(
-                                state.loadBillingSettings(
-                                  widget.session,
-                                  refresh: true,
-                                ),
-                              );
-                            }
-                          },
-                        ),
-                      ),
-                    ),
-                ],
-                const SizedBox(height: 8),
               ],
             ],
           ),

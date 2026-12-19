@@ -417,7 +417,7 @@ void main() {
   });
 
   testWidgets(
-    'Phase 2 dynamic More renders groups, pins, search, and Core settings sections without Web Only badges',
+    'Phase 2 dynamic More renders groups, pins, and search without inline Core settings or Web Only badges',
     (tester) async {
       final session = _ParityTestSession();
       await MobileParityState.instance.sync(session);
@@ -431,12 +431,8 @@ void main() {
       expect(find.text('Finance'), findsWidgets);
       expect(find.text('Payments'), findsWidgets);
       expect(find.text('Desktop / Web Only'), findsNothing);
-      await tester.scrollUntilVisible(
-        find.text('Billing'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text('Billing'), findsOneWidget);
+      expect(find.text('All Settings'), findsNothing);
+      expect(find.text('Billing'), findsNothing);
 
       await tester.scrollUntilVisible(
         find.byType(TextField),

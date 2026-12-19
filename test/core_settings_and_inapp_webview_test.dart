@@ -476,7 +476,7 @@ void main() {
   );
 
   testWidgets(
-    'MoreScreen shows Core settings sections without Desktop/Web Only placeholders and syncs CoreBillingDefaults',
+    'MoreScreen omits inline Core settings list without Desktop/Web Only placeholders and syncs CoreBillingDefaults',
     (tester) async {
       final session = _CoreSettingsTestSession();
       MobileParityState.instance.nav = await MobileParityClient(
@@ -500,8 +500,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Desktop / Web Only'), findsNothing);
-      expect(find.text('Settings'), findsOneWidget);
-      expect(find.text('Billing'), findsOneWidget);
+      expect(find.text('All Settings'), findsNothing);
+      expect(find.text('Billing'), findsNothing);
     },
   );
 
