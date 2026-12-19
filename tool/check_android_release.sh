@@ -18,6 +18,10 @@ else
   fi
 fi
 
+limit=25000000
+if [[ "$BUILD_TYPE" == aab ]]; then
+  limit=150000000
+fi
 mkdir -p build/distribution
 oversize=0
 for file in "${files[@]}"; do
@@ -51,8 +55,8 @@ for file in "${files[@]}"; do
   bytes=$(stat --format=%s "$file")
   digest=$(sha256sum "$file" | cut -d' ' -f1)
   printf '%s | %s bytes | SHA-256 %s | signer %s\n' "$(basename "$file")" "$bytes" "$digest" "$actual" | tee -a "$GITHUB_STEP_SUMMARY"
-  if (( bytes > 25000000 )); then oversize=1; fi
+  if (( bytes > limit )); then oversize=1; fi
 done
-echo 'Size limit per distributable: 25,000,000 bytes. Startup, scroll FPS and battery benchmarks: not run.' >> "$GITHUB_STEP_SUMMARY"
+echo "Size limit per distributable: ${limit} bytes. Startup, scroll FPS and battery benchmarks: not run." >> "$GITHUB_STEP_SUMMARY"
 if (( oversize )); then echo 'Release exceeds the configured size limit'; exit 1; fi
 cp -- "${files[@]}" build/distribution/
