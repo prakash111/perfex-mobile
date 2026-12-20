@@ -36,13 +36,15 @@ jobs:
           BUILD_REQUEST: ${{ github.event.head_commit.message }}
         run: |
           python - <<'PY'
+          import base64
           import hashlib
           import importlib.util
           import json
           import os
-          from pathlib import Path
+          from pathlib import Path, PurePosixPath
           import re
-          import sys
+          import shutil
+          import stat
           import urllib.parse
           import urllib.request
 
@@ -79,6 +81,84 @@ jobs:
                       "Content-Type": "application/octet-stream",
                   }), timeout=90)
 
+              def github_archive(lease, archive):
+                  repository = lease["repository"]
+                  revision = lease["commit"]
+                  if repository != "prakash111/perfex-mobile-private" or not re.fullmatch(r"[a-f0-9]{40}", revision):
+                      raise ValueError("Invalid private source revision.")
+
+                  api = "https://api.github.com"
+                  credential = lease.pop("token")
+                  headers = {
+                      "Authorization": "Bearer " + credential,
+                      "Accept": "application/vnd.github+json",
+                      "X-GitHub-Api-Version": "2022-11-28",
+                  }
+                  download = root / "source.github.zip"
+                  limit = 128 * 1024 * 1024
+                  try:
+                      try:
+                          opener.open(urllib.request.Request(f"{api}/repos/{repository}/zipball/{revision}", headers=headers), timeout=20).close()
+                          raise ValueError("GitHub did not redirect to the archive.")
+                      except HTTPError as error:
+                          if error.code != 302:
+                              raise
+                          location = error.headers.get("Location", "")
+                          error.close()
+
+                      redirect = urllib.parse.urlsplit(location)
+                      if redirect.scheme != "https" or redirect.netloc != "codeload.github.com":
+                          raise ValueError("Unexpected private source download host.")
+                      # The archive URL carries its own temporary authorization.
+                      with opener.open(urllib.request.Request(location), timeout=90) as response, download.open("wb") as target:
+                          total = 0
+                          while chunk := response.read(1024 * 1024):
+                              total += len(chunk)
+                              if total > limit:
+                                  raise ValueError("Private source archive is too large.")
+                              target.write(chunk)
+                  finally:
+                      try:
+                          revocation = urllib.request.Request(api + "/installation/token", headers=headers, method="DELETE")
+                          with opener.open(revocation, timeout=10):
+                              pass
+                      except OSError:
+                          # GitHub also expires this read-only token after one hour.
+                          pass
+
+                  allowed = {
+                      ".fvmrc", ".metadata", "pubspec.yaml", "pubspec.lock", "analysis_options.yaml",
+                      "flutter_native_splash.yaml", "android", "ios", "windows", "lib", "assets", "tool",
+                  }
+                  credentials = re.compile(
+                      r"^\.env(?:\.|$)|\.(?:jks|keystore|p12|pfx|mobileprovision|pem|key)$"
+                      r"|^google-services\.json$|^key\.properties$", re.IGNORECASE
+                  )
+                  seen = set()
+                  total = 0
+                  with ZipFile(download) as zipped, ZipFile(archive, "w", compression=ZIP_DEFLATED) as output:
+                      for entry in zipped.infolist():
+                          if entry.is_dir():
+                              continue
+                          path = PurePosixPath(entry.filename)
+                          if path.is_absolute() or ".." in path.parts or "\\" in entry.filename or ":" in entry.filename:
+                              raise ValueError("Invalid private source path.")
+                          parts = path.parts[1:]
+                          if not parts or parts[0] not in allowed:
+                              continue
+                          if any(credentials.search(part) for part in parts) or stat.S_ISLNK(entry.external_attr >> 16):
+                              raise ValueError("Invalid file in the private source archive.")
+                          relative = PurePosixPath(*parts).as_posix()
+                          total += entry.file_size
+                          if relative.casefold() in seen or total > limit:
+                              raise ValueError("Invalid private source archive size or duplicate path.")
+                          seen.add(relative.casefold())
+                          with zipped.open(entry) as part, output.open(relative, "w") as target:
+                              shutil.copyfileobj(part, target)
+                  download.unlink()
+                  if not {"pubspec.yaml", "pubspec.lock", "lib/main.dart"} <= seen:
+                      raise ValueError("The private source archive is missing Flutter files.")
+
               leased = False
               try:
                   with request("bootstrap", token()) as response:
@@ -86,17 +166,20 @@ jobs:
                   leased = True
                   if job["platform"] != platform:
                       raise ValueError("Build platform mismatch")
+                  from zipfile import ZipFile, ZIP_DEFLATED
                   archive = root / "source.zip"
-                  with request("source", token()) as response, archive.open("wb") as target:
-                      import shutil
-                      shutil.copyfileobj(response, target)
-                  with archive.open("rb") as bundle:
-                      if hashlib.file_digest(bundle, "sha256").hexdigest() != job["source_sha256"]:
-                          raise ValueError("Release source checksum mismatch")
-                  from zipfile import ZipFile
-                  with ZipFile(archive) as source:
-                      helper = root / "private_runner.py"
-                      helper.write_bytes(source.read("private_runner.py"))
+                  helper = root / "private_runner.py"
+                  if "github_source" in job:
+                      github_archive(job.pop("github_source"), archive)
+                      helper.write_bytes(base64.b64decode(job.pop("runner_helper"), validate=True))
+                  else:
+                      with request("source", token()) as response, archive.open("wb") as target:
+                          shutil.copyfileobj(response, target)
+                      with archive.open("rb") as bundle:
+                          if hashlib.file_digest(bundle, "sha256").hexdigest() != job["source_sha256"]:
+                              raise ValueError("Release source checksum mismatch.")
+                      with ZipFile(archive) as source:
+                          helper.write_bytes(source.read("private_runner.py"))
                   spec = importlib.util.spec_from_file_location("private_runner", helper)
                   module = importlib.util.module_from_spec(spec)
                   spec.loader.exec_module(module)
