@@ -126,6 +126,10 @@ jobs:
                           # GitHub also expires this read-only token after one hour.
                           pass
 
+                  pack_github_archive(download, archive)
+
+              def pack_github_archive(download, archive):
+                  limit = 128 * 1024 * 1024
                   allowed = {
                       ".fvmrc", ".metadata", "pubspec.yaml", "pubspec.lock", "analysis_options.yaml",
                       "flutter_native_splash.yaml", "android", "ios", "windows", "lib", "assets", "tool",
@@ -171,6 +175,12 @@ jobs:
                   helper = root / "private_runner.py"
                   if "github_source" in job:
                       github_archive(job.pop("github_source"), archive)
+                      helper.write_bytes(base64.b64decode(job.pop("runner_helper"), validate=True))
+                  elif job.pop("github_proxy", False):
+                      download = root / "source.github.zip"
+                      with request("source", token()) as response, download.open("wb") as target:
+                          shutil.copyfileobj(response, target)
+                      pack_github_archive(download, archive)
                       helper.write_bytes(base64.b64decode(job.pop("runner_helper"), validate=True))
                   else:
                       with request("source", token()) as response, archive.open("wb") as target:
